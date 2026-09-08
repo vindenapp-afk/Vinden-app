@@ -40,15 +40,19 @@ function timeAgo(iso) {
   return new Date(iso).toLocaleDateString()
 }
 
-/** ApiNotification → the props `NotificationCard` renders. */
+/**
+ * ApiNotification → the props `NotificationCard` renders. The API sends one
+ * pre-rendered line (`templateDisplayText`); the card renders `segments` (rich
+ * text) + `time` + `read`, and skips the `preview` / `avatarColor` extras when
+ * absent. `title` / `entityType` / `entityId` ride along for `notificationRoute`.
+ */
 export function mapNotification(n) {
+  const text = n.templateDisplayText ?? ''
   return {
     id: n.id,
     category: n.category,
-    // NotificationCard reads `title`/`body`/`time`/`read`; the API gives one
-    // pre-rendered line, so it lands in `title` with `body` empty.
-    title: n.templateDisplayText ?? '',
-    body: '',
+    segments: [{ text }],
+    title: text,
     time: timeAgo(n.createdAt),
     read: n.isRead ?? false,
     entityType: n.entityType,

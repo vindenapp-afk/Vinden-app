@@ -35,12 +35,6 @@ export const configSchema = z
     // Origin header, so it is unaffected). Unset in dev = allow all.
     CORS_ORIGINS: z.string().optional(),
 
-    // Auth — Clerk (legacy; being replaced by local JWT auth, see below)
-    CLERK_SECRET_KEY: z.string().startsWith('sk_'),
-    CLERK_PUBLISHABLE_KEY: z.string().startsWith('pk_'),
-    CLERK_WEBHOOK_SECRET: z.string().startsWith('whsec_'),
-    CLERK_JWT_KEY: z.string().optional(), // PEM public key for networkless verification
-
     // Auth — local session tokens (email/password admin now, Google later).
     // JWT_SECRET signs them (HS256, src/lib/auth). Name matches the var already
     // set in test/setup/test-containers.ts. The superRefine below refuses the
@@ -108,7 +102,7 @@ export const configSchema = z
           code: 'custom',
           path: ['LOAD_TEST_AUTH_BYPASS'],
           message:
-            'LOAD_TEST_AUTH_BYPASS must never be enabled in production — it disables Clerk token verification',
+            'LOAD_TEST_AUTH_BYPASS must never be enabled in production — it disables session-token verification',
         });
       }
       if (env.CORS_ORIGINS?.split(',').some((o) => o.trim() === '*')) {

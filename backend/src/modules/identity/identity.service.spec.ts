@@ -7,21 +7,19 @@ import {
 describe('IdentityService — purgeAccount (Stage 10)', () => {
   let service: IdentityService;
   let prisma: MockPrismaService;
-  let clerk: { deleteUser: jest.Mock };
   let dispatcher: { emit: jest.Mock };
 
   const pendingUser = {
     id: 'user-1',
-    clerkId: 'clerk_abc',
+    clerkId: 'local_abc',
     accountStatus: 'pending_deletion',
     deletedAt: new Date('2026-07-01T00:00:00Z'),
   };
 
   beforeEach(() => {
     prisma = createMockPrismaService();
-    clerk = { deleteUser: jest.fn().mockResolvedValue(undefined) };
     dispatcher = { emit: jest.fn().mockResolvedValue(undefined) };
-    service = new IdentityService(prisma as any, clerk as any, dispatcher as any);
+    service = new IdentityService(prisma as any, dispatcher as any);
   });
 
   it('skip-guards when the account is not pending deletion (cancel raced the job)', async () => {
@@ -30,7 +28,6 @@ describe('IdentityService — purgeAccount (Stage 10)', () => {
     const result = await service.purgeAccount('user-1');
 
     expect(result).toEqual({ purged: false });
-    expect(clerk.deleteUser).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -40,17 +37,15 @@ describe('IdentityService — purgeAccount (Stage 10)', () => {
     const result = await service.purgeAccount('user-1');
 
     expect(result).toEqual({ purged: false });
-    expect(clerk.deleteUser).not.toHaveBeenCalled();
   });
 
-  it('deletes the Clerk user, hard-deletes private rows and anonymizes the user row', async () => {
+  it('hard-deletes private rows and anonymizes the user row', async () => {
     prisma.user.findUnique.mockResolvedValue(pendingUser);
     prisma.user.update.mockResolvedValue({});
 
     const result = await service.purgeAccount('user-1');
 
     expect(result).toEqual({ purged: true });
-    expect(clerk.deleteUser).toHaveBeenCalledWith('clerk_abc');
 
     // Private/relationship rows hard-deleted
     expect(prisma.identity.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
@@ -75,9 +70,7 @@ describe('IdentityService — purgeAccount (Stage 10)', () => {
     );
   });
 
-  it('purge is retry-safe: Clerk 404 tolerated by the clerk wrapper contract', async () => {
-    // The ClerkService wrapper swallows 404s; here we just pin that a resolved
-    // deleteUser (already-gone user) continues the purge.
+  it('purge is idempotent — re-running on an already-anonymized row still resolves', async () => {
     prisma.user.findUnique.mockResolvedValue(pendingUser);
     prisma.user.update.mockResolvedValue({});
 

@@ -43,13 +43,13 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 ### Backend structure (`src/`)
 
 - **`src/modules/`** — Domain modules (one directory per bounded context). Each module has its own controller, service, schemas, and index barrel export. Implemented so far: identity, onboarding, profile, connections, settings, media, notifications, realtime, health, canary.
-- **`src/common/`** — Cross-cutting concerns: guards (`auth.guard.ts` via Clerk, `onboarding.guard.ts`), interceptors (rate-limit, idempotency), filters (http-exception), decorators (`@Public()`, `@CurrentUser()`, `@SkipOnboarding()`, `@RateLimit()`), middleware (request-id with AsyncLocalStorage).
-- **`src/lib/`** — Shared infrastructure libraries: `config/` (Zod-validated env), `db/` (Prisma service, transaction/raw-query helpers, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `storage/` (S3 presigned upload + CDN URL), `clerk/` (Clerk SDK wrapper), `domain/` (event envelope + factory).
+- **`src/common/`** — Cross-cutting concerns: guards (`auth.guard.ts` — local-JWT session verification, `onboarding.guard.ts`), interceptors (rate-limit, idempotency), filters (http-exception), decorators (`@Public()`, `@CurrentUser()`, `@SkipOnboarding()`, `@RateLimit()`), middleware (request-id with AsyncLocalStorage).
+- **`src/lib/`** — Shared infrastructure libraries: `config/` (Zod-validated env), `db/` (Prisma service, transaction/raw-query helpers, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `storage/` (S3 presigned upload + CDN URL), `clerk/` (legacy name — `ClerkService` now does local-JWT + loadtest verification only, no Clerk SDK), `domain/` (event envelope + factory).
 - **`src/workers/`** — BullMQ consumer workers (e.g., media post-processing).
 
 ### Key patterns
 
-- **Auth**: local HS256 JWT (`src/lib/auth`, Web Crypto — edge-portable). `POST /auth/login` (email/password admin; Google later) mints it; `ClerkService.verifySessionToken` verifies it (Clerk fallback still wired but unused — see docs/decisions/0008). `ClerkAuthGuard` runs globally; use `@Public()` to skip. `OnboardingGuard` blocks non-onboarded users; use `@SkipOnboarding()` to bypass.
+- **Auth**: local HS256 JWT (`src/lib/auth`, Web Crypto — edge-portable). `POST /auth/login` (email/password admin; Google later) mints it; `ClerkService.verifySessionToken` (legacy name, `src/lib/clerk`) verifies it — local JWT + the `loadtest:` dev bypass only; Clerk was removed (ADR 0008). `ClerkAuthGuard` runs globally; use `@Public()` to skip. `OnboardingGuard` blocks non-onboarded users; use `@SkipOnboarding()` to bypass.
 - **Validation**: Zod schemas via `nestjs-zod`. One Zod schema per request/response — no class-validator DTOs.
 - **IDs**: UUIDv7 generated app-side via `uuidv7` package (`src/lib/db/id.helper.ts`).
 - **Event bus**: Domain events go through BullMQ with a dispatcher pattern (fan-out to consumer queues). Side effects (notifications, search indexing, activity log) happen async via events, never in the request path.
@@ -81,7 +81,7 @@ Conventional commits enforced via commitlint + husky. Format: `type(scope): mess
 
 ### Environment
 
-Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`, `REDIS_QUEUE_URL`, `S3_*`, `CLERK_*`. See `src/lib/config/config.schema.ts` for the full validated schema.
+Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`, `REDIS_QUEUE_URL`, `S3_*`, `JWT_SECRET`, `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH`. See `src/lib/config/config.schema.ts` for the full validated schema.
 
 ### Infrastructure
 

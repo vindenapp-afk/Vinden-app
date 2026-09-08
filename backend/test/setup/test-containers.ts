@@ -36,13 +36,6 @@ export async function setupTestContainers() {
   process.env.S3_REGION = 'ap-south-1';
   process.env.S3_ENDPOINT = 'http://localhost:9000';
   process.env.OTEL_SERVICE_NAME = 'test';
-  // Real Clerk calls are never made — ClerkService is mocked in tests — these
-  // just need to satisfy configSchema's prefix checks.
-  process.env.CLERK_SECRET_KEY = 'sk_test_dummy';
-  process.env.CLERK_PUBLISHABLE_KEY = 'pk_test_dummy';
-  // Don't clobber a secret a suite already chose — webhook.test.ts signs real
-  // Svix payloads and needs its own.
-  process.env.CLERK_WEBHOOK_SECRET ??= 'whsec_dummy';
 
   // Apply the real migration history (not `db push`) so the raw-SQL objects
   // Stage 3 depends on — the search `tsv` generated column + GIN index, the

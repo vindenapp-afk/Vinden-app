@@ -1,6 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
-import { ClerkService } from '../../lib/clerk/clerk.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 
@@ -23,8 +22,8 @@ export interface RoutingDecision {
 }
 
 /**
- * Identity service — handles the routing-decision lookup
- * and session management via Clerk.
+ * Identity service — routing-decision lookup, the 30-day account purge, and the
+ * (now stateless) session endpoints.
  */
 @Injectable()
 export class IdentityService {
@@ -32,7 +31,6 @@ export class IdentityService {
 
   constructor(
     private prisma: PrismaService,
-    private clerkService: ClerkService,
     private eventDispatcher: EventDispatcher,
   ) {}
 
@@ -77,23 +75,12 @@ export class IdentityService {
   }
 
   /**
-   * List active sessions for a user via Clerk API.
-   * Powers Settings → Security → Active Sessions.
+   * Powers Settings → Security → Active Sessions. Local JWTs are stateless —
+   * there is no per-device session store yet — so this is always empty.
    */
-  async listSessions(clerkUserId: string) {
-    // Local (non-Clerk) sessions aren't tracked device-by-device yet.
-    if (clerkUserId.startsWith('local_')) {
-      return { sessions: [] };
-    }
-    const sessions = await this.clerkService.listUserSessions(clerkUserId);
-    return {
-      sessions: sessions.data.map((s) => ({
-        id: s.id,
-        status: s.status,
-        lastActiveAt: s.lastActiveAt,
-        expireAt: s.expireAt,
-      })),
-    };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async listSessions(_clerkUserId: string) {
+    return { sessions: [] };
   }
 
   /**
@@ -115,11 +102,9 @@ export class IdentityService {
       return { purged: false };
     }
 
-    // 1. Clerk first: the user can no longer authenticate even if a later
-    //    step fails and the job retries (deleteUser is 404-idempotent).
-    await this.clerkService.deleteUser(user.clerkId);
-
-    // 2. One transaction: hard-delete private/relationship rows, then
+    // Local auth is stateless (no external identity provider to notify) — the
+    // token stops working the moment the user row below is anonymized.
+    // 1. One transaction: hard-delete private/relationship rows, then
     //    anonymize the user row itself (authored content survives, actorless).
     await this.prisma.$transaction([
       this.prisma.identity.deleteMany({ where: { userId } }),
@@ -164,24 +149,12 @@ export class IdentityService {
   }
 
   /**
-   * Revoke a specific Clerk session.
-   * Powers Settings → Security → Revoke Device.
+   * Powers Settings → Security → Revoke Device. Local JWTs are stateless, so
+   * there is no per-device session to revoke — this is a no-op that keeps the
+   * endpoint contract stable for the client.
    */
-  async revokeSession(sessionId: string, clerkUserId: string) {
-    if (clerkUserId.startsWith('local_')) {
-      // No per-device session store for local auth yet — nothing to revoke.
-      return { revoked: true };
-    }
-    await this.clerkService.revokeSession(sessionId);
-
-    // Emit domain event
-    await this.eventDispatcher.emit(
-      createDomainEvent('session.revoked', 'session', sessionId, clerkUserId, {
-        sessionId,
-      }),
-    );
-
-    this.logger.log(`Session revoked: ${sessionId} by user ${clerkUserId}`);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async revokeSession(_sessionId: string, _clerkUserId: string) {
     return { revoked: true };
   }
 }

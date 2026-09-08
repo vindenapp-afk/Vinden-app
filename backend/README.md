@@ -13,8 +13,8 @@ src/
 │                verification, health, canary). Each has its own controller +
 │                service + Zod schemas + index.ts barrel.
 ├── lib/         shared infrastructure (config, db/Prisma, redis, queue/BullMQ,
-│                storage/S3, clerk, domain events, matching, metrics, …)
-├── common/      cross-cutting: guards (Clerk auth, onboarding), interceptors
+│                storage/S3, session-auth, domain events, matching, metrics, …)
+├── common/      cross-cutting: guards (local-JWT auth, onboarding), interceptors
 │                (rate-limit, idempotency, metrics), filters, decorators, middleware
 ├── workers/     BullMQ consumer workers
 ├── main.ts      bootstrap (helmet, CORS, Swagger, global pipes/filters, metrics port)
@@ -38,7 +38,7 @@ Cross-module imports must go through the target module's `index.ts` barrel
 npm install
 npx prisma generate
 docker compose -f ../infra/docker/docker-compose.yml up -d   # Postgres :5433, Redis :6379/:6380, MinIO :9000, Mailhog :8025
-cp .env.example .env                                         # fill CLERK_*, DATABASE_URL, …
+cp .env.example .env                                         # defaults target the compose services; sets ADMIN_EMAIL / ADMIN_PASSWORD_HASH (admin@hatch.local / devpass123)
 npx prisma migrate deploy
 npm run prisma:seed
 npm run dev                                                # http://localhost:3000

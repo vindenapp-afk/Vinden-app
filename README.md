@@ -12,8 +12,8 @@ and a built-in lightweight ATS.
 
 | Directory | What it is | Stack |
 |-----------|-----------|-------|
-| [`backend/`](backend/) | **Hatch API** — the server (+ `ai-service/` FastAPI sidecar) | NestJS 11 · Prisma · PostgreSQL · Redis ×2 · BullMQ · S3 · Clerk |
-| [`frontend/`](frontend/) | **Web SPA** — the client (being wired to the API) | Vite · React 19 · Radix Themes · React Router · TanStack Query |
+| [`backend/`](backend/) | **Hatch API** — the server (+ `ai-service/` FastAPI sidecar) | NestJS 11 · Prisma · PostgreSQL · Redis ×2 · BullMQ · S3 · local-JWT auth |
+| [`frontend/`](frontend/) | **Web SPA** — a full end-to-end client of the API | Vite · React 19 · Radix Themes · React Router · TanStack Query · Socket.IO |
 | [`design-system/`](design-system/) | **`@hatch/ui`** — token-first design system | Expo · React Native · `@shopify/restyle` |
 | [`infra/`](infra/) | Platform infrastructure — local docker-compose, the API Dockerfile, Terraform (AWS), observability | Docker · Terraform · Grafana/Prometheus |
 | [`docs/`](docs/) | Project-level docs — **[PRD](docs/PRD/hatch-prd.md)**, architecture, API guides, deployment, ADRs | — |
@@ -33,36 +33,92 @@ Each package has its own `package.json`, lockfile, and lint/test config. See
 layout (why the backend keeps the NestJS module structure, why the web client is
 the SPA, why web auth is deferred, …).
 
-## Quick start
+## Run it locally
 
-Full instructions: [`docs/setup/README.md`](docs/setup/README.md).
+Prerequisites: **Node 22**, **Docker** (Desktop or Engine), Python 3.11+ only if
+you want the AI sidecar. No Clerk / no third-party auth account needed — the API
+uses a self-contained local-JWT auth (ADR
+[`0008`](docs/decisions/0008-replace-clerk-with-local-jwt-auth.md)).
+
+### 1. Infra — Postgres, Redis ×2, MinIO, Mailhog
 
 ```bash
-# 1. infra (from the repo root)
-docker compose -f infra/docker/docker-compose.yml up -d
-
-# 2. backend API                              → :3000  (Swagger: /api/docs)
-cd backend && npm install && npx prisma generate
-cp .env.example .env            # fill CLERK_*, DATABASE_URL, …
-npx prisma migrate deploy && npm run prisma:seed && npm run dev
-
-# 3. AI sidecar (optional)                    → :8000
-cd backend/ai-service && pip install -r requirements.txt && uvicorn app.main:app --reload --port 8000
-
-# 4. web SPA (proxies /api + /socket.io → :3000)   → :5173
-cd frontend && npm install && npm run dev
+# from the repo root
+docker compose -f infra/docker/docker-compose.yml up -d \
+  postgres redis-cache redis-queue minio createbuckets mailhog
 ```
 
-Prerequisites: Node 22, Docker, Python 3.11+ (sidecar), a Clerk project for
-authenticated flows.
+`createbuckets` is a one-shot that provisions the `hatch-uploads` MinIO bucket
+the media-upload flow writes to (presign → PUT → complete). MinIO console:
+http://localhost:9001 (`minioadmin` / `minioadmin`). Mailhog UI: http://localhost:8025.
+
+### 2. Backend API → **:3000** (Swagger at `/api/docs`)
+
+```bash
+cd backend
+npm install
+cp .env.example .env                 # the defaults already point at the compose services
+npx prisma generate
+npx prisma migrate deploy
+npx prisma db seed                   # demo users (ada / grace / linus), communities, jobs, a seeded DM …
+npm run dev
+```
+
+**Auth — pick one:**
+
+- **Single admin (default).** `.env.example` ships `ADMIN_EMAIL=admin@hatch.local`
+  and the hash for the password `devpass123`. Log in at the SPA, or:
+  ```bash
+  curl -s localhost:3000/api/v1/auth/login \
+    -H 'content-type: application/json' \
+    -d '{"email":"admin@hatch.local","password":"devpass123"}'
+  ```
+  A different password: `npx ts-node scripts/hash-password.ts '<your-pw>'` → paste
+  the `pbkdf2$…` string into `ADMIN_PASSWORD_HASH`.
+- **Any seeded user (dev only).** Set `LOAD_TEST_AUTH_BYPASS=true` in `.env`, then
+  `Authorization: Bearer loadtest:demo_ada` (or `demo_grace`, `demo_linus`)
+  authenticates as that user with no password. The same string works as the
+  Socket.IO handshake `auth.token`. A production boot with this flag on fails
+  config validation.
+
+### 3. AI sidecar (optional) → **:8000**
+
+```bash
+cd backend/ai-service && pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+### 4. Web SPA → **:5173**
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vite proxies `/api` **and** `/socket.io` to `:3000`, so the browser stays
+same-origin — no CORS config, and realtime "just works". Open http://localhost:5173
+and sign in with `admin@hatch.local` / `devpass123`.
+
+### Smoke tests
+
+```bash
+# backend unit                  cd backend  && npm test           (~875 tests)
+# frontend unit + build         cd frontend && npm test && npm run build
+# two-user realtime (needs the stack up, seeded, and LOAD_TEST_AUTH_BYPASS=true)
+node frontend/scripts/realtime-smoke.mjs
+```
 
 ## Status
 
-- **Backend:** feature-complete for MVP, 861 unit tests. Frozen during frontend integration.
-- **Web SPA:** was a mock-data prototype; being wired to the API screen-by-screen.
-  Home feed (read + reactions) is live; the rest is on mock data pending the
-  integration roadmap in `.claude/plans/`. Web authentication is deferred behind a
-  seam — see [`docs/decisions/0004-defer-web-authentication.md`](docs/decisions/0004-defer-web-authentication.md).
+- **Backend:** feature-complete for MVP, ~875 unit tests. Clerk removed — auth is
+  local JWT (`src/lib/auth`, HS256 + PBKDF2 via Web Crypto, Cloudflare-portable).
+- **Web SPA:** a real end-to-end client — every domain wired to the live API
+  (feed, engagement, profiles, connections, settings, communities, events, jobs,
+  work + vouches, company + recruiting/ATS, messaging + realtime, notifications,
+  search, verification, media upload). The remaining `src/data/*` files hold only
+  constant enums and a few placeholder-screen fixtures. Integration history +
+  what's next: [`docs/development/integration-plan.md`](docs/development/integration-plan.md).
 - **Design system:** built; not yet consumed by the web SPA (Radix Themes vs RN).
 
 ## Per-package docs

@@ -14,9 +14,11 @@ describe('LocalAuthService.login', () => {
   let identityService: { getRoutingDecision: jest.Mock };
   let passwordHash: string;
 
+  // PBKDF2 at 210k iterations is deliberately slow — well over Jest's 5s
+  // default on a cold/loaded machine.
   beforeAll(async () => {
     passwordHash = await hashPassword('devpass123');
-  });
+  }, 30_000);
 
   beforeEach(() => {
     prisma = createMockPrismaService();

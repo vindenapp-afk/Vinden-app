@@ -405,17 +405,41 @@ Build + lint clean, 69 tests.
 
 ## What to do next (post-M8 backlog, priority order)
 
+### Cleanup batch 1–3 — ✅ DONE (2026-09-08)
+
+1. **Clerk removal.** `@clerk/backend` + `svix` deps dropped. `ClerkService` gutted
+   to local-JWT + `loadtest:` only (no `@clerk/backend` import; class/module names
+   kept so guard/gateway/test-mocks are untouched). `auth.guard` JIT-provision-from-Clerk
+   path removed (the token-minting path creates the row now). `identity.service`:
+   no ClerkService injection, `listSessions`/`revokeSession` are stateless no-ops,
+   `purgeAccount` no longer calls Clerk. `webhook.controller`/`webhook.service`/
+   `webhook.test.ts` + `clerkWebhookUserDataSchema` + the `inspect_svix*` debug
+   scripts deleted. `CLERK_*` removed from `config.schema`, `.env*`, and the 3 spec
+   fixtures. `/auth/sessions` endpoints kept (return empty) so the SPA needs no
+   change. Backend: typecheck clean, **875/875 unit tests**, lint 0 errors.
+2. **MinIO `createbuckets` init container** added to `infra/docker/docker-compose.yml`
+   — a `minio/mc` one-shot (gated on a minio healthcheck) that `mc mb --ignore-existing
+   local/hatch-uploads` + sets a `download` policy. `docker compose up` now provisions
+   the media bucket automatically.
+3. **Two-user realtime smoke** — `frontend/scripts/realtime-smoke.mjs`: two Socket.IO
+   clients (`demo_ada` + `demo_grace` via `LOAD_TEST_AUTH_BYPASS`), one sends a DM over
+   REST, asserts the other's socket gets `MESSAGE_NEW` live + the REST inbox unread
+   bump + history. **Passes.** `LOAD_TEST_AUTH_BYPASS=true` added to `backend/.env`
+   (+ `.env.development` for the template). Playwright e2e still not set up (bigger task).
+
+### Still open
+
 **A. Content editors (needs a new flow each)**
-- **Portfolio composer** — `/work/new` is a ComingSoon. Needs a block editor (heading/paragraph/link/image/code) → `POST /portfolios` (+ cover via `useMediaUpload({kind:'community_cover'... }`), then `POST /works/:id/verification`. Unblocks the ProfileScreen Work tab and the WorkUploadFlow that M5 stubbed.
+- **Portfolio composer** — `/work/new` is a ComingSoon. Needs a block editor (heading/paragraph/link/image/code) → `POST /portfolios` (+ cover via `useMediaUpload`), then `POST /works/:id/verification`. Unblocks the ProfileScreen Work tab and the WorkUploadFlow that M5 stubbed.
 - **Blog composer** — `/write-a-blog` ComingSoon → `POST /blogs`.
 
-**B. Auth follow-ups (ADR 0008)**
-- **Clerk removal** — now that local JWT is the only path: delete `@clerk/backend` dep, `ClerkModule`, `webhook.controller`/`webhook.service`, the `/auth/sessions` Clerk endpoints, and `SecuritySettingsScreen`'s session list (already no-ops for `local_*`). Keep `ClerkService` as a thin shell or fold its one used method into `AuthTokenService`.
-- **Phase 2 — Google sign-in** — `POST /auth/google` (verify Google ID token against JWKS with the existing Web-Crypto verify helper → issue the same local JWT). Frontend: a "Continue with Google" button on `LoginScreen`, `AuthProvider.signInWithGoogle(idToken)`.
+**B. Auth — Phase 2**
+- **Google sign-in** — `POST /auth/google` (verify Google ID token against JWKS with the existing Web-Crypto verify helper → issue the same local JWT). Frontend: a "Continue with Google" button on `LoginScreen`, `AuthProvider.signInWithGoogle(idToken)`.
+- **`/socket.io` in prod** — `.env` points `VITE_WS_URL` at `http://localhost:3000`; for a deployed build rely on the same-origin proxy (leave `VITE_WS_URL` empty).
+- Rename the legacy `ClerkService`/`ClerkModule`/`lib/clerk/` → `SessionAuthService`/`lib/session-auth/` (cosmetic — ~8 import sites + the test factory).
 
-**C. Realtime + verification confidence**
-- **Two-browser exchange test** — seed a 2nd user (`prisma/seed.ts` or a `POST /conversations` script), open two profiles, confirm live `MESSAGE_NEW` + `TYPING` + badge end-to-end. Add a thin Playwright e2e (`frontend/e2e/`).
-- **`/socket.io` in prod** — `.env` currently points `VITE_WS_URL` at `http://localhost:3000`; for a deployed build rely on the same-origin proxy (leave `VITE_WS_URL` empty) so the token/cookie story stays simple.
+**C. Realtime + e2e**
+- Add a thin **Playwright** e2e (`frontend/e2e/`): login → onboarding → post → react → open a 2nd session → live message. Run against the live stack in CI.
 
 **D. Placeholder screens (need backend or a product decision)**
 - `IntegrationsSettingsScreen`, `BillingSettingsScreen`, `CampusRepScreen`, `SettingsProfileScreen`, `CommunitiesFeedSettingsScreen`, `SettingsSubScreen` — all still on `src/data/*` constants with no API. Either wire when the endpoints exist or hide the nav entries.
@@ -425,7 +449,6 @@ Build + lint clean, 69 tests.
 - Cloudflare hosting prep (the auth layer is already edge-portable — Web Crypto HS256 + PBKDF2); move the SPA to Pages/Workers, API stays on Node for now.
 - Consolidate the inert nested `.github/workflows` to repo root (activates CI — a deliberate behaviour change).
 - Rate-limit review, structured error-toast coverage, `RateLimitToast` wired to 429s across mutations.
-- Dev-stack fix: the MinIO `hatch-uploads` bucket isn't auto-provisioned — add a `createbuckets` init container to `infra/docker/docker-compose.yml` (had to `mc mb` it by hand during the M8 smoke).
 
 ## Critical files
 

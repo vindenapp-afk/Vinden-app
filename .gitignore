@@ -23,3 +23,21 @@ dist/
 build/
 coverage/
 *.tsbuildinfo
+
+# Terraform (infra/terraform) — provider plugins (large), local state, crash
+# logs, tfvars secrets. NOTE: .terraform.lock.hcl is deliberately NOT ignored —
+# it should be committed so everyone resolves identical provider versions.
+# Generate it for every platform your team and CI use before committing:
+#   terraform providers lock -platform=linux_amd64 -platform=windows_amd64
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json

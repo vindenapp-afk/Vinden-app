@@ -14,8 +14,9 @@ GitHub Actions **only discovers workflows in the repository-root `.github/workfl
 There is no root `.github/`, so **none of these workflows currently run** — a
 side effect of concatenating three repos (0001).
 
-The `backend/` workflows assume `backend/` as the working directory and reference
-`infra/…` and `ai-service/…` relative to it.
+The `backend/` workflows assume `backend/` as the working directory. They
+reference `ai-service/…` relative to it, and `../infra/…` since `infra/` was
+hoisted to the repo root (see [0007](0007-hoist-infra-to-repo-root.md)).
 
 ## Decision
 

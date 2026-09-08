@@ -395,7 +395,7 @@ See [`../api/README.md`](../api/README.md). Summary: `/api/v1`, Clerk bearer, Zo
 - **Clerk** (identity) — Google OAuth, session JWTs, webhooks via **Svix**.
 - **PostgreSQL** (Neon in prod), **Redis** ×2 (ElastiCache), **S3 + CloudFront** (MinIO + local CDN in dev), **Mailhog** (dev mail).
 - **Groq** + an embeddings provider — via the FastAPI **AI sidecar** only.
-- **AWS**: ECS Fargate, ECR, Secrets Manager, VPC (Terraform in `backend/infra/terraform/`).
+- **AWS**: ECS Fargate, ECR, Secrets Manager, VPC (Terraform in `infra/terraform/`).
 - **FCM** for push (`PUSH_DRIVER=fcm`; `log` no-op in dev).
 - Node 22; Python 3.11+ (sidecar).
 

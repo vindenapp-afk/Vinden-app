@@ -12,17 +12,19 @@ and a built-in lightweight ATS.
 
 | Directory | What it is | Stack |
 |-----------|-----------|-------|
-| [`backend/`](backend/) | **Hatch API** — the server (+ `ai-service/` FastAPI sidecar, `infra/` IaC) | NestJS 11 · Prisma · PostgreSQL · Redis ×2 · BullMQ · S3 · Clerk |
+| [`backend/`](backend/) | **Hatch API** — the server (+ `ai-service/` FastAPI sidecar) | NestJS 11 · Prisma · PostgreSQL · Redis ×2 · BullMQ · S3 · Clerk |
 | [`frontend/`](frontend/) | **Web SPA** — the client (being wired to the API) | Vite · React 19 · Radix Themes · React Router · TanStack Query |
 | [`design-system/`](design-system/) | **`@hatch/ui`** — token-first design system | Expo · React Native · `@shopify/restyle` |
+| [`infra/`](infra/) | Platform infrastructure — local docker-compose, the API Dockerfile, Terraform (AWS), observability | Docker · Terraform · Grafana/Prometheus |
 | [`docs/`](docs/) | Project-level docs — **[PRD](docs/PRD/hatch-prd.md)**, architecture, API guides, deployment, ADRs | — |
 
 ```
 Vinden-app/
 ├── README.md                 ← you are here
-├── backend/                  NestJS API  (src/{modules,lib,common,workers}, prisma/, test/, infra/, ai-service/, scripts/)
+├── backend/                  NestJS API  (src/{modules,lib,common,workers}, prisma/, test/, ai-service/, scripts/)
 ├── frontend/                 Vite web SPA  (src/{components,features,hooks,services,state,utils,data,test})
 ├── design-system/            @hatch/ui  (src/{theme,atoms,components}, tokens/, specs/)
+├── infra/                    docker/ (compose + Dockerfile.api) · terraform/ · observability/
 └── docs/                     PRD/ · architecture/ · api/ · product/ · setup/ · deployment/ · development/ · decisions/
 ```
 
@@ -36,8 +38,8 @@ the SPA, why web auth is deferred, …).
 Full instructions: [`docs/setup/README.md`](docs/setup/README.md).
 
 ```bash
-# 1. infra
-cd backend && docker compose -f infra/docker/docker-compose.yml up -d
+# 1. infra (from the repo root)
+docker compose -f infra/docker/docker-compose.yml up -d
 
 # 2. backend API                              → :3000  (Swagger: /api/docs)
 cd backend && npm install && npx prisma generate

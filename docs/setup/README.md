@@ -6,7 +6,7 @@ and a **Clerk** project for full authenticated flows.
 ## 1. Infra (Docker)
 
 ```bash
-cd backend
+# from the repo root
 docker compose -f infra/docker/docker-compose.yml up -d
 ```
 

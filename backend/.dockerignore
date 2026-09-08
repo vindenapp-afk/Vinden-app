@@ -5,9 +5,7 @@ node_modules
 dist
 .git
 .github
-frontend
-resume-service
-infra/terraform
+ai-service
 test
 coverage
 *.md

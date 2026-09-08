@@ -57,7 +57,7 @@ jobs:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
           IMAGE="$REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
-          docker build -f infra/docker/Dockerfile.api -t "$IMAGE" .
+          docker build -f ../infra/docker/Dockerfile.api -t "$IMAGE" .
           docker tag "$IMAGE" "$REGISTRY/$ECR_REPOSITORY:latest"
           docker push "$IMAGE"
           docker push "$REGISTRY/$ECR_REPOSITORY:latest"

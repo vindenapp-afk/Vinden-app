@@ -36,9 +36,9 @@ services:
   # Unified AI sidecar (resume + vinden). FastAPI + Groq. Needs git for
   # anonymous shallow clones (vinden verification).
   ai-service:
-    build: ../../ai-service
+    build: ../../backend/ai-service
     ports: ['8000:8000']
-    env_file: ../../ai-service/.env
+    env_file: ../../backend/ai-service/.env
     healthcheck:
       test:
         [

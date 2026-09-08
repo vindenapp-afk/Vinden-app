@@ -85,9 +85,11 @@ Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_D
 
 ### Infrastructure
 
-- Local dev: `docker-compose.yml` in `infra/docker/` — Postgres, two Redis instances, MinIO (S3-compatible), Mailhog.
-- Production: AWS ECS Fargate (Mumbai `ap-south-1`), Neon (managed Postgres), ElastiCache (Redis), S3 + CloudFront. Terraform configs in `infra/terraform/`.
-- Docker build: `infra/docker/Dockerfile.api` (multi-stage Node 22 Alpine).
+Infra lives at the **repo root** (`../infra/`), not in this package — it is platform-wide.
+
+- Local dev: `../infra/docker/docker-compose.yml` — Postgres, two Redis instances, MinIO (S3-compatible), Mailhog. Run `docker compose -f ../infra/docker/docker-compose.yml up -d` from `backend/` (or drop the `../` from the repo root).
+- Production: AWS ECS Fargate (Mumbai `ap-south-1`), Neon (managed Postgres), ElastiCache (Redis), S3 + CloudFront. Terraform in `../infra/terraform/`.
+- Docker build: `../infra/docker/Dockerfile.api` (multi-stage Node 22 Alpine); build context is `backend/`.
 
 ### Frontend
 

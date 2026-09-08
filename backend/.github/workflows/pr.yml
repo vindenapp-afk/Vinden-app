@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        # pgvector image, matching infra/docker/docker-compose.yml and
+        # pgvector image, matching ../infra/docker/docker-compose.yml and
         # test/setup/test-containers.ts. Job matching's migration runs
         # `CREATE EXTENSION vector`, which plain postgres:16-alpine cannot
         # satisfy — `prisma migrate deploy` below fails against it.
@@ -105,7 +105,7 @@ jobs:
         if: failure()
         run: test -f /tmp/api.log && cat /tmp/api.log || echo "API was never started; no log to show."
 
-      - run: docker build -f infra/docker/Dockerfile.api .
+      - run: docker build -f ../infra/docker/Dockerfile.api .
 
   ai-service:
     runs-on: ubuntu-latest

@@ -3,7 +3,7 @@ import { GenericContainer, Wait } from 'testcontainers';
 import { execSync } from 'child_process';
 
 export async function setupTestContainers() {
-  // pgvector image, matching infra/docker/docker-compose.yml. The job-matching
+  // pgvector image, matching ../infra/docker/docker-compose.yml. The job-matching
   // migration runs `CREATE EXTENSION vector`, which plain postgres:16-alpine
   // cannot satisfy — `migrate deploy` below would fail and take every suite
   // with it.

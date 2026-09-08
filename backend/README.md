@@ -22,10 +22,12 @@ src/
 
 prisma/          schema.prisma (source of truth) + migrations + seed.ts
 test/            unit fixtures + integration (testcontainers) + k6 load suite
-infra/           docker-compose (local), Dockerfile.api, Terraform (AWS), observability
 ai-service/      FastAPI sidecar — résumé parsing, Vinden verification, embeddings
 scripts/         operational scripts (+ scripts/debug/ for ad-hoc diagnostics)
 ```
+
+Platform infra (local docker-compose, the API Dockerfile, Terraform, observability)
+lives at the **repo root**: [`../infra/`](../infra/).
 
 Cross-module imports must go through the target module's `index.ts` barrel
 (enforced by ESLint). Path aliases: `@modules/*`, `@lib/*`, `@common/*`, `@workers/*`.
@@ -35,8 +37,8 @@ Cross-module imports must go through the target module's `index.ts` barrel
 ```bash
 npm install
 npx prisma generate
-docker compose -f infra/docker/docker-compose.yml up -d   # Postgres :5433, Redis :6379/:6380, MinIO :9000, Mailhog :8025
-cp .env.example .env                                       # fill CLERK_*, DATABASE_URL, …
+docker compose -f ../infra/docker/docker-compose.yml up -d   # Postgres :5433, Redis :6379/:6380, MinIO :9000, Mailhog :8025
+cp .env.example .env                                         # fill CLERK_*, DATABASE_URL, …
 npx prisma migrate deploy
 npm run prisma:seed
 npm run dev                                                # http://localhost:3000

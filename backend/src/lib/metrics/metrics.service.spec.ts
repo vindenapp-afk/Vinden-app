@@ -14,7 +14,7 @@ describe('MetricsService (Stage 10)', () => {
   });
 
   it('exposes every metric the shipped dashboards and alert rules query', async () => {
-    // infra/observability/{alerts.yml,grafana/dashboards/*.json} reference these
+    // ../infra/observability/{alerts.yml,grafana/dashboards/*.json} reference these
     // by name. A rename here silently turns every panel blank and every alert
     // into one that can never fire — the failure mode is invisible in prod,
     // so it is pinned here instead.

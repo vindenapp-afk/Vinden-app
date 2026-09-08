@@ -10,6 +10,8 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { useWork, useWorkVouches, useWorkActions } from '../../services/works.hooks.js'
 import { formatWorkCount } from '../../services/works.js'
+import { useVerification, useRequestVerification } from '../../services/verification.hooks.js'
+import { verificationStateLabel, isVerificationBusy } from '../../services/verification.js'
 
 function VouchList({ id }) {
   const { data } = useWorkVouches(id)
@@ -32,6 +34,33 @@ function VouchList({ id }) {
         )
       })}
     </Flex>
+  )
+}
+
+function VerificationPanel({ id, isOwn }) {
+  const { data: report } = useVerification(id, isOwn)
+  const request = useRequestVerification(id)
+  if (!isOwn) return null
+
+  const busy = isVerificationBusy(report)
+  const verified = !!report?.verified
+  return (
+    <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 14 }}>
+      <Flex align="center" justify="between" mb="1">
+        <Text size="2" weight="bold">Vinden verification</Text>
+        <Badge color={verified ? 'green' : busy ? 'amber' : 'gray'} variant="soft" radius="full">
+          {verificationStateLabel(report)}
+        </Badge>
+      </Flex>
+      {report?.confidence != null && (
+        <Text size="1" color="gray" style={{ display: 'block' }}>Confidence {report.confidence} · score {report.workScore ?? '—'}</Text>
+      )}
+      {!verified && (
+        <Button size="2" mt="2" variant="soft" disabled={busy || request.isPending} onClick={() => request.mutate()}>
+          {request.isPending || busy ? 'Verifying…' : 'Request verification'}
+        </Button>
+      )}
+    </Box>
   )
 }
 
@@ -139,6 +168,8 @@ function WorkView({ id }) {
               <Handshake size={16} /> Vouch for a skill
             </Button>
           )}
+
+          <VerificationPanel id={id} isOwn={isOwn} />
 
           <Box>
             <Heading size="4" mb="2">Vouches</Heading>

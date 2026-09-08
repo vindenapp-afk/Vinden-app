@@ -1,23 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Flex, Text, Box, IconButton, TextArea, Button, Switch, TextField, Heading } from '@radix-ui/themes'
 import { Cross2Icon, PersonIcon, ChevronDownIcon, MagnifyingGlassIcon, CheckIcon } from '@radix-ui/react-icons'
 import { Image, Camera, MapPin, Sparkles, FileText, Link2 } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomSheet from '../../components/BottomSheet.jsx'
-import { SELF_PROFILE } from '../../data/profileData.js'
 import { useCreatePost } from '../../services/content.hooks.js'
 import { useJoinedCommunitiesList } from '../../services/communities.hooks.js'
-
-// A handful of stock-photo-style gradients to stand in for a real image
-// picker (frontend-only build, no file uploads / camera access).
-const IMAGE_OPTIONS = [
-  'linear-gradient(135deg,#F59E0B,#EF4444)',
-  'linear-gradient(135deg,#374151,#111827)',
-  'linear-gradient(135deg,#38BDF8,#1D4ED8)',
-  'linear-gradient(135deg,#7C3AED,#DB2777)',
-  'linear-gradient(135deg,#22C55E,#0EA5E9)',
-]
+import { useMediaUpload } from '../../services/media.hooks.js'
 
 function AudienceSheet({ open, onClose, everyone, setEveryone, communities, communityId, setCommunityId }) {
   const [query, setQuery] = useState('')
@@ -102,12 +92,13 @@ export default function PostComposerScreen() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const createPost = useCreatePost()
+  const upload = useMediaUpload()
   const { data: joinedCommunities = [] } = useJoinedCommunitiesList()
+  const fileInputRef = useRef(null)
   const [text, setText] = useState('')
   const [error, setError] = useState('')
-  const [image, setImage] = useState(null)
+  const [image, setImage] = useState(null) // { mediaId, previewUrl } | null
   const [location, setLocation] = useState(null)
-  const [imagePickerOpen, setImagePickerOpen] = useState(false)
   const [audienceOpen, setAudienceOpen] = useState(false)
   const [everyone, setEveryone] = useState(true)
   // Preselect when arrived from a community ("New post" on /community/:id).
@@ -124,17 +115,37 @@ export default function PostComposerScreen() {
     ? targetCommunity.name
     : everyone ? 'Everyone' : 'Connections'
 
-  const canPost = text.trim().length > 0 && !createPost.isPending
+  const canPost = (text.trim().length > 0 || !!image?.mediaId) && !createPost.isPending && !upload.isPending
+
+  const pickImage = () => fileInputRef.current?.click()
+
+  const onFileChange = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // allow re-picking the same file
+    if (!file) return
+    setError('')
+    const previewUrl = URL.createObjectURL(file)
+    setImage({ mediaId: null, previewUrl })
+    try {
+      const { mediaId } = await upload.mutateAsync({ file, kind: 'post_media' })
+      setImage({ mediaId, previewUrl })
+    } catch (err) {
+      setImage(null)
+      URL.revokeObjectURL(previewUrl)
+      setError(err?.message || 'Could not upload that image.')
+    }
+  }
 
   const handlePost = () => {
     if (!canPost) return
     setError('')
-    // Note: image is UI-only for now — it needs the media-upload pipeline.
+    const hasImage = !!image?.mediaId
     createPost.mutate(
       {
-        postType: 'text',
+        postType: hasImage ? 'media' : 'text',
         contentText: text.trim(),
         visibility: everyone ? 'everyone' : 'connections',
+        ...(hasImage ? { mediaIds: [image.mediaId] } : {}),
         ...(communityId ? { communityId } : {}),
         ...(location ? { location } : {}),
       },
@@ -169,7 +180,7 @@ export default function PostComposerScreen() {
             <Flex
               align="center"
               justify="center"
-              style={{ width: 40, height: 40, borderRadius: '50%', background: SELF_PROFILE.avatarColor, flexShrink: 0 }}
+              style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--accent-9)', flexShrink: 0 }}
             >
               <PersonIcon width="18" height="18" style={{ color: 'white' }} />
             </Flex>
@@ -186,13 +197,18 @@ export default function PostComposerScreen() {
 
           {image && (
             <Box style={{ position: 'relative' }}>
-              <Box style={{ height: 180, borderRadius: 'var(--radius-4)', background: image }} />
+              <Box style={{ height: 180, borderRadius: 'var(--radius-4)', background: `center / cover no-repeat url(${JSON.stringify(image.previewUrl)})`, opacity: image.mediaId ? 1 : 0.6 }} />
+              {upload.isPending && (
+                <Flex align="center" justify="center" style={{ position: 'absolute', inset: 0 }}>
+                  <Text size="1" style={{ color: 'white', background: 'rgba(0,0,0,0.55)', padding: '4px 10px', borderRadius: 999 }}>Uploading…</Text>
+                </Flex>
+              )}
               <IconButton
                 size="1"
                 variant="solid"
                 color="gray"
                 radius="full"
-                onClick={() => setImage(null)}
+                onClick={() => { if (image.previewUrl) URL.revokeObjectURL(image.previewUrl); setImage(null) }}
                 aria-label="Remove image"
                 style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.6)' }}
               >
@@ -220,22 +236,14 @@ export default function PostComposerScreen() {
           </Flex>
         </Flex>
 
-        {imagePickerOpen && (
-          <Flex gap="2" px="4" pb="2" style={{ overflowX: 'auto' }}>
-            {IMAGE_OPTIONS.map((bg, i) => (
-              <Box
-                key={i}
-                className="tap-target"
-                onClick={() => {
-                  setImage(bg)
-                  setImagePickerOpen(false)
-                }}
-                aria-label={`Use background image ${i + 1}`}
-                style={{ width: 64, height: 64, borderRadius: 'var(--radius-3)', background: bg, flexShrink: 0, border: image === bg ? '2px solid var(--accent-9)' : 'none' }}
-              />
-            ))}
-          </Flex>
-        )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={onFileChange}
+          style={{ display: 'none' }}
+          aria-hidden="true"
+        />
 
         {toolToast && (
           <Flex px="4" pb="2">
@@ -255,10 +263,10 @@ export default function PostComposerScreen() {
           >
             Aa
           </Text>
-          <Box className="tap-target" onClick={() => setImagePickerOpen((o) => !o)} aria-label="Add image">
-            <Image size={20} style={{ color: imagePickerOpen ? 'var(--accent-9)' : 'var(--gray-10)' }} />
+          <Box className="tap-target" onClick={pickImage} aria-label="Add image">
+            <Image size={20} style={{ color: image ? 'var(--accent-9)' : 'var(--gray-10)' }} />
           </Box>
-          <Box className="tap-target" onClick={() => setImagePickerOpen((o) => !o)} aria-label="Add photo">
+          <Box className="tap-target" onClick={pickImage} aria-label="Add photo">
             <Camera size={20} style={{ color: 'var(--gray-10)' }} />
           </Box>
           <Box className="tap-target" onClick={() => showToolToast("Adding links isn't available in this preview")} aria-label="Add link">

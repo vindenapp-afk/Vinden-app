@@ -63,7 +63,6 @@ const ComingSoonScreen = lazy(() => import('./features/app/ComingSoonScreen.jsx'
 const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen.jsx'))
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
-import { POSTS } from './data/feedData.js'
 
 export default function App() {
   // Auth + routing come from the backend (GET /auth/me via <AuthProvider>).
@@ -77,7 +76,6 @@ export default function App() {
   useEffect(() => {
     if (user) setProfile((p) => ({ ...p, ...user, firstName: user.firstName || p?.firstName }))
   }, [user, setProfile])
-  const [posts, setPosts] = usePersistedState('posts', () => POSTS.map((p) => ({ ...p, reaction: null })))
 
   if (status === 'loading') {
     return <RouteFallback />
@@ -114,8 +112,8 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<Navigate to="/home" replace />} />
-        <Route path="/home" element={<HomeFeedScreen profile={profile} posts={posts} setPosts={setPosts} />} />
-        <Route path="/search" element={<SearchScreen profile={profile} setProfile={setProfile} />} />
+        <Route path="/home" element={<HomeFeedScreen profile={profile} />} />
+        <Route path="/search" element={<SearchScreen />} />
         <Route path="/notifications" element={<NotificationsScreen />} />
         <Route path="/community" element={<CommunitiesScreen />} />
         <Route path="/community/new" element={<NewCommunityScreen />} />

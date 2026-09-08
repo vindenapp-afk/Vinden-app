@@ -1,54 +1,121 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField } from '@radix-ui/themes'
-import { ArrowLeftIcon, MagnifyingGlassIcon, Cross2Icon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, IconButton, TextField, Box } from '@radix-ui/themes'
+import { ArrowLeftIcon, MagnifyingGlassIcon, Cross2Icon, ChevronRightIcon } from '@radix-ui/react-icons'
+import { BadgeCheck } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
-import PostCard from '../../components/PostCard.jsx'
 import PersonRow from '../../components/PersonRow.jsx'
-import CommunityCard from '../../components/CommunityCard.jsx'
 import Chip from '../../components/Chip.jsx'
-import { POSTS } from '../../data/feedData.js'
-import { COMMUNITIES } from '../../data/mockData.js'
-import { PEOPLE, RECENT_SEARCH_POST_IDS, SEARCH_TABS } from '../../data/searchData.js'
+import { avatarColorFor } from '../../services/feed.js'
+import {
+  useSearchResults,
+  useRecentSearches,
+  useClearRecentSearches,
+  useDebounced,
+} from '../../services/search.hooks.js'
+import { SEARCH_TABS } from '../../services/search.js'
 
-// Only one mock search result has a matching full profile built out —
-// everyone else in PEOPLE is a lighter-weight card with no profile page yet.
-const PERSON_PROFILE_IDS = { u1: 'ananya-mehta' }
+function Section({ title, show, children }) {
+  if (!show) return null
+  return (
+    <Flex direction="column" gap="2">
+      {title && <Heading size="3">{title}</Heading>}
+      {children}
+    </Flex>
+  )
+}
 
-export default function SearchScreen({ profile, setProfile }) {
+function PostResultRow({ post, onOpen }) {
+  return (
+    <Flex align="center" justify="between" py="3" className="tap-target" onClick={onOpen} style={{ borderBottom: '1px solid var(--gray-4)' }}>
+      <Box style={{ minWidth: 0 }}>
+        {post.title && <Text size="2" weight="bold" style={{ display: 'block' }}>{post.title}</Text>}
+        <Text size="2" color="gray" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {post.body || 'View post'}
+        </Text>
+      </Box>
+      <ChevronRightIcon style={{ color: 'var(--gray-8)', flexShrink: 0 }} />
+    </Flex>
+  )
+}
+
+function SimpleRow({ title, subtitle, onOpen }) {
+  return (
+    <Flex align="center" justify="between" py="3" className="tap-target" onClick={onOpen} style={{ borderBottom: '1px solid var(--gray-4)' }}>
+      <Box style={{ minWidth: 0 }}>
+        <Text size="2" weight="bold" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</Text>
+        {subtitle && <Text size="1" color="gray" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitle}</Text>}
+      </Box>
+      <ChevronRightIcon style={{ color: 'var(--gray-8)', flexShrink: 0 }} />
+    </Flex>
+  )
+}
+
+function Results({ query, tab }) {
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
-  const [tab, setTab] = useState('All')
+  const { data, isLoading, isError } = useSearchResults(query, tab)
 
-  const joinedIds = profile?.communities || []
-  const toggleJoin = (id) => {
-    const communities = joinedIds.includes(id) ? joinedIds.filter((c) => c !== id) : [...joinedIds, id]
-    setProfile?.((p) => ({ ...p, communities }))
+  if (isLoading) return <Text size="2" color="gray" px="5">Searching…</Text>
+  if (isError) return <Text size="2" color="gray" px="5">Search is unavailable right now.</Text>
+  if (!data) return null
+
+  const { posts = [], people = [], communities = [], events = [] } = data
+  const total = posts.length + people.length + communities.length + events.length
+  if (total === 0) {
+    return (
+      <Flex direction="column" align="center" justify="center" gap="2" py="8" px="5">
+        <Text size="2" color="gray" align="center">No results found for &quot;{query.trim()}&quot;.</Text>
+      </Flex>
+    )
   }
 
-  const q = query.trim().toLowerCase()
-  const isSearching = q.length > 0
+  const showAll = tab === 'all'
+  const slice = (arr, n) => (showAll ? arr.slice(0, n) : arr)
 
-  const { people, communities, posts } = useMemo(() => {
-    if (!isSearching) return { people: [], communities: [], posts: [] }
-    return {
-      people: PEOPLE.filter((p) => p.name.toLowerCase().includes(q) || p.role.toLowerCase().includes(q)),
-      communities: COMMUNITIES.filter(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          c.description.toLowerCase().includes(q) ||
-          c.tags.some((t) => t.toLowerCase().includes(q))
-      ),
-      posts: POSTS.filter((p) => p.text.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)),
-    }
-  }, [q, isSearching])
+  return (
+    <Flex direction="column" gap="5" px="5">
+      <Section title={showAll ? 'People' : null} show={(showAll || tab === 'people') && people.length > 0}>
+        {slice(people, 3).map((p) => (
+          <Flex key={p.id} align="center" gap="2">
+            <PersonRow
+              person={{ ...p, role: p.headline, avatarColor: avatarColorFor(p.id) }}
+              onOpen={() => p.username && navigate(`/profile/${p.username}`)}
+            />
+            {p.verified && <BadgeCheck size={14} style={{ color: 'var(--accent-9)' }} />}
+          </Flex>
+        ))}
+      </Section>
 
-  const recentPosts = RECENT_SEARCH_POST_IDS.map((id) => POSTS.find((p) => p.id === id)).filter(Boolean)
-  const hasResults = people.length > 0 || communities.length > 0 || posts.length > 0
+      <Section title={showAll ? 'Communities' : null} show={(showAll || tab === 'communities') && communities.length > 0}>
+        {slice(communities, 3).map((c) => (
+          <SimpleRow key={c.id} title={c.name} subtitle={c.stat} onOpen={() => navigate(`/community/${c.id}`)} />
+        ))}
+      </Section>
 
-  const showPeople = tab === 'All' || tab === 'People'
-  const showCommunities = tab === 'All' || tab === 'Communities'
-  const showPosts = tab === 'All' || tab === 'Posts'
+      <Section title={showAll ? 'Events' : null} show={(showAll || tab === 'events') && events.length > 0}>
+        {slice(events, 3).map((e) => (
+          <SimpleRow key={e.id} title={e.title} subtitle={[e.dateLabel, e.venue].filter(Boolean).join(' · ')} onOpen={() => navigate(`/events/${e.id}`)} />
+        ))}
+      </Section>
+
+      <Section title={showAll ? 'Posts' : null} show={(showAll || tab === 'posts') && posts.length > 0}>
+        {slice(posts, 5).map((p) => (
+          <PostResultRow key={p.id} post={p} onOpen={() => navigate(`/posts/${p.id}`)} />
+        ))}
+      </Section>
+    </Flex>
+  )
+}
+
+export default function SearchScreen() {
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
+  const [tab, setTab] = useState('all')
+  const debounced = useDebounced(query, 300)
+  const isSearching = debounced.trim().length > 0
+
+  const { data: recent = [] } = useRecentSearches()
+  const clearRecent = useClearRecentSearches()
 
   return (
     <PhoneShell>
@@ -57,17 +124,8 @@ export default function SearchScreen({ profile, setProfile }) {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
-          <TextField.Root
-            size="3"
-            placeholder="Search"
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ flex: 1 }}
-          >
-            <TextField.Slot>
-              <MagnifyingGlassIcon />
-            </TextField.Slot>
+          <TextField.Root size="3" placeholder="Search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1 }}>
+            <TextField.Slot><MagnifyingGlassIcon /></TextField.Slot>
             {query && (
               <TextField.Slot side="right">
                 <IconButton size="1" variant="ghost" color="gray" onClick={() => setQuery('')} aria-label="Clear">
@@ -81,7 +139,7 @@ export default function SearchScreen({ profile, setProfile }) {
         {isSearching && (
           <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
             {SEARCH_TABS.map((t) => (
-              <Chip key={t} label={t} selected={tab === t} onClick={() => setTab(t)} />
+              <Chip key={t.key} label={t.label} selected={tab === t.key} onClick={() => setTab(t.key)} />
             ))}
           </Flex>
         )}
@@ -90,80 +148,28 @@ export default function SearchScreen({ profile, setProfile }) {
           <Flex direction="column" gap="1" px="5">
             <Flex align="center" justify="between">
               <Heading size="4">Recent</Heading>
-              <Text size="2" color="gray" weight="medium" className="tap-target" onClick={() => setQuery('')}>
-                Clear
-              </Text>
+              {recent.length > 0 && (
+                <Text size="2" color="gray" weight="medium" className="tap-target" onClick={() => clearRecent.mutate()}>
+                  Clear
+                </Text>
+              )}
             </Flex>
-            <Flex direction="column">
-              {recentPosts.map((post) => (
-                <PostCard key={post.id} post={post} />
-              ))}
-            </Flex>
-          </Flex>
-        )}
-
-        {isSearching && !hasResults && (
-          <Flex direction="column" align="center" justify="center" gap="2" py="8" px="5">
-            <Text size="2" color="gray" align="center">
-              No results found for &quot;{query}&quot;.
-            </Text>
-          </Flex>
-        )}
-
-        {isSearching && hasResults && (
-          <Flex direction="column" gap="5" px="5">
-            {showPeople && people.length > 0 && (
-              <Flex direction="column" gap="1">
-                {tab === 'All' && (
-                  <Heading size="3" mb="1">
-                    People
-                  </Heading>
-                )}
-                <Flex direction="column">
-                  {(tab === 'All' ? people.slice(0, 3) : people).map((p) => (
-                    <PersonRow
-                      key={p.id}
-                      person={p}
-                      onOpen={PERSON_PROFILE_IDS[p.id] ? () => navigate(`/profile/${PERSON_PROFILE_IDS[p.id]}`) : undefined}
-                    />
-                  ))}
-                </Flex>
-              </Flex>
-            )}
-
-            {showCommunities && communities.length > 0 && (
-              <Flex direction="column" gap="3">
-                {tab === 'All' && (
-                  <Heading size="3">
-                    Communities
-                  </Heading>
-                )}
-                {(tab === 'All' ? communities.slice(0, 2) : communities).map((c) => (
-                  <CommunityCard
-                    key={c.id}
-                    community={c}
-                    joined={joinedIds.includes(c.id)}
-                    onToggleJoin={() => toggleJoin(c.id)}
-                    onOpen={() => {}}
-                  />
-                ))}
-              </Flex>
-            )}
-
-            {showPosts && posts.length > 0 && (
+            {recent.length === 0 ? (
+              <Text size="2" color="gray" py="4">Your recent searches will show up here.</Text>
+            ) : (
               <Flex direction="column">
-                {tab === 'All' && (
-                  <Heading size="3" mb="1">
-                    Posts
-                  </Heading>
-                )}
-                {posts.map((post) => (
-                  <PostCard key={post.id} post={post} />
+                {recent.map((r) => (
+                  <Flex key={r} align="center" gap="2" py="2" className="tap-target" onClick={() => setQuery(r)}>
+                    <MagnifyingGlassIcon style={{ color: 'var(--gray-8)' }} />
+                    <Text size="2">{r}</Text>
+                  </Flex>
                 ))}
               </Flex>
             )}
           </Flex>
         )}
+
+        {isSearching && <Results query={debounced} tab={tab} />}
       </Flex>
     </PhoneShell>
   )

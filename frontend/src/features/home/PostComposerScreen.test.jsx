@@ -13,6 +13,11 @@ vi.mock('../../services/communities.hooks.js', () => ({
   useJoinedCommunitiesList: () => ({ data: [] }),
 }))
 
+// The image button uses the media-upload mutation.
+vi.mock('../../services/media.hooks.js', () => ({
+  useMediaUpload: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+
 const navigate = vi.fn()
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal()),

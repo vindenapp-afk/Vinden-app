@@ -19,39 +19,76 @@ const clean = (obj) => {
   return out
 }
 
+const numOrUndef = (v) => {
+  const n = Number(String(v ?? '').replace(/[^\d.]/g, ''))
+  return Number.isFinite(n) && n > 0 ? n : undefined
+}
+
 /**
- * Map an OnboardingFlow role + its detail fields to the backend's
- * `roleSchema` discriminated union. Returns null when the required fields for
- * that role aren't all present (the call is skipped rather than 422'd).
+ * Build the `POST /onboarding/role` body from an OnboardingFlow role + its
+ * detail values. Field ids in `src/data/roleForms.js` are aligned 1:1 with the
+ * backend `roleSchema`, so this is a whitelist-and-coerce, not a remap. Returns
+ * null when a role's required fields aren't all present (the call is skipped,
+ * not 422'd — role is enrichment, off the critical path).
  */
 function buildRolePayload(role, rd = {}) {
   if (!role) return null
+
   if (role === 'student') {
-    const eduLevel = rd.level
-    if (!eduLevel) return null
-    const body = clean({ role: 'student', eduLevel, field: rd.fieldOfStudy, year: rd.year, degree: rd.degree, collegeEmail: rd.collegeEmail })
-    if (['Graduate', 'Undergraduate'].includes(eduLevel) && !(body.field && body.year && body.degree)) return null
+    if (!rd.eduLevel) return null
+    const body = clean({
+      role: 'student',
+      eduLevel: rd.eduLevel,
+      field: rd.field,
+      year: rd.year,
+      degree: rd.degree,
+      collegeEmail: rd.collegeEmail,
+    })
+    // The schema requires field/year/degree for the two college levels.
+    if (['Graduate', 'Undergraduate'].includes(rd.eduLevel) && !(body.field && body.year && body.degree)) {
+      return null
+    }
     return body
   }
+
   if (role === 'founder') {
     if (!rd.startupName || !rd.industry || !rd.stage || !rd.teamSize || !rd.fundingStage) return null
-    return clean({ role: 'founder', startupName: rd.startupName, industry: rd.industry, stage: rd.stage, teamSize: rd.teamSize, fundingStage: rd.fundingStage, website: httpsUrl(rd.website) })
-  }
-  if (role === 'professional') {
-    if (!rd.jobTitle || !rd.industry || !rd.experience || !rd.type) return null
-    return clean({ role: 'professional', jobTitle: rd.jobTitle, industry: rd.industry, experienceLevel: rd.experience, employmentType: rd.type, careerGoals: Array.isArray(rd.careerGoals) ? rd.careerGoals.slice(0, 5) : [] })
-  }
-  if (role === 'freelancer') {
-    if (!rd.primarySkill || !rd.category || !rd.freelanceType) return null
-    const min = Number(String(rd.rateMin ?? '').replace(/[^\d.]/g, ''))
-    const max = Number(String(rd.rateMax ?? '').replace(/[^\d.]/g, ''))
     return clean({
-      role: 'freelancer', primarySkill: rd.primarySkill, category: rd.category, freelanceType: rd.freelanceType,
-      minRate: Number.isFinite(min) && min > 0 ? min : undefined,
-      maxRate: Number.isFinite(max) && max > 0 ? max : undefined,
-      portfolioUrl: httpsUrl(rd.portfolio),
+      role: 'founder',
+      startupName: rd.startupName,
+      industry: rd.industry,
+      stage: rd.stage,
+      teamSize: rd.teamSize,
+      fundingStage: rd.fundingStage,
+      website: httpsUrl(rd.website),
     })
   }
+
+  if (role === 'professional') {
+    if (!rd.jobTitle || !rd.industry || !rd.experienceLevel || !rd.employmentType) return null
+    return clean({
+      role: 'professional',
+      jobTitle: rd.jobTitle,
+      industry: rd.industry,
+      experienceLevel: rd.experienceLevel,
+      employmentType: rd.employmentType,
+      careerGoals: Array.isArray(rd.careerGoals) ? rd.careerGoals.slice(0, 5) : [],
+    })
+  }
+
+  if (role === 'freelancer') {
+    if (!rd.primarySkill || !rd.category || !rd.freelanceType) return null
+    return clean({
+      role: 'freelancer',
+      primarySkill: rd.primarySkill,
+      category: rd.category,
+      freelanceType: rd.freelanceType,
+      minRate: numOrUndef(rd.minRate),
+      maxRate: numOrUndef(rd.maxRate),
+      portfolioUrl: httpsUrl(rd.portfolioUrl),
+    })
+  }
+
   return null
 }
 

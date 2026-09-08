@@ -1,6 +1,10 @@
 // Config-driven role detail forms — one entry per role, rendered generically
-// by RoleDetailsStep. Mirrors the field sets seen in the Figma "Tell us
-// about your studies / startup / work" screens for each role.
+// by RoleDetailsStep. Field ids are aligned 1:1 with the backend `roleSchema`
+// (backend/src/modules/onboarding/schemas/onboarding.schema.ts) so
+// AuthProvider.buildRolePayload can pass the values straight through. A few
+// fields the form collects but the schema doesn't take (`college`,
+// `description`, `company`, `location`, `currentStatus`, `projectPreferences`)
+// are kept for the local profile mirror — Zod strips unknown keys server-side.
 
 import { CAREER_GOALS, PROJECT_PREFERENCES } from './mockData.js'
 
@@ -8,11 +12,12 @@ export const ROLE_FORMS = {
   student: {
     title: 'Tell us about your studies',
     subtitle: 'This helps us connect you with peers and relevant career opportunities.',
-    segmented: { id: 'level', options: ['Graduate', 'Undergraduate', 'High School'] },
+    // segmented `id` = the schema field it fills.
+    segmented: { id: 'eduLevel', options: ['Graduate', 'Undergraduate', 'High School'] },
     fields: [
       { id: 'college', label: 'College/University', type: 'search', placeholder: 'Search' },
       {
-        id: 'fieldOfStudy', label: 'Field of Study', type: 'select', placeholder: 'Select field',
+        id: 'field', label: 'Field of Study', type: 'select', placeholder: 'Select field',
         options: ['Computer Science', 'Business', 'Design', 'Engineering', 'Data Science', 'Other'],
       },
       {
@@ -61,8 +66,8 @@ export const ROLE_FORMS = {
       },
       {
         row: [
-          { id: 'experience', label: 'Experience', type: 'select', placeholder: 'Select experience', options: ['0-2 yrs', '3-5 yrs', '6-10 yrs', '10+ yrs'] },
-          { id: 'type', label: 'Type', type: 'select', placeholder: 'Full-time', options: ['Full-time', 'Part-time', 'Contract'] },
+          { id: 'experienceLevel', label: 'Experience', type: 'select', placeholder: 'Select experience', options: ['0-2 yrs', '3-5 yrs', '6-10 yrs', '10+ yrs'] },
+          { id: 'employmentType', label: 'Type', type: 'select', placeholder: 'Full-time', options: ['Full-time', 'Part-time', 'Contract'] },
         ],
       },
       { id: 'careerGoals', label: 'Career Goals', type: 'chips', multi: true, options: CAREER_GOALS },
@@ -78,11 +83,11 @@ export const ROLE_FORMS = {
       { id: 'freelanceType', label: 'Freelance Type', type: 'select', placeholder: 'Full-time', options: ['Full-time', 'Part-time', 'Side gig'] },
       {
         row: [
-          { id: 'rateMin', label: 'Rate range (Min)', type: 'text', placeholder: '$45' },
-          { id: 'rateMax', label: 'Rate range (Max)', type: 'text', placeholder: '$75' },
+          { id: 'minRate', label: 'Rate range (Min)', type: 'text', placeholder: '$45' },
+          { id: 'maxRate', label: 'Rate range (Max)', type: 'text', placeholder: '$75' },
         ],
       },
-      { id: 'portfolio', label: 'Portfolio URL', type: 'text', placeholder: 'folio.com/rosalie' },
+      { id: 'portfolioUrl', label: 'Portfolio URL', type: 'text', placeholder: 'folio.com/rosalie' },
       { id: 'location', label: 'Location', type: 'location', placeholder: 'New York, NY' },
       { id: 'currentStatus', label: 'Current Status', type: 'radio', options: ['Actively Looking', 'Open to offers', 'In a break'] },
       { id: 'projectPreferences', label: 'Project Preferences', type: 'chips', multi: true, options: PROJECT_PREFERENCES },

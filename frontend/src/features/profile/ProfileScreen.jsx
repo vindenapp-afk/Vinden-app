@@ -181,6 +181,42 @@ function PostsTab({ username, isSelf }) {
   )
 }
 
+function WorkTab({ username, isSelf }) {
+  const navigate = useNavigate()
+  const { data } = useProfilePosts(username)
+  const works = data.cards.filter((c) => c.postType === 'work')
+
+  return (
+    <Flex direction="column" gap="1" pt="4" pb="4">
+      <Flex align="center" justify="between" mb="2">
+        <Heading size="5">Work</Heading>
+        {isSelf && (
+          <Button size="2" variant="soft" onClick={() => navigate('/work/new')}>Add Work</Button>
+        )}
+      </Flex>
+      {works.length === 0 ? (
+        <Flex direction="column" align="center" gap="2" py="8">
+          <Text size="3" weight="bold">No Work Yet</Text>
+          <Text size="2" color="gray">
+            {isSelf ? 'Publish a portfolio piece — it gets Vinden-verified.' : "This person hasn't shared any work yet."}
+          </Text>
+        </Flex>
+      ) : (
+        <Flex direction="column">
+          {works.map((w) => (
+            <PostCard
+              key={w.id}
+              post={w}
+              onOpen={(id) => navigate(`/work/${id}`)}
+              onOpenComments={(id) => navigate(`/posts/${id}/comments`)}
+            />
+          ))}
+        </Flex>
+      )}
+    </Flex>
+  )
+}
+
 function ActivitiesTab({ username, isSelf }) {
   const navigate = useNavigate()
   const { data } = useTimeline(username)
@@ -248,9 +284,9 @@ function ProfileView({ username }) {
   const user = data.user
   const connectionState = data.connectionState // 'self' | 'none' | 'pending' | 'accepted' | 'blocked'
   const isSelf = connectionState === 'self' || user.username === me?.username
-  const [activeTab, setActiveTab] = useState(isSelf ? 'About' : 'About')
+  const [activeTab, setActiveTab] = useState('About')
 
-  const tabs = isSelf ? ['About', 'Posts', 'Activities'] : ['About', 'Posts', 'Activities']
+  const tabs = ['About', 'Posts', 'Work', 'Activities']
   const name = fullName(user)
 
   return (
@@ -367,6 +403,11 @@ function ProfileView({ username }) {
         {activeTab === 'Posts' && (
           <QueryBoundary key={`posts-${username}`}>
             <PostsTab username={username} isSelf={isSelf} />
+          </QueryBoundary>
+        )}
+        {activeTab === 'Work' && (
+          <QueryBoundary key={`work-${username}`}>
+            <WorkTab username={username} isSelf={isSelf} />
           </QueryBoundary>
         )}
         {activeTab === 'Activities' && (

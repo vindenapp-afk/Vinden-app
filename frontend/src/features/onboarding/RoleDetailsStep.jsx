@@ -80,8 +80,10 @@ function FieldControl({ field, value, onChange }) {
 
 export default function RoleDetailsStep({ role, values, setValues, onBack, onNext, total, current }) {
   const config = ROLE_FORMS[role]
-  const level = values.level ?? config.segmented?.options[0]
-  const setLevel = (v) => setValues({ ...values, level: v })
+  // The segmented control fills whichever schema field `config.segmented.id` names.
+  const segKey = config.segmented?.id ?? 'eduLevel'
+  const level = values[segKey] ?? config.segmented?.options[0]
+  const setLevel = (v) => setValues({ ...values, [segKey]: v })
 
   const update = (id, val) => setValues({ ...values, [id]: val })
 

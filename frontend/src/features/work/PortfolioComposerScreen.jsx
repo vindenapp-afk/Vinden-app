@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Box, IconButton, TextField, TextArea, Button, Heading, Select, Callout } from '@radix-ui/themes'
-import { Cross2Icon, ExclamationTriangleIcon, ImageIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Box, IconButton, TextField, TextArea, Button, Heading, Select, Callout, DropdownMenu } from '@radix-ui/themes'
+import { Cross2Icon, ExclamationTriangleIcon, ImageIcon, PlusIcon, ChevronUpIcon, ChevronDownIcon, TrashIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
 import { useCreatePortfolio } from '../../services/content.hooks.js'
@@ -11,11 +11,133 @@ import {
   WORK_INTENT_TYPES,
   VISIBILITY_OPTIONS,
   PORTFOLIO_LINK_FIELDS,
-  textToPortfolioBlocks,
 } from '../../services/content.js'
 
 const TITLE_MAX = 50
 const SUMMARY_MAX = 100
+
+// The block types the editor exposes (a subset of the schema's full set).
+const BLOCK_TYPES = [
+  { key: 'heading', label: 'Heading' },
+  { key: 'paragraph', label: 'Paragraph' },
+  { key: 'list', label: 'List' },
+  { key: 'code', label: 'Code' },
+  { key: 'link', label: 'Link' },
+  { key: 'image', label: 'Image' },
+  { key: 'divider', label: 'Divider' },
+]
+
+let _bid = 0
+const newBlock = (blockType) => ({ id: `b${++_bid}`, blockType, contentText: '', mediaId: null, previewUrl: null })
+
+function BlockEditor({ blocks, setBlocks, uploadFn }) {
+  const patch = (id, next) => setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, ...next } : b)))
+  const remove = (id) => setBlocks((bs) => bs.filter((b) => b.id !== id))
+  const move = (id, dir) =>
+    setBlocks((bs) => {
+      const i = bs.findIndex((b) => b.id === id)
+      const j = i + dir
+      if (i < 0 || j < 0 || j >= bs.length) return bs
+      const copy = [...bs]
+      ;[copy[i], copy[j]] = [copy[j], copy[i]]
+      return copy
+    })
+
+  const onImage = (id) => async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const previewUrl = URL.createObjectURL(file)
+    patch(id, { previewUrl, mediaId: null })
+    try {
+      const { mediaId } = await uploadFn(file)
+      patch(id, { mediaId })
+    } catch {
+      patch(id, { previewUrl: null })
+    }
+  }
+
+  return (
+    <Flex direction="column" gap="3">
+      {blocks.map((b, i) => (
+        <Box key={b.id} style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-3)', padding: 10 }}>
+          <Flex align="center" justify="between" mb="2">
+            <Text size="1" weight="bold" color="gray" style={{ letterSpacing: 0.3 }}>
+              {BLOCK_TYPES.find((t) => t.key === b.blockType)?.label.toUpperCase() ?? b.blockType}
+            </Text>
+            <Flex gap="1">
+              <IconButton size="1" variant="ghost" color="gray" disabled={i === 0} onClick={() => move(b.id, -1)} aria-label="Move up"><ChevronUpIcon /></IconButton>
+              <IconButton size="1" variant="ghost" color="gray" disabled={i === blocks.length - 1} onClick={() => move(b.id, 1)} aria-label="Move down"><ChevronDownIcon /></IconButton>
+              <IconButton size="1" variant="ghost" color="red" onClick={() => remove(b.id)} aria-label="Delete block"><TrashIcon /></IconButton>
+            </Flex>
+          </Flex>
+
+          {b.blockType === 'divider' && <Box style={{ height: 1, background: 'var(--gray-6)', margin: '6px 0' }} />}
+
+          {b.blockType === 'heading' && (
+            <TextField.Root size="3" value={b.contentText} onChange={(e) => patch(b.id, { contentText: e.target.value })} placeholder="Section heading" aria-label="Heading text" />
+          )}
+
+          {(b.blockType === 'paragraph' || b.blockType === 'code') && (
+            <TextArea
+              variant="soft"
+              value={b.contentText}
+              onChange={(e) => patch(b.id, { contentText: e.target.value })}
+              placeholder={b.blockType === 'code' ? 'Paste a code snippet' : 'Write a paragraph'}
+              style={{ minHeight: 90, ...(b.blockType === 'code' ? { fontFamily: 'var(--code-font-family, monospace)' } : {}) }}
+              aria-label={`${b.blockType} text`}
+            />
+          )}
+
+          {b.blockType === 'list' && (
+            <TextArea variant="soft" value={b.contentText} onChange={(e) => patch(b.id, { contentText: e.target.value })} placeholder={'One item per line'} style={{ minHeight: 90 }} aria-label="List items" />
+          )}
+
+          {b.blockType === 'link' && (
+            <TextField.Root size="3" value={b.contentText} onChange={(e) => patch(b.id, { contentText: e.target.value })} placeholder="https://…" aria-label="Link URL" />
+          )}
+
+          {b.blockType === 'image' && (
+            b.previewUrl ? (
+              <Box style={{ height: 140, borderRadius: 'var(--radius-3)', background: `center / cover no-repeat url(${JSON.stringify(b.previewUrl)})`, opacity: b.mediaId ? 1 : 0.6 }} />
+            ) : (
+              <label>
+                <Button size="1" variant="soft" color="gray" asChild><span><ImageIcon /> Choose image</span></Button>
+                <input type="file" accept="image/*" hidden onChange={onImage(b.id)} aria-label="Block image" />
+              </label>
+            )
+          )}
+        </Box>
+      ))}
+
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          <Button size="2" variant="soft"><PlusIcon /> Add block</Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content>
+          {BLOCK_TYPES.map((t) => (
+            <DropdownMenu.Item key={t.key} onClick={() => setBlocks((bs) => [...bs, newBlock(t.key)])}>{t.label}</DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    </Flex>
+  )
+}
+
+/** Editor block state → the `blocks` array the API expects. */
+function toApiBlocks(blocks) {
+  return blocks
+    .map((b, i) => {
+      const base = { ordinal: i, blockType: b.blockType }
+      if (b.blockType === 'divider') return base
+      if (b.blockType === 'image') return b.mediaId ? { ...base, mediaId: b.mediaId } : null
+      const text = (b.contentText || '').trim()
+      if (!text) return null
+      return { ...base, contentText: text }
+    })
+    .filter(Boolean)
+    .map((b, i) => ({ ...b, ordinal: i }))
+}
 
 export default function PortfolioComposerScreen() {
   const navigate = useNavigate()
@@ -27,13 +149,14 @@ export default function PortfolioComposerScreen() {
   const [shortDescription, setShortDescription] = useState('')
   const [workType, setWorkType] = useState('case_study')
   const [visibility, setVisibility] = useState('everyone')
-  const [body, setBody] = useState('')
+  const [blocks, setBlocks] = useState(() => [newBlock('paragraph')])
   const [skills, setSkills] = useState('')
   const [intents, setIntents] = useState([])
   const [links, setLinks] = useState({})
-  const [cover, setCover] = useState(null) // { mediaId, previewUrl } | null
+  const [cover, setCover] = useState(null)
   const [error, setError] = useState(null)
 
+  const uploadImage = async (file) => upload.mutateAsync({ file, kind: 'post_media' })
   const canSubmit = title.trim().length > 0 && !create.isPending && !upload.isPending
 
   const toggleIntent = (key) =>
@@ -47,7 +170,7 @@ export default function PortfolioComposerScreen() {
     const previewUrl = URL.createObjectURL(file)
     setCover({ mediaId: null, previewUrl })
     try {
-      const { mediaId } = await upload.mutateAsync({ file, kind: 'post_media' })
+      const { mediaId } = await uploadImage(file)
       setCover({ mediaId, previewUrl })
     } catch (err) {
       setCover(null)
@@ -73,7 +196,7 @@ export default function PortfolioComposerScreen() {
       workType,
       visibility,
       status,
-      blocks: textToPortfolioBlocks(body, cover?.mediaId),
+      blocks: toApiBlocks(blocks),
       ...(shortDescription.trim() ? { shortDescription: shortDescription.trim() } : {}),
       ...(cover?.mediaId ? { coverMediaId: cover.mediaId } : {}),
       ...(skillList.length ? { skills: skillList } : {}),
@@ -166,10 +289,8 @@ export default function PortfolioComposerScreen() {
           </Box>
 
           <Box>
-            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>
-              Write-up <Text color="gray" weight="regular">(blank lines separate paragraphs; start a line with # for a heading)</Text>
-            </Text>
-            <TextArea variant="soft" value={body} onChange={(e) => setBody(e.target.value)} placeholder={'# The problem\nWhat you set out to solve…\n\n# What you built\nHow it works, the tradeoffs…'} style={{ minHeight: 160 }} aria-label="Write-up" />
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Write-up</Text>
+            <BlockEditor blocks={blocks} setBlocks={setBlocks} uploadFn={uploadImage} />
           </Box>
 
           <Box>

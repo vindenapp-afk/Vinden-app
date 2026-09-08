@@ -22,6 +22,7 @@ const RoleManagementScreen = lazy(() => import('./features/communities/RoleManag
 const EventsScreen = lazy(() => import('./features/events/EventsScreen.jsx'))
 const EventsViewAllScreen = lazy(() => import('./features/events/EventsViewAllScreen.jsx'))
 const EventDetailScreen = lazy(() => import('./features/events/EventDetailScreen.jsx'))
+const HostEventScreen = lazy(() => import('./features/events/HostEventScreen.jsx'))
 const WorkScreen = lazy(() => import('./features/work/WorkScreen.jsx'))
 const WorkDetailScreen = lazy(() => import('./features/work/WorkDetailScreen.jsx'))
 const WorkUploadFlow = lazy(() => import('./features/work/WorkUploadFlow.jsx'))
@@ -137,6 +138,7 @@ export default function App() {
         <Route path="/events" element={<EventsScreen />} />
         <Route path="/events/all/:section" element={<EventsViewAllScreen />} />
         <Route path="/events/:id" element={<EventDetailScreen />} />
+        <Route path="/host-event" element={<HostEventScreen />} />
         <Route
           path="/work"
           element={
@@ -217,7 +219,6 @@ export default function App() {
         <Route path="/posts/:id" element={<PostDetailScreen />} />
         <Route path="/write-a-blog" element={<ComingSoonScreen title="Write a Blog" description="The blog composer exists as its own flow in Figma — not built out this pass." withBack />} />
         <Route path="/add-podcast" element={<ComingSoonScreen title="Add Podcast" description="The podcast upload flow exists in Figma but wasn't built out this pass." withBack />} />
-        <Route path="/host-event" element={<ComingSoonScreen title="Host Event" description="The event-creation flow exists in Figma but wasn't built out this pass." withBack />} />
         <Route path="/launch-product" element={<ComingSoonScreen title="Launch Product" description="The product-launch flow exists in Figma but wasn't built out this pass." withBack />} />
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>

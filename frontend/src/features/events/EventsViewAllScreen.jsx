@@ -1,20 +1,52 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Heading, IconButton } from '@radix-ui/themes'
-import { Cross2Icon, MagnifyingGlassIcon } from '@radix-ui/react-icons'
+import { Flex, Heading, IconButton, Text, Button } from '@radix-ui/themes'
+import { Cross2Icon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import EventCard from '../../components/EventCard.jsx'
 import Chip from '../../components/Chip.jsx'
-import { EVENT_FILTERS, HATCH_EVENTS, COMMUNITY_EVENTS } from '../../data/eventsData.js'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { useEventList } from '../../services/events.hooks.js'
+import { EVENT_CHIPS, EVENT_CHIP_LABELS } from '../../services/events.js'
+
+function ViewAllList({ section, chip }) {
+  const navigate = useNavigate()
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useEventList({ scope: 'discover', chip })
+  const events = useMemo(
+    () => data.events.filter((e) => (section === 'community' ? e.section === 'community' : e.section === 'hatch')),
+    [data.events, section],
+  )
+
+  if (events.length === 0) {
+    return (
+      <Flex direction="column" align="center" py="9" px="5" gap="2">
+        <Text size="2" color="gray" align="center">No events here yet.</Text>
+      </Flex>
+    )
+  }
+
+  return (
+    <Flex direction="column" gap="4" px="5" pb="6">
+      {events.map((e) => (
+        <EventCard key={e.id} event={e} variant="full" onOpen={() => navigate(`/events/${e.id}`)} />
+      ))}
+      {hasNextPage && (
+        <Flex justify="center" pt="2">
+          <Button size="2" variant="soft" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+            {isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </Button>
+        </Flex>
+      )}
+    </Flex>
+  )
+}
 
 export default function EventsViewAllScreen() {
   const navigate = useNavigate()
   const { section } = useParams()
-  const [filter, setFilter] = useState('All')
-
-  const isHatch = section !== 'community'
-  const events = isHatch ? HATCH_EVENTS : COMMUNITY_EVENTS
-  const title = isHatch ? 'Hatch Events' : 'Community Events'
+  const [chip, setChip] = useState('all')
+  const isCommunity = section === 'community'
+  const title = isCommunity ? 'Community Events' : 'Hatch Events'
 
   return (
     <PhoneShell>
@@ -24,22 +56,18 @@ export default function EventsViewAllScreen() {
             <Cross2Icon width="18" height="18" />
           </IconButton>
           <Heading size="4">{title}</Heading>
-          <IconButton variant="ghost" color="gray" aria-label="Search">
-            <MagnifyingGlassIcon width="18" height="18" />
-          </IconButton>
+          <div style={{ width: 32 }} />
         </Flex>
 
         <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
-          {EVENT_FILTERS.map((f) => (
-            <Chip key={f} label={f} selected={filter === f} onClick={() => setFilter(f)} />
+          {EVENT_CHIPS.map((c) => (
+            <Chip key={c} label={EVENT_CHIP_LABELS[c]} selected={chip === c} onClick={() => setChip(c)} />
           ))}
         </Flex>
 
-        <Flex direction="column" gap="4" px="5" pb="6">
-          {events.map((event) => (
-            <EventCard key={event.id} event={event} variant="full" onOpen={() => navigate(`/events/${event.id}`)} />
-          ))}
-        </Flex>
+        <QueryBoundary key={`${section}-${chip}`}>
+          <ViewAllList section={section} chip={chip} />
+        </QueryBoundary>
       </Flex>
     </PhoneShell>
   )

@@ -1,174 +1,104 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Button } from '@radix-ui/themes'
-import { ChevronDownIcon, MagnifyingGlassIcon, MixerHorizontalIcon } from '@radix-ui/react-icons'
-import { SearchX } from 'lucide-react'
+import { Flex, Text, Heading, Button } from '@radix-ui/themes'
+import { PlusIcon } from '@radix-ui/react-icons'
+import { CalendarX } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomNav from '../../components/BottomNav.jsx'
 import EventCard from '../../components/EventCard.jsx'
 import Chip from '../../components/Chip.jsx'
-import EventFilterSheet from '../../components/EventFilterSheet.jsx'
-import { EVENT_FILTERS, HATCH_EVENTS, COMMUNITY_EVENTS, getEventsByCommunityIds } from '../../data/eventsData.js'
-import { COMMUNITIES } from '../../data/mockData.js'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { useEventList } from '../../services/events.hooks.js'
+import { EVENT_CHIPS, EVENT_CHIP_LABELS } from '../../services/events.js'
+
+function EventList({ scope, chip }) {
+  const navigate = useNavigate()
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useEventList({ scope, chip })
+
+  if (data.events.length === 0) {
+    return (
+      <Flex direction="column" align="center" justify="center" gap="3" py="9" px="5">
+        <CalendarX size={36} color="var(--gray-7)" />
+        <Text size="3" weight="bold" align="center">
+          {scope === 'mine' ? 'Nothing here yet' : 'No events to show'}
+        </Text>
+        <Text size="2" color="gray" align="center">
+          {scope === 'mine'
+            ? 'Events you RSVP to or host will appear here.'
+            : 'Check back soon, or host the first one.'}
+        </Text>
+        {data.recommendations.length > 0 && (
+          <Flex direction="column" gap="3" mt="4" style={{ width: '100%' }}>
+            <Heading size="3">Recommended</Heading>
+            {data.recommendations.slice(0, 3).map((e) => (
+              <EventCard key={e.id} event={e} variant="full" onOpen={() => navigate(`/events/${e.id}`)} />
+            ))}
+          </Flex>
+        )}
+      </Flex>
+    )
+  }
+
+  return (
+    <Flex direction="column" gap="4" px="5" pb="6">
+      {data.events.map((e) => (
+        <EventCard key={e.id} event={e} variant="full" onOpen={() => navigate(`/events/${e.id}`)} />
+      ))}
+      {hasNextPage && (
+        <Flex justify="center" pt="2">
+          <Button size="2" variant="soft" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+            {isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </Button>
+        </Flex>
+      )}
+    </Flex>
+  )
+}
 
 export default function EventsScreen() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState('discover') // discover | my-events
-  const [filter, setFilter] = useState('All')
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false)
-  const [communityFilters, setCommunityFilters] = useState([])
-
-  const filteredResults = useMemo(() => getEventsByCommunityIds(communityFilters), [communityFilters])
-  const filterNames = communityFilters.map((id) => COMMUNITIES.find((c) => c.id === id)?.name).filter(Boolean)
+  const [tab, setTab] = useState('discover') // discover | mine
+  const [chip, setChip] = useState('all')
+  const scope = tab === 'discover' ? 'discover' : 'mine'
 
   return (
     <PhoneShell footer={<BottomNav />}>
       <Flex direction="column" pt="1" gap="4">
         <Flex align="center" justify="between" px="5">
           <Flex align="center" gap="5">
-            <Flex
-              align="center"
-              gap="1"
-              pb="2"
-              className="tap-target"
-              onClick={() => setTab('discover')}
-              style={{ borderBottom: tab === 'discover' ? '2px solid var(--accent-9)' : '2px solid transparent' }}
-            >
-              <Text size="4" weight="bold" style={{ color: tab === 'discover' ? 'var(--accent-9)' : 'var(--gray-11)' }}>
-                Discover
-              </Text>
-              <ChevronDownIcon style={{ color: tab === 'discover' ? 'var(--accent-9)' : 'var(--gray-11)' }} />
-            </Flex>
-            <Flex
-              align="center"
-              pb="2"
-              className="tap-target"
-              onClick={() => setTab('my-events')}
-              style={{ borderBottom: tab === 'my-events' ? '2px solid var(--accent-9)' : '2px solid transparent' }}
-            >
-              <Text size="4" weight="bold" style={{ color: tab === 'my-events' ? 'var(--accent-9)' : 'var(--gray-11)' }}>
-                My Events
-              </Text>
-            </Flex>
+            {[
+              ['discover', 'Discover'],
+              ['mine', 'My Events'],
+            ].map(([key, label]) => (
+              <Flex
+                key={key}
+                align="center"
+                pb="2"
+                className="tap-target"
+                onClick={() => setTab(key)}
+                style={{ borderBottom: tab === key ? '2px solid var(--accent-9)' : '2px solid transparent' }}
+              >
+                <Text size="4" weight="bold" style={{ color: tab === key ? 'var(--accent-9)' : 'var(--gray-11)' }}>
+                  {label}
+                </Text>
+              </Flex>
+            ))}
           </Flex>
-          <Flex align="center" gap="1">
-            <IconButton variant="ghost" color="gray" aria-label="Search">
-              <MagnifyingGlassIcon width="18" height="18" />
-            </IconButton>
-            <IconButton
-              variant={communityFilters.length > 0 ? 'soft' : 'ghost'}
-              color={communityFilters.length > 0 ? 'accent' : 'gray'}
-              aria-label="Filter"
-              onClick={() => setFilterSheetOpen(true)}
-            >
-              <MixerHorizontalIcon width="18" height="18" />
-            </IconButton>
-          </Flex>
+          <Button size="2" onClick={() => navigate('/host-event')}>
+            <PlusIcon /> Host
+          </Button>
         </Flex>
 
         <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
-          {EVENT_FILTERS.map((f) => (
-            <Chip key={f} label={f} selected={filter === f} onClick={() => setFilter(f)} />
+          {EVENT_CHIPS.map((c) => (
+            <Chip key={c} label={EVENT_CHIP_LABELS[c]} selected={chip === c} onClick={() => setChip(c)} />
           ))}
         </Flex>
 
-        {communityFilters.length > 0 && (
-          <Flex align="center" gap="2" px="5" wrap="wrap">
-            {filterNames.map((name) => (
-              <Chip key={name} label={name} selected />
-            ))}
-            <Text size="1" color="accent" className="tap-target" onClick={() => setCommunityFilters([])}>
-              Clear all
-            </Text>
-          </Flex>
-        )}
-
-        {tab === 'discover' ? (
-          communityFilters.length > 0 ? (
-            <Flex direction="column" gap="3" px="5" pb="6">
-              <Heading size="4">Results</Heading>
-              {filteredResults.length > 0 ? (
-                <Flex direction="column" gap="3">
-                  {filteredResults.map((event) => (
-                    <EventCard key={event.id} event={event} variant="full" onOpen={() => navigate(`/events/${event.id}`)} />
-                  ))}
-                </Flex>
-              ) : (
-                <Flex direction="column" align="center" gap="3" py="6">
-                  <SearchX size={36} color="var(--gray-7)" />
-                  <Text size="3" weight="bold" align="center">No events found with the current filters</Text>
-                  <Text size="2" color="gray" align="center">Try a different community, or clear your filters.</Text>
-                  <Button size="2" variant="soft" color="gray" onClick={() => setCommunityFilters([])}>
-                    Clear Filters
-                  </Button>
-
-                  <Flex direction="column" gap="3" mt="5" style={{ width: '100%' }}>
-                    <Heading size="3">Recommended Events</Heading>
-                    {HATCH_EVENTS.slice(0, 2).map((event) => (
-                      <EventCard key={event.id} event={event} variant="full" onOpen={() => navigate(`/events/${event.id}`)} />
-                    ))}
-                  </Flex>
-                </Flex>
-              )}
-            </Flex>
-          ) : (
-            <Flex direction="column" gap="5" pb="6">
-              <Flex direction="column" gap="3">
-                <Flex align="center" justify="between" px="5">
-                  <Heading size="4">Hatch Events</Heading>
-                  <Text
-                    size="2"
-                    weight="medium"
-                    color="gray"
-                    className="tap-target"
-                    onClick={() => navigate('/events/all/hatch')}
-                  >
-                    View All
-                  </Text>
-                </Flex>
-                <Flex gap="3" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
-                  {HATCH_EVENTS.map((event) => (
-                    <EventCard key={event.id} event={event} variant="compact" onOpen={() => navigate(`/events/${event.id}`)} />
-                  ))}
-                </Flex>
-              </Flex>
-
-              <Flex direction="column" gap="3">
-                <Flex align="center" justify="between" px="5">
-                  <Heading size="4">Community Events</Heading>
-                  <Text
-                    size="2"
-                    weight="medium"
-                    color="gray"
-                    className="tap-target"
-                    onClick={() => navigate('/events/all/community')}
-                  >
-                    View All
-                  </Text>
-                </Flex>
-                <Flex gap="3" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
-                  {COMMUNITY_EVENTS.map((event) => (
-                    <EventCard key={event.id} event={event} variant="compact" onOpen={() => navigate(`/events/${event.id}`)} />
-                  ))}
-                </Flex>
-              </Flex>
-            </Flex>
-          )
-        ) : (
-          <Flex direction="column" align="center" justify="center" gap="2" py="8" px="5">
-            <Text size="2" color="gray" align="center">
-              Events you RSVP to will show up here.
-            </Text>
-          </Flex>
-        )}
+        <QueryBoundary key={`${scope}-${chip}`}>
+          <EventList scope={scope} chip={chip} />
+        </QueryBoundary>
       </Flex>
-
-      <EventFilterSheet
-        open={filterSheetOpen}
-        onClose={() => setFilterSheetOpen(false)}
-        selected={communityFilters}
-        onApply={setCommunityFilters}
-      />
     </PhoneShell>
   )
 }

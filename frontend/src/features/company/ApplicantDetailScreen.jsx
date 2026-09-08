@@ -1,60 +1,134 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Button, Box } from '@radix-ui/themes'
-import { ArrowLeftIcon, PersonIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, IconButton, Button, Box, Badge } from '@radix-ui/themes'
+import { ArrowLeftIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
-import { getApplicantById } from '../../data/companyDashboardData.js'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { useApplication, useApplicationActions } from '../../services/recruiting.hooks.js'
+import { APPLICATION_ACTIONS, statusMeta, interviewTimeLabel } from '../../services/recruiting.js'
 
-function ScoreBar({ label, percent }) {
+function dateRange(a, b, current) {
+  const f = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '')
+  return [f(a), current ? 'Present' : f(b)].filter(Boolean).join(' – ')
+}
+
+function Body({ companyId, jobId, applicationId }) {
+  const navigate = useNavigate()
+  const { data } = useApplication(applicationId)
+  const { setStatus } = useApplicationActions(applicationId, { companyId, jobId })
+  const p = data.profile ?? {}
+  const sm = statusMeta(data.status)
+
   return (
-    <Box>
-      <Flex align="center" justify="between" mb="1">
-        <Text size="2">{label}</Text>
-        <Text size="2" color="gray">{percent}%</Text>
+    <Flex direction="column" px="5" gap="5" pb="6">
+      <Flex align="center" gap="3">
+        <Box style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0 }} />
+        <Box style={{ minWidth: 0 }}>
+          <Text size="4" weight="bold" style={{ display: 'block' }}>{p.name || 'Candidate'}</Text>
+          <Text size="2" color="gray">{p.headline || ''}</Text>
+          {p.location && <Text size="1" color="gray">{p.location}</Text>}
+        </Box>
       </Flex>
-      <Box style={{ height: 6, borderRadius: 999, background: 'var(--gray-4)', overflow: 'hidden' }}>
-        <Box style={{ height: '100%', width: `${percent}%`, background: percent >= 70 ? 'var(--green-9)' : 'var(--amber-9)' }} />
-      </Box>
-    </Box>
+
+      <Flex align="center" gap="2">
+        <Badge color={sm.color} variant="soft" radius="full">{sm.label}</Badge>
+        <Text size="1" color="gray">Applied {new Date(data.appliedAt).toLocaleDateString()}</Text>
+        <Text size="1" color="gray">· {data.job?.roleTitle}</Text>
+      </Flex>
+
+      <Flex gap="2" wrap="wrap">
+        {APPLICATION_ACTIONS.map((act) => (
+          <Button
+            key={act.to}
+            size="2"
+            variant="soft"
+            color={act.color}
+            disabled={setStatus.isPending || data.status === act.to}
+            onClick={() => setStatus.mutate(act.to)}
+          >
+            {act.label}
+          </Button>
+        ))}
+      </Flex>
+
+      <Button size="3" onClick={() => navigate(`/company/${companyId}/dashboard/jobs/${jobId}/interviews/schedule/${applicationId}`)}>
+        Schedule interview
+      </Button>
+
+      {(data.interviews ?? []).length > 0 && (
+        <Box>
+          <Heading size="4" mb="2">Interviews</Heading>
+          <Flex direction="column" gap="2">
+            {data.interviews.map((iv) => (
+              <Flex key={iv.id} align="center" justify="between" py="2" style={{ borderBottom: '1px solid var(--gray-4)' }}>
+                <Text size="2">{interviewTimeLabel(iv.scheduledAt)} · {iv.mode}</Text>
+                <Badge color={iv.status === 'cancelled' ? 'red' : iv.status === 'completed' ? 'green' : 'indigo'} variant="soft" radius="full">
+                  {iv.status}
+                </Badge>
+              </Flex>
+            ))}
+          </Flex>
+        </Box>
+      )}
+
+      {p.about && (
+        <Box><Heading size="4" mb="2">About</Heading><Text size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{p.about}</Text></Box>
+      )}
+
+      {(p.skills ?? []).length > 0 && (
+        <Box>
+          <Heading size="4" mb="2">Skills</Heading>
+          <Flex gap="2" wrap="wrap">{p.skills.map((s) => <Chip key={s} label={s} selected={false} />)}</Flex>
+        </Box>
+      )}
+
+      {(p.experiences ?? []).length > 0 && (
+        <Box>
+          <Heading size="4" mb="2">Experience</Heading>
+          <Flex direction="column" gap="3">
+            {p.experiences.map((e, i) => (
+              <Box key={i}>
+                <Text size="2" weight="bold" style={{ display: 'block' }}>{e.jobTitle}</Text>
+                <Text size="1" color="gray">{[e.company, dateRange(e.startDate, e.endDate, e.isCurrent)].filter(Boolean).join(' · ')}</Text>
+              </Box>
+            ))}
+          </Flex>
+        </Box>
+      )}
+
+      {(p.educations ?? []).length > 0 && (
+        <Box>
+          <Heading size="4" mb="2">Education</Heading>
+          <Flex direction="column" gap="3">
+            {p.educations.map((e, i) => (
+              <Box key={i}>
+                <Text size="2" weight="bold" style={{ display: 'block' }}>{e.institution}</Text>
+                <Text size="1" color="gray">{[e.degree, e.course, dateRange(e.startDate, e.endDate)].filter(Boolean).join(' · ')}</Text>
+              </Box>
+            ))}
+          </Flex>
+        </Box>
+      )}
+
+      {(p.portfolios ?? []).length > 0 && (
+        <Box>
+          <Heading size="4" mb="2">Work</Heading>
+          <Flex direction="column" gap="2">
+            {p.portfolios.map((w) => (
+              <Text key={w.postId} size="2" className="tap-target" style={{ color: 'var(--accent-11)' }} onClick={() => navigate(`/work/${w.postId}`)}>
+                {w.title || 'Untitled work'}
+              </Text>
+            ))}
+          </Flex>
+        </Box>
+      )}
+    </Flex>
   )
 }
 
-// Figma's "Job View / Applicant Detail" — the AI-scored candidate
-// profile: overall match, a score breakdown, skills, portfolio, and
-// experience/education, with Shortlist/Reject/Schedule Interview actions.
-export default function ApplicantDetailScreen({ jobs, setJobs }) {
+export default function ApplicantDetailScreen() {
   const navigate = useNavigate()
-  const { id: companyId, jobId, candidateId } = useParams()
-  const job = jobs.find((j) => j.id === jobId)
-  const applicant = getApplicantById(candidateId)
-
-  if (!job || !applicant) {
-    return (
-      <PhoneShell>
-        <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
-          <Text color="gray">Applicant not found.</Text>
-        </Flex>
-      </PhoneShell>
-    )
-  }
-
-  const isShortlisted = job.shortlistedIds.includes(applicant.id)
-  const isRejected = job.rejectedIds.includes(applicant.id)
-
-  const updateJob = (patch) => setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, ...patch(j) } : j)))
-
-  const toggleShortlist = () =>
-    updateJob((j) => ({
-      shortlistedIds: isShortlisted ? j.shortlistedIds.filter((id) => id !== applicant.id) : [...j.shortlistedIds, applicant.id],
-      rejectedIds: j.rejectedIds.filter((id) => id !== applicant.id),
-    }))
-
-  const toggleReject = () =>
-    updateJob((j) => ({
-      rejectedIds: isRejected ? j.rejectedIds.filter((id) => id !== applicant.id) : [...j.rejectedIds, applicant.id],
-      shortlistedIds: j.shortlistedIds.filter((id) => id !== applicant.id),
-    }))
-
+  const { id: companyId, jobId, applicationId } = useParams()
   return (
     <PhoneShell>
       <Flex direction="column" pb="6">
@@ -62,96 +136,19 @@ export default function ApplicantDetailScreen({ jobs, setJobs }) {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
-          <Heading size="5">Applicant Detail</Heading>
+          <Heading size="5">Applicant</Heading>
         </Flex>
-
-        <Flex direction="column" px="5" gap="5">
-          <Flex align="center" gap="3">
-            <Flex align="center" justify="center" style={{ width: 56, height: 56, borderRadius: '50%', background: applicant.avatarColor, flexShrink: 0 }}>
-              <PersonIcon width="24" height="24" style={{ color: 'white' }} />
-            </Flex>
-            <Box style={{ minWidth: 0 }}>
-              <Heading size="4">{applicant.name}</Heading>
-              <Text size="2" color="gray">{applicant.role}</Text>
-            </Box>
-          </Flex>
-
-          <Text size="2" color="gray">{applicant.bio}</Text>
-
-          <Flex direction="column" gap="3">
-            <Flex align="center" justify="between">
-              <Heading size="4">Score Breakdown</Heading>
-              <Text size="2" weight="bold" color="green">{applicant.matchPercent}% Match</Text>
-            </Flex>
-            <Flex direction="column" gap="3">
-              {applicant.scoreBreakdown.map((s) => (
-                <ScoreBar key={s.label} label={s.label} percent={s.percent} />
-              ))}
-            </Flex>
-          </Flex>
-
-          <Flex direction="column" gap="2">
-            <Heading size="4">Skills & Expertise</Heading>
-            <Flex gap="2" wrap="wrap">
-              {applicant.skills.map((s) => (
-                <Chip key={s} label={s} selected={false} />
-              ))}
-            </Flex>
-          </Flex>
-
-          {applicant.portfolio.length > 0 && (
-            <Flex direction="column" gap="3">
-              <Heading size="4">Work & Portfolio</Heading>
-              {applicant.portfolio.map((p) => (
-                <Box key={p.title}>
-                  <Text size="2" weight="bold" style={{ display: 'block' }}>{p.title}</Text>
-                  <Text size="1" color="gray">{p.type} · {p.date}</Text>
-                </Box>
-              ))}
+        <QueryBoundary
+          key={applicationId}
+          fallback={(err, retry) => (
+            <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
+              <Text color="gray">{err?.message || 'Application not found.'}</Text>
+              <Button variant="soft" onClick={retry}>Retry</Button>
             </Flex>
           )}
-
-          {applicant.experience.length > 0 && (
-            <Flex direction="column" gap="3">
-              <Heading size="4">Experience</Heading>
-              {applicant.experience.map((e) => (
-                <Box key={e.role}>
-                  <Text size="2" weight="bold" style={{ display: 'block' }}>{e.role}</Text>
-                  <Text size="1" color="gray" style={{ display: 'block' }}>{e.company}</Text>
-                  <Text size="1" color="gray">{e.duration}</Text>
-                </Box>
-              ))}
-            </Flex>
-          )}
-
-          {applicant.education.length > 0 && (
-            <Flex direction="column" gap="3">
-              <Heading size="4">Education</Heading>
-              {applicant.education.map((e) => (
-                <Box key={e.school}>
-                  <Text size="2" weight="bold" style={{ display: 'block' }}>{e.school}</Text>
-                  <Text size="1" color="gray">{e.degree}</Text>
-                </Box>
-              ))}
-            </Flex>
-          )}
-
-          <Flex gap="3" mt="2">
-            <Button size="3" variant="soft" color="red" style={{ flex: 1 }} onClick={toggleReject}>
-              {isRejected ? 'Rejected' : 'Reject'}
-            </Button>
-            <Button size="3" variant="soft" color="green" style={{ flex: 1 }} onClick={toggleShortlist}>
-              {isShortlisted ? 'Shortlisted' : 'Shortlist'}
-            </Button>
-          </Flex>
-          <Button
-            size="3"
-            style={{ width: '100%' }}
-            onClick={() => navigate(`/company/${companyId}/dashboard/jobs/${job.id}/interviews/schedule/${applicant.id}`)}
-          >
-            Schedule Interview
-          </Button>
-        </Flex>
+        >
+          <Body companyId={companyId} jobId={jobId} applicationId={applicationId} />
+        </QueryBoundary>
       </Flex>
     </PhoneShell>
   )

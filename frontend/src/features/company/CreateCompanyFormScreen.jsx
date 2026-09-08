@@ -1,229 +1,153 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField, TextArea, Button, Box, Checkbox, Separator } from '@radix-ui/themes'
-import { ArrowLeftIcon, MagnifyingGlassIcon, LinkedInLogoIcon, TwitterLogoIcon, InstagramLogoIcon, GitHubLogoIcon, ImageIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, IconButton, TextField, TextArea, Button, Box, Select, Callout } from '@radix-ui/themes'
+import { ArrowLeftIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
-import Chip from '../../components/Chip.jsx'
-import { COMPANY_SIZE_OPTIONS, INVESTMENT_STAGE_OPTIONS } from '../../data/jobsData.js'
-import { INDUSTRY_OPTIONS, COMPANY_TYPE_OPTIONS, LOCATION_OPTIONS, BENEFIT_OPTIONS } from '../../data/companyDashboardData.js'
+import { useCreateCompany } from '../../services/company.hooks.js'
+import {
+  COMPANY_SIZES, SIZE_LABELS,
+  COMPANY_TYPES, TYPE_LABELS,
+  INVESTMENT_STAGES, STAGE_LABELS,
+} from '../../services/company.js'
 
-const ADMIN_CANDIDATES = [
-  { id: 'rohan-mehta', name: 'Rohan Mehta', avatarColor: '#0A75A6' },
-  { id: 'priya-sharma', name: 'Priya Sharma', avatarColor: '#D21673' },
-  { id: 'kiran-kumar', name: 'Kiran Kumar', avatarColor: '#996206' },
-  { id: 'nikhil-doshi', name: 'Nikhil Doshi', avatarColor: '#167F3D' },
-]
-const EMPLOYEE_PREVIEW = [
-  { id: 'arjun-verma', name: 'Arjun Verma', avatarColor: '#0A75A6' },
-  { id: 'priya-sharma-2', name: 'Priya Sharma', avatarColor: '#D21673' },
-]
+const DESC_MAX = 100
 
-function SingleChipRow({ title, options, value, onChange }) {
-  return (
-    <Flex direction="column" gap="2">
-      <Text size="2" weight="bold">{title}</Text>
-      <Flex gap="2" wrap="wrap">
-        {options.map((o) => (
-          <Chip key={o} label={o} selected={value === o} onClick={() => onChange(o)} />
-        ))}
-      </Flex>
-    </Flex>
-  )
+function csv(s) {
+  return s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean)
 }
 
-function MultiChipRow({ title, options, values, onToggle }) {
-  return (
-    <Flex direction="column" gap="2">
-      <Text size="2" weight="bold">{title}</Text>
-      <Flex gap="2" wrap="wrap">
-        {options.map((o) => (
-          <Chip key={o} label={o} selected={values.includes(o)} onClick={() => onToggle(o)} />
-        ))}
-      </Flex>
-    </Flex>
-  )
-}
-
-// Figma's "Create a Company" form — a single long screen (Company
-// Details -> Socials -> Assign Roles -> Investment Stage -> Culture)
-// rather than a multi-step wizard. On submit this just confirms and
-// returns — there's no company-list screen elsewhere in the app for a
-// newly created company to appear in, so, like Work's upload flow
-// confirming without a real backend, this is a mocked success state.
 export default function CreateCompanyFormScreen() {
   const navigate = useNavigate()
+  const create = useCreateCompany()
   const [name, setName] = useState('')
+  const [tagline, setTagline] = useState('')
   const [description, setDescription] = useState('')
-  const [industrySearch, setIndustrySearch] = useState('')
-  const [industry, setIndustry] = useState(INDUSTRY_OPTIONS[0])
-  const [companySize, setCompanySize] = useState(COMPANY_SIZE_OPTIONS[0])
-  const [companyType, setCompanyType] = useState(COMPANY_TYPE_OPTIONS[0])
-  const [website, setWebsite] = useState('')
-  const [locations, setLocations] = useState(['Bengaluru'])
-  const [linkedin, setLinkedin] = useState('')
-  const [x, setX] = useState('')
-  const [instagram, setInstagram] = useState('')
-  const [github, setGithub] = useState('')
-  const [adminIds, setAdminIds] = useState([])
-  const [investmentStage, setInvestmentStage] = useState(INVESTMENT_STAGE_OPTIONS[0])
-  const [hasPhoto, setHasPhoto] = useState(false)
-  const [benefitSearch, setBenefitSearch] = useState('')
-  const [benefits, setBenefits] = useState(['Health Insurance', 'Remote Work'])
-  const [created, setCreated] = useState(false)
+  const [industryTags, setIndustryTags] = useState('')
+  const [size, setSize] = useState('none')
+  const [companyType, setCompanyType] = useState('none')
+  const [websiteUrl, setWebsiteUrl] = useState('')
+  const [investmentStage, setInvestmentStage] = useState('none')
+  const [locations, setLocations] = useState('')
+  const [benefits, setBenefits] = useState('')
+  const [error, setError] = useState(null)
 
-  const visibleIndustries = INDUSTRY_OPTIONS.filter((i) => i.toLowerCase().includes(industrySearch.toLowerCase()))
-  const visibleBenefits = BENEFIT_OPTIONS.filter((b) => b.toLowerCase().includes(benefitSearch.toLowerCase()))
+  const canSave = name.trim().length > 0 && description.length <= DESC_MAX && !create.isPending
 
-  const toggleLocation = (l) => setLocations((prev) => (prev.includes(l) ? prev.filter((x2) => x2 !== l) : [...prev, l]))
-  const toggleAdmin = (id) => setAdminIds((prev) => (prev.includes(id) ? prev.filter((x2) => x2 !== id) : [...prev, id]))
-  const toggleBenefit = (b) => setBenefits((prev) => (prev.includes(b) ? prev.filter((x2) => x2 !== b) : [...prev, b]))
-
-  if (created) {
-    return (
-      <PhoneShell>
-        <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3" px="5">
-          <Heading size="6" align="center">{name || 'Your company'} is live!</Heading>
-          <Text size="2" color="gray" align="center">
-            {name || 'Your company'} has been created. You can post jobs and manage applicants from its dashboard any time.
-          </Text>
-          <Button size="3" mt="2" onClick={() => navigate('/settings')}>Back to Settings</Button>
-        </Flex>
-      </PhoneShell>
-    )
+  const submit = () => {
+    if (!canSave) {
+      setError(name.trim() ? `Description must be ${DESC_MAX} characters or fewer.` : 'Company name is required.')
+      return
+    }
+    setError(null)
+    const body = {
+      name: name.trim(),
+      ...(tagline.trim() ? { tagline: tagline.trim() } : {}),
+      ...(description.trim() ? { description: description.trim() } : {}),
+      ...(csv(industryTags).length ? { industryTags: csv(industryTags).slice(0, 10) } : {}),
+      ...(size !== 'none' ? { size } : {}),
+      ...(companyType !== 'none' ? { companyType } : {}),
+      ...(websiteUrl.trim() ? { websiteUrl: websiteUrl.trim() } : {}),
+      ...(investmentStage !== 'none' ? { investmentStage } : {}),
+      ...(csv(locations).length ? { locations: csv(locations).slice(0, 10) } : {}),
+      ...(csv(benefits).length ? { benefits: csv(benefits).slice(0, 15) } : {}),
+    }
+    create.mutate(body, {
+      onSuccess: (res) => navigate(res?.id ? `/company/${res.id}` : '/home'),
+      onError: (err) => setError(err?.message || 'Could not create the company.'),
+    })
   }
 
   return (
     <PhoneShell>
-      <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
+      <Flex direction="column" style={{ flex: 1 }}>
+        <Flex align="center" justify="between" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
-          <Heading size="5">New Company</Heading>
+          <Heading size="4">Create a Company</Heading>
+          <Button size="2" disabled={!canSave} onClick={submit}>
+            {create.isPending ? 'Creating…' : 'Create'}
+          </Button>
         </Flex>
 
-        <Flex direction="column" px="5" gap="5">
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Company Name</Text>
-            <TextField.Root size="3" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Lumina AI" />
+        <Flex direction="column" px="4" pt="4" pb="6" gap="5" style={{ flex: 1, overflowY: 'auto' }}>
+          {error && (
+            <Callout.Root color="red" size="1">
+              <Callout.Icon><ExclamationTriangleIcon /></Callout.Icon>
+              <Callout.Text>{error}</Callout.Text>
+            </Callout.Root>
+          )}
+
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Company name *</Text>
+            <TextField.Root size="3" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Terra Solutions" aria-label="Company name" />
+          </Box>
+
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Tagline</Text>
+            <TextField.Root size="3" value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="One line about what you do" aria-label="Tagline" />
+          </Box>
+
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>
+              Description <Text color="gray" weight="regular">({description.length}/{DESC_MAX})</Text>
+            </Text>
+            <TextArea variant="soft" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={DESC_MAX} placeholder="A short summary" aria-label="Description" style={{ minHeight: 70 }} />
+          </Box>
+
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Industry tags <Text color="gray" weight="regular">(comma separated)</Text></Text>
+            <TextField.Root size="3" value={industryTags} onChange={(e) => setIndustryTags(e.target.value)} placeholder="fintech, payments" aria-label="Industry tags" />
+          </Box>
+
+          <Flex gap="3">
+            <Box style={{ flex: 1 }}>
+              <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Size</Text>
+              <Select.Root value={size} onValueChange={setSize}>
+                <Select.Trigger aria-label="Company size" style={{ width: '100%' }} />
+                <Select.Content>
+                  <Select.Item value="none">Not set</Select.Item>
+                  {COMPANY_SIZES.map((s) => <Select.Item key={s} value={s}>{SIZE_LABELS[s]}</Select.Item>)}
+                </Select.Content>
+              </Select.Root>
+            </Box>
+            <Box style={{ flex: 1 }}>
+              <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Type</Text>
+              <Select.Root value={companyType} onValueChange={setCompanyType}>
+                <Select.Trigger aria-label="Company type" style={{ width: '100%' }} />
+                <Select.Content>
+                  <Select.Item value="none">Not set</Select.Item>
+                  {COMPANY_TYPES.map((t) => <Select.Item key={t} value={t}>{TYPE_LABELS[t]}</Select.Item>)}
+                </Select.Content>
+              </Select.Root>
+            </Box>
           </Flex>
 
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Description</Text>
-            <TextArea size="3" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What does your company do?" />
-          </Flex>
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Investment stage</Text>
+            <Select.Root value={investmentStage} onValueChange={setInvestmentStage}>
+              <Select.Trigger aria-label="Investment stage" style={{ width: '100%' }} />
+              <Select.Content>
+                <Select.Item value="none">Not set</Select.Item>
+                {INVESTMENT_STAGES.map((s) => <Select.Item key={s} value={s}>{STAGE_LABELS[s]}</Select.Item>)}
+              </Select.Content>
+            </Select.Root>
+          </Box>
 
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Industry</Text>
-            <TextField.Root size="3" placeholder="Search" value={industrySearch} onChange={(e) => setIndustrySearch(e.target.value)}>
-              <TextField.Slot>
-                <MagnifyingGlassIcon />
-              </TextField.Slot>
-            </TextField.Root>
-            <Flex gap="2" wrap="wrap">
-              {visibleIndustries.map((i) => (
-                <Chip key={i} label={i} selected={industry === i} onClick={() => setIndustry(i)} />
-              ))}
-            </Flex>
-          </Flex>
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Website</Text>
+            <TextField.Root size="3" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="https://…" aria-label="Website" />
+          </Box>
 
-          <SingleChipRow title="Company Size" options={COMPANY_SIZE_OPTIONS} value={companySize} onChange={setCompanySize} />
-          <SingleChipRow title="Company Type" options={COMPANY_TYPE_OPTIONS} value={companyType} onChange={setCompanyType} />
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Locations <Text color="gray" weight="regular">(comma separated)</Text></Text>
+            <TextField.Root size="3" value={locations} onChange={(e) => setLocations(e.target.value)} placeholder="Bengaluru, Remote" aria-label="Locations" />
+          </Box>
 
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Website URL</Text>
-            <TextField.Root size="3" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="www.yourcompany.com" />
-          </Flex>
-
-          <MultiChipRow title="Locations" options={LOCATION_OPTIONS} values={locations} onToggle={toggleLocation} />
-
-          <Separator size="4" my="1" />
-
-          <Flex direction="column" gap="3">
-            <Heading size="4">Socials</Heading>
-            <Flex align="center" gap="2">
-              <LinkedInLogoIcon width="18" height="18" style={{ color: 'var(--gray-10)' }} />
-              <TextField.Root size="2" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} placeholder="linkedin.com/company/..." style={{ flex: 1 }} />
-            </Flex>
-            <Flex align="center" gap="2">
-              <TwitterLogoIcon width="18" height="18" style={{ color: 'var(--gray-10)' }} />
-              <TextField.Root size="2" value={x} onChange={(e) => setX(e.target.value)} placeholder="x.com/..." style={{ flex: 1 }} />
-            </Flex>
-            <Flex align="center" gap="2">
-              <InstagramLogoIcon width="18" height="18" style={{ color: 'var(--gray-10)' }} />
-              <TextField.Root size="2" value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="instagram.com/..." style={{ flex: 1 }} />
-            </Flex>
-            <Flex align="center" gap="2">
-              <GitHubLogoIcon width="18" height="18" style={{ color: 'var(--gray-10)' }} />
-              <TextField.Root size="2" value={github} onChange={(e) => setGithub(e.target.value)} placeholder="github.com/..." style={{ flex: 1 }} />
-            </Flex>
-          </Flex>
-
-          <Separator size="4" my="1" />
-
-          <Flex direction="column" gap="3">
-            <Heading size="4">Assign Roles</Heading>
-            <Text size="2" weight="bold" color="gray">Admins</Text>
-            <Flex direction="column">
-              {ADMIN_CANDIDATES.map((a) => (
-                <Flex key={a.id} align="center" justify="between" py="2" asChild>
-                  <label className="tap-target">
-                    <Flex align="center" gap="3">
-                      <Flex align="center" justify="center" style={{ width: 32, height: 32, borderRadius: '50%', background: a.avatarColor, flexShrink: 0 }}>
-                        <Text size="1" weight="bold" style={{ color: 'white' }}>
-                          {a.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}
-                        </Text>
-                      </Flex>
-                      <Text size="2" weight="medium">{a.name}</Text>
-                    </Flex>
-                    <Checkbox checked={adminIds.includes(a.id)} onCheckedChange={() => toggleAdmin(a.id)} />
-                  </label>
-                </Flex>
-              ))}
-            </Flex>
-
-            <Text size="2" weight="bold" color="gray">Employees ({EMPLOYEE_PREVIEW.length}/64)</Text>
-            <Flex direction="column">
-              {EMPLOYEE_PREVIEW.map((e) => (
-                <Flex key={e.id} align="center" gap="3" py="2">
-                  <Flex align="center" justify="center" style={{ width: 32, height: 32, borderRadius: '50%', background: e.avatarColor, flexShrink: 0 }}>
-                    <Text size="1" weight="bold" style={{ color: 'white' }}>
-                      {e.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}
-                    </Text>
-                  </Flex>
-                  <Text size="2">{e.name}</Text>
-                </Flex>
-              ))}
-            </Flex>
-          </Flex>
-
-          <SingleChipRow title="Investment Stage" options={INVESTMENT_STAGE_OPTIONS} value={investmentStage} onChange={setInvestmentStage} />
-
-          <Separator size="4" my="1" />
-
-          <Flex direction="column" gap="3">
-            <Heading size="4">Culture</Heading>
-            <Button size="2" variant="soft" onClick={() => setHasPhoto(true)}>
-              <ImageIcon /> {hasPhoto ? 'Photo Uploaded' : 'Upload Photo'}
-            </Button>
-            {hasPhoto && <Box style={{ height: 100, borderRadius: 'var(--radius-3)', background: 'linear-gradient(135deg,#1E3A8A,#2563EB)' }} />}
-
-            <Text size="2" weight="bold">Benefits</Text>
-            <TextField.Root size="3" placeholder="Search" value={benefitSearch} onChange={(e) => setBenefitSearch(e.target.value)}>
-              <TextField.Slot>
-                <MagnifyingGlassIcon />
-              </TextField.Slot>
-            </TextField.Root>
-            <Flex gap="2" wrap="wrap">
-              {visibleBenefits.map((b) => (
-                <Chip key={b} label={b} selected={benefits.includes(b)} onClick={() => toggleBenefit(b)} />
-              ))}
-            </Flex>
-          </Flex>
-
-          <Button size="3" mt="2" disabled={!name.trim()} onClick={() => setCreated(true)}>
-            Create Company
-          </Button>
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Benefits <Text color="gray" weight="regular">(comma separated)</Text></Text>
+            <TextField.Root size="3" value={benefits} onChange={(e) => setBenefits(e.target.value)} placeholder="Health cover, Learning budget" aria-label="Benefits" />
+          </Box>
         </Flex>
       </Flex>
     </PhoneShell>

@@ -64,7 +64,6 @@ const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
 import { POSTS } from './data/feedData.js'
-import { INITIAL_POSTED_JOBS, INITIAL_INTERVIEWS } from './data/companyDashboardData.js'
 
 export default function App() {
   // Auth + routing come from the backend (GET /auth/me via <AuthProvider>).
@@ -79,8 +78,6 @@ export default function App() {
     if (user) setProfile((p) => ({ ...p, ...user, firstName: user.firstName || p?.firstName }))
   }, [user, setProfile])
   const [posts, setPosts] = usePersistedState('posts', () => POSTS.map((p) => ({ ...p, reaction: null })))
-  const [employerJobs, setEmployerJobs] = usePersistedState('employerJobs', () => INITIAL_POSTED_JOBS)
-  const [employerInterviews, setEmployerInterviews] = usePersistedState('employerInterviews', () => INITIAL_INTERVIEWS)
 
   if (status === 'loading') {
     return <RouteFallback />
@@ -164,19 +161,13 @@ export default function App() {
         <Route path="/company/new" element={<CreateCompanyIntroScreen />} />
         <Route path="/company/new/form" element={<CreateCompanyFormScreen />} />
         <Route path="/company/:id" element={<CompanyScreen />} />
-        <Route path="/company/:id/dashboard" element={<JobDashboardScreen jobs={employerJobs} setJobs={setEmployerJobs} />} />
-        <Route path="/company/:id/dashboard/new-job" element={<NewJobScreen jobs={employerJobs} setJobs={setEmployerJobs} />} />
-        <Route path="/company/:id/dashboard/jobs/:jobId" element={<JobViewScreen jobs={employerJobs} setJobs={setEmployerJobs} />} />
-        <Route path="/company/:id/dashboard/jobs/:jobId/applicants" element={<ApplicantsListScreen jobs={employerJobs} />} />
-        <Route
-          path="/company/:id/dashboard/jobs/:jobId/applicants/:candidateId"
-          element={<ApplicantDetailScreen jobs={employerJobs} setJobs={setEmployerJobs} />}
-        />
-        <Route path="/company/:id/dashboard/jobs/:jobId/interviews" element={<InterviewsScreen interviews={employerInterviews} />} />
-        <Route
-          path="/company/:id/dashboard/jobs/:jobId/interviews/schedule/:candidateId"
-          element={<ScheduleInterviewScreen interviews={employerInterviews} setInterviews={setEmployerInterviews} />}
-        />
+        <Route path="/company/:id/dashboard" element={<JobDashboardScreen />} />
+        <Route path="/company/:id/dashboard/new-job" element={<NewJobScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId" element={<JobViewScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/applicants" element={<ApplicantsListScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/applicants/:applicationId" element={<ApplicantDetailScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/interviews" element={<InterviewsScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/interviews/schedule/:applicationId" element={<ScheduleInterviewScreen />} />
         <Route path="/messages" element={<MessagesScreen />} />
         <Route path="/messages/:id" element={<ConversationScreen />} />
         <Route path="/posts/new" element={<PostComposerScreen />} />

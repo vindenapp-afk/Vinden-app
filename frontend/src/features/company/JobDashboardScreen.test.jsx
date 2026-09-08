@@ -1,106 +1,62 @@
-import { Theme } from '@radix-ui/themes'
-import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
-import { INITIAL_POSTED_JOBS } from '../../data/companyDashboardData.js'
-import JobDashboardScreen from './JobDashboardScreen.jsx'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { renderWithProviders, screen } from '../../test/test-utils.jsx'
 
-const COMPANY_ID = 'netskope'
+const panelData = vi.fn()
+const setStatusMutate = vi.fn()
+const removeMutate = vi.fn()
+vi.mock('../../services/recruiting.hooks.js', () => ({
+  useJobPanel: () => ({ data: panelData(), hasNextPage: false, fetchNextPage: vi.fn(), isFetchingNextPage: false }),
+  useJobPanelActions: () => ({
+    setStatus: { mutate: setStatusMutate, isPending: false },
+    remove: { mutate: removeMutate, isPending: false },
+  }),
+}))
+const navigate = vi.fn()
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useNavigate: () => navigate,
+  useParams: () => ({ id: 'co-1' }),
+}))
 
-// Reads :id from the route like the other employer-dashboard screens, and
-// "View Job" / "Post a new job" navigate to real sibling routes — stub
-// those destinations with a marker so navigation can be asserted the same
-// way a click is: by what ends up on screen.
-function renderDashboard(jobs, setJobs) {
-  return render(
-    <MemoryRouter initialEntries={[`/company/${COMPANY_ID}/dashboard`]}>
-      <Theme>
-        <Routes>
-          <Route path="/company/:id/dashboard" element={<JobDashboardScreen jobs={jobs} setJobs={setJobs} />} />
-          <Route path="/company/:id/dashboard/new-job" element={<div>New Job Screen</div>} />
-          <Route path="/company/:id/dashboard/jobs/:jobId" element={<div>Job View Screen</div>} />
-        </Routes>
-      </Theme>
-    </MemoryRouter>,
-  )
-}
+const { default: JobDashboardScreen } = await import('./JobDashboardScreen.jsx')
+
+const JOB = (over = {}) => ({
+  jobId: 'job-1',
+  roleTitle: 'Backend Engineer',
+  status: 'active',
+  urgency: 'none',
+  applicantCount: 3,
+  postedAt: new Date().toISOString(),
+  createdAt: new Date().toISOString(),
+  hiringContact: null,
+  ...over,
+})
+
+beforeEach(() => {
+  panelData.mockReturnValue({ jobs: [JOB()] })
+  navigate.mockReset()
+  setStatusMutate.mockReset()
+  removeMutate.mockReset()
+})
 
 describe('JobDashboardScreen', () => {
-  it('shows all five seeded jobs under the "All Jobs" tab', () => {
-    renderDashboard(INITIAL_POSTED_JOBS, vi.fn())
-    expect(screen.getAllByText('Growth Marketing Manager')).toHaveLength(5)
+  it('lists panel jobs from the hook', () => {
+    renderWithProviders(<JobDashboardScreen />, { route: '/company/co-1/dashboard' })
+    expect(screen.getByRole('heading', { name: 'Backend Engineer' })).toBeInTheDocument()
+    expect(screen.getByText('3 applicants')).toBeInTheDocument()
   })
 
-  it('filters to only draft-status jobs under "In Draft" (including the "paused" one, which is also status: draft)', async () => {
+  it('the New button navigates to the new-job route', async () => {
     const user = userEvent.setup()
-    renderDashboard(INITIAL_POSTED_JOBS, vi.fn())
-
-    await user.click(screen.getByText('In Draft'))
-
-    expect(screen.getAllByText('Growth Marketing Manager')).toHaveLength(2)
-    expect(screen.getByText('IN DRAFT')).toBeInTheDocument()
-    expect(screen.getByText('HIRING PAUSED TEMPORARILY')).toBeInTheDocument()
+    renderWithProviders(<JobDashboardScreen />, { route: '/company/co-1/dashboard' })
+    await user.click(screen.getByRole('button', { name: /New/ }))
+    expect(navigate).toHaveBeenCalledWith('/company/co-1/dashboard/new-job')
   })
 
-  it('filters to the single closed job under "Closed"', async () => {
-    const user = userEvent.setup()
-    renderDashboard(INITIAL_POSTED_JOBS, vi.fn())
-
-    await user.click(screen.getByText('Closed'))
-
-    expect(screen.getAllByText('Growth Marketing Manager')).toHaveLength(1)
-    expect(screen.getByText('CANDIDATE SCREENING HAS STARTED')).toBeInTheDocument()
-  })
-
-  it('shows an empty message for a tab with no matching jobs', async () => {
-    const user = userEvent.setup()
-    // Every seeded job is active or draft — none are "closed" once we drop
-    // the one closed job, giving Closed a genuinely empty tab to check.
-    const jobsWithoutClosed = INITIAL_POSTED_JOBS.filter((j) => j.status !== 'closed')
-    renderDashboard(jobsWithoutClosed, vi.fn())
-
-    await user.click(screen.getByText('Closed'))
-
-    expect(screen.getByText('No jobs in this tab yet.')).toBeInTheDocument()
-  })
-
-  it('deleting a draft job removes only that job from the list', async () => {
-    const user = userEvent.setup()
-    let jobs = INITIAL_POSTED_JOBS
-    const setJobs = vi.fn((updater) => {
-      jobs = updater(jobs)
-    })
-    renderDashboard(jobs, setJobs)
-
-    await user.click(screen.getByText('In Draft'))
-    const [deleteButton] = screen.getAllByRole('button', { name: 'Delete' })
-    await user.click(deleteButton)
-
-    expect(jobs.map((j) => j.id)).toEqual([
-      'netskope-growth-marketing-manager-1',
-      'netskope-growth-marketing-manager-2',
-      'netskope-growth-marketing-manager-paused',
-      'netskope-growth-marketing-manager-closed',
-    ])
-  })
-
-  it('"View Job" on an active job navigates to the Job View screen', async () => {
-    const user = userEvent.setup()
-    renderDashboard(INITIAL_POSTED_JOBS, vi.fn())
-
-    const [firstViewJob] = screen.getAllByRole('button', { name: 'View Job' })
-    await user.click(firstViewJob)
-
-    expect(await screen.findByText('Job View Screen')).toBeInTheDocument()
-  })
-
-  it('the header "+" button navigates to New Job', async () => {
-    const user = userEvent.setup()
-    renderDashboard(INITIAL_POSTED_JOBS, vi.fn())
-
-    await user.click(screen.getByLabelText('Post a new job'))
-
-    expect(await screen.findByText('New Job Screen')).toBeInTheDocument()
+  it('shows an empty message when the panel has no jobs', () => {
+    panelData.mockReturnValue({ jobs: [] })
+    renderWithProviders(<JobDashboardScreen />, { route: '/company/co-1/dashboard' })
+    expect(screen.getByText('No jobs in this view.')).toBeInTheDocument()
   })
 })

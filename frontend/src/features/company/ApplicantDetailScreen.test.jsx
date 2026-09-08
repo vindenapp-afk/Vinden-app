@@ -1,105 +1,67 @@
-import { Theme } from '@radix-ui/themes'
-import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
-import { INITIAL_POSTED_JOBS } from '../../data/companyDashboardData.js'
-import ApplicantDetailScreen from './ApplicantDetailScreen.jsx'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { renderWithProviders, screen } from '../../test/test-utils.jsx'
 
-const COMPANY_ID = 'netskope'
-const JOB = INITIAL_POSTED_JOBS[0] // shortlistedIds: ['priya-sharma'], rejectedIds: []
-const CANDIDATE_ID = 'kiran-kumar' // not yet shortlisted or rejected
+const appData = vi.fn()
+const setStatusMutate = vi.fn()
+vi.mock('../../services/recruiting.hooks.js', () => ({
+  useApplication: () => ({ data: appData() }),
+  useApplicationActions: () => ({
+    setStatus: { mutate: setStatusMutate, isPending: false },
+    schedule: { mutate: vi.fn(), isPending: false },
+    patchInterview: { mutate: vi.fn(), isPending: false },
+  }),
+}))
+const navigate = vi.fn()
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useNavigate: () => navigate,
+  useParams: () => ({ id: 'co-1', jobId: 'job-1', applicationId: 'app-1' }),
+}))
 
-// Reads :id/:jobId/:candidateId from the route, so it needs a real matched
-// <Route> like the other employer-dashboard screens. "Schedule Interview"
-// navigates to a real sibling route, stubbed with a marker.
-function renderDetail(jobs, setJobs, candidateId = CANDIDATE_ID) {
-  return render(
-    <MemoryRouter initialEntries={[`/company/${COMPANY_ID}/dashboard/jobs/${JOB.id}/applicants/${candidateId}`]}>
-      <Theme>
-        <Routes>
-          <Route
-            path="/company/:id/dashboard/jobs/:jobId/applicants/:candidateId"
-            element={<ApplicantDetailScreen jobs={jobs} setJobs={setJobs} />}
-          />
-          <Route path="/company/:id/dashboard/jobs/:jobId/interviews/schedule/:candidateId" element={<div>Schedule Interview Screen</div>} />
-        </Routes>
-      </Theme>
-    </MemoryRouter>,
-  )
-}
+const { default: ApplicantDetailScreen } = await import('./ApplicantDetailScreen.jsx')
+
+const APP = (over = {}) => ({
+  applicationId: 'app-1',
+  status: 'applied',
+  appliedAt: new Date().toISOString(),
+  job: { jobId: 'job-1', roleTitle: 'Backend Engineer', companyId: 'co-1' },
+  profile: { name: 'Ada Lovelace', headline: 'Engineer', location: 'London', skills: ['go'], experiences: [], educations: [], portfolios: [] },
+  interviews: [],
+  ...over,
+})
+
+beforeEach(() => {
+  appData.mockReturnValue(APP())
+  setStatusMutate.mockReset()
+  navigate.mockReset()
+})
 
 describe('ApplicantDetailScreen', () => {
-  it('shows the candidate profile and starting Shortlist/Reject button labels', () => {
-    renderDetail(INITIAL_POSTED_JOBS, vi.fn())
-    expect(screen.getByRole('heading', { name: 'Kiran Kumar' })).toBeInTheDocument()
+  it('shows the candidate profile and pipeline action buttons', () => {
+    renderWithProviders(<ApplicantDetailScreen />, { route: '/company/co-1/dashboard/jobs/job-1/applicants/app-1' })
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Shortlist' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
   })
 
-  it('a candidate already on the shortlist shows "Shortlisted" instead of "Shortlist"', () => {
-    renderDetail(INITIAL_POSTED_JOBS, vi.fn(), 'priya-sharma')
-    expect(screen.getByRole('button', { name: 'Shortlisted' })).toBeInTheDocument()
+  it('the current status action is disabled', () => {
+    appData.mockReturnValue(APP({ status: 'shortlisted' }))
+    renderWithProviders(<ApplicantDetailScreen />, { route: '/company/co-1/dashboard/jobs/job-1/applicants/app-1' })
+    expect(screen.getByRole('button', { name: 'Shortlist' })).toBeDisabled()
   })
 
-  it('clicking Shortlist adds the candidate to shortlistedIds', async () => {
+  it('clicking Reject calls setStatus with "rejected"', async () => {
     const user = userEvent.setup()
-    let jobs = INITIAL_POSTED_JOBS
-    const setJobs = vi.fn((updater) => {
-      jobs = updater(jobs)
-    })
-    renderDetail(jobs, setJobs)
-
-    await user.click(screen.getByRole('button', { name: 'Shortlist' }))
-
-    const updatedJob = jobs.find((j) => j.id === JOB.id)
-    expect(updatedJob.shortlistedIds).toContain(CANDIDATE_ID)
-    expect(updatedJob.rejectedIds).not.toContain(CANDIDATE_ID)
-  })
-
-  it('clicking Reject after Shortlist moves the candidate from shortlisted to rejected', async () => {
-    const user = userEvent.setup()
-    let jobs = INITIAL_POSTED_JOBS
-    const setJobs = vi.fn((updater) => {
-      jobs = updater(jobs)
-    })
-    const { rerender } = renderDetail(jobs, setJobs)
-
-    await user.click(screen.getByRole('button', { name: 'Shortlist' }))
-    rerender(
-      <MemoryRouter initialEntries={[`/company/${COMPANY_ID}/dashboard/jobs/${JOB.id}/applicants/${CANDIDATE_ID}`]}>
-        <Theme>
-          <Routes>
-            <Route
-              path="/company/:id/dashboard/jobs/:jobId/applicants/:candidateId"
-              element={<ApplicantDetailScreen jobs={jobs} setJobs={setJobs} />}
-            />
-          </Routes>
-        </Theme>
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole('button', { name: 'Shortlisted' })).toBeInTheDocument()
-
+    renderWithProviders(<ApplicantDetailScreen />, { route: '/company/co-1/dashboard/jobs/job-1/applicants/app-1' })
     await user.click(screen.getByRole('button', { name: 'Reject' }))
-
-    const updatedJob = jobs.find((j) => j.id === JOB.id)
-    expect(updatedJob.rejectedIds).toContain(CANDIDATE_ID)
-    // Rejecting removes the candidate from the shortlist — a candidate
-    // shouldn't be able to sit in both lists at once.
-    expect(updatedJob.shortlistedIds).not.toContain(CANDIDATE_ID)
+    expect(setStatusMutate).toHaveBeenCalledWith('rejected')
   })
 
-  it('"Schedule Interview" navigates to the schedule-interview screen', async () => {
+  it('Schedule interview navigates to the schedule route', async () => {
     const user = userEvent.setup()
-    renderDetail(INITIAL_POSTED_JOBS, vi.fn())
-
-    await user.click(screen.getByRole('button', { name: 'Schedule Interview' }))
-
-    expect(await screen.findByText('Schedule Interview Screen')).toBeInTheDocument()
-  })
-
-  it('shows a not-found state for an unknown candidate id', () => {
-    renderDetail(INITIAL_POSTED_JOBS, vi.fn(), 'does-not-exist')
-    expect(screen.getByText('Applicant not found.')).toBeInTheDocument()
+    renderWithProviders(<ApplicantDetailScreen />, { route: '/company/co-1/dashboard/jobs/job-1/applicants/app-1' })
+    await user.click(screen.getByRole('button', { name: 'Schedule interview' }))
+    expect(navigate).toHaveBeenCalledWith('/company/co-1/dashboard/jobs/job-1/interviews/schedule/app-1')
   })
 })

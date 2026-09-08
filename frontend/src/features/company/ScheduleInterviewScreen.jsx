@@ -1,91 +1,114 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField, Button, Box } from '@radix-ui/themes'
-import { Cross2Icon, PersonIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, IconButton, TextField, TextArea, Button, Box, Callout } from '@radix-ui/themes'
+import { Cross2Icon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
-import { getApplicantById } from '../../data/companyDashboardData.js'
+import Chip from '../../components/Chip.jsx'
+import { useApplicationActions } from '../../services/recruiting.hooks.js'
+import { INTERVIEW_MODES } from '../../services/recruiting.js'
 
-// Figma's "Interview Request Candidate" — a schedule-interview sheet
-// reached from either the Applicant Detail screen or an existing
-// interview's "Reschedule" link.
-export default function ScheduleInterviewScreen({ interviews, setInterviews }) {
+function plusHours(n) {
+  const d = new Date(Date.now() + n * 3600_000)
+  d.setSeconds(0, 0)
+  const pad = (x) => String(x).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+export default function ScheduleInterviewScreen() {
   const navigate = useNavigate()
-  const { jobId, candidateId } = useParams()
-  const candidate = getApplicantById(candidateId)
-  const existing = interviews.find((iv) => iv.jobId === jobId && iv.candidateId === candidateId)
+  const { id: companyId, jobId, applicationId } = useParams()
+  const { schedule } = useApplicationActions(applicationId, { companyId, jobId })
 
-  const [date, setDate] = useState(existing?.date || 'Mar 2024')
-  const [time, setTime] = useState(existing?.time || '12:30 AM')
-  const [requested, setRequested] = useState(false)
+  const [when, setWhen] = useState(plusHours(48))
+  const [duration, setDuration] = useState(30)
+  const [mode, setMode] = useState('online')
+  const [locationOrLink, setLocationOrLink] = useState('')
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState(null)
 
-  if (!candidate) {
-    return (
-      <PhoneShell>
-        <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
-          <Text color="gray">Candidate not found.</Text>
-        </Flex>
-      </PhoneShell>
+  const iso = (() => {
+    const d = new Date(when)
+    return Number.isNaN(d.getTime()) ? null : d.toISOString()
+  })()
+  const canSubmit = !!iso && Number(duration) >= 1 && !schedule.isPending
+
+  const submit = () => {
+    if (!canSubmit) {
+      setError('Pick a valid date, time and duration.')
+      return
+    }
+    setError(null)
+    schedule.mutate(
+      {
+        scheduledAt: iso,
+        durationMinutes: Math.round(Number(duration)),
+        mode,
+        ...(locationOrLink.trim() ? { locationOrLink: locationOrLink.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      },
+      {
+        onSuccess: () => navigate(-1),
+        onError: (err) => setError(err?.message || 'Could not schedule the interview.'),
+      },
     )
-  }
-
-  const handleRequest = () => {
-    setInterviews((prev) => {
-      if (existing) {
-        return prev.map((iv) => (iv.id === existing.id ? { ...iv, date, time, status: 'upcoming' } : iv))
-      }
-      return [...prev, { id: `iv-${jobId}-${candidateId}`, candidateId, jobId, date, time, status: 'upcoming' }]
-    })
-    setRequested(true)
-    setTimeout(() => navigate(-1), 900)
   }
 
   return (
     <PhoneShell>
       <Flex direction="column" style={{ flex: 1 }}>
-        <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-          <Heading size="4">Interviews</Heading>
+        <Flex align="center" justify="between" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
-            <Cross2Icon width="18" height="18" />
+            <Cross2Icon width="20" height="20" />
           </IconButton>
+          <Heading size="4">Schedule Interview</Heading>
+          <Button size="2" disabled={!canSubmit} onClick={submit}>
+            {schedule.isPending ? 'Scheduling…' : 'Schedule'}
+          </Button>
         </Flex>
 
-        <Flex direction="column" justify="end" style={{ flex: 1 }}>
-          <Box
-            px="5"
-            py="5"
-            style={{
-              background: 'var(--color-panel-solid)',
-              borderTopLeftRadius: 'var(--radius-6)',
-              borderTopRightRadius: 'var(--radius-6)',
-              boxShadow: '0 -4px 24px rgba(0,0,0,0.08)',
-            }}
-          >
-            <Heading size="4" mb="4">Schedule Interview</Heading>
+        <Flex direction="column" px="4" pt="4" pb="6" gap="5" style={{ flex: 1, overflowY: 'auto' }}>
+          {error && (
+            <Callout.Root color="red" size="1">
+              <Callout.Icon><ExclamationTriangleIcon /></Callout.Icon>
+              <Callout.Text>{error}</Callout.Text>
+            </Callout.Root>
+          )}
 
-            <Flex align="center" gap="3" mb="5">
-              <Flex align="center" justify="center" style={{ width: 44, height: 44, borderRadius: '50%', background: candidate.avatarColor, flexShrink: 0 }}>
-                <PersonIcon width="20" height="20" style={{ color: 'white' }} />
-              </Flex>
-              <Box>
-                <Text size="2" weight="bold" style={{ display: 'block' }}>{candidate.name}</Text>
-                <Text size="1" color="gray">{candidate.role}</Text>
-              </Box>
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Date &amp; time</Text>
+            <input
+              type="datetime-local"
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
+              aria-label="Interview date and time"
+              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--gray-6)', font: 'inherit' }}
+            />
+          </Box>
+
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Duration (minutes)</Text>
+            <TextField.Root size="3" type="number" min="1" max="480" value={duration} onChange={(e) => setDuration(e.target.value)} aria-label="Duration in minutes" />
+          </Box>
+
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Mode</Text>
+            <Flex gap="2">
+              {INTERVIEW_MODES.map((m) => (
+                <Chip key={m.key} label={m.label} selected={mode === m.key} onClick={() => setMode(m.key)} />
+              ))}
             </Flex>
+          </Box>
 
-            <Flex direction="column" gap="4">
-              <Flex direction="column" gap="2">
-                <Text size="2" weight="bold">Date</Text>
-                <TextField.Root size="3" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
-              </Flex>
-              <Flex direction="column" gap="2">
-                <Text size="2" weight="bold">Time</Text>
-                <TextField.Root size="3" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />
-              </Flex>
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>
+              {mode === 'online' ? 'Meeting link' : 'Location'} <Text color="gray" weight="regular">(optional)</Text>
+            </Text>
+            <TextField.Root size="3" value={locationOrLink} onChange={(e) => setLocationOrLink(e.target.value)} placeholder={mode === 'online' ? 'https://…' : 'Office address'} aria-label="Location or link" />
+          </Box>
 
-              <Button size="3" mt="2" onClick={handleRequest} disabled={requested}>
-                {requested ? 'Request Sent!' : 'Request Candidate'}
-              </Button>
-            </Flex>
+          <Box>
+            <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Notes <Text color="gray" weight="regular">(optional)</Text></Text>
+            <TextArea variant="soft" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything the panel should know" aria-label="Notes" style={{ minHeight: 70 }} />
           </Box>
         </Flex>
       </Flex>

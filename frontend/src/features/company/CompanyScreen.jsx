@@ -1,252 +1,237 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Heading, Box, IconButton, Button } from '@radix-ui/themes'
-import { ArrowLeftIcon, MagnifyingGlassIcon, CheckCircledIcon, LinkedInLogoIcon, TwitterLogoIcon, InstagramLogoIcon, DashboardIcon } from '@radix-ui/react-icons'
-import { MapPin, Globe } from 'lucide-react'
+import { Flex, Text, Heading, Box, IconButton, Button, Badge } from '@radix-ui/themes'
+import { ArrowLeftIcon, CheckCircledIcon, DashboardIcon } from '@radix-ui/react-icons'
+import { MapPin } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
-import PersonRow from '../../components/PersonRow.jsx'
 import JobCard from '../../components/JobCard.jsx'
-import PostCard from '../../components/PostCard.jsx'
-import { COMPANY_TABS, getCompanyById, getJobsByCompanyId } from '../../data/companiesData.js'
-import { getPostById } from '../../data/feedData.js'
-import { getWorkPostById } from '../../data/workData.js'
-import WorkPostCard from '../../components/WorkPostCard.jsx'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { useCompany, useCompanyTab, useCompanyJobs, useFollowCompany } from '../../services/company.hooks.js'
+import { compactCount, SIZE_LABELS, TYPE_LABELS, STAGE_LABELS } from '../../services/company.js'
 
-function OverviewTab({ company, navigate }) {
-  const posts = (company.postIds || []).map(getPostById).filter(Boolean)
-  const blogs = (company.blogIds || []).map(getWorkPostById).filter(Boolean)
+const TABS = ['Overview', 'Jobs', 'People', 'About']
 
+function OverviewTab({ id }) {
+  const { data } = useCompanyTab(id, 'overview')
+  const rails = [
+    ['Highlights', data.highlights],
+    ['Recent posts', data.posts],
+    ['Blogs', data.blogs],
+  ].filter(([, items]) => (items ?? []).length > 0)
+
+  if (rails.length === 0) {
+    return <Text size="2" color="gray">This company hasn&apos;t posted anything yet.</Text>
+  }
   return (
-    <Flex direction="column" gap="5" pt="4" pb="4">
-      {company.highlights?.length > 0 && (
-        <Flex direction="column" gap="3">
-          <Flex align="center" justify="between">
-            <Heading size="4">Highlights</Heading>
-            <Text size="2" color="accent">View All</Text>
-          </Flex>
-          <Flex gap="3" style={{ overflowX: 'auto' }}>
-            {company.highlights.map((h) => (
-              <Box key={h.id} style={{ width: 160, height: 130, borderRadius: 'var(--radius-3)', background: h.image, flexShrink: 0 }} />
+    <Flex direction="column" gap="5">
+      {rails.map(([label, items]) => (
+        <Box key={label}>
+          <Heading size="3" mb="2">{label}</Heading>
+          <Flex direction="column" gap="2">
+            {items.map((r) => (
+              <Text key={r.postId} size="2" color="gray" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                {r.contentText || r.job?.roleTitle || 'Untitled'}
+              </Text>
             ))}
           </Flex>
-        </Flex>
-      )}
-
-      {posts.length > 0 && (
-        <Flex direction="column">
-          <Heading size="4" mb="2">Posts</Heading>
-          {posts.map((p) => (
-            <PostCard key={p.id} post={p} onOpen={(id) => navigate(`/posts/${id}`)} />
-          ))}
-        </Flex>
-      )}
-
-      {blogs.length > 0 && (
-        <Flex direction="column" gap="3">
-          <Heading size="4">Blogs</Heading>
-          {blogs.map((b) => (
-            <WorkPostCard key={b.id} post={b} onOpen={() => navigate(`/work/${b.id}`)} />
-          ))}
-        </Flex>
-      )}
-
-      {company.community && (
-        <Flex direction="column" gap="3">
-          <Flex align="center" justify="between">
-            <Heading size="4">Community</Heading>
-            <Text size="2" color="accent">View All</Text>
-          </Flex>
-          <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 16 }}>
-            <Text size="4" weight="bold" style={{ display: 'block', marginBottom: 6 }}>{company.community.name}</Text>
-            <Text size="2" color="gray" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', marginBottom: 8 }}>
-              {company.community.description}
-            </Text>
-            <Text size="1" color="gray">{company.community.members}</Text>
-          </Box>
-        </Flex>
-      )}
-
-      {company.eventPreview && (
-        <Flex direction="column" gap="3">
-          <Flex align="center" justify="between">
-            <Heading size="4">Events</Heading>
-            <Text size="2" color="accent">View All</Text>
-          </Flex>
-          <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 20, background: 'var(--accent-2)' }}>
-            <Text size="2" color="gray" style={{ display: 'block', marginBottom: 8 }}>{company.eventPreview.dateLabel}</Text>
-            <Text size="5" weight="bold">{company.eventPreview.title}</Text>
-          </Box>
-        </Flex>
-      )}
+        </Box>
+      ))}
     </Flex>
   )
 }
 
-function PeopleTab({ company }) {
+function JobsTab({ id }) {
+  const navigate = useNavigate()
+  const { data } = useCompanyJobs(id)
+  if (data.jobs.length === 0) return <Text size="2" color="gray">No open roles right now.</Text>
   return (
-    <Flex direction="column" gap="3" pt="4" pb="4">
-      <Heading size="4">People You May Know</Heading>
-      <Flex direction="column">
-        {company.people.map((p) => (
-          <PersonRow key={p.id} person={{ ...p, role: p.role }} />
-        ))}
-      </Flex>
+    <Flex direction="column">
+      {data.jobs.map((job) => (
+        <JobCard key={job.id} job={job} saved={job.isSaved} onToggleSave={() => {}} onOpen={() => navigate(`/jobs/${job.id}`)} />
+      ))}
     </Flex>
   )
 }
 
-function JobsTab({ company, navigate }) {
-  const jobs = getJobsByCompanyId(company.id)
+function PeopleTab({ id }) {
+  const navigate = useNavigate()
+  const { data } = useCompanyTab(id, 'people')
+  const members = data.teamMembers ?? []
+  const pymk = data.peopleYouMayKnow ?? []
   return (
-    <Flex direction="column" gap="3" pt="4" pb="4">
-      <Heading size="4">Jobs</Heading>
-      {jobs.length === 0 ? (
-        <Text size="2" color="gray">No open roles right now.</Text>
-      ) : (
-        <Flex direction="column">
-          {jobs.map((job) => (
-            <JobCard key={job.id} job={job} saved={false} onToggleSave={() => {}} onOpen={() => navigate(`/jobs/${job.id}`)} />
-          ))}
-        </Flex>
-      )}
-    </Flex>
-  )
-}
-
-function CultureTab({ company }) {
-  return (
-    <Flex direction="column" gap="5" pt="4" pb="4">
-      <Text size="2" color="gray">{company.about}</Text>
-
-      <Flex direction="column" gap="2">
-        <Heading size="4">Culture</Heading>
-        <Text size="2" color="gray">{company.culture}</Text>
-        <Box mt="1" style={{ height: 140, borderRadius: 'var(--radius-3)', background: company.cultureImage }} />
-      </Flex>
-
-      <Flex direction="column" gap="2">
-        <Heading size="4">Website</Heading>
-        <Flex align="center" gap="2">
-          <Globe size={16} style={{ color: 'var(--gray-10)' }} />
-          <Text size="2" style={{ color: 'var(--accent-9)' }}>{company.website}</Text>
-        </Flex>
-      </Flex>
-
-      <Flex direction="column" gap="2">
-        <Heading size="4">Social Links</Heading>
-        <Flex align="center" gap="3">
-          <LinkedInLogoIcon width="20" height="20" style={{ color: 'var(--gray-11)' }} />
-          <TwitterLogoIcon width="20" height="20" style={{ color: 'var(--gray-11)' }} />
-          <InstagramLogoIcon width="20" height="20" style={{ color: 'var(--gray-11)' }} />
-        </Flex>
-      </Flex>
-
-      <Flex direction="column" gap="2">
-        <Heading size="4">Locations</Heading>
-        <Box style={{ height: 100, borderRadius: 'var(--radius-3)', background: 'var(--gray-4)' }} />
-        <Flex gap="3" wrap="wrap">
-          {company.locations.map((l) => (
-            <Flex key={l} align="center" gap="1">
-              <MapPin size={14} style={{ color: 'var(--gray-10)' }} />
-              <Text size="1" color="gray">{l}</Text>
+    <Flex direction="column" gap="5">
+      <Box>
+        <Heading size="3" mb="2">Team</Heading>
+        {members.length === 0 ? (
+          <Text size="2" color="gray">No team members listed.</Text>
+        ) : (
+          members.map((m) => (
+            <Flex key={m.userId} align="center" gap="3" py="2" className={m.username ? 'tap-target' : undefined} onClick={() => m.username && navigate(`/profile/${m.username}`)}>
+              <Box style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0 }} />
+              <Box style={{ minWidth: 0 }}>
+                <Text size="2" weight="bold" style={{ display: 'block' }}>{m.name}</Text>
+                <Text size="1" color="gray">{m.headline || m.role}</Text>
+              </Box>
+            </Flex>
+          ))
+        )}
+      </Box>
+      {pymk.length > 0 && (
+        <Box>
+          <Heading size="3" mb="2">People you may know</Heading>
+          {pymk.map((m) => (
+            <Flex key={m.userId} align="center" gap="3" py="2">
+              <Box style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0 }} />
+              <Text size="2" weight="bold">{m.name}</Text>
             </Flex>
           ))}
+        </Box>
+      )}
+    </Flex>
+  )
+}
+
+function AboutTab({ id }) {
+  const { data } = useCompanyTab(id, 'about')
+  const rows = [
+    ['Size', data.size ? SIZE_LABELS[data.size] : null],
+    ['Type', data.companyType ? TYPE_LABELS[data.companyType] : null],
+    ['Stage', data.investmentStage ? STAGE_LABELS[data.investmentStage] : null],
+    ['Website', data.websiteUrl],
+    ['Locations', (data.locations ?? []).join(', ') || null],
+  ].filter(([, v]) => !!v)
+
+  return (
+    <Flex direction="column" gap="4">
+      {data.description && <Text size="2" color="gray">{data.description}</Text>}
+      <Flex direction="column" gap="2">
+        {rows.map(([label, value]) => (
+          <Flex key={label} align="center" justify="between">
+            <Text size="2" color="gray">{label}</Text>
+            <Text size="2" weight="medium" style={{ maxWidth: 200, textAlign: 'right' }}>{value}</Text>
+          </Flex>
+        ))}
+      </Flex>
+      {(data.benefits ?? []).length > 0 && (
+        <Box>
+          <Heading size="3" mb="2">Benefits</Heading>
+          <Flex direction="column" gap="1">
+            {data.benefits.map((b) => (
+              <Flex key={b} gap="2" align="start"><Text size="2" color="gray">•</Text><Text size="2" color="gray">{b}</Text></Flex>
+            ))}
+          </Flex>
+        </Box>
+      )}
+    </Flex>
+  )
+}
+
+function CompanyView({ id }) {
+  const navigate = useNavigate()
+  const { data: company } = useCompany(id)
+  const follow = useFollowCompany(id)
+  const [tab, setTab] = useState('Overview')
+  const isMember = company.myRole != null
+
+  return (
+    <Flex direction="column" pb="6">
+      <Box style={{ height: 110, background: company.banner ? `center / cover no-repeat url(${JSON.stringify(company.banner)})` : 'var(--accent-4)', flexShrink: 0, position: 'relative' }}>
+        <IconButton variant="solid" color="gray" radius="full" size="2" style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,0.4)' }} onClick={() => navigate(-1)} aria-label="Back">
+          <ArrowLeftIcon width="18" height="18" style={{ color: 'white' }} />
+        </IconButton>
+      </Box>
+
+      <Flex direction="column" px="5" gap="3" style={{ marginTop: -28 }}>
+        <Box style={{ width: 60, height: 60, borderRadius: 'var(--radius-3)', background: company.logo, border: '3px solid var(--color-surface)' }} />
+        <Flex align="center" gap="2">
+          <Heading size="6">{company.name}</Heading>
+          {company.isVerified && <CheckCircledIcon style={{ color: 'var(--accent-9)' }} />}
         </Flex>
+        {company.tagline && <Text size="2" color="gray">{company.tagline}</Text>}
+
+        <Flex align="center" gap="4" wrap="wrap">
+          <Text size="1" color="gray">{compactCount(company.followerCount)} followers</Text>
+          <Text size="1" color="gray">{compactCount(company.employeeCount)} employees</Text>
+          {company.locations[0] && (
+            <Flex align="center" gap="1"><MapPin size={12} color="var(--gray-9)" /><Text size="1" color="gray">{company.locations[0]}</Text></Flex>
+          )}
+        </Flex>
+
+        {company.industryTags.length > 0 && (
+          <Flex gap="2" wrap="wrap">
+            {company.industryTags.map((t) => <Badge key={t} color="gray" variant="soft" radius="full">{t}</Badge>)}
+          </Flex>
+        )}
+
+        <Flex gap="2">
+          <Button
+            size="3"
+            style={{ flex: 1 }}
+            variant={company.isFollowing ? 'soft' : 'solid'}
+            color={company.isFollowing ? 'gray' : undefined}
+            disabled={follow.isPending}
+            onClick={() => follow.mutate(!company.isFollowing)}
+          >
+            {company.isFollowing ? 'Following' : 'Follow'}
+          </Button>
+          {isMember && (
+            <Button size="3" variant="soft" onClick={() => navigate(`/company/${id}/dashboard`)}>
+              <DashboardIcon /> Dashboard
+            </Button>
+          )}
+        </Flex>
+
+        <Flex align="center" gap="5" pt="1" style={{ borderBottom: '1px solid var(--gray-4)', overflowX: 'auto' }} className="no-scrollbar">
+          {TABS.map((t) => (
+            <Text
+              key={t}
+              size="2"
+              weight="bold"
+              className="tap-target"
+              onClick={() => setTab(t)}
+              style={{
+                color: tab === t ? 'var(--accent-9)' : 'var(--gray-11)',
+                paddingBottom: 8,
+                borderBottom: tab === t ? '2px solid var(--accent-9)' : '2px solid transparent',
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {t}
+            </Text>
+          ))}
+        </Flex>
+
+        <Box pt="2">
+          <QueryBoundary key={`${id}-${tab}`}>
+            {tab === 'Overview' && <OverviewTab id={id} />}
+            {tab === 'Jobs' && <JobsTab id={id} />}
+            {tab === 'People' && <PeopleTab id={id} />}
+            {tab === 'About' && <AboutTab id={id} />}
+          </QueryBoundary>
+        </Box>
       </Flex>
     </Flex>
   )
 }
 
 export default function CompanyScreen() {
-  const navigate = useNavigate()
   const { id } = useParams()
-  const company = getCompanyById(id)
-  const [tab, setTab] = useState('Overview')
-  const [following, setFollowing] = useState(true)
-
-  if (!company) {
-    return (
-      <PhoneShell>
-        <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
-          <Text color="gray">Company not found.</Text>
-          <Button onClick={() => navigate('/jobs')}>Back to Jobs</Button>
-        </Flex>
-      </PhoneShell>
-    )
-  }
-
+  const navigate = useNavigate()
   return (
     <PhoneShell>
-      <Flex direction="column" pb="6">
-        <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Text size="3" weight="medium">{company.name}</Text>
-          <Flex align="center" gap="1">
-            {company.isOwner && (
-              <IconButton variant="ghost" color="gray" onClick={() => navigate(`/company/${company.id}/dashboard`)} aria-label="Manage company">
-                <DashboardIcon width="18" height="18" />
-              </IconButton>
-            )}
-            <IconButton variant="ghost" color="gray" aria-label="Search">
-              <MagnifyingGlassIcon width="18" height="18" />
-            </IconButton>
+      <QueryBoundary
+        key={id}
+        fallback={(err, retry) => (
+          <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
+            <Text color="gray">{err?.message || 'Company not found.'}</Text>
+            <Button onClick={() => navigate('/home')}>Back to Home</Button>
+            <Button variant="soft" onClick={retry}>Retry</Button>
           </Flex>
-        </Flex>
-
-        <Flex direction="column" px="5" gap="3">
-          <Flex align="center" gap="3">
-            <Box style={{ width: 56, height: 56, borderRadius: 'var(--radius-3)', background: company.logo, flexShrink: 0 }} />
-            <Box style={{ minWidth: 0 }}>
-              <Flex align="center" gap="1">
-                <Heading size="5">{company.name}</Heading>
-                {company.verified && <CheckCircledIcon style={{ color: 'var(--blue-9)' }} />}
-              </Flex>
-              <Text size="2" color="gray" style={{ display: 'block' }}>{company.tagline}</Text>
-              <Text size="1" color="gray">{company.location}</Text>
-            </Box>
-          </Flex>
-
-          <Flex align="center" gap="4">
-            <Text size="2" color="gray">{company.followersLabel}</Text>
-            <Text size="2" color="gray">{company.employeesLabel}</Text>
-          </Flex>
-
-          <Flex align="center" gap="3">
-            <Button size="2" variant={following ? 'outline' : 'solid'} onClick={() => setFollowing((f) => !f)} style={{ flex: 1 }}>
-              {following ? 'Following' : 'Follow'}
-            </Button>
-            <Button size="2" variant="soft" color="gray" style={{ flex: 1 }} onClick={() => setTab('Jobs')}>
-              Jobs
-            </Button>
-          </Flex>
-
-          <Flex align="center" gap="5" pt="1" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-            {COMPANY_TABS.map((t) => (
-              <Text
-                key={t}
-                size="2"
-                weight="bold"
-                className="tap-target"
-                onClick={() => setTab(t)}
-                style={{
-                  color: tab === t ? 'var(--accent-9)' : 'var(--gray-11)',
-                  paddingBottom: 8,
-                  borderBottom: tab === t ? '2px solid var(--accent-9)' : '2px solid transparent',
-                }}
-              >
-                {t}
-              </Text>
-            ))}
-          </Flex>
-
-          {tab === 'Overview' && <OverviewTab company={company} navigate={navigate} />}
-          {tab === 'People' && <PeopleTab company={company} />}
-          {tab === 'Jobs' && <JobsTab company={company} navigate={navigate} />}
-          {tab === 'Culture' && <CultureTab company={company} />}
-        </Flex>
-      </Flex>
+        )}
+      >
+        <CompanyView id={id} />
+      </QueryBoundary>
     </PhoneShell>
   )
 }

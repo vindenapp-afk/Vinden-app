@@ -6,17 +6,18 @@ import { Users, Compass } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomNav from '../../components/BottomNav.jsx'
 import CommunityCard from '../../components/CommunityCard.jsx'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useSearchToggle } from '../../hooks/useSearchToggle.js'
+import {
+  useMyCommunities,
+  useRecommendedCommunities,
+  useToggleMembership,
+} from '../../services/communities.hooks.js'
 
 // Below a handful of joined communities, the Joined tab's list ends and
 // leaves most of the screen blank — nothing broken, just a first-impression
-// gap for anyone who's joined only one or two. This mirrors the "People You
-// May Know" pattern already used on Company profiles: a light, dismissible-
-// feeling suggestion strip rather than another full CommunityCard, so it
-// reads as "here's more" and not as a continuation of what you already
-// joined. Not a Figma frame — an original, minimal addition in the app's
-// own visual language, shown only while the joined list is sparse enough
-// that this gap would otherwise appear.
+// gap for anyone who's joined only one or two. A light suggestion strip fills
+// it, in the app's own visual language rather than another full CommunityCard.
 const SUGGESTION_THRESHOLD = 3
 
 function SuggestedCommunityRow({ community, onJoin, onOpen }) {
@@ -41,30 +42,30 @@ function SuggestedCommunityRow({ community, onJoin, onOpen }) {
   )
 }
 
-export default function CommunitiesScreen({ profile, setProfile, communities }) {
+function CommunitiesView() {
   const navigate = useNavigate()
   const [tab, setTab] = useState('joined') // joined | discover
   const { searchOpen, query, setQuery, openSearch, closeSearch } = useSearchToggle()
 
-  const joinedIds = profile?.communities || []
+  const { data: mine } = useMyCommunities()
+  const { data: recommended } = useRecommendedCommunities()
+  const toggle = useToggleMembership()
 
-  const toggleJoin = (id) => {
-    const next = joinedIds.includes(id)
-      ? joinedIds.filter((c) => c !== id)
-      : [...joinedIds, id]
-    setProfile((p) => ({ ...p, communities: next }))
+  const joinedIds = useMemo(() => new Set(mine.map((c) => c.id)), [mine])
+  const notJoined = useMemo(() => recommended.filter((c) => !joinedIds.has(c.id)), [recommended, joinedIds])
+
+  const toggleJoin = (community) => {
+    toggle.mutate({ id: community.id, joined: joinedIds.has(community.id) })
   }
 
   const filtered = useMemo(() => {
-    const base = tab === 'joined'
-      ? communities.filter((c) => joinedIds.includes(c.id))
-      : communities.filter((c) => !joinedIds.includes(c.id))
+    const base = tab === 'joined' ? mine : notJoined
     if (!query.trim()) return base
     return base.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
-  }, [tab, communities, joinedIds, query])
+  }, [tab, mine, notJoined, query])
 
   return (
-    <PhoneShell footer={<BottomNav />}>
+    <>
       <VisuallyHidden>
         <Heading>Community</Heading>
       </VisuallyHidden>
@@ -84,12 +85,7 @@ export default function CommunitiesScreen({ profile, setProfile, communities }) 
                   <MagnifyingGlassIcon />
                 </TextField.Slot>
               </TextField.Root>
-              <IconButton
-                variant="ghost"
-                color="gray"
-                onClick={closeSearch}
-                aria-label="Close search"
-              >
+              <IconButton variant="ghost" color="gray" onClick={closeSearch} aria-label="Close search">
                 <Cross2Icon />
               </IconButton>
             </Flex>
@@ -135,7 +131,7 @@ export default function CommunitiesScreen({ profile, setProfile, communities }) 
           )}
         </Flex>
 
-        {filtered.length === 0 && tab === 'joined' && (
+        {filtered.length === 0 && tab === 'joined' && !query.trim() && (
           <Flex direction="column" align="center" justify="center" gap="3" py="8">
             <Users size={36} color="var(--gray-7)" />
             <Heading size="4" align="center">No communities yet</Heading>
@@ -146,9 +142,11 @@ export default function CommunitiesScreen({ profile, setProfile, communities }) 
           </Flex>
         )}
 
-        {filtered.length === 0 && tab === 'discover' && (
+        {filtered.length === 0 && (tab === 'discover' || query.trim()) && (
           <Flex direction="column" align="center" justify="center" gap="2" py="8">
-            <Text size="2" color="gray" align="center">No communities match &quot;{query}&quot;.</Text>
+            <Text size="2" color="gray" align="center">
+              {query.trim() ? `No communities match "${query}".` : 'No communities to discover right now.'}
+            </Text>
           </Flex>
         )}
 
@@ -157,15 +155,15 @@ export default function CommunitiesScreen({ profile, setProfile, communities }) 
             <CommunityCard
               key={c.id}
               community={c}
-              joined={joinedIds.includes(c.id)}
-              onToggleJoin={() => toggleJoin(c.id)}
+              joined={joinedIds.has(c.id)}
+              onToggleJoin={() => toggleJoin(c)}
               onOpen={() => navigate(`/community/${c.id}`)}
               featured={tab === 'discover' && i === 0}
             />
           ))}
         </Flex>
 
-        {tab === 'joined' && filtered.length > 0 && filtered.length < SUGGESTION_THRESHOLD && (
+        {tab === 'joined' && !query.trim() && filtered.length > 0 && filtered.length < SUGGESTION_THRESHOLD && notJoined.length > 0 && (
           <Flex direction="column" gap="1" pb="6">
             <Flex align="center" justify="between" mb="1">
               <Heading size="3">More to discover</Heading>
@@ -174,21 +172,28 @@ export default function CommunitiesScreen({ profile, setProfile, communities }) 
               </Text>
             </Flex>
             <Flex direction="column">
-              {communities
-                .filter((c) => !joinedIds.includes(c.id))
-                .slice(0, 3)
-                .map((c) => (
-                  <SuggestedCommunityRow
-                    key={c.id}
-                    community={c}
-                    onJoin={() => toggleJoin(c.id)}
-                    onOpen={() => navigate(`/community/${c.id}`)}
-                  />
-                ))}
+              {notJoined.slice(0, 3).map((c) => (
+                <SuggestedCommunityRow
+                  key={c.id}
+                  community={c}
+                  onJoin={() => toggleJoin(c)}
+                  onOpen={() => navigate(`/community/${c.id}`)}
+                />
+              ))}
             </Flex>
           </Flex>
         )}
       </Flex>
+    </>
+  )
+}
+
+export default function CommunitiesScreen() {
+  return (
+    <PhoneShell footer={<BottomNav />}>
+      <QueryBoundary>
+        <CommunitiesView />
+      </QueryBoundary>
     </PhoneShell>
   )
 }

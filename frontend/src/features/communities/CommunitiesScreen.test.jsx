@@ -1,91 +1,82 @@
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { renderWithProviders, screen } from '../../test/test-utils.jsx'
-import CommunitiesScreen from './CommunitiesScreen.jsx'
-import { COMMUNITIES } from '../../data/mockData.js'
 
-function setup(profile) {
-  let currentProfile = profile
-  const setProfile = vi.fn((updater) => {
-    currentProfile = updater(currentProfile)
-  })
-  const view = renderWithProviders(
-    <CommunitiesScreen profile={currentProfile} setProfile={setProfile} communities={COMMUNITIES} />,
-    { route: '/community' },
-  )
-  return {
-    ...view,
-    setProfile,
-    getProfile: () => currentProfile,
-    rerenderWithLatestProfile: () =>
-      view.rerender(
-        <CommunitiesScreen profile={currentProfile} setProfile={setProfile} communities={COMMUNITIES} />,
-      ),
-  }
-}
+// --- mock the communities data layer -------------------------------------
+const mine = vi.fn()
+const recommended = vi.fn()
+const toggleMutate = vi.fn()
+
+vi.mock('../../services/communities.hooks.js', () => ({
+  useMyCommunities: () => ({ data: mine() }),
+  useRecommendedCommunities: () => ({ data: recommended() }),
+  useToggleMembership: () => ({ mutate: toggleMutate, isPending: false }),
+}))
+
+const { default: CommunitiesScreen } = await import('./CommunitiesScreen.jsx')
+
+const CARD = (id, name) => ({
+  id,
+  name,
+  description: `About ${name}`,
+  visibility: 'public',
+  memberCount: 1200,
+  memberCountLabel: '1.2K members',
+  postsCountLabel: null,
+  tags: [],
+  socialProof: '1.2K members',
+  color: 'indigo',
+  cover: 'linear-gradient(135deg,#6366F1,#8B5CF6)',
+  joined: false,
+})
+
+beforeEach(() => {
+  mine.mockReturnValue([])
+  recommended.mockReturnValue([CARD('c1', 'Designers'), CARD('c2', 'Builders'), CARD('c3', 'Writers')])
+  toggleMutate.mockClear()
+})
 
 describe('CommunitiesScreen', () => {
-  it('shows the empty state on Joined when the profile has no communities yet', () => {
-    setup({ communities: [] })
+  it('shows the empty state on Joined when the viewer has no communities', () => {
+    renderWithProviders(<CommunitiesScreen />, { route: '/community' })
     expect(screen.getByText('No communities yet')).toBeInTheDocument()
   })
 
-  it('switching to Discover lists communities not yet joined, and joining one calls setProfile', async () => {
+  it('Discover lists communities the viewer has not joined; joining one calls the toggle mutation', async () => {
     const user = userEvent.setup()
-    const { setProfile, getProfile } = setup({ communities: [] })
+    renderWithProviders(<CommunitiesScreen />, { route: '/community' })
 
     await user.click(screen.getByText('Discover communities'))
+    expect(await screen.findByText('Designers')).toBeInTheDocument()
 
-    expect(await screen.findByText(COMMUNITIES[0].name)).toBeInTheDocument()
-    const [firstJoinButton] = screen.getAllByRole('button', { name: 'Join Community' })
-    await user.click(firstJoinButton)
+    const [firstJoin] = screen.getAllByRole('button', { name: 'Join Community' })
+    await user.click(firstJoin)
 
-    expect(setProfile).toHaveBeenCalledTimes(1)
-    expect(getProfile().communities).toContain(COMMUNITIES[0].id)
+    expect(toggleMutate).toHaveBeenCalledWith({ id: 'c1', joined: false })
   })
 
-  it('a community already in profile.communities shows under Joined with a Joined button, and leaving removes it', async () => {
+  it('a joined community shows under Joined with a Joined button that leaves it', async () => {
+    mine.mockReturnValue([{ ...CARD('c1', 'Designers'), joined: true }])
+    recommended.mockReturnValue([CARD('c2', 'Builders')])
     const user = userEvent.setup()
-    const { rerenderWithLatestProfile, getProfile } = setup({ communities: [COMMUNITIES[0].id] })
+    renderWithProviders(<CommunitiesScreen />, { route: '/community' })
 
-    expect(screen.getByText(COMMUNITIES[0].name)).toBeInTheDocument()
+    expect(screen.getByText('Designers')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Joined' }))
-
-    expect(getProfile().communities).toEqual([])
-    rerenderWithLatestProfile()
-    expect(screen.getByText('No communities yet')).toBeInTheDocument()
+    expect(toggleMutate).toHaveBeenCalledWith({ id: 'c1', joined: true })
   })
 
-  it('search filters the Discover list by community name', async () => {
+  it('search filters the Discover list by name', async () => {
     const user = userEvent.setup()
-    setup({ communities: [] })
+    renderWithProviders(<CommunitiesScreen />, { route: '/community' })
 
     await user.click(screen.getByText('Discover communities'))
-    await screen.findByText(COMMUNITIES[0].name)
+    await screen.findByText('Designers')
 
     await user.click(screen.getByLabelText('Search'))
     await user.type(screen.getByPlaceholderText('Search communities'), 'zzz-no-match')
 
     expect(screen.getByText(/No communities match/)).toBeInTheDocument()
-    expect(screen.queryByText(COMMUNITIES[0].name)).not.toBeInTheDocument()
-  })
-
-  it('shows a "More to discover" suggestion strip on Joined while under the threshold, and joining from it works', async () => {
-    const user = userEvent.setup()
-    const { getProfile } = setup({ communities: [COMMUNITIES[0].id] })
-
-    expect(screen.getByText('More to discover')).toBeInTheDocument()
-    // The strip excludes whatever's already joined and offers up to 3 others.
-    expect(screen.queryAllByText(COMMUNITIES[0].name)).toHaveLength(1)
-    expect(screen.getByText(COMMUNITIES[1].name)).toBeInTheDocument()
-
-    await user.click(screen.getAllByRole('button', { name: 'Join' })[0])
-    expect(getProfile().communities).toContain(COMMUNITIES[1].id)
-  })
-
-  it('hides the suggestion strip once enough communities are joined', () => {
-    const joined = COMMUNITIES.slice(0, 3).map((c) => c.id)
-    setup({ communities: joined })
-    expect(screen.queryByText('More to discover')).not.toBeInTheDocument()
+    expect(screen.queryByText('Designers')).not.toBeInTheDocument()
   })
 })

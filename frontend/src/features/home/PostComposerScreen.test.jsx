@@ -8,6 +8,11 @@ vi.mock('../../services/content.hooks.js', () => ({
   useCreatePost: () => ({ mutate, isPending: false }),
 }))
 
+// The audience sheet reads the viewer's joined communities.
+vi.mock('../../services/communities.hooks.js', () => ({
+  useJoinedCommunitiesList: () => ({ data: [] }),
+}))
+
 const navigate = vi.fn()
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal()),

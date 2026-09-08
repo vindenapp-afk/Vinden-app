@@ -1,0 +1,420 @@
+# ACTIVE PLAN — Replace Clerk with local JWT auth (Phase 1: single admin)
+
+> Earlier sections (repo restructuring; the M0–M9 integration roadmap) are done /
+> preserved below. This is the current task.
+
+## Context
+
+The backend authenticates every non-`@Public()` route via `ClerkAuthGuard` →
+`ClerkService.verifySessionToken`, which only accepts a real Clerk JWT (or
+`loadtest:<id>` when `LOAD_TEST_AUTH_BYPASS=true`). The user is **pivoting away
+from Clerk** (setup friction) and wants:
+
+1. A single hard-coded **admin (email + password)** to start, so frontend M1–M9
+   wiring can proceed against a real authenticated identity.
+2. **Google sign-in later**, with no rework of the auth layer when it lands.
+3. The stack eventually hosted with **Cloudflare** in the picture — so the auth
+   primitives must be **edge-portable** (run identically on Node and on Workers).
+
+**Approach:** a small, dependency-free local-JWT auth layer.
+- **HS256 JWT** signed/verified with **Web Crypto** (`globalThis.crypto.subtle`) —
+  no `jsonwebtoken`/`jose`; identical code on Node 22 and Workers.
+- **PBKDF2-SHA256** password hashing via Web Crypto — no `bcrypt` (native binding,
+  no Workers).
+- Stateless tokens (no server session store).
+- **Google path (Phase 2, not now):** `POST /auth/google` verifies a Google ID
+  token against Google's JWKS with the same Web-Crypto verify helper and issues
+  the **same** local JWT — zero downstream change.
+- Clerk config/code is **left in place but unused** this phase; a follow-up ADR
+  removes `@clerk/backend`, `ClerkModule`, `webhook.controller`, and the Clerk
+  session endpoints.
+
+**Single integration point:** `ClerkService.verifySessionToken` gets one new
+branch (try local-JWT verify → return `{ sub: clerkId, email, sessionId:'local' }`).
+Because the HTTP guard **and** the realtime gateway both call that method,
+**neither `auth.guard.ts` nor `realtime.gateway.ts` changes.** The admin user row
+uses `clerkId = 'local_admin'`, so the existing lookup-by-`clerkId` works and
+**no Prisma migration is needed.**
+
+## Backend changes
+
+### New — `backend/src/lib/auth/` (`@Global` module, no deps)
+| File | Purpose |
+|---|---|
+| `token.util.ts` | `signJwt(payload, secret, ttlSec)` / `verifyJwt(token, secret) → payload \| null`. HS256 via `crypto.subtle`; base64url helpers; checks `exp`. |
+| `password.util.ts` | `hashPassword(plain) → "pbkdf2$<iter>$<saltB64url>$<hashB64url>"` / `verifyPassword(plain, stored) → boolean` (PBKDF2-SHA256, ~210k iters, timing-safe compare). |
+| `auth-token.service.ts` | `AuthTokenService` (injects `HatchConfigService`): `issue({ userId, clerkId, email }) → string`; `verify(token) → { sub, uid, email } \| null`. `sub` = `clerkId`. |
+| `auth.module.ts` + `index.ts` | `@Global` module providing/exporting `AuthTokenService`. Registered in `app.module.ts` imports. |
+| `token.util.spec.ts`, `password.util.spec.ts` | round-trip, tamper, expiry; hash/verify, wrong password. |
+
+### Edited
+| File | Change |
+|---|---|
+| `src/lib/clerk/clerk.service.ts` | Inject `AuthTokenService`. In `verifySessionToken`, after the `loadtest:` branch: `const p = this.authTokenService.verify(token); if (p) return { sub: p.sub, email: p.email, sessionId: 'local' }`. Nothing else. |
+| `src/modules/identity/local-auth.service.ts` *(new)* | `LocalAuthService.login({email,password})`: `ADMIN_*` unset → `ServiceUnavailableException`; email/password mismatch (`verifyPassword`) → `UnauthorizedException`; else `prisma.user.upsert({ where:{ clerkId:'local_admin' }, create:{ id: generateId(), clerkId:'local_admin', primaryEmail, firstName:'Admin', accountStatus:'active', isOnboardingComplete:true, onboardingStep:5 }, update:{} })`; `token = authTokenService.issue({userId:user.id, clerkId:user.clerkId, email})`; `routing = identityService.getRoutingDecision(user.id)`; return `{ token, ...routing }`. |
+| `src/modules/identity/identity.controller.ts` | Add `@Public() @SkipOnboardingCheck() @Post('login') @HttpCode(200) login(@Body() b: LoginDto)`. |
+| `src/modules/identity/schemas/auth.schema.ts` | `loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) })` + `LoginDto`. |
+| `src/modules/identity/identity.module.ts` | Add `LocalAuthService` to `providers`. |
+| `src/modules/identity/identity.service.ts` | `listSessions` / `revokeSession`: early-return empty/no-op when `clerkUserId.startsWith('local_')` (Settings→Security must not 500 for the admin). |
+| `src/lib/config/config.schema.ts` | Add `JWT_SECRET: z.string().min(32).default('dev-insecure-jwt-secret-change-me-0000000')` (name matches the unused var already set in `test/setup/test-containers.ts:32`); `ADMIN_EMAIL: z.string().email().optional()`; `ADMIN_PASSWORD_HASH: z.string().optional()`. `superRefine`: production rejects the default `JWT_SECRET` (mirrors the `AI_SERVICE_TOKEN` guard). |
+| `src/lib/config/config.schema.spec.ts` | Add real `JWT_SECRET` to `base`; add one test: production rejects the default `JWT_SECRET`. |
+| `backend/scripts/hash-password.ts` *(new)* | `ts-node scripts/hash-password.ts '<plaintext>'` → prints the `pbkdf2$…` string for `ADMIN_PASSWORD_HASH`. |
+| `backend/.env.development` | Add `JWT_SECRET`, `ADMIN_EMAIL=admin@hatch.local`, `ADMIN_PASSWORD_HASH=<hash of a known dev password>`. |
+| `backend/.env.example` | Same with placeholders + a comment pointing at `scripts/hash-password.ts`. |
+| `src/modules/identity/local-auth.service.spec.ts` *(new)* | unconfigured → 503; bad password → 401; good → upsert + `{token, route, user}`. Mock prisma/config/AuthTokenService/IdentityService. |
+
+## Frontend changes
+
+| File | Change |
+|---|---|
+| `src/services/identity.js` *(new)* | `login(client, {email,password}) → POST /auth/login`; `fetchMe(client) → GET /auth/me`. |
+| `src/state/AuthProvider.jsx` | Small edit to the existing stub: add `signIn({email,password})` → `POST /auth/login` → `persist(res.token)` + apply `res.route`/`res.user` + `status='authenticated'`. Keep `getToken` (localStorage), `refresh` (`/auth/me`), `clearToken`/`signOut`, `finishOnboarding` (PUT `/onboarding/profile-base` + POST `/onboarding/complete`). No Clerk. |
+| `src/features/auth/LoginScreen.jsx` *(new)* | Email + password in `PhoneShell` (reuse `Logo`, Radix form fields, matches `LandingStep` styling). Calls `useAuth().signIn`; inline error on 401. |
+| `src/features/auth/` — delete | `AuthFlow.jsx`, `AuthFlow.test.jsx`, `LandingStep.jsx`, `VerifyOtpStep.jsx`, `CreatePasswordStep.jsx`, `AccountCreatedStep.jsx`, `LoginPasswordStep.jsx` (only `App.jsx` imports `AuthFlow`; verified). |
+| `src/App.jsx` | Replace the `usePersistedState('phase')` gate with `useAuth()`: `loading→<RouteFallback>`, `anonymous→<LoginScreen>`, `route==='onboarding'→<OnboardingFlow onComplete={d=>finishOnboarding(d)}>`, else the existing `<BrowserRouter>` (routes + mock prop-drilling unchanged — M2–M9 removes those). |
+| `src/features/onboarding/OnboardingFlow.jsx` | No change; `App.jsx` wires its `onComplete` to `finishOnboarding`. |
+
+Clerk deps were already removed from `frontend/package.json` earlier this session.
+
+## Docs
+
+- `docs/decisions/0008-replace-clerk-with-local-jwt-auth.md` *(new)* — Clerk out, local JWT in, edge-safe primitives (Web Crypto HS256 + PBKDF2), Phase-2 Google path, Cloudflare-hosting rationale, and the Clerk-removal follow-up list.
+- Update PRD §13 (Auth & authorization), `docs/architecture/system-architecture.md` auth section, `backend/CLAUDE.md` / `AGENTS.md` "Auth" bullet.
+
+## Verification
+
+1. **Backend unit:** `cd backend && npm run typecheck && npm test` — existing 861 pass + new specs (token/password/local-auth ~10). `npm run lint` clean.
+2. **Config guard:** the new `config.schema.spec.ts` case passes; `test/setup/test-containers.ts` already sets `JWT_SECRET`, so integration tests (`npm run test:integration`) are unaffected.
+3. **Frontend:** `cd frontend && npm run build && npm run lint && npm test` — ~82 pass (5 fewer after deleting `AuthFlow.test.jsx`; confirm nothing else imports the deleted files).
+4. **End-to-end (manual):**
+   - `cd backend && npx ts-node scripts/hash-password.ts 'devpass123'` → paste into `.env.development` `ADMIN_PASSWORD_HASH`; set `ADMIN_EMAIL=admin@hatch.local`, `JWT_SECRET=<32+ random>`.
+   - `docker compose -f ../infra/docker/docker-compose.yml up -d` → `npx prisma migrate deploy` (no new migration) → `npm run prisma:seed` → `npm run dev`.
+   - `cd frontend && npm run dev` → open :5173 → log in `admin@hatch.local` / `devpass123` → lands on Home → real `GET /feed/home` renders (empty or seeded) → reactions round-trip → reload keeps the session → sign-out returns to `<LoginScreen>`.
+   - `curl -s localhost:3000/api/v1/auth/login -H 'content-type: application/json' -d '{"email":"admin@hatch.local","password":"devpass123"}'` returns `{ token, route, user }`; that token on `GET /api/v1/auth/me` returns the routing decision.
+
+## Out of scope (this phase)
+- Removing `@clerk/backend`, `ClerkModule`, `webhook.controller`/`webhook.service`, and the `/auth/sessions` Clerk endpoints (separate cleanup ADR).
+- Google sign-in (Phase 2 — `POST /auth/google`).
+- User registration / password reset / refresh tokens / multi-user local auth.
+- Rate-limiting the login route beyond the global interceptor.
+
+---
+---
+
+# DONE — Repository restructuring (audit → reorganize → PRD → validate)
+
+## Context
+
+`d:/Vinden-app` is three projects concatenated into one repo (`84eb835` initial commit):
+`backend/` (NestJS API), `frontend/` (Vite + React web SPA), `Hatch DS/` (Expo/RN design
+system, `@hatch/ui`). It reads as unstructured because: ~25 large planning/architecture/
+deployment `.md` files sit loose at `backend/` root; a design-system folder name has a
+space; obsolete leftovers remain from a since-deleted nested Expo app; there is no PRD
+and no single docs home. The code itself is mostly fine — `backend/src` is an idiomatic
+NestJS modular monolith and `frontend/src` is already feature-organised.
+
+**Goal:** a clean, obvious layout — *where is the backend / frontend / design system /
+docs / tests / config / PRD?* answerable at a glance — **without changing any runtime
+behaviour** (861 backend tests, 87 frontend tests, both builds stay green).
+
+### Decisions taken with the user
+- **Backend internals: unchanged.** `src/{modules,lib,common,workers}` is already the
+  clean NestJS structure; `tsconfig`/`jest` path aliases, the ESLint barrel rule,
+  `nest-cli.json` and CI all depend on it. The generic `controllers/services/models/…`
+  template is an Express/Django idiom that fights NestJS — not applied.
+- **Frontend internals: light reorg** to match the target template (below).
+- **PRD: full**, 27 sections, synthesised from the real product spec + code.
+- Design system already exists (`@hatch/ui`) — **preserve and rename**, do not recreate.
+
+## Audit summary (what each area is / what's wrong)
+
+| Area | Verdict |
+|---|---|
+| `backend/src/{modules,lib,common,workers}`, `prisma/`, `test/`, `infra/`, `scripts/`, `ai-service/` | Idiomatic, coupled to configs + CI (`backend/.github/workflows/pr.yml` runs from `backend/` and references `infra/…`, `ai-service/…`). **Leave in place.** |
+| `backend/` root: `Readme.md` (126 KB product spec), `Hatch_Architecture.md` (90 KB), `Hatch_Development_Plan.md`, `Hatch_Stage2_Implementation_Plan.md`, `Hatch_Tech_Stack_and_Procurement.md`, `DEPLOY_APP_GUIDE.md`, `deployment_aws*.md` ×2, `RUNBOOK.md`, `implementation_plan*.md` ×9, `Implementation_stage_7_hatch.txt`, `test.md` | Project-level docs dumped next to code. **Move to `docs/`.** Not referenced by any build/CI/script (verified). |
+| `backend/api_guide/stage-*.md` ×9 | Per-stage API guides → **`docs/api/`**. |
+| `backend/vinden/` (2 md), `backend/docs/disaster-recovery.md` | → `docs/`. |
+| `backend/{diag-workers,inspect_svix,inspect_svix2}.ts` | One-off debug scripts at repo root, **zero references** (not in `tsconfig` include, not in `package.json`, not lint-globbed). → `backend/scripts/debug/` (moved, not deleted). |
+| `backend/.expo/` (+ `dev/logs/export.log`) | Dead leftover from the removed nested Expo app. **Delete (`git rm`).** |
+| `backend/CLAUDE.md`, `backend/AGENTS.md` | Agent-convention files — **stay** at `backend/` (fix 1 stale doc link). |
+| `backend/eslint.config.mjs` | `ignores: [… 'frontend/' …]` — stale (nested app gone). Cosmetic remove. |
+| `frontend/src/api/` | API client + ported domain modules. → **rename `src/services/`** (matches template). Only 6 importers. |
+| `frontend/src/auth/` + provider wiring in `main.jsx` | → **`src/state/`** (`AuthProvider.jsx`, `ApiProvider.jsx`, new `queryClient.js` extracted from `main.jsx`). |
+| `frontend/src/config.js`, `frontend/src/a11y/` | → **`src/utils/`**. |
+| `frontend/src/{components,features,hooks,test}` | Already clean. **Leave.** `components/` stays flat (~30 shared primitives; splitting = 60-file import churn for little gain — documented decision). |
+| `frontend/src/data/` (15 mock files) | **Transitional** — shrinks to zero across integration M2–M9. Leave in place; documented. |
+| `frontend/README.md` (62 KB screen spec) | Body → `docs/product/frontend-screens.md`; replace with a short run-oriented README. |
+| `frontend/TESTING.md` | Frontend-specific dev doc — **stays**. |
+| `Hatch DS/` | `@hatch/ui` design system. **Rename → `design-system/`** (`git mv`; standalone package, no path importers — only 2 mentions, both in root `README.md`). |
+| `Hatch DS/{atoms,components,docs}/` | **Empty** leftover dirs (real code in `src/`). Remove. |
+| `Hatch DS/*.md` (README, CONTRIBUTING, INDEX, DEFINITION_OF_DONE, HANDOVER, CHANGELOG, CLAUDE.md) | Package docs — **stay** inside `design-system/`. |
+| `*/dist/` | Build output, git-ignored. Delete on disk for cleanliness; no tracked change. |
+| Nested `.github/workflows` in `backend/`, `frontend/`, `Hatch DS/` | GitHub only runs root `.github/` — these are currently inert. **Out of scope** (activating CI = behaviour change). Noted as a finding + ADR. |
+
+## Target structure
+
+```text
+Vinden-app/
+├── README.md                     # rewritten: monorepo map + quick start
+├── docs/                         # NEW — all project-level documentation
+│   ├── README.md                 # doc index
+│   ├── PRD/hatch-prd.md          # NEW — full PRD (27 sections)
+│   ├── architecture/             # system-architecture.md, tech-stack.md, ai-service.md
+│   ├── api/                      # README.md (+ Swagger pointer) + stage-0-1.md … stage-9.md
+│   ├── product/                  # hatch-product-spec.md, frontend-screens.md, vinden-verification.md
+│   ├── setup/README.md           # NEW — local dev for all packages
+│   ├── deployment/               # aws.md, aws-beginner-guide.md, deploy-app-guide.md, runbook.md, disaster-recovery.md
+│   ├── development/              # development-plan.md, testing.md, history/ (stage plans, kept as-is)
+│   └── decisions/                # NEW — ADRs 0001-000N
+│
+├── backend/                      # NestJS API — internals UNCHANGED
+│   ├── src/{modules,lib,common,workers}/  ·  prisma/  ·  test/  ·  infra/  ·  ai-service/
+│   ├── scripts/  (+ scripts/debug/ ← the 3 stray *.ts)
+│   ├── CLAUDE.md  AGENTS.md  README.md(NEW short)
+│   └── package.json  tsconfig*  nest-cli.json  jest*  eslint.config.mjs  .env.example  .env.development
+│
+├── frontend/                     # Vite + React web SPA
+│   ├── src/
+│   │   ├── main.jsx  App.jsx  index.css
+│   │   ├── components/  features/  hooks/  data/(transitional)  test/
+│   │   ├── services/   ← was src/api/  (client, ApiError, feed, engagement, feed.hooks, …)
+│   │   ├── state/      ← AuthProvider, ApiProvider, queryClient
+│   │   └── utils/      ← config.js, a11y/
+│   ├── reference/expo-api-lib/   # port reference (unchanged)
+│   ├── public/  ·  README.md(short)  ·  TESTING.md
+│   └── package.json  vite.config.js  vitest.config.js  .oxlintrc.json
+│
+└── design-system/               # was "Hatch DS/" — @hatch/ui, internals UNCHANGED
+    ├── src/{theme,atoms,components}/  tokens/  specs/  scripts/  evals/  examples/
+    └── README.md  CONTRIBUTING.md  INDEX.md  DEFINITION_OF_DONE.md  CHANGELOG.md  HANDOVER.md  CLAUDE.md
+```
+
+## Execution steps
+
+All file moves use **`git mv`** (preserves history). Order matters — moves first, then reference fixes, then validation.
+
+### 1. `docs/` scaffold + move project docs
+- `mkdir docs/{PRD,architecture,api,product,setup,deployment,development/history,decisions}`.
+- `git mv` per the audit table. Representative:
+  - `backend/Readme.md` → `docs/product/hatch-product-spec.md`
+  - `backend/Hatch_Architecture.md` → `docs/architecture/system-architecture.md`
+  - `backend/Hatch_Tech_Stack_and_Procurement.md` → `docs/architecture/tech-stack.md`
+  - `backend/Hatch_Development_Plan.md` → `docs/development/development-plan.md`
+  - `backend/test.md` → `docs/development/testing.md`
+  - `backend/DEPLOY_APP_GUIDE.md`, `backend/deployment_aws*.md`, `backend/RUNBOOK.md`, `backend/docs/disaster-recovery.md` → `docs/deployment/`
+  - `backend/api_guide/stage-*.md` → `docs/api/`
+  - `backend/implementation_plan*.md`, `backend/Hatch_Stage2_Implementation_Plan.md`, `backend/Implementation_stage_7_hatch.txt`, `backend/vinden/implementation_plan_vinden.md` → `docs/development/history/` (renamed to `stage-N-*.md` / `*.md`)
+  - `backend/vinden/vinden-ai.md` → `docs/product/vinden-verification.md`
+  - `frontend/README.md` (body) → `docs/product/frontend-screens.md`
+- Remove now-empty `backend/api_guide/`, `backend/vinden/`, `backend/docs/`.
+- `ai-service/Research.md` + `ai-service/vinden-verification-scoring-system.md` → **stay** (service-local), linked from `docs/architecture/ai-service.md`.
+
+### 2. Write new docs
+- `docs/README.md` — index/table of every doc + one-line purpose.
+- `docs/PRD/hatch-prd.md` — **full PRD**, 27 sections (list in "PRD contents" below). Source: `docs/product/hatch-product-spec.md`, `docs/product/frontend-screens.md`, `docs/architecture/*`, `docs/product/vinden-verification.md`, and the code (`backend/src/modules/*`, `prisma/schema.prisma`). Clearly marks **existing** vs **proposed** functionality.
+- `docs/setup/README.md` — consolidated local-dev (Docker infra, backend `.env` + `prisma migrate` + `seed` + `dev`, ai-service uvicorn, frontend `dev` w/ proxy, design-system `expo start`). Reuses the commands already in root `README.md` / `backend/CLAUDE.md`.
+- `docs/api/README.md` — "runtime API docs = Swagger at `/api/docs`; the `stage-*.md` files are the design-time guides."
+- `docs/architecture/ai-service.md` — short overview + pointers into `backend/ai-service/`.
+- `docs/decisions/` ADRs:
+  - `0001-monorepo-of-three-packages.md`
+  - `0002-keep-nestjs-modular-layout.md` (why the generic template was not applied)
+  - `0003-web-client-is-the-vite-react-spa.md` (nested Expo app removed, see 0005)
+  - `0004-defer-web-authentication.md` (Clerk seam; `VITE_DEV_TOKEN`)
+  - `0005-removed-nested-expo-app.md` (git `84eb835`; `lib/*` kept at `frontend/reference/expo-api-lib/`)
+  - `0006-inert-nested-github-workflows.md` (finding; not fixed this pass)
+
+### 3. Rename design system
+- `git mv "Hatch DS" design-system`.
+- Fix the 2 references in root `README.md`. Its internal files use relative paths only — nothing else to change.
+- `rmdir` the empty `design-system/{atoms,components,docs}`.
+
+### 4. Backend tidy (no code changes)
+- `git mv backend/{diag-workers,inspect_svix,inspect_svix2}.ts backend/scripts/debug/` + add `backend/scripts/debug/README.md` ("one-off diagnostics; not wired to `package.json`").
+- `git rm -r backend/.expo`.
+- `backend/eslint.config.mjs`: drop the stale `'frontend/'` entry from `ignores`.
+- New short `backend/README.md`: what it is, run commands, "docs → `../docs/`".
+- Fix stale doc links in `backend/CLAUDE.md` / `backend/AGENTS.md` (they point at `Readme.md` etc. now under `docs/`).
+
+### 5. Frontend reorg (≈8 edited files + moves)
+- `git mv src/api src/services`.
+- `git mv src/auth/AuthProvider.jsx src/state/AuthProvider.jsx`; `git mv src/services/ApiProvider.jsx src/state/ApiProvider.jsx`; new `src/state/queryClient.js` (the `QueryClient` config lifted out of `main.jsx`).
+- `git mv src/config.js src/utils/config.js`; `git mv src/a11y src/utils/a11y`.
+- Update imports (all mechanical, verified importer set):
+  - `src/main.jsx` — `./auth/AuthProvider` → `./state/AuthProvider`; `./api/ApiProvider` → `./state/ApiProvider`; inline `QueryClient` → `./state/queryClient`; `./api/ApiError` (only used by the lifted config) ; `./a11y/…` → `./utils/a11y/…`.
+  - `src/components/QueryBoundary.jsx` — `../api/ApiError.js` → `../services/ApiError.js`.
+  - `src/features/home/HomeFeedScreen.jsx` — `../../api/feed.hooks.js` → `../../services/feed.hooks.js`.
+  - `src/test/test-utils.jsx` — `../auth/AuthProvider` → `../state/AuthProvider`; `../api/ApiProvider` → `../state/ApiProvider`.
+  - `src/services/feed.hooks.js` — `./ApiProvider.jsx` → `../state/ApiProvider.jsx` (siblings `./feed.js`, `./engagement.js` unchanged).
+  - `src/state/AuthProvider.jsx` — `../config.js` → `../utils/config.js`; `../api/client.js` → `../services/client.js`; `../api/ApiError.js` → `../services/ApiError.js`.
+  - `src/state/ApiProvider.jsx` — `../config.js` → `../utils/config.js`; `./client.js` → `../services/client.js`; `../auth/AuthProvider.jsx` → `./AuthProvider.jsx`.
+- `frontend/reference/expo-api-lib/README.md` — `frontend/src/api/*` → `frontend/src/services/*`.
+- New short `frontend/README.md` (run + structure); link `docs/product/frontend-screens.md`.
+- `vitest.config.js` unchanged (`src/test/setup.js` path kept).
+
+### 6. Cross-cutting reference fixes
+- Root `README.md` — rewrite as the monorepo map (paths: `design-system/`, `docs/`, updated frontend `src/` tree, "PRD → `docs/PRD/`").
+- `C:\Users\ASUS\.claude\projects\d--Vinden-app\memory\frontend-backend-integration.md` — `src/api/*`→`src/services/*`, `src/auth/`→`src/state/`.
+- Historical `docs/development/history/*` keep their internal relative links as-is (stale cross-refs there are acceptable — flagged in `docs/README.md`).
+
+## PRD contents (`docs/PRD/hatch-prd.md`)
+Product overview · Problem statement · Target users · Personas (Student, Founder, Working Professional, Freelancer, Recruiter/Company admin) · Goals · Non-goals · Core features (feed & content, profiles, connections, communities, events, jobs & ATS, company/recruiter panel, work portfolios + Vinden vouches, messaging + realtime, notifications, search, settings, onboarding, verification) · Feature requirements · User journeys · User stories · Functional requirements · Non-functional requirements · Auth & authorization (Clerk; onboarding gate; role caps) · Data requirements (Prisma schema, UUIDv7, soft-delete, TIMESTAMPTZ) · Backend requirements · Frontend requirements · Design-system requirements · API requirements (`/api/v1`, Zod, cursor pagination, idempotency, rate limits) · Error & edge-case handling · Analytics/events (BullMQ domain events) · Security requirements · Performance requirements · Scalability (extraction seams, 2× Redis, worker/api split) · Success metrics · MVP scope · Future scope · Open questions · Dependencies · Risks & assumptions. Each feature section tags **[Implemented]** vs **[Proposed]**.
+
+## Validation
+1. **Frontend** (the only package with code touched): `cd frontend && npm run build && npm run lint && npm test` — expect build OK, lint clean, **87/87**.
+2. **Backend** (docs + unreferenced scripts moved only): `cd backend && npm run typecheck && npm run lint && npm test` — expect unchanged (**861** unit tests). Sanity that no moved file was in `tsconfig` `include` / `jest` regex (verified: it isn't).
+3. **Design system**: `cd design-system && npm run typecheck` (rename-only; no import changes).
+4. `git status` review — every change is a move, a doc, or a mechanical import edit; no logic diffs in `*.ts`/`*.tsx` under `backend/src` or `*.jsx` under `frontend/src/{components,features}`.
+5. `grep -rn "src/api/\|src/auth/\|Hatch DS\|backend/Readme.md\|api_guide/" --include=*.md --include=*.json --include=*.mjs --include=*.jsx --include=*.js` returns only intended references.
+6. Final tree audit against "Target structure".
+
+## Out of scope (documented, not done)
+- Flattening `backend/src` to the generic template.
+- Splitting `frontend/src/components/` into sub-folders.
+- Renaming/moving `frontend/src/data/` (transitional — removed by integration M2–M9).
+- Consolidating the inert nested `.github/workflows` to repo root (would activate CI).
+- Hoisting `backend/ai-service/` or `backend/infra/` to top level (breaks `backend/`-cwd CI).
+- Deleting `backend/scripts/debug/*` or `frontend/src/data/*` (moved/kept + documented instead).
+
+---
+
+# Plan: Wire the web SPA (`frontend/`) to the NestJS backend — full end-to-end platform
+
+> Preserved below — the integration roadmap. After restructuring, its file paths shift:
+> `frontend/src/api/*` → `frontend/src/services/*`, `frontend/src/auth/*` → `frontend/src/state/*`.
+
+## Context
+
+`d:/Vinden-app` holds three projects committed together but not wired to each other:
+
+| Path | What it is | Integration state |
+|---|---|---|
+| `backend/` | **NestJS modular monolith** ("Hatch API"). 25 controllers covering identity/auth, onboarding, profile, connections, settings, media, notifications, realtime (socket.io), communities, company, content/engagement (posts, comments, reactions, blogs, portfolios), events, feed, jobs, messaging, search, verification, works. Prisma + Postgres, 2× Redis, BullMQ, S3/MinIO. Auth = **Clerk bearer JWT** (global `ClerkAuthGuard`, `src/common/guards/auth.guard.ts`). All routes under `/api/v1`; Swagger at `/api/docs`; realtime gateway on the same host, `auth.token` = Clerk JWT. | Runs standalone (Docker infra + Clerk keys). Has `prisma/seed.ts`. |
+| `backend/frontend/` | **Expo Router v57 React Native app**. Fully integrated: `lib/api.ts` (Clerk-authed fetch client) + **21 typed domain modules** (`lib/feed.ts`, `lib/communities.ts`, `lib/jobs.ts`, `lib/messages.ts`, `lib/socket.ts`, …; 4,313 LOC) consumed by ~57 screens. | **Already end-to-end.** Not the target — but it is the reference. |
+| `frontend/` | **Vite + React 19 web SPA** ("phone-shell" prototype). ~90 screens in `src/features/*`, Radix Themes UI, `react-router-dom` v7. **100% mock data** from `src/data/*.js`, persisted to `localStorage` via `usePersistedState`. Its own fake email/OTP/password auth (`features/auth/AuthFlow.jsx`). **No API client, no env, no real auth, no data-fetching lib.** | **Zero integration.** This is the target. |
+
+`Hatch DS/` (+ a duplicate at `backend/frontend/hatch-ds/`) is a React Native design system — not consumed by the web SPA, out of scope.
+
+**Goal:** turn `frontend/` into a real client of `backend/` — every screen backed by live API calls, real auth, realtime messaging/notifications, direct-to-S3 media — so the two run together as one platform.
+
+**Decisions taken with the user (updated 2026-09-08):**
+- Target = **web SPA (`frontend/`)**. Not `backend/frontend/` (that's the already-integrated Expo app).
+- **NO backend changes** — the NestJS API and its logic stay exactly as-is. (An earlier dev-auth-bypass attempt was fully reverted; backend is pristine.)
+- **Auth is deferred.** No Clerk, no bypass for now. The frontend gets an auth-*seam* (`src/auth/AuthProvider.jsx`) whose `getToken()` currently returns a stub token from `VITE_DEV_TOKEN` / `localStorage`, or `null`. Authenticated endpoints 401 until a real token exists — that's expected. Real auth (Clerk `@clerk/clerk-react`, matching the backend's Clerk instance) is a later milestone and only touches `AuthProvider.jsx` + the sign-in screen.
+- **Do the "LLD" first**: grind the concrete per-domain wiring (api modules, query hooks, screen-by-screen data binding). Defer "HLD" concerns (auth, realtime, media pipeline, repo restructure) to after the app is broadly wired.
+- Scope = **everything** — all 15 domains, staged.
+- Local runtime: Docker available for the backend infra when live verification is wanted.
+
+## The core reuse asset
+
+`backend/frontend/lib/*.ts` is the **authoritative, working spec of the entire API**: exact endpoint paths, request/response TypeScript types, cursor-pagination conventions, `map*()` transforms, formatting utils (`timeAgo`, `fullName`, `compactCount`, `dateRange`), enums (`REACTION_KEYS`, `REPORT_REASONS`), and inline notes on backend quirks (empty 201 bodies, 4-hour edit window, portfolio PATCH needs full object, Clerk `getToken` instability, etc.).
+
+**The web API layer is a port of this**, not a rewrite:
+- **Keep verbatim:** endpoint strings, TS types, pagination logic, `map*` helpers, format/enums.
+- **Swap:** `useApiClient` (Clerk-Expo hook) → framework-neutral client fed by a `TokenProvider`; `expo-router` route objects (`entityRoute`, `{ pathname, params }`) → `react-router` path strings; `@/components/*` prop-type imports → web component prop types (or local type aliases); in `socket.ts`, RN `AppState` → browser `visibilitychange`/`online`.
+- Port modules as plain functions or thin hooks. Given React Query (below), prefer **plain async functions** `(client, ...args) => Promise<T>` plus query/mutation wrappers, rather than the Expo `useX()` hook-of-callbacks shape.
+
+## Architecture decisions
+
+1. **Data layer: TanStack Query v5** (`@tanstack/react-query`). Replaces the `usePersistedState` + prop-drilling model in `App.jsx`. Gives caching, background refetch, infinite queries (feed/comments/lists all use `nextCursor`), optimistic mutations (reactions, save/repost, connect). One `QueryClientProvider` in `main.jsx`.
+2. **Ported API layer: `src/api/`**
+   - `src/api/client.js` — `createApiClient({ baseUrl, getToken })` returning `{ get, post, patch, put, del, getText, upload }`. Body/`FormData`/empty-response handling copied from `backend/frontend/lib/api.ts:16-105`. Throws typed `ApiError` (status, `detail`, `redirect`).
+   - `src/api/<domain>.js` — one per Expo `lib` module: `feed`, `engagement`, `content`, `profile`, `connections`, `communities`, `events`, `jobs`, `recruiting`, `company`, `messages`, `notifications`, `search`, `settings`, `identity`, `media`, `verification`, `push`. Endpoints + types + mappers ported from the matching `backend/frontend/lib/*.ts`.
+   - `src/api/queries.js` (or co-located) — React Query `queryOptions` / mutation hooks per domain (`useHomeFeed`, `useReactToPost`, `useProfile`, …).
+3. **Auth SEAM (deferred impl): `src/auth/AuthProvider.jsx`**
+   - `useAuth()` shape: `{ status, user, route, getToken, setToken, clearToken, refresh, signOut }`.
+   - Current impl: token from `VITE_DEV_TOKEN` env or `localStorage['hatch:auth-token']`; `getToken()` → that string or `null`. On a token it calls `GET /auth/me` for `{ route, user }`.
+   - Later: swap the body for Clerk (`ClerkProvider` + `useAuth().getToken`) — same context value, no other file changes.
+   - `AuthProvider` exposes `{ getToken(): Promise<string|null>, user, status, signIn, signOut }`.
+   - **Now — `DevAuthProvider`:** posts to the backend dev-auth bypass (below), stores a fake principal + a `dev:<userId>` token in memory/`sessionStorage`, keeps the existing `AuthFlow.jsx` screens as the UI (email → pick/seed a user). `getToken()` returns `dev:<userId>`.
+   - **Later — `ClerkAuthProvider`:** wraps `@clerk/clerk-react` (`ClerkProvider`, `useAuth().getToken`, `<SignIn/>`), swap `AuthFlow` for Clerk's component. **No `src/api/*` or screen changes** — only the provider file and `main.jsx` wiring.
+   - `App.jsx` phase machine (`auth | onboarding | app`) is driven by `GET /auth/me`'s routing decision (`onboarding` / `home`) instead of local state.
+4. **Env & dev proxy**
+   - `frontend/.env` (Vite, `import.meta.env.VITE_*`): `VITE_API_URL=/api/v1`, `VITE_WS_URL=http://localhost:3000`, `VITE_DEV_TOKEN=` (paste a real backend token for local authed testing).
+   - `vite.config.js`: `server.proxy` for `/api` + `/socket.io` → `http://localhost:3000` so the browser is same-origin in dev. `frontend/.env` is git-ignored; `.env.example` is committed.
+   - **No backend env changes.** Backend dev CORS is already open (`main.ts`: `enableCors()` when `CORS_ORIGINS` unset and `NODE_ENV!=='production'`); realtime gateway is `cors: { origin: '*' }`. The Vite proxy keeps us same-origin anyway.
+5. **Mapping layer.** Mock shapes (`src/data/*`) differ from API shapes. Each `src/api/<domain>.js` owns a mapper API DTO → the **web component's existing props** (e.g. `PostCard` wants `{ name, role, time, avatarColor, text, image, likes, comments, reposts, reaction }`; feed DTO is mapped in `backend/frontend/lib/feed.ts:mapFeedItem` to the Expo shape — adapt to the web `PostCard` shape). Keep components mostly untouched; adjust props only where the API can't supply a field.
+6. **Loading / error / empty conventions.** Add `src/components/QueryBoundary.jsx` (Suspense + error fallback), a shared `ErrorState`, reuse existing `RouteFallback.jsx` for pending. Reuse existing `RateLimitToast.jsx` for 429s (client already models rate limits).
+7. **Realtime: `src/realtime/`.** Port `backend/frontend/lib/socket.ts` → `SocketProvider` + `useSocketEvent(ev, cb)` using `socket.io-client` (already a transitive dep via nothing — add it). Wire `MESSAGE_NEW`, `CONVERSATION_*`, `TYPING`, `NOTIFICATION_BADGE`, `UNREAD_COUNTS` into React Query cache updates. Heartbeat `ping` every 30s. `visibilitychange` → reconnect.
+8. **Media.** Port `backend/frontend/lib/media.ts`: `POST /media` → presigned PUT → PUT bytes straight to S3/MinIO → reference `mediaId`. Used by avatar/cover, post composer, work/blog covers, message attachments. Browser `File`/`fetch` PUT replaces Expo file APIs.
+
+## Backend-side changes
+
+**None.** The NestJS API is frozen for this effort. Live verification uses a real
+token (from the Expo app / Clerk dashboard / Postman) pasted into `VITE_DEV_TOKEN`,
+and the existing `prisma/seed.ts` for demo data. The API surface is already
+complete — the Expo app (`backend/frontend/`) proves every endpoint works.
+
+## Per-domain recipe (the mechanical loop, repeated ~15×)
+
+For each domain, in order:
+1. Read `backend/frontend/lib/<domain>.ts`; if unclear, read `backend/src/modules/<domain>/*.controller.ts` + `schemas/`.
+2. Create `src/api/<domain>.js`: port endpoints + types + mappers; add a web-props mapper.
+3. Add React Query hooks (list = `useInfiniteQuery` on `nextCursor`; detail = `useQuery`; writes = `useMutation` with optimistic update + `invalidateQueries`).
+4. For each screen in the matching `frontend/src/features/<area>/*`:
+   - remove `import … from '../../data/<mock>'`;
+   - replace with the hook; wrap in `<QueryBoundary>`;
+   - delete the corresponding `App.jsx` prop-drill + `usePersistedState` seed;
+   - keep component markup; fix prop names only where needed.
+5. Update/adjust the screen's `*.test.jsx` (mock the api module or use MSW — see Testing).
+6. Manual check against a running backend.
+7. Delete the now-unused `src/data/<mock>.js` (or keep as Storybook/test fixtures only).
+
+## Milestone sequence (covers every domain)
+
+> **Numbering reconciled 2026-09-08** to match how the work was actually executed
+> and tracked in `memory/frontend-backend-integration.md`. Paths are POST-restructure
+> (`frontend/src/services/*`, not `src/api/*`). The old file had a redundant
+> M1/M1b/M2 (all "home feed + engagement") — collapsed into **M1**. Everything
+> shifts down one: old "M3 — Profile" is now **M2**, old "M4 — Communities" is **M3**, etc.
+> Port source for each domain: `frontend/reference/expo-api-lib/<domain>.ts`.
+
+**M0 — Foundation. ✅ DONE (2026-09-08).** `@tanstack/react-query` + `socket.io-client` deps; `src/utils/config.js`; `src/services/{client,ApiError}.js`; `src/state/{ApiProvider,AuthProvider,queryClient}`; `src/components/QueryBoundary.jsx`; providers wired in `main.jsx`; `vite.config.js` proxy; `.env`/`.env.example`; `test/test-utils.jsx` wraps the providers. Frontend build + lint clean, tests pass. Backend untouched.
+
+**M1 — Home feed + Engagement + Content. ✅ DONE (commit `b34cba1`).** `src/services/{feed,engagement,content}.js` + `.hooks.js`. `HomeFeedScreen` (`GET /feed/home` infinite + card menu: react/save/share/mute/report/delete), `PostDetailScreen` (`GET /posts/:id`), `CommentsScreen` (comments infinite + add/like/delete/report), `PostComposerScreen` (`POST /posts`, text + visibility). `PostOptionsMenu`/`PostCard` take real handler props. Deferred: media-upload pipeline, community-targeted posting, blog/work composers.
+
+**M1b — Auth (replaced Clerk). ✅ DONE (commit `90ff84b`, ADR 0008).** `backend/src/lib/auth/` (`@Global`, zero-dep: Web-Crypto HS256 JWT + PBKDF2). `POST /api/v1/auth/login {email,password}` → single env admin → `{token,route,user}`. Integration point: `ClerkService.verifySessionToken` tries local JWT first. Frontend `LoginScreen.jsx` + `AuthProvider.signIn()`; mock `AuthFlow` deleted; `App.jsx` gates on `useAuth()`. Phase 2 (later): `POST /auth/google`. Cleanup follow-up: remove `@clerk/backend`, `ClerkModule`, `webhook.controller`, `/auth/sessions`.
+
+**M2 — Profile + Connections + Settings. ✅ DONE (commits `6178b3f`, `d3d1a55`, `fce9a2c`).** `src/services/{profile,connections,settings,identity}.js` + `.hooks.js`. `ProfileScreen` (`GET /profiles/:username` — header + About/Posts/Activities tabs + connect/pending/connected), `EditProfile` (`PATCH /profiles/me` + social links), `EditExperience`/`EditEducation` (add forms, dates→ISO), `EditSkills`, `SecuritySettings` (`/auth/sessions`), `NotificationSettings`/`PrivacySettings`/`AccountSettings`/`DataLegal` (`/settings/*`), new `ConnectionsScreen` at `/connections` (Requests/Connections tabs). Placeholders left (no backend): Integrations, Billing, CampusRep, SettingsProfile, CommunitiesFeed, SettingsSub. ProfileScreen Work tab deferred to M6. Live smoke test passed 2026-09-08.
+
+**M3 — Communities. ✅ DONE (2026-09-08).** `src/services/communities.js` + `.hooks.js` (port of `reference/expo-api-lib/communities.ts`, reconciled to the live `communities.controller` + `admin.controller`). All six screens on the API: `CommunitiesScreen` (mine/discover, join/leave), `CommunityDetailScreen` (`GET /communities/:id` + `/feed`, join/leave/report, Feed/About tabs), `NewCommunityScreen` (`POST /communities`), `CommunityMembersScreen` (infinite members), `ModeratorPanelScreen` (join-request approve/decline + report remove/dismiss + analyst analytics), `RoleManagementScreen` (member-role PATCH). `PostComposerScreen` targets one joined community (`communityId` on `POST /posts`), reached via a compose button on `/community/:id`. Live smoke test passed. Deferred: Shared Work tab (→M5), Events tab (→M4), community media/cover upload (→M8 media pipeline).
+
+**M4 — Events.** `src/services/events.js`. `EventsScreen`, `EventsViewAllScreen`, `EventDetailScreen` (RSVP states), event create/edit, `.ics` export via `getText`. Event-type feed cards render via `mapPostEvent`. Exit: create event, RSVP, capacity/full states correct.
+
+**M5 — Jobs (seeker) + Work.** `src/services/{jobs,works}.js`. `JobsScreen` (discover + match pool), `JobPreferencesScreen` → `/jobs/preferences`, `JobDetailScreen` save/apply, saved/applied lists. `WorkScreen`/`WorkDetailScreen`/`WorkUploadFlow`/`WorkAnalyticsScreen` → `works.controller` + vouches. Unblocks ProfileScreen Work tab. Exit: set prefs → ranked jobs; apply; upload a work; vouch a skill.
+
+**M6 — Company + Recruiting.** `src/services/{company,recruiting}.js`. `CompanyScreen`, create-company flow, `JobDashboardScreen`, `NewJobScreen`, `JobViewScreen`, `ApplicantsListScreen`, `ApplicantDetailScreen` (stage changes), `InterviewsScreen`, `ScheduleInterviewScreen`. Exit: create company → post job → see seeded applicant → move stage → schedule interview.
+
+**M7 — Messaging + Realtime.** `src/services/{messages,notifications}.js`; `src/realtime/` (port `reference/expo-api-lib/socket.ts` → `SocketProvider` + `useSocketEvent`). `MessagesScreen` (conversation list, unread counts), `ConversationScreen` (history + `NEW_MESSAGE_SUBMIT`, typing, read receipts, attachments), `NotificationsScreen` (categories, date filter, mark-read, per-type mute), notification badge from `NOTIFICATION_BADGE`. Realtime `auth.token` = the local JWT via the same `getToken`. Exit: two browsers exchange messages live; notification badge updates in realtime.
+
+**M8 — Search + Verification + polish.** `src/services/{search,verification}.js`. `SearchScreen` (tabs All/Posts/People/Communities/Blogs, recent searches), verification badge/flow. Sweep remaining screens still importing `src/data/*`; delete dead mock files. Wire the deferred media-upload pipeline (`POST /media` → presigned PUT → S3/MinIO) into avatar/cover/composer. Full regression pass.
+
+## Critical files
+
+- **New:** `frontend/src/api/*` (client + ~18 domain modules), `frontend/src/auth/{AuthProvider,DevAuthProvider,ClerkAuthProvider}.jsx`, `frontend/src/realtime/SocketProvider.jsx`, `frontend/src/components/QueryBoundary.jsx`, `frontend/.env`, `frontend/.env.example`.
+- **Modified:** `frontend/src/main.jsx` (providers), `frontend/src/App.jsx` (drop prop-drilling/mock seeds, `/auth/me` phase machine), `frontend/vite.config.js` (proxy), every file in `frontend/src/features/**`, many in `frontend/src/components/**`, `frontend/package.json` (+`@tanstack/react-query`, `socket.io-client`, later `@clerk/clerk-react`, dev: `msw`).
+- **Backend:** `backend/src/common/guards/auth.guard.ts` (+`DEV_AUTH_BYPASS`), `backend/src/modules/identity/identity.controller.ts` (+`POST /auth/dev-login`), `backend/src/lib/config/config.schema.ts` (new env), `backend/.env` (`CORS_ORIGINS`, `DEV_AUTH_BYPASS`), `backend/prisma/seed.ts` (richer demo data).
+- **Reference (read, port from):** all of `backend/frontend/lib/*.ts`; `backend/Readme.md` (3.6k-line product spec); `frontend/README.md` (web spec); `backend/src/modules/*/*.controller.ts`.
+
+## Verification (end-to-end, live)
+
+Prereqs: Docker running; `backend/.env` from `.env.example` with real `CLERK_*` (M1+ Clerk path) — dev-auth path needs no Clerk.
+
+1. **Infra:** `docker compose -f backend/infra/docker/docker-compose.yml up -d` (Postgres 5433, Redis 6379/6380, MinIO 9000, Mailhog 8025).
+2. **Backend:** `cd backend && npm i && npx prisma migrate deploy && npm run prisma:seed && npm run dev` (→ :3000, Swagger `/api/docs`).
+3. **Frontend:** `cd frontend && npm i && npm run dev` (→ :5173, proxying `/api`).
+4. **Smoke (per milestone):** manual walkthrough of that milestone's "Exit" line in two browser profiles (for connections/messaging).
+5. **Automated:**
+   - Unit/component: `cd frontend && npm test` — migrate `*.test.jsx` off mock imports to **MSW** handlers (add `msw`), or mock `src/api/<domain>`. Keep existing RTL tests green.
+   - Backend unchanged: `cd backend && npm test && npm run test:integration` (testcontainers) — must stay green after guard/seed edits.
+   - Add a thin **Playwright** e2e (`frontend/e2e/`): dev-login → onboarding → post → react → logout. Run against the live stack in CI later.
+6. **Typecheck/lint:** `frontend` has no `tsc` (JS + oxlint) — run `npm run lint`; `cd backend && npm run typecheck && npm run lint`.
+7. **Realtime check (M8):** open two sessions, send a message, confirm `MESSAGE_NEW` renders without refetch and the notification badge increments live.
+
+## Risks & notes
+
+- **Scope.** "Everything" is ~90 screens × 15 domains — a multi-day, multi-PR effort. Milestones M0–M9 are the PR boundaries; each is independently shippable and leaves the app runnable.
+- **Shape drift.** Web mock shapes ≠ API DTOs ≠ Expo-mapped shapes. Mapper per domain absorbs this; expect small prop renames in components. Where the API lacks a field the mock had (e.g. gradient `image` strings), derive a deterministic fallback (hash → color) rather than changing the design.
+- **Auth swap.** Keeping call sites Clerk-agnostic is the whole point of `TokenProvider`; the only Clerk-aware files are `ClerkAuthProvider.jsx`, `main.jsx`, and the sign-in screen. Realtime `auth.token` uses the same `getToken`.
+- **Dev bypass safety.** Mirror `LOAD_TEST_AUTH_BYPASS`'s production boot-failure guard so `DEV_AUTH_BYPASS`/`/auth/dev-login` can never ship to prod.
+- **Rate limits.** Backend rate-limits per user; React Query's dedupe/caching + stable `getToken` (the ref trick from `lib/api.ts`/`socket.ts`) are required to avoid 429 storms — port those patterns faithfully.
+- **Duplicated design system** and the `backend/frontend` nesting are pre-existing repo-hygiene issues; out of scope here, worth a follow-up (promote to workspaces).

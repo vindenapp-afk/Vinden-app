@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Flex, Text, Box, IconButton, TextArea, Button, Switch, TextField, Heading } from '@radix-ui/themes'
 import { Cross2Icon, PersonIcon, ChevronDownIcon, MagnifyingGlassIcon, CheckIcon } from '@radix-ui/react-icons'
 import { Image, Camera, MapPin, Sparkles, FileText, Link2 } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomSheet from '../../components/BottomSheet.jsx'
 import { SELF_PROFILE } from '../../data/profileData.js'
-import { COMMUNITIES } from '../../data/mockData.js'
 import { useCreatePost } from '../../services/content.hooks.js'
+import { useJoinedCommunitiesList } from '../../services/communities.hooks.js'
 
 // A handful of stock-photo-style gradients to stand in for a real image
 // picker (frontend-only build, no file uploads / camera access).
@@ -19,9 +19,10 @@ const IMAGE_OPTIONS = [
   'linear-gradient(135deg,#22C55E,#0EA5E9)',
 ]
 
-function AudienceSheet({ open, onClose, everyone, setEveryone, postToCommunities, setPostToCommunities, selectedCommunities, toggleCommunity }) {
+function AudienceSheet({ open, onClose, everyone, setEveryone, communities, communityId, setCommunityId }) {
   const [query, setQuery] = useState('')
-  const filtered = COMMUNITIES.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
+  const filtered = communities.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
+  const postToCommunity = communityId != null
 
   return (
     <BottomSheet open={open} onClose={onClose}>
@@ -36,11 +37,20 @@ function AudienceSheet({ open, onClose, everyone, setEveryone, postToCommunities
       </Flex>
 
       <Flex align="center" justify="between" mb="3">
-        <Text size="3" weight="bold">Post to Communities</Text>
-        <Switch checked={postToCommunities} onCheckedChange={setPostToCommunities} aria-label="Post to Communities" />
+        <Text size="3" weight="bold">Post to a community</Text>
+        <Switch
+          checked={postToCommunity}
+          onCheckedChange={(v) => setCommunityId(v ? (communities[0]?.id ?? null) : null)}
+          disabled={communities.length === 0}
+          aria-label="Post to a community"
+        />
       </Flex>
 
-      {postToCommunities && (
+      {communities.length === 0 && (
+        <Text size="1" color="gray">Join a community to post into it.</Text>
+      )}
+
+      {postToCommunity && communities.length > 0 && (
         <Flex direction="column" gap="1">
           <Box mb="2">
             <TextField.Root size="2" placeholder="Search communities" value={query} onChange={(e) => setQuery(e.target.value)}>
@@ -50,9 +60,9 @@ function AudienceSheet({ open, onClose, everyone, setEveryone, postToCommunities
             </TextField.Root>
           </Box>
           {filtered.map((c) => {
-            const checked = selectedCommunities.includes(c.id)
+            const checked = communityId === c.id
             return (
-              <Flex key={c.id} align="center" justify="between" py="2" className="tap-target" onClick={() => toggleCommunity(c.id)}>
+              <Flex key={c.id} align="center" justify="between" py="2" className="tap-target" onClick={() => setCommunityId(c.id)}>
                 <Flex align="center" gap="3" style={{ minWidth: 0 }}>
                   <Box style={{ width: 36, height: 36, borderRadius: 'var(--radius-3)', background: c.cover, flexShrink: 0 }} />
                   <Box style={{ minWidth: 0 }}>
@@ -66,7 +76,7 @@ function AudienceSheet({ open, onClose, everyone, setEveryone, postToCommunities
                   style={{
                     width: 20,
                     height: 20,
-                    borderRadius: 5,
+                    borderRadius: '50%',
                     border: checked ? 'none' : '1px solid var(--gray-7)',
                     background: checked ? 'var(--accent-9)' : 'transparent',
                     display: 'flex',
@@ -90,7 +100,9 @@ function AudienceSheet({ open, onClose, everyone, setEveryone, postToCommunities
 
 export default function PostComposerScreen() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const createPost = useCreatePost()
+  const { data: joinedCommunities = [] } = useJoinedCommunitiesList()
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [image, setImage] = useState(null)
@@ -98,8 +110,8 @@ export default function PostComposerScreen() {
   const [imagePickerOpen, setImagePickerOpen] = useState(false)
   const [audienceOpen, setAudienceOpen] = useState(false)
   const [everyone, setEveryone] = useState(true)
-  const [postToCommunities, setPostToCommunities] = useState(false)
-  const [selectedCommunities, setSelectedCommunities] = useState([])
+  // Preselect when arrived from a community ("New post" on /community/:id).
+  const [communityId, setCommunityId] = useState(searchParams.get('community'))
   const [toolToast, setToolToast] = useState(null)
 
   const showToolToast = (message) => {
@@ -107,12 +119,9 @@ export default function PostComposerScreen() {
     setTimeout(() => setToolToast((current) => (current === message ? null : current)), 2000)
   }
 
-  const toggleCommunity = (id) => {
-    setSelectedCommunities((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]))
-  }
-
-  const audienceLabel = postToCommunities && selectedCommunities.length > 0
-    ? `${everyone ? 'Everyone' : 'Connections'} + ${selectedCommunities.length} ${selectedCommunities.length === 1 ? 'Community' : 'Communities'}`
+  const targetCommunity = joinedCommunities.find((c) => c.id === communityId)
+  const audienceLabel = targetCommunity
+    ? targetCommunity.name
     : everyone ? 'Everyone' : 'Connections'
 
   const canPost = text.trim().length > 0 && !createPost.isPending
@@ -120,17 +129,17 @@ export default function PostComposerScreen() {
   const handlePost = () => {
     if (!canPost) return
     setError('')
-    // Note: image + community targeting are UI-only for now — image needs the
-    // media-upload pipeline, and the community picker still runs on mock ids.
+    // Note: image is UI-only for now — it needs the media-upload pipeline.
     createPost.mutate(
       {
         postType: 'text',
         contentText: text.trim(),
         visibility: everyone ? 'everyone' : 'connections',
+        ...(communityId ? { communityId } : {}),
         ...(location ? { location } : {}),
       },
       {
-        onSuccess: () => navigate('/home'),
+        onSuccess: () => navigate(communityId ? `/community/${communityId}` : '/home'),
         onError: (err) => setError(err?.message || 'Could not publish the post.'),
       },
     )
@@ -269,10 +278,9 @@ export default function PostComposerScreen() {
         onClose={() => setAudienceOpen(false)}
         everyone={everyone}
         setEveryone={setEveryone}
-        postToCommunities={postToCommunities}
-        setPostToCommunities={setPostToCommunities}
-        selectedCommunities={selectedCommunities}
-        toggleCommunity={toggleCommunity}
+        communities={joinedCommunities}
+        communityId={communityId}
+        setCommunityId={setCommunityId}
       />
     </PhoneShell>
   )

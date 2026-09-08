@@ -19,6 +19,7 @@ convention files).
 | [`setup/README.md`](setup/README.md) | Local development setup for the whole repo. |
 | [`deployment/`](deployment/) | AWS deployment guides, the ops runbook, disaster recovery. |
 | [`development/development-plan.md`](development/development-plan.md) | The staged development plan. |
+| [`development/integration-plan.md`](development/integration-plan.md) | **Active** — wiring the web SPA to the NestJS API: auth pivot, repo restructure, and the M0–M8 milestone roadmap (see "Milestone sequence"). |
 | [`development/testing.md`](development/testing.md) | Backend testing notes (see also `frontend/TESTING.md`). |
 | [`development/history/`](development/history/) | Per-stage implementation plans (historical; kept for context — their internal relative links may be stale). |
 | [`decisions/`](decisions/) | Architecture Decision Records (ADRs). |

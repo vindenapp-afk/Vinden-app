@@ -50,19 +50,23 @@ export default function CommunityCard({ community, joined, onToggleJoin, onOpen,
             <PersonIcon width="14" height="14" style={{ color: 'var(--gray-9)' }} />
             <Text size="1" color="gray">{c.memberCountLabel}</Text>
           </Flex>
-          <Flex align="center" gap="1">
-            <ChatBubbleIcon width="14" height="14" style={{ color: 'var(--gray-9)' }} />
-            <Text size="1" color="gray">{c.postsCountLabel}</Text>
+          {c.postsCountLabel != null && (
+            <Flex align="center" gap="1">
+              <ChatBubbleIcon width="14" height="14" style={{ color: 'var(--gray-9)' }} />
+              <Text size="1" color="gray">{c.postsCountLabel}</Text>
+            </Flex>
+          )}
+        </Flex>
+
+        {(c.tags ?? []).length > 0 && (
+          <Flex gap="2" wrap="wrap">
+            {c.tags.map((t) => (
+              <Chip key={t} label={t} selected={false} />
+            ))}
           </Flex>
-        </Flex>
+        )}
 
-        <Flex gap="2">
-          {c.tags.map((t) => (
-            <Chip key={t} label={t} selected={false} />
-          ))}
-        </Flex>
-
-        <Text size="1" color="gray">Joined by {c.socialProof}</Text>
+        {c.socialProof && <Text size="1" color="gray">{c.socialProof}</Text>}
 
         <Button
           size="2"

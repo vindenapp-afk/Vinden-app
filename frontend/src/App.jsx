@@ -81,7 +81,9 @@ export default function App() {
     if (user) setProfile((p) => ({ ...p, ...user, firstName: user.firstName || p?.firstName }))
   }, [user, setProfile])
   const [posts, setPosts] = usePersistedState('posts', () => POSTS.map((p) => ({ ...p, reaction: null })))
-  const [communities, setCommunities] = usePersistedState('communities', () => COMMUNITIES)
+  // Still mock-backed for WorkScreen (community picker) until M5; communities
+  // proper are live via src/services/communities.js.
+  const [communities] = usePersistedState('communities', () => COMMUNITIES)
   const [workPosts, setWorkPosts] = usePersistedState('workPosts', () => WORK_POSTS)
   const [vouchSessionCount, setVouchSessionCount] = useState(0)
   const [followedWorkAuthors, setFollowedWorkAuthors] = usePersistedState('followedWorkAuthors', () => [])
@@ -126,15 +128,12 @@ export default function App() {
         <Route path="/home" element={<HomeFeedScreen profile={profile} posts={posts} setPosts={setPosts} />} />
         <Route path="/search" element={<SearchScreen profile={profile} setProfile={setProfile} />} />
         <Route path="/notifications" element={<NotificationsScreen />} />
-        <Route path="/community" element={<CommunitiesScreen profile={profile} setProfile={setProfile} communities={communities} />} />
-        <Route path="/community/new" element={<NewCommunityScreen profile={profile} setProfile={setProfile} communities={communities} setCommunities={setCommunities} />} />
-        <Route
-          path="/community/:id"
-          element={<CommunityDetailScreen profile={profile} setProfile={setProfile} communities={communities} posts={posts} setPosts={setPosts} workPosts={workPosts} />}
-        />
-        <Route path="/community/:id/members" element={<CommunityMembersScreen communities={communities} />} />
-        <Route path="/community/:id/moderator" element={<ModeratorPanelScreen communities={communities} posts={posts} setPosts={setPosts} />} />
-        <Route path="/community/:id/roles" element={<RoleManagementScreen communities={communities} setCommunities={setCommunities} />} />
+        <Route path="/community" element={<CommunitiesScreen />} />
+        <Route path="/community/new" element={<NewCommunityScreen />} />
+        <Route path="/community/:id" element={<CommunityDetailScreen />} />
+        <Route path="/community/:id/members" element={<CommunityMembersScreen />} />
+        <Route path="/community/:id/moderator" element={<ModeratorPanelScreen />} />
+        <Route path="/community/:id/roles" element={<RoleManagementScreen />} />
         <Route path="/events" element={<EventsScreen />} />
         <Route path="/events/all/:section" element={<EventsViewAllScreen />} />
         <Route path="/events/:id" element={<EventDetailScreen />} />

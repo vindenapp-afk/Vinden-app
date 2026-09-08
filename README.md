@@ -105,9 +105,17 @@ and sign in with `admin@hatch.local` / `devpass123`.
 ```bash
 # backend unit                  cd backend  && npm test           (~875 tests)
 # frontend unit + build         cd frontend && npm test && npm run build
+# frontend e2e (Playwright — needs the stack up + seeded; starts Vite itself)
+cd frontend && npx playwright install chromium && npm run e2e
 # two-user realtime (needs the stack up, seeded, and LOAD_TEST_AUTH_BYPASS=true)
 node frontend/scripts/realtime-smoke.mjs
 ```
+
+**Optional — Google Sign-In:** create an OAuth 2.0 **Web** client at
+https://console.cloud.google.com/apis/credentials (authorized JS origin
+`http://localhost:5173`), then set the same id as `GOOGLE_CLIENT_ID` in
+`backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. The "Continue
+with Google" button on the login screen appears only when it's configured.
 
 ## Status
 

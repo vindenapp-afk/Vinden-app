@@ -62,6 +62,7 @@ export default function LoginScreen() {
               size="3"
               type="email"
               placeholder="admin@hatch.local"
+              aria-label="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="username"
@@ -74,6 +75,7 @@ export default function LoginScreen() {
               size="3"
               type={show ? 'text' : 'password'}
               placeholder="Enter password"
+              aria-label="Password"
               value={password}
               color={error ? 'red' : undefined}
               onChange={(e) => {

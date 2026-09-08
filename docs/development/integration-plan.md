@@ -427,28 +427,56 @@ Build + lint clean, 69 tests.
    bump + history. **Passes.** `LOAD_TEST_AUTH_BYPASS=true` added to `backend/.env`
    (+ `.env.development` for the template). Playwright e2e still not set up (bigger task).
 
+### Feature + auth + polish batch — ✅ DONE (2026-09-08)
+
+**A. Content editors**
+- **`PortfolioComposerScreen`** (`/work/new`) — title / summary / type / visibility /
+  cover upload / write-up (blank-line chunks → `paragraph` blocks, `# ` lines →
+  `heading`, trailing image block) / skills / intents / verification link fields →
+  `POST /portfolios`. Publish → `pending_verification`; `WorkDetailScreen` panel
+  drives the verification run. `content.js`/`content.hooks.js` gained
+  `createBlog`/`createPortfolio` + `textToPortfolioBlocks`.
+- **`BlogComposerScreen`** (`/write-a-blog`) — title / standfirst / cover / Markdown
+  body / tags / visibility → `POST /blogs`.
+  Live-smoke: both return the created record.
+
+**B. Google Sign-In (Phase 2)**
+- Backend: `lib/auth/google-verify.util.ts` (RS256 against Google JWKS, Web Crypto
+  only) + `GoogleAuthService` (mirror of `LocalAuthService`, upserts on
+  `clerk_id = google_<sub>`, mints the same local JWT) + `POST /auth/google`
+  (`@Public`) + `GOOGLE_CLIENT_ID` config (optional; unset → endpoint 503s).
+- Frontend: `AuthProvider.signInWithGoogle(idToken)`, `src/utils/googleSignIn.js`
+  (loads GIS, one-tap/popup → credential), a "Continue with Google" button on
+  `LoginScreen` shown only when `VITE_GOOGLE_CLIENT_ID` is set.
+
+**C. Playwright e2e** — `frontend/e2e/smoke.spec.js` (config + `npm run e2e`):
+login → home feed; compose a text post → it appears; open Notifications + Messages
+from the header. **3/3 pass** against the live stack. Vitest `include`/`exclude`
+scoped to `src/` so it ignores `e2e/`; `.oxlintrc` + `.gitignore` updated.
+
+**D. Rate-limit toasts** — `src/state/ToastProvider.jsx` (minimal deduped toast
+stack) wired into `queryClient.js` via `QueryCache`/`MutationCache` `onError`: any
+429 from any query or mutation raises one "slow down" toast. Mounted in `main.jsx`
+above the query client.
+
+**E. Placeholder settings screens** — `SettingsScreen` nav list trimmed to the 7
+API-backed entries (Edit profile, Account, Privacy, Notifications, Security, Your
+company, Data & Legal). The mock-only screens (Integrations / Billing / Campus Rep /
+Communities-Feed / SettingsProfile / Advanced) are hidden; their routes stay so a
+stale deep link doesn't 404.
+
 ### Still open
 
-**A. Content editors (needs a new flow each)**
-- **Portfolio composer** — `/work/new` is a ComingSoon. Needs a block editor (heading/paragraph/link/image/code) → `POST /portfolios` (+ cover via `useMediaUpload`), then `POST /works/:id/verification`. Unblocks the ProfileScreen Work tab and the WorkUploadFlow that M5 stubbed.
-- **Blog composer** — `/write-a-blog` ComingSoon → `POST /blogs`.
-
-**B. Auth — Phase 2**
-- **Google sign-in** — `POST /auth/google` (verify Google ID token against JWKS with the existing Web-Crypto verify helper → issue the same local JWT). Frontend: a "Continue with Google" button on `LoginScreen`, `AuthProvider.signInWithGoogle(idToken)`.
-- **`/socket.io` in prod** — `.env` points `VITE_WS_URL` at `http://localhost:3000`; for a deployed build rely on the same-origin proxy (leave `VITE_WS_URL` empty).
+- **`/socket.io` in prod** — for a deployed build leave `VITE_WS_URL` empty so the same-origin proxy handles it.
 - Rename the legacy `ClerkService`/`ClerkModule`/`lib/clerk/` → `SessionAuthService`/`lib/session-auth/` (cosmetic — ~8 import sites + the test factory).
+- `onboarding/*` steps read constant option-lists from `src/data/` — fine as config, but `RoleDetailsStep` field ids should be reconciled 1:1 with `roleSchema` so `buildRolePayload` drops the remap.
+- Wire the hidden settings screens if/when their endpoints exist.
+- ProfileScreen **Work tab** — filter `useProfilePosts` to `postType:'work'` now that the portfolio composer exists.
 
-**C. Realtime + e2e**
-- Add a thin **Playwright** e2e (`frontend/e2e/`): login → onboarding → post → react → open a 2nd session → live message. Run against the live stack in CI.
-
-**D. Placeholder screens (need backend or a product decision)**
-- `IntegrationsSettingsScreen`, `BillingSettingsScreen`, `CampusRepScreen`, `SettingsProfileScreen`, `CommunitiesFeedSettingsScreen`, `SettingsSubScreen` — all still on `src/data/*` constants with no API. Either wire when the endpoints exist or hide the nav entries.
-- `onboarding/*` steps still read constant option-lists from `src/data/` — fine as config, but `RoleDetailsStep` field ids should be reconciled 1:1 with `roleSchema` so `buildRolePayload` stops needing the remap.
-
-**E. HLD / hardening (the deferred architecture pass)**
-- Cloudflare hosting prep (the auth layer is already edge-portable — Web Crypto HS256 + PBKDF2); move the SPA to Pages/Workers, API stays on Node for now.
-- Consolidate the inert nested `.github/workflows` to repo root (activates CI — a deliberate behaviour change).
-- Rate-limit review, structured error-toast coverage, `RateLimitToast` wired to 429s across mutations.
+**HLD / hardening (the deferred architecture pass)**
+- Cloudflare hosting prep (the auth layer is already edge-portable — Web Crypto HS256 + PBKDF2 + RS256/JWKS); move the SPA to Pages/Workers, API stays on Node for now.
+- Consolidate the inert nested `.github/workflows` to repo root (activates CI — run the Playwright e2e there).
+- Rate-limit review beyond the 429 toast; broader structured error-toast coverage.
 
 ## Critical files
 

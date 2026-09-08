@@ -1,22 +1,21 @@
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, IconButton, Box } from '@radix-ui/themes'
-import { ArrowLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons'
-import { Building2, User, ShieldCheck, Bell, Plug, Users, Lock, GraduationCap, FileText, CreditCard, Settings2 } from 'lucide-react'
+import { ArrowLeftIcon, ChevronRightIcon, Pencil1Icon } from '@radix-ui/react-icons'
+import { Building2, User, ShieldCheck, Bell, Lock, FileText } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 
+// Only the settings screens that are actually wired to the API. The mock-only
+// ones (Integrations / Billing / Campus Rep / Communities-Feed / Advanced /
+// the separate SettingsProfile screen) are hidden until they have a backend —
+// their routes still exist so a stale deep link doesn't 404.
 const SETTINGS_ITEMS = [
-  { label: 'Company', icon: Building2, path: '/company/netskope' },
+  { label: 'Edit profile', icon: Pencil1Icon, path: '/profile/edit' },
   { label: 'Account', icon: User, path: '/settings/account' },
-  { label: 'Profile', icon: User, path: '/settings/profile' },
   { label: 'Privacy & Visibility', icon: ShieldCheck, path: '/settings/privacy' },
   { label: 'Notifications', icon: Bell, path: '/settings/notifications' },
-  { label: 'Integrations', icon: Plug, path: '/settings/integrations' },
-  { label: 'Communities & Feed', icon: Users, path: '/settings/communities-feed' },
   { label: 'Security & Access', icon: Lock, path: '/settings/security' },
-  { label: 'Campus Representative', icon: GraduationCap, path: '/settings/campus-representative' },
+  { label: 'Your company', icon: Building2, path: '/company/new' },
   { label: 'Data & Legal', icon: FileText, path: '/settings/data-legal' },
-  { label: 'Billing & Payments', icon: CreditCard, path: '/settings/billing' },
-  { label: 'Advanced', icon: Settings2, path: '/settings/advanced' },
 ]
 
 export default function SettingsScreen() {

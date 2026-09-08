@@ -8,6 +8,7 @@ import App from './App.jsx'
 import { AuthProvider } from './state/AuthProvider.jsx'
 import { ApiProvider } from './state/ApiProvider.jsx'
 import { SocketProvider } from './realtime/SocketProvider.jsx'
+import { ToastProvider } from './state/ToastProvider.jsx'
 import { createQueryClient } from './state/queryClient.js'
 import { initTapTargetSupport } from './utils/a11y/tapTargetSupport.js'
 
@@ -21,15 +22,17 @@ const queryClient = createQueryClient()
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Theme accentColor="indigo" grayColor="slate" radius="medium" scaling="100%" panelBackground="solid">
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <ApiProvider>
-            <SocketProvider>
-              <App />
-            </SocketProvider>
-          </ApiProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <ToastProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <ApiProvider>
+              <SocketProvider>
+                <App />
+              </SocketProvider>
+            </ApiProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ToastProvider>
     </Theme>
   </StrictMode>,
 )

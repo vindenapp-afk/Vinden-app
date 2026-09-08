@@ -431,11 +431,10 @@ Build + lint clean, 69 tests.
 
 **A. Content editors**
 - **`PortfolioComposerScreen`** (`/work/new`) — title / summary / type / visibility /
-  cover upload / write-up (blank-line chunks → `paragraph` blocks, `# ` lines →
-  `heading`, trailing image block) / skills / intents / verification link fields →
-  `POST /portfolios`. Publish → `pending_verification`; `WorkDetailScreen` panel
-  drives the verification run. `content.js`/`content.hooks.js` gained
-  `createBlog`/`createPortfolio` + `textToPortfolioBlocks`.
+  cover upload / block editor (see the close-out below) / skills / intents /
+  verification link fields → `POST /portfolios`. Publish → `pending_verification`;
+  `WorkDetailScreen` panel drives the verification run. `content.js`/
+  `content.hooks.js` gained `createBlog`/`createPortfolio`.
 - **`BlogComposerScreen`** (`/write-a-blog`) — title / standfirst / cover / Markdown
   body / tags / visibility → `POST /blogs`.
   Live-smoke: both return the created record.
@@ -465,13 +464,36 @@ company, Data & Legal). The mock-only screens (Integrations / Billing / Campus R
 Communities-Feed / SettingsProfile / Advanced) are hidden; their routes stay so a
 stale deep link doesn't 404.
 
+### Open-scope close-out — ✅ DONE (2026-09-08, commit `159e248`)
+
+1. **ProfileScreen Work tab** — new `WorkTab` filters `useProfilePosts` to
+   `postType === 'work'` and renders each as a `PostCard` linking to `/work/:id`;
+   self-view shows an "Add Work" CTA to `/work/new`. Tabs are now
+   `About / Posts / Work / Activities` for everyone.
+2. **Onboarding role payload** — `ROLE_FORMS` field ids reconciled 1:1 with the
+   backend `roleSchema` (`level`→`eduLevel`, `fieldOfStudy`→`field`,
+   `experience`→`experienceLevel`, `type`→`employmentType`,
+   `rateMin`/`rateMax`→`minRate`/`maxRate`, `portfolio`→`portfolioUrl`).
+   `RoleDetailsStep` stores the segmented value under `config.segmented.id`.
+   `buildRolePayload` is now whitelist-and-coerce (no remap) with a numeric
+   coercion helper for rates. `OnboardingFlow.test.jsx` unaffected (doesn't
+   reference the renamed ids).
+3. **Portfolio block editor** — `PortfolioComposerScreen` replaces the
+   `textToPortfolioBlocks` textarea hack with a real block editor: add / reorder
+   (up-down) / delete blocks of `heading / paragraph / list / code / link / image
+   / divider`, per-block image upload via `useMediaUpload`, `toApiBlocks` maps to
+   the ordered `{ ordinal, blockType, contentText?, mediaId? }` set. Cover upload
+   and link fields unchanged. Live smoke: `POST /portfolios` with a mixed block
+   payload → 201, blocks persisted in order.
+
+Verified: lint clean, 69 unit tests, build OK.
+
 ### Still open
 
 - **`/socket.io` in prod** — for a deployed build leave `VITE_WS_URL` empty so the same-origin proxy handles it.
 - Rename the legacy `ClerkService`/`ClerkModule`/`lib/clerk/` → `SessionAuthService`/`lib/session-auth/` (cosmetic — ~8 import sites + the test factory).
-- `onboarding/*` steps read constant option-lists from `src/data/` — fine as config, but `RoleDetailsStep` field ids should be reconciled 1:1 with `roleSchema` so `buildRolePayload` drops the remap.
+- `textToPortfolioBlocks` in `content.js` is now dead code — drop it on the next content-module pass.
 - Wire the hidden settings screens if/when their endpoints exist.
-- ProfileScreen **Work tab** — filter `useProfilePosts` to `postType:'work'` now that the portfolio composer exists.
 
 **HLD / hardening (the deferred architecture pass)**
 - Cloudflare hosting prep (the auth layer is already edge-portable — Web Crypto HS256 + PBKDF2 + RS256/JWKS); move the SPA to Pages/Workers, API stays on Node for now.

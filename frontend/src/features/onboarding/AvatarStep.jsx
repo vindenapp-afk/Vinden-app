@@ -20,7 +20,9 @@ export default function AvatarStep({ data, setData, onBack, onNext, total }) {
     // stops rendering (see README's tenth-pass note).
     const reader = new FileReader()
     reader.onload = () => {
-      setData({ ...data, avatar: { type: 'upload', src: reader.result } })
+      // `avatarFile` is the real File — finishOnboarding uploads it to storage
+      // and sends the resulting avatarMediaId. `src` is only the local preview.
+      setData({ ...data, avatar: { type: 'upload', src: reader.result }, avatarFile: file })
     }
     reader.readAsDataURL(file)
   }

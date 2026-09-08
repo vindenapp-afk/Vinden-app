@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Flex,
@@ -11,15 +11,71 @@ import {
   Box,
   Select,
 } from '@radix-ui/themes'
-import { ArrowLeftIcon, PlusIcon, Pencil1Icon, TrashIcon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, PlusIcon, Pencil1Icon, TrashIcon, CameraIcon, PersonIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { useProfile, useProfileMutations } from '../../services/profile.hooks.js'
 import { dateRange } from '../../services/profile.js'
+import { useMediaUpload } from '../../services/media.hooks.js'
 
 const SOCIAL_PLATFORMS = ['linkedin', 'x', 'instagram', 'github']
+
+function PhotoHeader({ user, m }) {
+  const upload = useMediaUpload()
+  const avatarRef = useRef(null)
+  const coverRef = useRef(null)
+  const [busy, setBusy] = useState(null) // 'avatar' | 'cover' | null
+  const [err, setErr] = useState(null)
+
+  const pick = (which) => (which === 'avatar' ? avatarRef : coverRef).current?.click()
+
+  const onFile = (which) => async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setErr(null)
+    setBusy(which)
+    try {
+      const { mediaId, cdnUrl } = await upload.mutateAsync({
+        file,
+        kind: which === 'avatar' ? 'avatar' : 'cover_image',
+      })
+      await m.update.mutateAsync(
+        which === 'avatar' ? { avatarMediaId: mediaId } : { coverImageUrl: cdnUrl },
+      )
+    } catch (e2) {
+      setErr(e2?.message || 'Could not update that photo.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Box>
+      <Box style={{ position: 'relative', height: 96, borderRadius: 'var(--radius-4)', overflow: 'hidden', background: user.coverImageUrl ? `center / cover no-repeat url(${JSON.stringify(user.coverImageUrl)})` : 'var(--accent-4)' }}>
+        <IconButton size="2" radius="full" variant="solid" color="gray" disabled={!!busy} onClick={() => pick('cover')} aria-label="Change cover photo" style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.45)' }}>
+          <CameraIcon />
+        </IconButton>
+      </Box>
+      <Flex align="end" gap="3" style={{ marginTop: -28, paddingLeft: 4 }}>
+        <Box style={{ position: 'relative', width: 64, height: 64 }}>
+          <Flex align="center" justify="center" style={{ width: 64, height: 64, borderRadius: '50%', border: '3px solid var(--color-surface)', overflow: 'hidden', background: user.avatarUrl ? `center / cover no-repeat url(${JSON.stringify(user.avatarUrl)})` : 'var(--accent-9)' }}>
+            {!user.avatarUrl && <PersonIcon width="24" height="24" style={{ color: 'white' }} />}
+          </Flex>
+          <IconButton size="1" radius="full" variant="solid" disabled={!!busy} onClick={() => pick('avatar')} aria-label="Change profile photo" style={{ position: 'absolute', bottom: 0, right: 0 }}>
+            <CameraIcon />
+          </IconButton>
+        </Box>
+        {busy && <Text size="1" color="gray">Uploading {busy}…</Text>}
+      </Flex>
+      {err && <Text size="1" color="red">{err}</Text>}
+      <input ref={avatarRef} type="file" accept="image/*" hidden onChange={onFile('avatar')} aria-label="Profile photo" />
+      <input ref={coverRef} type="file" accept="image/*" hidden onChange={onFile('cover')} aria-label="Cover photo" />
+    </Box>
+  )
+}
 
 function Editor({ username }) {
   const navigate = useNavigate()
@@ -62,6 +118,8 @@ function Editor({ username }) {
 
   return (
     <Flex direction="column" px="5" gap="6">
+      <PhotoHeader user={user} m={m} />
+
       <Flex direction="column" gap="2">
         <Text size="2" weight="bold">Headline</Text>
         <TextField.Root size="3" value={headline} maxLength={100} onChange={(e) => setHeadline(e.target.value)} placeholder="e.g. Product Designer at Acme" aria-label="Headline" />

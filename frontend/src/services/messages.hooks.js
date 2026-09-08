@@ -12,6 +12,7 @@ import {
   getUnreadCounts,
   getMessages,
   sendMessage,
+  sendImageMessage,
   markRead,
   setConversationPrefs,
   mapConversation,
@@ -129,27 +130,40 @@ export function useThread(conversationId, meId) {
   return query
 }
 
-/** Send a text message (REST). The gateway echoes it back via MESSAGE_NEW. */
+/**
+ * Send a message (REST). The gateway echoes it back via MESSAGE_NEW.
+ * `mutate(contentBody)` sends text; `sendImage({ attachmentMediaId, caption })`
+ * sends an image.
+ */
 export function useSendMessage(conversationId) {
   const client = useApi()
   const qc = useQueryClient()
-  return useMutation({
+
+  const splice = (res) => {
+    const msg = res?.message
+    if (msg) {
+      qc.setQueryData(messageKeys.thread(conversationId), (old) => {
+        if (!old?.pages?.length) return old
+        const firstPage = old.pages[0]
+        if ((firstPage.messages ?? []).some((m) => m.id === msg.id)) return old
+        const pages = [...old.pages]
+        pages[0] = { ...firstPage, messages: [msg, ...(firstPage.messages ?? [])] }
+        return { ...old, pages }
+      })
+    }
+    qc.invalidateQueries({ queryKey: messageKeys.conversations() })
+  }
+
+  const mutation = useMutation({
     mutationFn: (contentBody) => sendMessage(client, conversationId, contentBody),
-    onSuccess: (res) => {
-      const msg = res?.message
-      if (msg) {
-        qc.setQueryData(messageKeys.thread(conversationId), (old) => {
-          if (!old?.pages?.length) return old
-          const firstPage = old.pages[0]
-          if ((firstPage.messages ?? []).some((m) => m.id === msg.id)) return old
-          const pages = [...old.pages]
-          pages[0] = { ...firstPage, messages: [msg, ...(firstPage.messages ?? [])] }
-          return { ...old, pages }
-        })
-      }
-      qc.invalidateQueries({ queryKey: messageKeys.conversations() })
-    },
+    onSuccess: splice,
   })
+  const imageMutation = useMutation({
+    mutationFn: ({ attachmentMediaId, caption }) =>
+      sendImageMessage(client, conversationId, attachmentMediaId, caption),
+    onSuccess: splice,
+  })
+  return { ...mutation, sendImage: imageMutation.mutate, isSendingImage: imageMutation.isPending }
 }
 
 /** Mark a conversation read up to `lastReadMessageId`. */

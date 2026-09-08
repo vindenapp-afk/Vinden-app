@@ -386,7 +386,46 @@ For each domain, in order:
 
 **M7 — Messaging + Realtime. ✅ DONE (2026-09-08).** `src/realtime/SocketProvider.jsx` (port of `socket.ts`; RN `AppState`→`visibilitychange`; `useSocket`/`useSocketEvent`/`useSocketEmit`; ws-only + 30s heartbeat + fresh-token `auth` cb; wired into `main.jsx`). `src/services/{messages,notifications}.js` + `.hooks.js`. `MessagesScreen` (`GET /conversations` + `/conversations/unread-counts`, live `CONVERSATION_*`/`MESSAGE_NEW`/`UNREAD_COUNTS`), `ConversationScreen` (`GET/POST /conversations/:id/messages`, `POST .../read`, `PATCH .../participants/me`; live `MESSAGE_NEW` prepend + `TYPING`; emits `CONVERSATION_OPEN/CLOSE` + `TYPING_START/STOP`), `NotificationsScreen` (`GET /notifications?category=&datePreset=` + `PUT /notifications/mark-read`; live `NOTIFICATION_BADGE`). Home header bell/envelope now show live unread badges. Realtime `auth.token` = the local JWT (same path M1b proved). Live smoke test passed for all REST endpoints; two-browser live exchange not scripted (needs a 2nd seeded user). Deferred: message attachments/image send (→ media pipeline), voice/video call UI (dropped — was a mock overlay), group-admin management screens.
 
-**M8 — Search + Verification + Media + polish. ✅ DONE (2026-09-08). 🎉 M0–M8 COMPLETE.** `src/services/{search,media,verification}.js` + `.hooks.js`. `SearchScreen` → `GET /search?q=&type=` (All/Posts/People/Communities/Events, debounced) + `GET/DELETE /search/recent`. Media pipeline: `uploadMedia` = presign → `putBinary` → complete, wired into `PostComposerScreen` (real file input, `postType:'media'` + `mediaIds`), `useMediaUpload()` hook exported for reuse. Verification: `WorkDetailScreen` owner-only panel (`GET/POST /works/:id/verification`). Polish: last `POSTS` mock state removed from App.jsx; 3 dead components deleted. Live smoke test passed incl. a full presign→PUT-to-MinIO→complete→media-post round-trip. **Remaining backlog** (not blocking): onboarding wiring (M1b), placeholder settings screens, portfolio composer, résumé upload, avatar/cover upload UI, 2-browser realtime exchange, message attachments.
+**M8 — Search + Verification + Media + polish. ✅ DONE (2026-09-08). 🎉 M0–M8 COMPLETE.** `src/services/{search,media,verification}.js` + `.hooks.js`. `SearchScreen` → `GET /search?q=&type=` (All/Posts/People/Communities/Events, debounced) + `GET/DELETE /search/recent`. Media pipeline: `uploadMedia` = presign → `putBinary` → complete, wired into `PostComposerScreen` (real file input, `postType:'media'` + `mediaIds`), `useMediaUpload()` hook exported for reuse. Verification: `WorkDetailScreen` owner-only panel (`GET/POST /works/:id/verification`). Polish: last `POSTS` mock state removed from App.jsx; 3 dead components deleted. Live smoke test passed incl. a full presign→PUT-to-MinIO→complete→media-post round-trip.
+
+---
+
+## "Close the loops" pass — ✅ DONE (2026-09-08)
+
+Four API-backed loops that M1–M8 had left as stubs:
+
+1. **Avatar + cover upload** — `EditProfileScreen` `<PhotoHeader>`: file inputs → `useMediaUpload({kind:'avatar'|'cover_image'})` → `PATCH /profiles/me { avatarMediaId }` / `{ coverImageUrl: cdnUrl }` (the profile schema has `avatarMediaId` + `coverImageUrl`, no `coverMediaId`). Smoke-tested: presign→PUT→complete→PATCH returns the resolved `avatarUrl`.
+2. **Résumé upload** — `JobPreferencesScreen` `<ResumeField>`: `useResume` (`GET /jobs/resume`) shows state; upload (`kind:'resume'`) → `useSaveResume` (`PUT /jobs/resume { resumeMediaId }`). Unblocks job apply (the `resume_required` 422).
+3. **Message image attachments** — `messages.js` gained `sendImageMessage`; `useSendMessage` returns `{ ...textMutation, sendImage }`. `ConversationScreen` paperclip → `useMediaUpload({kind:'chat_image'})` → `POST /conversations/:id/messages { contentType:'image', attachmentMediaId, contentBody? }`.
+4. **Onboarding wiring** — `AuthProvider.finishOnboarding(data)` now takes the whole OnboardingFlow object: uploads `avatarFile` (from `AvatarStep`, best-effort) → `PUT /onboarding/profile-base { firstName, lastName, avatarMediaId? }`, then **best-effort** `POST /onboarding/{role,interests,communities}` (each `try/catch` — not on the critical path), then `POST /onboarding/complete`. `buildRolePayload()` maps the `ROLE_FORMS` field keys (`level`→`eduLevel`, `fieldOfStudy`→`field`, `experience`→`experienceLevel`, `type`→`employmentType`, `rateMin/rateMax`→`minRate/maxRate`, `portfolio`→`portfolioUrl`, …) to the backend's `roleSchema` union and returns null when required fields are missing. `communityIds` filtered to real UUIDs (mock ids dropped). `App.jsx` passes the full `data`.
+
+Build + lint clean, 69 tests.
+
+---
+
+## What to do next (post-M8 backlog, priority order)
+
+**A. Content editors (needs a new flow each)**
+- **Portfolio composer** — `/work/new` is a ComingSoon. Needs a block editor (heading/paragraph/link/image/code) → `POST /portfolios` (+ cover via `useMediaUpload({kind:'community_cover'... }`), then `POST /works/:id/verification`. Unblocks the ProfileScreen Work tab and the WorkUploadFlow that M5 stubbed.
+- **Blog composer** — `/write-a-blog` ComingSoon → `POST /blogs`.
+
+**B. Auth follow-ups (ADR 0008)**
+- **Clerk removal** — now that local JWT is the only path: delete `@clerk/backend` dep, `ClerkModule`, `webhook.controller`/`webhook.service`, the `/auth/sessions` Clerk endpoints, and `SecuritySettingsScreen`'s session list (already no-ops for `local_*`). Keep `ClerkService` as a thin shell or fold its one used method into `AuthTokenService`.
+- **Phase 2 — Google sign-in** — `POST /auth/google` (verify Google ID token against JWKS with the existing Web-Crypto verify helper → issue the same local JWT). Frontend: a "Continue with Google" button on `LoginScreen`, `AuthProvider.signInWithGoogle(idToken)`.
+
+**C. Realtime + verification confidence**
+- **Two-browser exchange test** — seed a 2nd user (`prisma/seed.ts` or a `POST /conversations` script), open two profiles, confirm live `MESSAGE_NEW` + `TYPING` + badge end-to-end. Add a thin Playwright e2e (`frontend/e2e/`).
+- **`/socket.io` in prod** — `.env` currently points `VITE_WS_URL` at `http://localhost:3000`; for a deployed build rely on the same-origin proxy (leave `VITE_WS_URL` empty) so the token/cookie story stays simple.
+
+**D. Placeholder screens (need backend or a product decision)**
+- `IntegrationsSettingsScreen`, `BillingSettingsScreen`, `CampusRepScreen`, `SettingsProfileScreen`, `CommunitiesFeedSettingsScreen`, `SettingsSubScreen` — all still on `src/data/*` constants with no API. Either wire when the endpoints exist or hide the nav entries.
+- `onboarding/*` steps still read constant option-lists from `src/data/` — fine as config, but `RoleDetailsStep` field ids should be reconciled 1:1 with `roleSchema` so `buildRolePayload` stops needing the remap.
+
+**E. HLD / hardening (the deferred architecture pass)**
+- Cloudflare hosting prep (the auth layer is already edge-portable — Web Crypto HS256 + PBKDF2); move the SPA to Pages/Workers, API stays on Node for now.
+- Consolidate the inert nested `.github/workflows` to repo root (activates CI — a deliberate behaviour change).
+- Rate-limit review, structured error-toast coverage, `RateLimitToast` wired to 429s across mutations.
+- Dev-stack fix: the MinIO `hatch-uploads` bucket isn't auto-provisioned — add a `createbuckets` init container to `infra/docker/docker-compose.yml` (had to `mc mb` it by hand during the M8 smoke).
 
 ## Critical files
 

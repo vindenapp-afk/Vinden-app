@@ -96,7 +96,7 @@ export default function App() {
           onComplete={async (data) => {
             setProfile((p) => ({ ...p, ...data }))
             try {
-              await finishOnboarding({ firstName: data.firstName, lastName: data.lastName })
+              await finishOnboarding(data)
             } catch (err) {
               // eslint-disable-next-line no-alert
               window.alert(err?.message || 'Could not finish onboarding.')

@@ -1,6 +1,7 @@
 import {
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
+  useQuery,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -16,6 +17,8 @@ import {
   reportJob,
   getJobPreferences,
   putJobPreferences,
+  getJobResume,
+  putJobResume,
   mapJobCard,
   mapJobDetail,
 } from './jobs.js'
@@ -88,6 +91,25 @@ export function useSaveJobPreferences() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body) => putJobPreferences(client, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: jobKeys.all }),
+  })
+}
+
+/** The viewer's résumé state (`GET /jobs/resume`). Non-suspense. */
+export function useResume() {
+  const client = useApi()
+  return useQuery({
+    queryKey: [...jobKeys.all, 'resume'],
+    queryFn: () => getJobResume(client),
+  })
+}
+
+/** Attach an uploaded résumé (`PUT /jobs/resume { resumeMediaId }`). */
+export function useSaveResume() {
+  const client = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (resumeMediaId) => putJobResume(client, resumeMediaId),
     onSuccess: () => qc.invalidateQueries({ queryKey: jobKeys.all }),
   })
 }

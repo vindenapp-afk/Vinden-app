@@ -1,11 +1,17 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, IconButton, TextField, Button, Checkbox, Callout } from '@radix-ui/themes'
-import { ArrowLeftIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, ExclamationTriangleIcon, FileTextIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
-import { useJobPreferences, useSaveJobPreferences } from '../../services/jobs.hooks.js'
+import {
+  useJobPreferences,
+  useSaveJobPreferences,
+  useResume,
+  useSaveResume,
+} from '../../services/jobs.hooks.js'
+import { useMediaUpload } from '../../services/media.hooks.js'
 import {
   WORK_MODES,
   WORK_MODE_LABELS,
@@ -42,6 +48,53 @@ function SingleChips({ title, options, labels, value, onChange }) {
           <Chip key={o} label={labels[o] ?? o} selected={value === o} onClick={() => onChange(value === o ? null : o)} />
         ))}
       </Flex>
+    </Flex>
+  )
+}
+
+function ResumeField() {
+  const { data: resume } = useResume()
+  const saveResume = useSaveResume()
+  const upload = useMediaUpload()
+  const fileRef = useRef(null)
+  const [err, setErr] = useState(null)
+
+  const busy = upload.isPending || saveResume.isPending
+  const status = resume?.uploaded
+    ? resume.status === 'ready'
+      ? 'Résumé on file'
+      : resume.status === 'failed'
+        ? 'Last résumé failed to parse'
+        : 'Résumé processing…'
+    : 'No résumé yet — required to apply to jobs'
+
+  const onPick = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setErr(null)
+    try {
+      const { mediaId } = await upload.mutateAsync({ file, kind: 'resume' })
+      await saveResume.mutateAsync(mediaId)
+    } catch (e2) {
+      setErr(e2?.message || 'Could not upload that résumé.')
+    }
+  }
+
+  return (
+    <Flex direction="column" gap="2">
+      <Heading size="4">Résumé</Heading>
+      <Flex align="center" justify="between" style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-3)', padding: 12 }}>
+        <Flex align="center" gap="2" style={{ minWidth: 0 }}>
+          <FileTextIcon width="18" height="18" style={{ color: 'var(--accent-9)', flexShrink: 0 }} />
+          <Text size="2" color="gray" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{status}</Text>
+        </Flex>
+        <Button size="1" variant="soft" disabled={busy} onClick={() => fileRef.current?.click()} style={{ flexShrink: 0 }}>
+          {busy ? 'Uploading…' : resume?.uploaded ? 'Replace' : 'Upload'}
+        </Button>
+      </Flex>
+      {err && <Text size="1" color="red">{err}</Text>}
+      <input ref={fileRef} type="file" accept=".pdf,.doc,.docx" hidden onChange={onPick} aria-label="Upload résumé" />
     </Flex>
   )
 }
@@ -117,6 +170,8 @@ function PreferencesForm() {
             <Callout.Text>{error}</Callout.Text>
           </Callout.Root>
         )}
+
+        <ResumeField />
 
         <Flex direction="column" gap="2">
           <Text size="2" weight="bold">Job Role *</Text>

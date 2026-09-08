@@ -125,6 +125,12 @@ export function getMessages(client, conversationId, before) {
 }
 export const sendMessage = (client, conversationId, contentBody) =>
   client.post(`/conversations/${conversationId}/messages`, { contentType: 'text', contentBody })
+export const sendImageMessage = (client, conversationId, attachmentMediaId, caption) =>
+  client.post(`/conversations/${conversationId}/messages`, {
+    contentType: 'image',
+    attachmentMediaId,
+    ...(caption ? { contentBody: caption } : {}),
+  })
 export const markRead = (client, conversationId, lastReadMessageId) =>
   client.post(`/conversations/${conversationId}/read`, { lastReadMessageId })
 export const setConversationPrefs = (client, conversationId, prefs) =>

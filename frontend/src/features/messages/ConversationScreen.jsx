@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Box, IconButton, TextField, DropdownMenu, Button, Heading, VisuallyHidden } from '@radix-ui/themes'
 import { ArrowLeftIcon, PersonIcon, PaperPlaneIcon } from '@radix-ui/react-icons'
-import { MoreVertical, VolumeX, Flag, Users, Reply } from 'lucide-react'
+import { MoreVertical, VolumeX, Flag, Users, Reply, Paperclip } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
+import { useMediaUpload } from '../../services/media.hooks.js'
 import { useSocketEmit, useSocketEvent } from '../../realtime/SocketProvider.jsx'
 import {
   useThread,
@@ -71,13 +72,31 @@ function Thread({ conversationId }) {
   const send = useSendMessage(conversationId)
   const markRead = useMarkRead(conversationId)
   const prefs = useConversationPrefs(conversationId)
+  const upload = useMediaUpload()
 
   const [draft, setDraft] = useState('')
   const [replyingTo, setReplyingTo] = useState(null)
   const [muted, setMuted] = useState(meta?.muted ?? false)
   const [peerTyping, setPeerTyping] = useState(false)
+  const [attachError, setAttachError] = useState(null)
   const typingStopRef = useRef(null)
   const bottomRef = useRef(null)
+  const fileRef = useRef(null)
+
+  const pickImage = () => fileRef.current?.click()
+  const onImagePick = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setAttachError(null)
+    try {
+      const { mediaId } = await upload.mutateAsync({ file, kind: 'chat_image' })
+      send.sendImage({ attachmentMediaId: mediaId, caption: draft.trim() || undefined })
+      setDraft('')
+    } catch (err) {
+      setAttachError(err?.message || 'Could not send that image.')
+    }
+  }
 
   useConversationPresence(emit, conversationId)
 
@@ -144,7 +163,11 @@ function Thread({ conversationId }) {
               </IconButton>
             </Flex>
           )}
+          {attachError && <Text size="1" color="red" px="4" pb="1">{attachError}</Text>}
           <Flex align="center" gap="2" px="4" py="3">
+            <IconButton variant="ghost" color="gray" onClick={pickImage} aria-label="Attach image" disabled={upload.isPending || send.isSendingImage}>
+              <Paperclip size={18} />
+            </IconButton>
             <TextField.Root
               size="3"
               placeholder="Write a message..."
@@ -158,6 +181,7 @@ function Thread({ conversationId }) {
               <PaperPlaneIcon />
             </IconButton>
           </Flex>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onImagePick} aria-label="Attach image file" />
         </Flex>
       }
     >

@@ -8,7 +8,12 @@ import BottomNav from '../../components/BottomNav.jsx'
 import BottomSheet from '../../components/BottomSheet.jsx'
 import FeedFilterBar from '../../components/FeedFilterBar.jsx'
 import PostCard from '../../components/PostCard.jsx'
-import { SELF_PROFILE } from '../../data/profileData.js'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import {
+  useHomeFeed,
+  useReactMutation,
+  useDeletePostMutation,
+} from '../../services/feed.hooks.js'
 
 const ADD_NEW_OPTIONS = [
   { key: 'post', label: 'New Post', icon: FileEdit, path: '/posts/new', color: 'var(--accent-9)', variant: 'solid' },
@@ -19,40 +24,85 @@ const ADD_NEW_OPTIONS = [
   { key: 'product', label: 'Launch Product', icon: Rocket, path: '/launch-product' },
 ]
 
-export default function HomeFeedScreen({ profile, posts, setPosts }) {
+// FeedFilterBar ids → backend post_type values. The home feed isn't filterable
+// server-side, so this narrows the already-loaded cards.
+const FILTER_POST_TYPES = {
+  post: ['text', 'media'],
+  work: ['work'],
+  blog: ['article'],
+  event: ['event'],
+  short: ['short_video'],
+  podcast: ['podcast'],
+  product: ['product'],
+}
+
+function FeedList({ filter, displayName }) {
+  const navigate = useNavigate()
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useHomeFeed()
+  const reactM = useReactMutation()
+  const deleteM = useDeletePostMutation()
+
+  const allowed = filter ? FILTER_POST_TYPES[filter] : null
+  const cards = allowed ? data.cards.filter((c) => allowed.includes(c.postType)) : data.cards
+
+  if (data.isEmpty) {
+    return (
+      <Flex direction="column" align="center" justify="center" gap="2" style={{ flex: 1, minHeight: 220 }}>
+        <Text size="2" color="gray">No posts yet.</Text>
+        <Text size="1" color="gray">Follow people or join communities to see posts.</Text>
+      </Flex>
+    )
+  }
+
+  return (
+    <Flex direction="column">
+      {cards.map((post) => (
+        <PostCard
+          key={post.id}
+          post={post}
+          isOwn={post.name === displayName}
+          onOpen={(id) => navigate(`/posts/${id}`)}
+          onOpenComments={(id) => navigate(`/posts/${id}/comments`)}
+          onReact={(postId, key) => reactM.mutate({ postId, reactionType: key })}
+          onDelete={(postId) => deleteM.mutate({ postId })}
+        />
+      ))}
+
+      {filter && cards.length === 0 && (
+        <Flex justify="center" py="4">
+          <Text size="1" color="gray">Nothing in this filter yet.</Text>
+        </Flex>
+      )}
+
+      {hasNextPage ? (
+        <Flex justify="center" py="4">
+          <Button size="2" variant="soft" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+            {isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </Button>
+        </Flex>
+      ) : (
+        <Flex justify="center" py="4">
+          <Text size="1" color="gray">You&apos;re all caught up ✨</Text>
+        </Flex>
+      )}
+    </Flex>
+  )
+}
+
+export default function HomeFeedScreen({ profile }) {
   const navigate = useNavigate()
   const [filter, setFilter] = useState(null)
   const [addNewOpen, setAddNewOpen] = useState(false)
 
   const avatarBg = profile?.avatar?.type === 'preset' ? profile.avatar.color : 'var(--accent-9)'
   const avatarImg = profile?.avatar?.type === 'upload' ? profile.avatar.src : null
-
-  const displayName = profile?.firstName
-    ? `${profile.firstName} ${SELF_PROFILE.name.split(' ').slice(1).join(' ')}`.trim()
-    : SELF_PROFILE.name
-
-  const handleReact = (postId, key) => {
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p
-        const hadReaction = Boolean(p.reaction)
-        const hasReaction = Boolean(key)
-        const delta = hasReaction && !hadReaction ? 1 : !hasReaction && hadReaction ? -1 : 0
-        return { ...p, reaction: key, likes: Math.max(0, p.likes + delta) }
-      })
-    )
-  }
-
-  const handleDelete = (postId) => {
-    setPosts((prev) => prev.filter((p) => p.id !== postId))
-  }
+  const displayName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ').trim()
 
   return (
     <PhoneShell footer={<BottomNav />}>
       {/* The Figma design has no literal "Home" title on this feed — the
           avatar + greeting stand in for it visually — but the page still
-          needs a real level-one heading for assistive tech, so it's here
-          without being shown. */}
+          needs a real level-one heading for assistive tech. */}
       <VisuallyHidden>
         <Heading>Home</Heading>
       </VisuallyHidden>
@@ -94,22 +144,9 @@ export default function HomeFeedScreen({ profile, posts, setPosts }) {
           </Button>
         </Flex>
 
-        <Flex direction="column">
-          {posts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              isOwn={post.name === displayName}
-              onOpen={(id) => navigate(`/posts/${id}`)}
-              onOpenComments={(id) => navigate(`/posts/${id}/comments`)}
-              onReact={handleReact}
-              onDelete={handleDelete}
-            />
-          ))}
-          <Flex justify="center" py="4">
-            <Text size="1" color="gray">You&apos;re all caught up ✨</Text>
-          </Flex>
-        </Flex>
+        <QueryBoundary>
+          <FeedList filter={filter} displayName={displayName} />
+        </QueryBoundary>
       </Flex>
 
       <BottomSheet open={addNewOpen} onClose={() => setAddNewOpen(false)}>

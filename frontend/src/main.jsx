@@ -3,18 +3,30 @@ import { createRoot } from 'react-dom/client'
 import '@radix-ui/themes/styles.css'
 import './index.css'
 import { Theme } from '@radix-ui/themes'
+import { QueryClientProvider } from '@tanstack/react-query'
 import App from './App.jsx'
-import { initTapTargetSupport } from './a11y/tapTargetSupport.js'
+import { AuthProvider } from './state/AuthProvider.jsx'
+import { ApiProvider } from './state/ApiProvider.jsx'
+import { createQueryClient } from './state/queryClient.js'
+import { initTapTargetSupport } from './utils/a11y/tapTargetSupport.js'
 
 // Retrofits keyboard access onto the app's many `.tap-target` custom
 // clickable elements — see the module for why this happens at runtime
 // instead of touching every call site. Started once, for the app's lifetime.
 initTapTargetSupport()
 
+const queryClient = createQueryClient()
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Theme accentColor="indigo" grayColor="slate" radius="medium" scaling="100%" panelBackground="solid">
-      <App />
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <ApiProvider>
+            <App />
+          </ApiProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </Theme>
   </StrictMode>,
 )

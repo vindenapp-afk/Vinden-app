@@ -1,0 +1,85 @@
+/**
+ * Notifications — list (category + date filters), unread counts, mark-read.
+ * Ported from the Expo app's `lib/notifications.ts`, reconciled against
+ * `backend/src/modules/notifications` (`notifications.controller`).
+ *
+ *   GET /notifications?category=&datePreset=&cursor=  → { items, nextCursor? }
+ *   GET /notifications/unread-counts                  → { all, activities, connections, events, mentions }
+ *   PUT /notifications/mark-read { notificationIds }
+ *
+ * `client` is the object from `useApi()`.
+ */
+
+export const NOTIF_CATEGORIES = [
+  { key: 'activities', label: 'Activity' },
+  { key: 'connections', label: 'Connections' },
+  { key: 'events', label: 'Events' },
+  { key: 'mentions', label: 'Mentions' },
+]
+
+export const DATE_PRESETS = [
+  { key: 'all', label: 'All time' },
+  { key: 'today', label: 'Today' },
+  { key: 'last_7_days', label: 'Last 7 days' },
+  { key: 'last_30_days', label: 'Last 30 days' },
+]
+
+function timeAgo(iso) {
+  const then = new Date(iso).getTime()
+  if (Number.isNaN(then)) return ''
+  const s = Math.max(1, Math.floor((Date.now() - then) / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h`
+  const d = Math.floor(h / 24)
+  if (d < 7) return `${d}d`
+  const w = Math.floor(d / 7)
+  if (w < 5) return `${w}w`
+  return new Date(iso).toLocaleDateString()
+}
+
+/** ApiNotification → the props `NotificationCard` renders. */
+export function mapNotification(n) {
+  return {
+    id: n.id,
+    category: n.category,
+    // NotificationCard reads `title`/`body`/`time`/`read`; the API gives one
+    // pre-rendered line, so it lands in `title` with `body` empty.
+    title: n.templateDisplayText ?? '',
+    body: '',
+    time: timeAgo(n.createdAt),
+    read: n.isRead ?? false,
+    entityType: n.entityType,
+    entityId: n.entityId,
+    aggregateCount: n.aggregateCount ?? 1,
+  }
+}
+
+/** entityType/entityId → an in-app route (best effort). */
+export function notificationRoute(n) {
+  switch (n.entityType) {
+    case 'post': return `/posts/${n.entityId}`
+    case 'comment': return `/posts/${n.entityId}`
+    case 'user': return `/profile/${n.entityId}`
+    case 'community': return `/community/${n.entityId}`
+    case 'event': return `/events/${n.entityId}`
+    case 'connection': return '/connections'
+    default: return null
+  }
+}
+
+// ---- requests ------------------------------------------------------
+
+export function listNotifications(client, { category, datePreset, cursor } = {}) {
+  const q = new URLSearchParams()
+  if (category) q.set('category', category)
+  if (datePreset && datePreset !== 'all') q.set('datePreset', datePreset)
+  if (cursor) q.set('cursor', cursor)
+  const qs = q.toString()
+  return client.get(`/notifications${qs ? `?${qs}` : ''}`)
+}
+export const getNotificationCounts = (client) => client.get('/notifications/unread-counts')
+export const markNotificationsRead = (client, notificationIds) =>
+  client.put('/notifications/mark-read', { notificationIds })

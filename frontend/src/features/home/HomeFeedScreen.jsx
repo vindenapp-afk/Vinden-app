@@ -20,6 +20,8 @@ import {
   useReportPostMutation,
   useMuteAuthorMutation,
 } from '../../services/feed.hooks.js'
+import { useTotalUnreadMessages } from '../../services/messages.hooks.js'
+import { useNotificationCount } from '../../services/notifications.hooks.js'
 
 const ADD_NEW_OPTIONS = [
   { key: 'post', label: 'New Post', icon: FileEdit, path: '/posts/new', color: 'var(--accent-9)', variant: 'solid' },
@@ -117,10 +119,31 @@ function FeedList({ filter, displayName }) {
   )
 }
 
+function NavBadge({ count, children, ...props }) {
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex' }}>
+      <IconButton variant="ghost" color="gray" size="2" {...props}>{children}</IconButton>
+      {count > 0 && (
+        <span
+          style={{
+            position: 'absolute', top: 0, right: 0, minWidth: 15, height: 15, padding: '0 3px',
+            borderRadius: 999, background: 'var(--red-9)', color: 'white', fontSize: 9, fontWeight: 700,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
+          }}
+        >
+          {count > 9 ? '9+' : count}
+        </span>
+      )}
+    </span>
+  )
+}
+
 export default function HomeFeedScreen({ profile }) {
   const navigate = useNavigate()
   const [filter, setFilter] = useState(null)
   const [addNewOpen, setAddNewOpen] = useState(false)
+  const unreadMessages = useTotalUnreadMessages()
+  const unreadNotifications = useNotificationCount()
 
   const avatarBg = profile?.avatar?.type === 'preset' ? profile.avatar.color : 'var(--accent-9)'
   const avatarImg = profile?.avatar?.type === 'upload' ? profile.avatar.src : null
@@ -156,12 +179,12 @@ export default function HomeFeedScreen({ profile }) {
             <IconButton variant="ghost" color="gray" size="2" aria-label="Search" onClick={() => navigate('/search')}>
               <MagnifyingGlassIcon width="18" height="18" />
             </IconButton>
-            <IconButton variant="ghost" color="gray" size="2" aria-label="Messages" onClick={() => navigate('/messages')}>
+            <NavBadge count={unreadMessages} aria-label="Messages" onClick={() => navigate('/messages')}>
               <EnvelopeClosedIcon width="18" height="18" />
-            </IconButton>
-            <IconButton variant="ghost" color="gray" size="2" aria-label="Notifications" onClick={() => navigate('/notifications')}>
+            </NavBadge>
+            <NavBadge count={unreadNotifications} aria-label="Notifications" onClick={() => navigate('/notifications')}>
               <BellIcon width="18" height="18" />
-            </IconButton>
+            </NavBadge>
           </Flex>
         </Flex>
 

@@ -1,21 +1,63 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Heading, IconButton, Text } from '@radix-ui/themes'
+import { Flex, Heading, IconButton, Text, DropdownMenu, Button } from '@radix-ui/themes'
 import { ArrowLeftIcon, CalendarIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import NotificationCard from '../../components/NotificationCard.jsx'
 import Chip from '../../components/Chip.jsx'
-import { NOTIFICATION_TABS, NOTIFICATIONS } from '../../data/notificationsData.js'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { useNotificationList, useMarkNotificationsRead } from '../../services/notifications.hooks.js'
+import { NOTIF_CATEGORIES, DATE_PRESETS, notificationRoute } from '../../services/notifications.js'
+
+const TABS = [{ key: 'all', label: 'All' }, ...NOTIF_CATEGORIES]
+
+function List({ category, datePreset }) {
+  const navigate = useNavigate()
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useNotificationList({
+    category: category === 'all' ? undefined : category,
+    datePreset,
+  })
+  const markRead = useMarkNotificationsRead()
+
+  if (data.notifications.length === 0) {
+    return (
+      <Flex direction="column" align="center" justify="center" py="8" px="5">
+        <Text size="2" color="gray">Nothing here yet.</Text>
+      </Flex>
+    )
+  }
+
+  return (
+    <Flex direction="column" px="5">
+      {data.notifications.map((n) => (
+        <NotificationCard
+          key={n.id}
+          notification={n}
+          onMarkAsRead={() => markRead.mutate(n.id)}
+          onDelete={() => markRead.mutate(n.id)}
+          onOpen={() => {
+            const route = notificationRoute(n)
+            if (!n.read) markRead.mutate(n.id)
+            if (route) navigate(route)
+          }}
+        />
+      ))}
+      {hasNextPage && (
+        <Flex justify="center" py="4">
+          <Button size="2" variant="soft" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+            {isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </Button>
+        </Flex>
+      )}
+    </Flex>
+  )
+}
 
 export default function NotificationsScreen() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState('All')
-  const [notifications, setNotifications] = useState(() => NOTIFICATIONS.map((n) => ({ ...n, read: false })))
-
-  const filtered = tab === 'All' ? notifications : notifications.filter((n) => n.category === tab)
-
-  const markAsRead = (id) => setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
-  const deleteNotification = (id) => setNotifications((prev) => prev.filter((n) => n.id !== id))
+  const [tab, setTab] = useState('all')
+  const [datePreset, setDatePreset] = useState('all')
+  const presetLabel = DATE_PRESETS.find((p) => p.key === datePreset)?.label
 
   return (
     <PhoneShell>
@@ -27,35 +69,35 @@ export default function NotificationsScreen() {
             </IconButton>
             <Heading size="5">Notifications</Heading>
           </Flex>
-          <IconButton variant="ghost" color="gray" aria-label="Filter by date">
-            <CalendarIcon width="18" height="18" />
-          </IconButton>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger>
+              <IconButton variant={datePreset !== 'all' ? 'soft' : 'ghost'} color={datePreset !== 'all' ? 'accent' : 'gray'} aria-label="Filter by date">
+                <CalendarIcon width="18" height="18" />
+              </IconButton>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end">
+              {DATE_PRESETS.map((p) => (
+                <DropdownMenu.Item key={p.key} onClick={() => setDatePreset(p.key)}>
+                  {p.key === datePreset ? '• ' : ''}{p.label}
+                </DropdownMenu.Item>
+              ))}
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
         </Flex>
 
         <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
-          {NOTIFICATION_TABS.map((t) => (
-            <Chip key={t} label={t} selected={tab === t} onClick={() => setTab(t)} />
+          {TABS.map((t) => (
+            <Chip key={t.key} label={t.label} selected={tab === t.key} onClick={() => setTab(t.key)} />
           ))}
         </Flex>
 
-        {filtered.length === 0 ? (
-          <Flex direction="column" align="center" justify="center" py="8" px="5">
-            <Text size="2" color="gray">
-              Nothing here yet.
-            </Text>
-          </Flex>
-        ) : (
-          <Flex direction="column" px="5">
-            {filtered.map((n) => (
-              <NotificationCard
-                key={n.id}
-                notification={n}
-                onMarkAsRead={() => markAsRead(n.id)}
-                onDelete={() => deleteNotification(n.id)}
-              />
-            ))}
-          </Flex>
+        {datePreset !== 'all' && (
+          <Text size="1" color="gray" px="5" style={{ marginTop: -8 }}>Showing: {presetLabel}</Text>
         )}
+
+        <QueryBoundary key={`${tab}-${datePreset}`}>
+          <List category={tab} datePreset={datePreset} />
+        </QueryBoundary>
       </Flex>
     </PhoneShell>
   )

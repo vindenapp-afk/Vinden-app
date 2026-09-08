@@ -7,6 +7,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import App from './App.jsx'
 import { AuthProvider } from './state/AuthProvider.jsx'
 import { ApiProvider } from './state/ApiProvider.jsx'
+import { SocketProvider } from './realtime/SocketProvider.jsx'
 import { createQueryClient } from './state/queryClient.js'
 import { initTapTargetSupport } from './utils/a11y/tapTargetSupport.js'
 
@@ -23,7 +24,9 @@ createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ApiProvider>
-            <App />
+            <SocketProvider>
+              <App />
+            </SocketProvider>
           </ApiProvider>
         </AuthProvider>
       </QueryClientProvider>

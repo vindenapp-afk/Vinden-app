@@ -4,7 +4,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Project Overview
 
-Hatch is a mobile-first professional networking platform. This repo contains both the **NestJS backend** (root `src/`) and the **Expo/React Native frontend** (`frontend/`). The backend is a modular monolith with pre-cut extraction seams for realtime messaging, notification fan-out, and search indexing.
+Hatch is a mobile-first professional networking platform. This directory is the **NestJS backend** (a modular monolith with pre-cut extraction seams for realtime messaging, notification fan-out, and search indexing). The web client lives at `../frontend/` (a Vite + React SPA); an older Expo app that used to sit at `./frontend/` has been removed (git history `84eb835`).
 
 ## Commands
 
@@ -91,4 +91,4 @@ Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_D
 
 ### Frontend
 
-Expo/React Native app in `frontend/`. Separate `package.json` and `node_modules`. Has its own `AGENTS.md` referencing Expo v57 docs.
+The client is the Vite + React SPA at `../frontend/` (see the repo-root `README.md`). It talks to this API under `/api/v1`; in dev its Vite server proxies `/api` and `/socket.io` to `http://localhost:3000`.

@@ -33,5 +33,5 @@ export default tseslint.config(
       ],
     },
   },
-  { ignores: ['dist/', 'node_modules/', 'frontend/', 'infra/'] }
+  { ignores: ['dist/', 'node_modules/', 'infra/'] }
 );

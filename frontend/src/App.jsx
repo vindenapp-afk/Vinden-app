@@ -190,30 +190,8 @@ export default function App() {
         <Route path="/profile/edit/education" element={<EditEducationScreen education={profileEducation} setEducation={setProfileEducation} />} />
         <Route path="/profile/edit/education/:index" element={<EditEducationScreen education={profileEducation} setEducation={setProfileEducation} />} />
         <Route path="/profile/edit/skills" element={<EditSkillsScreen skills={profileSkills} setSkills={setProfileSkills} />} />
-        <Route
-          path="/profile/:id"
-          element={
-            <ProfileScreen
-              profile={profile}
-              workPosts={workPosts}
-              profileExperience={profileExperience}
-              profileEducation={profileEducation}
-              profileSkills={profileSkills}
-            />
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <ProfileScreen
-              profile={profile}
-              workPosts={workPosts}
-              profileExperience={profileExperience}
-              profileEducation={profileEducation}
-              profileSkills={profileSkills}
-            />
-          }
-        />
+        <Route path="/profile/:id" element={<ProfileScreen />} />
+        <Route path="/profile" element={<ProfileScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
         <Route path="/settings/profile" element={<SettingsProfileScreen profile={profile} setProfile={setProfile} />} />
         <Route path="/settings/account" element={<AccountSettingsScreen />} />

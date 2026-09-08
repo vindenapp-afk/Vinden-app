@@ -55,6 +55,7 @@ export class LocalAuthService {
         id: generateId(),
         clerkId: ADMIN_CLERK_ID,
         primaryEmail: email,
+        username: 'admin',
         firstName: 'Admin',
         accountStatus: 'active',
         isOnboardingComplete: true,

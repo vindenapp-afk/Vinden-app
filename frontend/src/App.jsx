@@ -60,6 +60,8 @@ const NewJobScreen = lazy(() => import('./features/company/NewJobScreen.jsx'))
 const MessagesScreen = lazy(() => import('./features/messages/MessagesScreen.jsx'))
 const ConversationScreen = lazy(() => import('./features/messages/ConversationScreen.jsx'))
 const ComingSoonScreen = lazy(() => import('./features/app/ComingSoonScreen.jsx'))
+const PortfolioComposerScreen = lazy(() => import('./features/work/PortfolioComposerScreen.jsx'))
+const BlogComposerScreen = lazy(() => import('./features/content/BlogComposerScreen.jsx'))
 const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen.jsx'))
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
@@ -127,7 +129,7 @@ export default function App() {
         <Route path="/host-event" element={<HostEventScreen />} />
         <Route path="/work" element={<WorkScreen />} />
         <Route path="/work/:id" element={<WorkDetailScreen />} />
-        <Route path="/work/new" element={<ComingSoonScreen title="Add Work" description="The portfolio composer (rich blocks + cover + verification submit) hooks into the blog/portfolio editor and media pipeline — landing with M8." withBack />} />
+        <Route path="/work/new" element={<PortfolioComposerScreen />} />
         <Route path="/work/analytics" element={<WorkAnalyticsScreen />} />
         <Route path="/jobs" element={<JobsScreen />} />
         <Route path="/jobs/preferences" element={<JobPreferencesScreen />} />
@@ -172,7 +174,7 @@ export default function App() {
         <Route path="/posts/edit-unavailable" element={<ComingSoonScreen title="Edit Post" description="Editing an existing post exists as its own flow in Figma — not built out this pass." withBack />} />
         <Route path="/posts/:id/comments" element={<CommentsScreen />} />
         <Route path="/posts/:id" element={<PostDetailScreen />} />
-        <Route path="/write-a-blog" element={<ComingSoonScreen title="Write a Blog" description="The blog composer exists as its own flow in Figma — not built out this pass." withBack />} />
+        <Route path="/write-a-blog" element={<BlogComposerScreen />} />
         <Route path="/add-podcast" element={<ComingSoonScreen title="Add Podcast" description="The podcast upload flow exists in Figma but wasn't built out this pass." withBack />} />
         <Route path="/launch-product" element={<ComingSoonScreen title="Launch Product" description="The product-launch flow exists in Figma but wasn't built out this pass." withBack />} />
         <Route path="*" element={<Navigate to="/home" replace />} />

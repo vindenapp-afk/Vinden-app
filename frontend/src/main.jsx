@@ -1,0 +1,20 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import '@radix-ui/themes/styles.css'
+import './index.css'
+import { Theme } from '@radix-ui/themes'
+import App from './App.jsx'
+import { initTapTargetSupport } from './a11y/tapTargetSupport.js'
+
+// Retrofits keyboard access onto the app's many `.tap-target` custom
+// clickable elements — see the module for why this happens at runtime
+// instead of touching every call site. Started once, for the app's lifetime.
+initTapTargetSupport()
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <Theme accentColor="indigo" grayColor="slate" radius="medium" scaling="100%" panelBackground="solid">
+      <App />
+    </Theme>
+  </StrictMode>,
+)

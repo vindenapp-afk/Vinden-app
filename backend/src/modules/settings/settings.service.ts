@@ -1,0 +1,295 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { UserPrivacySettings } from '@prisma/client';
+import Redis from 'ioredis';
+import { PrismaService } from '../../lib/db/prisma.service';
+import {
+  UpdateNotificationSettingsDto,
+  UpdateInterestsDto,
+  UpdateAccountDto,
+  UpdatePrivacyDto,
+  DEFAULT_PRIVACY,
+} from './schemas/settings.schema';
+import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
+import { DelayedJobHelper } from '../../lib/queue/delayed-job.helper';
+import { ACCOUNT_PURGE_JOB } from '../../lib/queue/job-names';
+import { createDomainEvent } from '../../lib/domain/events/event-factory';
+import { CACHE_REDIS } from '../../lib/redis/redis.provider';
+
+/** 30-day grace window before the purge job fires (dev plan §C5). */
+export const ACCOUNT_PURGE_DELAY_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Deterministic jobId so cancel can remove the delayed purge (no colons). */
+export const purgeJobId = (userId: string) => `purge-${userId}`;
+
+/** Row (or absence of one) → the nested shape the Privacy screen renders. */
+export function toPrivacyDto(row: UserPrivacySettings | null) {
+  if (!row) return structuredClone(DEFAULT_PRIVACY) as unknown as PrivacyDto;
+  return {
+    showOnProfile: {
+      email: row.showEmail,
+      phone: row.showPhone,
+      location: row.showLocation,
+      school: row.showSchool,
+      companies: row.showCompanies,
+    },
+    postsVisibility: row.postsVisibility,
+    communityVisibility: row.communityVisibility,
+    contactVisibility: row.contactVisibility,
+  };
+}
+
+export type PrivacyDto = {
+  showOnProfile: Record<'email' | 'phone' | 'location' | 'school' | 'companies', boolean>;
+  postsVisibility: string;
+  communityVisibility: string;
+  contactVisibility: string;
+};
+
+@Injectable()
+export class SettingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dispatcher: EventDispatcher,
+    private readonly delayedJobs: DelayedJobHelper,
+    @Inject(CACHE_REDIS) private readonly redis: Redis,
+  ) {}
+
+  async getNotificationSettings(userId: string) {
+    let settings = await this.prisma.userNotificationSettings.findUnique({
+      where: { userId },
+    });
+    if (!settings) {
+      settings = await this.prisma.userNotificationSettings.create({
+        data: { userId },
+      });
+    }
+    return settings;
+  }
+
+  async updateNotificationSettings(userId: string, data: UpdateNotificationSettingsDto) {
+    return this.prisma.userNotificationSettings.upsert({
+      where: { userId },
+      create: { userId, ...data },
+      update: data,
+    });
+  }
+
+  async getInterests(userId: string) {
+    const [topics, user] = await Promise.all([
+      this.prisma.userTopic.findMany({
+        where: { userId },
+        select: { topicName: true },
+        orderBy: { topicName: 'asc' },
+      }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { journeyPoint: true } }),
+    ]);
+    return { topics: topics.map((t) => t.topicName), journeyPoint: user?.journeyPoint ?? null };
+  }
+
+  /**
+   * REPLACE, not append. The Communities & Feed screen sends the full selection
+   * after the user deselects chips, so an additive createMany would make
+   * deselection silently no-op. Delete-then-insert in one transaction.
+   */
+  async updateInterests(userId: string, data: UpdateInterestsDto) {
+    const topics = [...new Set(data.topics.map((t) => t.trim()).filter(Boolean))];
+    await this.prisma.$transaction([
+      this.prisma.userTopic.deleteMany({ where: { userId } }),
+      this.prisma.userTopic.createMany({
+        data: topics.map((topicName) => ({ userId, topicName })),
+        skipDuplicates: true,
+      }),
+    ]);
+    return { success: true, topics };
+  }
+
+  async updateJourneyPoint(userId: string, journeyPoint: string) {
+    await this.prisma.user.update({ where: { id: userId }, data: { journeyPoint } });
+    return { success: true, journeyPoint };
+  }
+
+  // ---- Account ------------------------------------------------------------
+
+  /** Email is Clerk-owned and read-only here — echoed so the screen has a fallback. */
+  async getAccount(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        primaryEmail: true,
+        mobile: true,
+        countryCode: true,
+        displayLanguage: true,
+        location: true,
+      },
+    });
+    if (!user) throw new NotFoundException('user_not_found');
+    return {
+      email: user.primaryEmail,
+      mobile: user.mobile,
+      countryCode: user.countryCode,
+      displayLanguage: user.displayLanguage,
+      location: user.location,
+    };
+  }
+
+  async updateAccount(userId: string, data: UpdateAccountDto) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data,
+      select: {
+        primaryEmail: true,
+        mobile: true,
+        countryCode: true,
+        displayLanguage: true,
+        location: true,
+      },
+    });
+    return {
+      email: user.primaryEmail,
+      mobile: user.mobile,
+      countryCode: user.countryCode,
+      displayLanguage: user.displayLanguage,
+      location: user.location,
+    };
+  }
+
+  // ---- Privacy & Visibility -----------------------------------------------
+
+  /**
+   * No row ⇒ defaults (nothing newly hidden for users who never opened the
+   * screen). Read-only, so we don't create the row here — only on write.
+   */
+  async getPrivacy(userId: string) {
+    const row = await this.prisma.userPrivacySettings.findUnique({ where: { userId } });
+    return toPrivacyDto(row);
+  }
+
+  async updatePrivacy(userId: string, data: UpdatePrivacyDto) {
+    const s = data.showOnProfile ?? {};
+    const patch = {
+      ...(s.email !== undefined ? { showEmail: s.email } : {}),
+      ...(s.phone !== undefined ? { showPhone: s.phone } : {}),
+      ...(s.location !== undefined ? { showLocation: s.location } : {}),
+      ...(s.school !== undefined ? { showSchool: s.school } : {}),
+      ...(s.companies !== undefined ? { showCompanies: s.companies } : {}),
+      ...(data.postsVisibility !== undefined ? { postsVisibility: data.postsVisibility } : {}),
+      ...(data.communityVisibility !== undefined
+        ? { communityVisibility: data.communityVisibility }
+        : {}),
+      ...(data.contactVisibility !== undefined
+        ? { contactVisibility: data.contactVisibility }
+        : {}),
+    };
+    const row = await this.prisma.userPrivacySettings.upsert({
+      where: { userId },
+      create: { userId, ...patch },
+      update: patch,
+    });
+    return toPrivacyDto(row);
+  }
+
+  /**
+   * Blocks live in user_connections (state='blocked', requested_by = blocker) —
+   * there is no separate block table. The blocked party is whichever side of the
+   * pair isn't the caller.
+   */
+  async listBlocked(userId: string) {
+    const rows = await this.prisma.userConnection.findMany({
+      where: { state: 'blocked', requestedBy: userId },
+      select: { userId: true, connectionId: true },
+      orderBy: { updatedAt: 'desc' },
+    });
+    const blockedIds = rows.map((r) => (r.userId === userId ? r.connectionId : r.userId));
+    if (blockedIds.length === 0) return { items: [] };
+
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: blockedIds }, deletedAt: null },
+      select: { id: true, firstName: true, lastName: true, headline: true, avatarUrl: true },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return {
+      items: blockedIds.flatMap((id) => {
+        const u = byId.get(id);
+        if (!u) return []; // deleted account — drop rather than render a ghost row
+        return [
+          {
+            userId: u.id,
+            name: [u.firstName, u.lastName].filter(Boolean).join(' ') || null,
+            headline: u.headline,
+            avatarUrl: u.avatarUrl,
+          },
+        ];
+      }),
+    };
+  }
+
+  async removeInterest(userId: string, topicName: string) {
+    await this.prisma.userTopic.deleteMany({
+      where: { userId, topicName },
+    });
+    return { success: true };
+  }
+
+  /**
+   * Stage 10 (WS5.2) — the REAL export pipeline. Emits
+   * `account.export_requested`, which the dispatcher routes to the EXPORTS
+   * queue (ExportWorker: gather → S3 → presigned URL → export_ready
+   * notification). One export in flight per user via a Redis NX lock (1h TTL
+   * as the failure backstop; the worker clears it on success).
+   */
+  async exportAccountData(userId: string) {
+    const lock = await this.redis.set(`export:inflight:${userId}`, '1', 'EX', 3600, 'NX');
+    if (lock !== 'OK') {
+      return {
+        success: true,
+        pending: true,
+        message: 'An export is already being prepared. You will be notified when it is ready.',
+      };
+    }
+
+    await this.dispatcher.emit(
+      createDomainEvent('account.export_requested', 'user', userId, userId, { userId }),
+    );
+    return {
+      success: true,
+      pending: true,
+      message: 'Export started. You will be notified when it is ready.',
+    };
+  }
+
+  /**
+   * Stage 10 (WS5.1) — schedules the REAL 30-day purge as a delayed SCHEDULER
+   * job with a deterministic jobId so cancellation can remove it. The handler
+   * (SchedulerWorker → IdentityService.purgeAccount) skip-guards on
+   * accountStatus, so even a cancel that races the fire is a safe no-op.
+   */
+  async requestAccountDeletion(userId: string) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        accountStatus: 'pending_deletion',
+        deletedAt: new Date(),
+      },
+    });
+
+    await this.delayedJobs.scheduleAt(
+      ACCOUNT_PURGE_JOB,
+      { userId },
+      new Date(Date.now() + ACCOUNT_PURGE_DELAY_MS),
+      purgeJobId(userId),
+    );
+    return { success: true, message: 'Account scheduled for deletion in 30 days.' };
+  }
+
+  async cancelAccountDeletion(userId: string) {
+    await this.delayedJobs.cancel(purgeJobId(userId));
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        accountStatus: 'active',
+        deletedAt: null,
+      },
+    });
+    return { success: true, message: 'Account deletion cancelled.' };
+  }
+}

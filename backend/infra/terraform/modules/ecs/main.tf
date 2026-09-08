@@ -1,0 +1,484 @@
+resource "aws_ecs_cluster" "main" {
+  name = var.cluster_name
+
+  setting {
+    name  = "containerInsights"
+    value = "enabled"
+  }
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_iam_role" "ecs_execution" {
+  name = "${var.project}-${var.environment}-ecs-execution"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ecs_execution" {
+  role       = aws_iam_role.ecs_execution.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+resource "aws_iam_role_policy" "ecs_execution_secrets" {
+  name = "secrets-access"
+  role = aws_iam_role.ecs_execution.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = var.secrets_arn
+    }]
+  })
+}
+
+resource "aws_iam_role" "ecs_task" {
+  name = "${var.project}-${var.environment}-ecs-task"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "ecs_task_s3" {
+  name = "s3-access"
+  role = aws_iam_role.ecs_task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+      Resource = "${var.s3_bucket_arn}/*"
+    }]
+  })
+}
+
+resource "aws_cloudwatch_log_group" "app" {
+  name              = "/ecs/${var.project}-${var.environment}"
+  retention_in_days = 30
+}
+
+resource "aws_ecs_task_definition" "api" {
+  family                   = "${var.project}-api"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = var.api_cpu
+  memory                   = var.api_memory
+  execution_role_arn       = aws_iam_role.ecs_execution.arn
+  task_role_arn            = aws_iam_role.ecs_task.arn
+
+  container_definitions = jsonencode([{
+    name      = "api"
+    image     = "${var.ecr_api_url}:latest"
+    essential = true
+
+    portMappings = [{
+      containerPort = 3000
+      protocol      = "tcp"
+    }]
+
+    environment = [
+      { name = "PROCESS_ROLE", value = "api" },
+      { name = "NODE_ENV", value = var.environment },
+      { name = "PORT", value = "3000" },
+    ]
+
+    secrets = [for k, v in var.secret_keys : {
+      name      = k
+      valueFrom = "${var.secrets_arn}:${k}::"
+    }]
+
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = aws_cloudwatch_log_group.app.name
+        "awslogs-region"        = var.aws_region
+        "awslogs-stream-prefix" = "api"
+      }
+    }
+
+    # curl is NOT in node:22-alpine (only busybox wget is) — a curl probe here
+    # marks every task UNHEALTHY forever, ECS replaces them, and the circuit
+    # breaker rolls the deploy back. Same class of trap the ai container's
+    # urllib probe below already avoids.
+    #
+    # 127.0.0.1, not localhost: localhost can resolve to ::1 first while the
+    # server is listening on IPv4, which fails with "connection refused" and
+    # looks exactly like a dead app.
+    healthCheck = {
+      command     = ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3000/api/v1/health || exit 1"]
+      interval    = 30
+      timeout     = 5
+      retries     = 3
+      startPeriod = 60
+    }
+  }])
+}
+
+resource "aws_ecs_task_definition" "worker" {
+  family                   = "${var.project}-worker"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = var.worker_cpu
+  memory                   = var.worker_memory
+  execution_role_arn       = aws_iam_role.ecs_execution.arn
+  task_role_arn            = aws_iam_role.ecs_task.arn
+
+  container_definitions = jsonencode([{
+    name      = "api"
+    image     = "${var.ecr_api_url}:latest"
+    essential = true
+
+    portMappings = [{
+      containerPort = 3000
+      protocol      = "tcp"
+    }]
+
+    environment = [
+      { name = "PROCESS_ROLE", value = "worker" },
+      { name = "NODE_ENV", value = var.environment },
+      { name = "PORT", value = "3000" },
+    ]
+
+    secrets = [for k, v in var.secret_keys : {
+      name      = k
+      valueFrom = "${var.secrets_arn}:${k}::"
+    }]
+
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = aws_cloudwatch_log_group.app.name
+        "awslogs-region"        = var.aws_region
+        "awslogs-stream-prefix" = "worker"
+      }
+    }
+
+    # curl is NOT in node:22-alpine (only busybox wget is) — a curl probe here
+    # marks every task UNHEALTHY forever, ECS replaces them, and the circuit
+    # breaker rolls the deploy back. Same class of trap the ai container's
+    # urllib probe below already avoids.
+    #
+    # 127.0.0.1, not localhost: localhost can resolve to ::1 first while the
+    # server is listening on IPv4, which fails with "connection refused" and
+    # looks exactly like a dead app.
+    healthCheck = {
+      command     = ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3000/api/v1/health || exit 1"]
+      interval    = 30
+      timeout     = 5
+      retries     = 3
+      startPeriod = 60
+    }
+  }])
+}
+
+resource "aws_ecs_task_definition" "migrate" {
+  family                   = "${var.project}-migrate"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = 256
+  memory                   = 512
+  execution_role_arn       = aws_iam_role.ecs_execution.arn
+  task_role_arn            = aws_iam_role.ecs_task.arn
+
+  container_definitions = jsonencode([{
+    name      = "api"
+    image     = "${var.ecr_api_url}:latest"
+    essential = true
+
+    command = ["npx", "prisma", "migrate", "deploy"]
+
+    environment = [
+      { name = "NODE_ENV", value = var.environment },
+    ]
+
+    secrets = [for k, v in var.secret_keys : {
+      name      = k
+      valueFrom = "${var.secrets_arn}:${k}::"
+    }]
+
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = aws_cloudwatch_log_group.app.name
+        "awslogs-region"        = var.aws_region
+        "awslogs-stream-prefix" = "migrate"
+      }
+    }
+  }])
+}
+
+# ---- hatch-ai (FastAPI sidecar: resume parse + vinden verify + embeddings) ---
+#
+# Internal only — never behind the ALB. api/worker reach it by Cloud Map DNS at
+# ${project}-ai.${namespace} (e.g. hatch-ai.hatch.local:8000), which is what
+# AI_SERVICE_URL must be set to; config.schema.ts refuses to boot in production
+# if AI_SERVICE_URL still contains "localhost".
+#
+# NB: the Python side reads SERVICE_TOKEN, the Nest side sends AI_SERVICE_TOKEN.
+# They are the same shared secret under two names — keep them equal in the
+# Secrets Manager JSON or every call 401s.
+resource "aws_service_discovery_private_dns_namespace" "main" {
+  name = var.service_discovery_namespace
+  vpc  = var.vpc_id
+}
+
+resource "aws_service_discovery_service" "ai" {
+  name = "${var.project}-ai"
+
+  dns_config {
+    namespace_id = aws_service_discovery_private_dns_namespace.main.id
+
+    dns_records {
+      ttl  = 10
+      type = "A"
+    }
+
+    routing_policy = "MULTIVALUE"
+  }
+
+  health_check_custom_config {
+    failure_threshold = 1
+  }
+}
+
+resource "aws_ecs_task_definition" "ai" {
+  family                   = "${var.project}-ai"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = var.ai_cpu
+  memory                   = var.ai_memory
+  execution_role_arn       = aws_iam_role.ecs_execution.arn
+  task_role_arn            = aws_iam_role.ecs_task.arn
+
+  container_definitions = jsonencode([{
+    name      = "ai"
+    image     = "${var.ecr_ai_url}:latest"
+    essential = true
+
+    portMappings = [{
+      containerPort = 8000
+      protocol      = "tcp"
+    }]
+
+    environment = [
+      { name = "PORT", value = "8000" },
+    ]
+
+    secrets = [for k, v in var.ai_secret_keys : {
+      name      = k
+      valueFrom = "${var.secrets_arn}:${k}::"
+    }]
+
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = aws_cloudwatch_log_group.app.name
+        "awslogs-region"        = var.aws_region
+        "awslogs-stream-prefix" = "ai"
+      }
+    }
+
+    # curl is not in the slim python image — use urllib, same probe as compose.
+    # 127.0.0.1 rather than localhost, for the IPv6 reason noted on the api task.
+    healthCheck = {
+      command = ["CMD-SHELL",
+      "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)\""]
+      interval    = 30
+      timeout     = 5
+      retries     = 3
+      startPeriod = 60
+    }
+  }])
+}
+
+resource "aws_ecs_service" "ai" {
+  name            = "${var.project}-ai"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.ai.arn
+  desired_count   = var.ai_desired_count
+  launch_type     = "FARGATE"
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  network_configuration {
+    subnets          = var.private_subnet_ids
+    security_groups  = [var.app_security_group_id]
+    assign_public_ip = false
+  }
+
+  service_registries {
+    registry_arn = aws_service_discovery_service.ai.arn
+  }
+
+  # CD registers a new revision on every deploy (cd.yml rolls api+worker+ai);
+  # without this a later apply would revert to the revision in state.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+}
+
+resource "aws_lb" "main" {
+  name               = "${var.project}-${var.environment}"
+  internal           = false
+  load_balancer_type = "application"
+  security_groups    = [var.alb_security_group_id]
+  subnets            = var.public_subnet_ids
+
+  # Socket.IO pings every 25 s and connections are long-lived. The ALB default
+  # is 60 s, which silently drops idle WebSockets about a minute in — the exact
+  # symptom documented in deployment_aws.md Appendix E.
+  idle_timeout = 120
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+resource "aws_lb_target_group" "api" {
+  name        = "${var.project}-${var.environment}-api"
+  port        = 3000
+  protocol    = "HTTP"
+  vpc_id      = var.vpc_id
+  target_type = "ip"
+
+  health_check {
+    path                = "/api/v1/health"
+    healthy_threshold   = 2
+    unhealthy_threshold = 3
+    timeout             = 5
+    interval            = 30
+    matcher             = "200"
+  }
+
+  stickiness {
+    type    = "lb_cookie"
+    enabled = true
+  }
+}
+
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.main.arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn   = var.acm_certificate_arn
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.api.arn
+  }
+}
+
+resource "aws_lb_listener" "http_redirect" {
+  load_balancer_arn = aws_lb.main.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type = "redirect"
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+resource "aws_ecs_service" "api" {
+  name            = "${var.project}-api"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.api.arn
+  desired_count   = var.api_desired_count
+  launch_type     = "FARGATE"
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  network_configuration {
+    subnets          = var.private_subnet_ids
+    security_groups  = [var.app_security_group_id]
+    assign_public_ip = false
+  }
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.api.arn
+    container_name   = "api"
+    container_port   = 3000
+  }
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+}
+
+resource "aws_ecs_service" "worker" {
+  name            = "${var.project}-worker"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.worker.arn
+  desired_count   = var.worker_desired_count
+  launch_type     = "FARGATE"
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  network_configuration {
+    subnets          = var.private_subnet_ids
+    security_groups  = [var.app_security_group_id]
+    assign_public_ip = false
+  }
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+}
+
+resource "aws_appautoscaling_target" "api" {
+  max_capacity       = var.api_max_count
+  min_capacity       = var.api_desired_count
+  resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.api.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  service_namespace  = "ecs"
+}
+
+resource "aws_appautoscaling_policy" "api_cpu" {
+  name               = "${var.project}-api-cpu"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.api.resource_id
+  scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.api.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+    target_value       = 70
+    scale_in_cooldown  = 300
+    scale_out_cooldown = 60
+  }
+}

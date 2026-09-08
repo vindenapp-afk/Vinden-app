@@ -1,0 +1,4 @@
+* @hatch-app/backend
+src/modules/identity/ @hatch-app/backend
+frontend/ @hatch-app/frontend
+infra/ @hatch-app/infra

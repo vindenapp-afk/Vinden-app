@@ -1,0 +1,97 @@
+import { useRef } from 'react'
+import { Flex, Text, Button, Grid, Box, Separator } from '@radix-ui/themes'
+import { PersonIcon, UploadIcon } from '@radix-ui/react-icons'
+import PhoneShell from '../../components/PhoneShell.jsx'
+import ScreenHeader from '../../components/ScreenHeader.jsx'
+import StepProgress from '../../components/StepProgress.jsx'
+import { PRESET_AVATARS } from '../../data/mockData.js'
+
+export default function AvatarStep({ data, setData, onBack, onNext, total }) {
+  const fileRef = useRef(null)
+  const canContinue = !!data.avatar
+
+  const handleFile = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    // A data: URL (rather than URL.createObjectURL) is what actually
+    // survives being written to localStorage via usePersistedState and read
+    // back after a reload — an object URL is revoked by the browser the
+    // moment this tab's document unloads, so a persisted blob: URL silently
+    // stops rendering (see README's tenth-pass note).
+    const reader = new FileReader()
+    reader.onload = () => {
+      setData({ ...data, avatar: { type: 'upload', src: reader.result } })
+    }
+    reader.readAsDataURL(file)
+  }
+
+  return (
+    <PhoneShell>
+      <ScreenHeader title="Add your profile picture" onBack={onBack} />
+      <StepProgress total={total} current={2} />
+      <Flex direction="column" align="center" px="5" flexGrow="1">
+        <Box
+          mb="5"
+          style={{
+            width: 88,
+            height: 88,
+            borderRadius: '50%',
+            background: data.avatar
+              ? data.avatar.type === 'upload' ? `center/cover url(${data.avatar.src})` : data.avatar.color
+              : 'var(--accent-3)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
+          {!data.avatar && (
+            <>
+              <PersonIcon width="28" height="28" style={{ color: 'var(--accent-9)' }} />
+            </>
+          )}
+        </Box>
+        {!data.avatar && <Text size="2" color="gray" mt="-4" mb="4">Pick avatar</Text>}
+
+        <Grid columns="6" gap="3" width="100%" mb="4">
+          {PRESET_AVATARS.map((a) => (
+            <Flex
+              key={a.id}
+              align="center"
+              justify="center"
+              className="tap-target"
+              onClick={() => setData({ ...data, avatar: { type: 'preset', color: a.color } })}
+              style={{
+                width: '100%',
+                aspectRatio: '1',
+                borderRadius: '50%',
+                background: a.color,
+                outline: data.avatar?.type === 'preset' && data.avatar.color === a.color ? '2px solid var(--accent-9)' : 'none',
+                outlineOffset: 2,
+              }}
+            >
+              <PersonIcon width="16" height="16" style={{ color: 'white' }} />
+            </Flex>
+          ))}
+        </Grid>
+
+        <Flex align="center" gap="3" width="100%" mb="4">
+          <Separator style={{ flex: 1 }} />
+          <Text size="2" color="gray">or upload your photo</Text>
+          <Separator style={{ flex: 1 }} />
+        </Flex>
+
+        <Button size="3" variant="surface" color="gray" style={{ width: '100%' }} onClick={() => fileRef.current?.click()}>
+          <UploadIcon /> Upload from device
+        </Button>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFile} />
+      </Flex>
+      <Flex px="5" pb="5" pt="4">
+        <Button size="3" style={{ width: '100%' }} disabled={!canContinue} onClick={onNext}>
+          Continue
+        </Button>
+      </Flex>
+    </PhoneShell>
+  )
+}

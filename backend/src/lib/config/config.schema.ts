@@ -1,0 +1,177 @@
+import { z } from 'zod';
+
+export const configSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
+    PORT: z.coerce.number().default(3000),
+
+    // Stage 10: one image, two ECS services. `api` serves HTTP/WS and registers
+    // NO BullMQ workers; `worker` runs the workers (+ health/metrics) and no
+    // public traffic; `all` (the default — dev/CI/testcontainers) does both.
+    // Lets HTTP load and queue backlog autoscale independently on AWS.
+    PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
+
+    // DB — Neon (staging/prod) or local Postgres (dev)
+    DATABASE_URL: z.string(),
+    DIRECT_DATABASE_URL: z.string(),
+
+    // Redis (two instances)
+    REDIS_CACHE_URL: z.string(),
+    REDIS_QUEUE_URL: z.string(),
+
+    // S3 / Object Storage. Static keys are OPTIONAL: on AWS the ECS task role
+    // supplies credentials via the SDK's default provider chain, so prod task
+    // defs omit both keys entirely. MinIO (S3_ENDPOINT set) has no such chain —
+    // the refine below makes missing keys a boot failure in that case.
+    S3_BUCKET: z.string(),
+    S3_REGION: z.string().default('ap-south-1'),
+    S3_ENDPOINT: z.string().optional(), // MinIO locally
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    CLOUDFRONT_DOMAIN: z.string().optional(),
+
+    // Browser CORS allowlist, comma-separated origins. Unset in production =
+    // no cross-origin browser access (the native mobile app never sends an
+    // Origin header, so it is unaffected). Unset in dev = allow all.
+    CORS_ORIGINS: z.string().optional(),
+
+    // Auth — Clerk
+    CLERK_SECRET_KEY: z.string().startsWith('sk_'),
+    CLERK_PUBLISHABLE_KEY: z.string().startsWith('pk_'),
+    CLERK_WEBHOOK_SECRET: z.string().startsWith('whsec_'),
+    CLERK_JWT_KEY: z.string().optional(), // PEM public key for networkless verification
+
+    // Observability
+    OTEL_SERVICE_NAME: z.string().default('hatch-api'),
+    // Stage 10: when set, tracing.ts ships spans via OTLP HTTP (ADOT/Tempo);
+    // unset keeps the pre-Stage-10 behavior (console in dev, no-op in prod).
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+    SENTRY_DSN: z.string().optional(),
+    // Stage 10: Prometheus /metrics listens on its OWN port so the ALB/public
+    // API surface never exposes it (scraped over the private network only).
+    METRICS_PORT: z.coerce.number().default(9464),
+
+    // Push (Stage 4) — 'log' driver is a no-op logger for dev/CI; 'fcm' requires the JSON key
+    PUSH_DRIVER: z.enum(['log', 'fcm']).default('log'),
+    FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+    LINK_PREVIEW_ENABLED: z.coerce.boolean().default(true),
+
+    // AI service (unified resume + vinden sidecar). AI_SERVICE_TOKEN must match
+    // the sidecar's SERVICE_TOKEN. The dev defaults below are refused in
+    // production by the superRefine — a deploy that forgets them fails at boot
+    // instead of silently calling localhost with the dev token.
+    AI_SERVICE_URL: z.string().default('http://localhost:8000'),
+    AI_SERVICE_TOKEN: z.string().default('dev-ai-service-token'),
+    // Job matching. Recorded on every stored vector so a model swap is
+    // detectable; must match the sidecar's `pinecone_embed_model`. The API key
+    // itself lives ONLY in the sidecar — Nest never sees it.
+    EMBED_MODEL: z.string().default('llama-text-embed-v2'),
+    // Recall cap: how many filtered jobs get re-ranked per feed page. Raise
+    // only alongside a plan for the extra vector reads.
+    MATCH_POOL_SIZE: z.coerce.number().int().min(50).max(2000).default(400),
+
+    // Stage 10 (WS6.1): lets the k6 suite authenticate without a live Clerk
+    // instance — `Bearer loadtest:<clerk_id>` resolves straight to that user.
+    // A load test cannot mint real Clerk session JWTs at 5k VU without turning
+    // the run into a test of Clerk's rate limits instead of ours.
+    //
+    // This is a genuine authentication bypass. The superRefine below makes
+    // NODE_ENV=production + this flag a BOOT FAILURE, so the one image we ship
+    // physically cannot start with it on — the guard is enforced by config, not
+    // by remembering to unset an env var.
+    LOAD_TEST_AUTH_BYPASS: z.coerce.boolean().default(false),
+  })
+  .superRefine((env, ctx) => {
+    // MinIO (dev/CI) cannot use the AWS credential provider chain — static keys
+    // are mandatory whenever a custom S3 endpoint is configured.
+    if (env.S3_ENDPOINT && (!env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_ACCESS_KEY_ID'],
+        message:
+          'S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY are required when S3_ENDPOINT (MinIO) is set',
+      });
+    }
+
+    if (env.NODE_ENV === 'production') {
+      // Refuse to boot rather than serve traffic with authentication disabled.
+      if (env.LOAD_TEST_AUTH_BYPASS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['LOAD_TEST_AUTH_BYPASS'],
+          message:
+            'LOAD_TEST_AUTH_BYPASS must never be enabled in production — it disables Clerk token verification',
+        });
+      }
+      if (env.CORS_ORIGINS?.split(',').some((o) => o.trim() === '*')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CORS_ORIGINS'],
+          message: 'CORS_ORIGINS must not contain "*" in production — list explicit origins',
+        });
+      }
+      if (env.AI_SERVICE_TOKEN === 'dev-ai-service-token') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['AI_SERVICE_TOKEN'],
+          message:
+            'AI_SERVICE_TOKEN is still the dev default in production — set the shared secret',
+        });
+      }
+      if (env.AI_SERVICE_URL.includes('localhost')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['AI_SERVICE_URL'],
+          message:
+            'AI_SERVICE_URL points at localhost in production — set the Cloud Map DNS name',
+        });
+      }
+      if (env.PUSH_DRIVER === 'fcm' && !env.FCM_SERVICE_ACCOUNT_JSON) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['FCM_SERVICE_ACCOUNT_JSON'],
+          message: 'PUSH_DRIVER=fcm requires FCM_SERVICE_ACCOUNT_JSON',
+        });
+      }
+      // The production bucket is private (Block Public Access on) and readable
+      // only by CloudFront via OAC — see deployment_aws.md §8. Without a CDN
+      // domain, getCdnUrl() falls back to a direct S3 URL that returns 403 for
+      // every image, so a missing value is total media failure, not degraded
+      // delivery. Fail at boot rather than serve a feed of broken images.
+      if (!env.CLOUDFRONT_DOMAIN) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLOUDFRONT_DOMAIN'],
+          message:
+            'CLOUDFRONT_DOMAIN is required in production — the uploads bucket is private (CloudFront OAC), so direct S3 URLs 403',
+        });
+      }
+      // A scheme here would produce "https://https://cdn…/key" — getCdnUrl
+      // prepends the scheme itself. Same for a trailing slash (double slash).
+      if (env.CLOUDFRONT_DOMAIN && /^https?:\/\//i.test(env.CLOUDFRONT_DOMAIN)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLOUDFRONT_DOMAIN'],
+          message: 'CLOUDFRONT_DOMAIN must be a bare hostname (cdn.hatch.co.in), not a URL',
+        });
+      }
+      if (env.CLOUDFRONT_DOMAIN?.endsWith('/')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLOUDFRONT_DOMAIN'],
+          message: 'CLOUDFRONT_DOMAIN must not have a trailing slash',
+        });
+      }
+      // S3_ENDPOINT is the MinIO switch; in production it would point the SDK
+      // (and getCdnUrl's fallback) at a dev endpoint.
+      if (env.S3_ENDPOINT) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['S3_ENDPOINT'],
+          message: 'S3_ENDPOINT must be unset in production — it selects MinIO instead of AWS S3',
+        });
+      }
+    }
+  });
+
+export type AppConfig = z.infer<typeof configSchema>;

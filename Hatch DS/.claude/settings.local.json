@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__f5d038db-e540-4e3f-8aa5-786ecf0b4bab__get_metadata"
+    ]
+  }
+}

@@ -1,0 +1,599 @@
+import { Processor, OnWorkerEvent } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { Job } from 'bullmq';
+import { QUEUES } from '../lib/queue/queues';
+import { DomainEvent } from '../lib/domain/events/event-envelope';
+import { PrismaService } from '../lib/db/prisma.service';
+import { StorageService } from '../lib/storage/storage.service';
+import { HatchConfigService } from '../lib/config/config.service';
+import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
+import { createDomainEvent } from '../lib/domain/events/event-factory';
+import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
+import { matchOwnership, OwnershipEvidence } from '../lib/verification/ownership';
+import {
+  DribbbleVerifyPayload,
+  GdriveVerifyPayload,
+  GithubVerifyPayload,
+  MediumVerifyPayload,
+  PdfVerifyPayload,
+  scoreDribbble,
+  scoreGithub,
+  scoreMedium,
+  scorePdf,
+  VerificationScore,
+} from '../lib/verification/scoring';
+import {
+  canonicalizeSkills,
+  canonicalizeSkillScores,
+  normalizeSkill,
+  SkillScoreEntry,
+} from '../lib/verification/skills';
+import {
+  selectVerificationSource,
+  startVerificationRun,
+} from '../lib/verification/source';
+import { VERIFIED_THRESHOLD } from '../lib/verification/constants';
+import { MAX_WORK_SKILLS } from '../lib/work/work.constants';
+
+// Github path now also downloads a code-sample tarball + sends larger prompts.
+const SIDECAR_TIMEOUT_MS = 120_000;
+
+// A skill is VERIFIED when the evidence clearly supports it (61+ = the
+// "clear direct evidence" band of the scoring rubric). After a completed run
+// the work's tags are exactly the verified set — weaker claims/detections
+// (e.g. "MIT License" scoring 30) never land on the card.
+const VERIFIED_SKILL_MIN_SCORE = 61;
+
+// Sidecar 422 reasons are terminal (no retry). Everything else throws → BullMQ
+// retries (3 attempts, exponential backoff) → onFailed marks `failed`.
+const UNVERIFIABLE_REASONS = new Set([
+  'invalid_repo_url',
+  'repo_not_accessible',
+  'unsupported_format',
+  'no_extractable_text',
+  'download_failed',
+  'file_too_large',
+  'invalid_gdrive_url',
+  'file_not_accessible', // Google doc not link-shared
+  // Medium (Research.md §Medium J). `medium_post_not_accessible` covers the
+  // whole three-channel chain failing — deleted, never public, or blocked.
+  'invalid_medium_url',
+  'medium_post_not_accessible',
+  'medium_no_extractable_text',
+  // Dribbble (Research.md §Dribbble J). The SHOT page being unreadable is not
+  // in this list on purpose — it is expected (WAF) and never fails a run; only
+  // the profile, which is the whole evidence base, is terminal.
+  'invalid_dribbble_url',
+  'invalid_dribbble_profile_url',
+  'dribbble_profile_not_accessible',
+  'dribbble_no_extractable_text',
+]);
+
+/**
+ * Vinden V1 (WS4) — verification pipeline worker. Consumes `work.submitted`
+ * (auto-verify: creates the run + re-emits requested) and
+ * `work.verification.requested`: re-checks the row is still the requested run,
+ * calls the stateless sidecar for RAW public evidence, matches ownership
+ * Nest-side (PII stays here, §0-7), computes confidence + Work Score purely
+ * (§0-8), upserts the report, and emits `work.verification.completed`
+ * actor-less. Mirrors ResumeParseWorker's error ladder.
+ *
+ * This worker also owns the PUBLISH GATE: a work sits in
+ * `pending_verification` (author-visible only) from the moment it is submitted,
+ * and only a run whose confidence clears VERIFIED_THRESHOLD flips it to
+ * `published` + emits `work.published`. Every other outcome — below threshold,
+ * failed, unverifiable, no source at all — leaves it unpublished so the author
+ * can fix the work and re-submit.
+ */
+@Processor(QUEUES.VERIFICATION, { concurrency: 2 })
+export class VerificationWorker extends IdempotentEventHandler {
+  private readonly logger = new Logger(VerificationWorker.name);
+
+  get consumerName() {
+    return 'verification';
+  }
+
+  constructor(
+    private prisma: PrismaService,
+    private storage: StorageService,
+    private config: HatchConfigService,
+    private dispatcher: EventDispatcher,
+  ) {
+    super();
+  }
+
+  async handle(event: DomainEvent): Promise<void> {
+    if (event.type === 'work.submitted') return this.autoRequest(event);
+    if (event.type !== 'work.verification.requested') return;
+    const { postId } = (event.payload ?? {}) as { postId?: string };
+    if (!postId) return;
+
+    // Re-check: work alive + row still processing (a delete or a newer terminal
+    // state supersedes this run — the ResumeParseWorker supersession guard).
+    const row = await this.prisma.workVerification.findUnique({ where: { postId } });
+    if (!row || row.status !== 'processing' || !row.sourceType || !row.sourceRef) {
+      this.logger.debug(`Verification for ${postId} superseded; skipping`);
+      return;
+    }
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, postType: 'work', deletedAt: null },
+      select: {
+        authorId: true,
+        status: true,
+        author: {
+          // `username` is the Medium @handle arm's comparison target.
+          select: { firstName: true, lastName: true, primaryEmail: true, username: true },
+        },
+      },
+    });
+    if (!post) {
+      this.logger.debug(`Work ${postId} deleted mid-pipeline; no-op`);
+      return;
+    }
+
+    const user = {
+      name:
+        [post.author.firstName, post.author.lastName].filter(Boolean).join(' ') || null,
+      email: post.author.primaryEmail,
+    };
+
+    // The user's claimed skills (work_skills) — the sidecar scores each one
+    // 0..100 against the evidence (per-skill scoring).
+    const claimed = await this.prisma.workSkill.findMany({
+      where: { postId },
+      select: { skill: true },
+      orderBy: { skill: 'asc' },
+    });
+    const claimedSkills = claimed.map((s) => s.skill);
+
+    let res: Response;
+    if (row.sourceType === 'github') {
+      res = await this.callSidecar('/v1/verify/github', {
+        repo_url: row.sourceRef,
+        claimed_skills: claimedSkills,
+      });
+    } else if (row.sourceType === 'medium') {
+      res = await this.callSidecar('/v1/verify/medium', {
+        url: row.sourceRef,
+        claimed_skills: claimedSkills,
+      });
+    } else if (row.sourceType === 'dribbble') {
+      // `sourceRef` is the shot; the profile that proves it is theirs lives on
+      // the portfolio and is read back here (see selectVerificationSource).
+      const profileUrl = await this.dribbbleProfileUrl(postId);
+      if (!profileUrl) {
+        await this.markTerminal(
+          postId,
+          'unverifiable',
+          'dribbble_profile_missing',
+          post.authorId,
+        );
+        return;
+      }
+      res = await this.callSidecar('/v1/verify/dribbble', {
+        shot_url: row.sourceRef,
+        profile_url: profileUrl,
+        claimed_skills: claimedSkills,
+      });
+    } else if (row.sourceType === 'gdoc' || row.sourceType === 'gslides') {
+      res = await this.callSidecar('/v1/verify/gdrive', {
+        url: row.sourceRef,
+        claimed_skills: claimedSkills,
+      });
+    } else {
+      // pdf | pptx — media-backed sources share the presign + document flow.
+      const media = await this.prisma.mediaAsset.findUnique({
+        where: { id: row.sourceRef },
+        select: { storageKey: true, contentType: true },
+      });
+      if (!media) {
+        await this.markTerminal(postId, 'unverifiable', 'media_missing', post.authorId);
+        return;
+      }
+      const fileUrl = await this.storage.generatePresignedGetUrl(media.storageKey, 300);
+      res = await this.callSidecar(
+        row.sourceType === 'pptx' ? '/v1/verify/pptx' : '/v1/verify/pdf',
+        {
+          file_url: fileUrl,
+          content_type: media.contentType,
+          claimed_skills: claimedSkills,
+        },
+      );
+    }
+
+    if (res.status === 422) {
+      const body = await this.safeJson(res);
+      const reason = this.reasonOf(body, 'unverifiable_source');
+      const status = UNVERIFIABLE_REASONS.has(reason) ? 'unverifiable' : 'failed';
+      await this.markTerminal(postId, status, reason, post.authorId);
+      return;
+    }
+    if (!res.ok) {
+      // 429 (GitHub rate limit) / 5xx (Groq etc.) ⇒ throw so BullMQ retries.
+      throw new Error(`vinden-service returned ${res.status}`);
+    }
+
+    const payload = await this.safeJson(res);
+    if (!payload) throw new Error('vinden-service returned unparseable JSON');
+
+    let score: VerificationScore;
+    let detectedSkills: string[];
+    let skillScores: SkillScoreEntry[];
+    if (row.sourceType === 'github') {
+      const gh = payload as GithubVerifyPayload;
+      const evidence: OwnershipEvidence = {
+        kind: 'github',
+        ownerDisplayName: gh.source?.owner?.display_name ?? null,
+        ownerPublicEmail: gh.source?.owner?.public_email ?? null,
+        commitAuthors: gh.source?.commit_authors ?? [],
+        commitCountSampled: gh.source?.commit_count_sampled ?? 0,
+      };
+      const ownership = matchOwnership(user, evidence);
+      score = scoreGithub(gh, ownership);
+      detectedSkills = canonicalizeSkills([
+        ...(gh.detected_technologies ?? []),
+        ...Object.keys(gh.source?.languages ?? {}),
+      ]);
+      skillScores = canonicalizeSkillScores(gh.skill_scores);
+      payload.ownership = ownership;
+    } else if (row.sourceType === 'medium') {
+      // Medium exposes no email and no account linking, so ownership rests on
+      // the byline, the @handle, and whether the article links to something
+      // the author independently attached to this work (Research §C2).
+      const md = payload as MediumVerifyPayload;
+      const evidence: OwnershipEvidence = {
+        kind: 'medium',
+        authorName: md.medium?.author_name ?? null,
+        authorHandle: md.medium?.author_handle ?? null,
+        hatchUsername: post.author.username,
+        outboundLinks: md.medium?.outbound_links ?? [],
+        claimedLinks: await this.claimedWorkLinks(postId),
+        extractedAuthors: md.extracted_authors ?? [],
+      };
+      const ownership = matchOwnership(user, evidence);
+      score = scoreMedium(md, ownership);
+      detectedSkills = canonicalizeSkills(md.detected_topics ?? []);
+      skillScores = canonicalizeSkillScores(md.skill_scores);
+      payload.ownership = ownership;
+    } else if (row.sourceType === 'dribbble') {
+      // Dribbble's shot page is WAF-blocked, so ownership rests on the profile:
+      // its display name, its handle, and — the arm that actually binds work to
+      // person — whether the shot is in that profile's own grid (Research §C2).
+      const db = payload as DribbbleVerifyPayload;
+      const evidence: OwnershipEvidence = {
+        kind: 'dribbble',
+        displayName: db.profile?.display_name ?? null,
+        username: db.profile?.username ?? null,
+        hatchUsername: post.author.username,
+        shotListedOnProfile: db.shot?.listed_on_profile ?? false,
+        extractedAuthors: db.extracted_authors ?? [],
+      };
+      const ownership = matchOwnership(user, evidence);
+      score = scoreDribbble(db, ownership);
+      detectedSkills = canonicalizeSkills(db.detected_topics ?? []);
+      skillScores = canonicalizeSkillScores(db.skill_scores);
+      payload.ownership = ownership;
+    } else if (row.sourceType === 'gdoc' || row.sourceType === 'gslides') {
+      // Drive owner metadata (platform API key) is the primary ownership arm;
+      // the exported content itself scores through the shared PDF scorer.
+      const gd = payload as GdriveVerifyPayload;
+      const evidence: OwnershipEvidence = {
+        kind: 'gdrive',
+        ownerDisplayName: gd.drive?.owner_display_name ?? null,
+        ownerEmail: gd.drive?.owner_email ?? null,
+        extractedAuthors: gd.extracted_authors ?? [],
+      };
+      const ownership = matchOwnership(user, evidence);
+      score = scorePdf(gd, ownership);
+      detectedSkills = canonicalizeSkills(gd.detected_topics ?? []);
+      skillScores = canonicalizeSkillScores(gd.skill_scores);
+      payload.ownership = ownership;
+    } else {
+      // pdf | pptx — identical wire shape and scoring.
+      const pdf = payload as PdfVerifyPayload;
+      const evidence: OwnershipEvidence = {
+        kind: 'pdf',
+        metaAuthor: pdf.meta?.author ?? null,
+        extractedAuthors: pdf.extracted_authors ?? [],
+      };
+      const ownership = matchOwnership(user, evidence);
+      score = scorePdf(pdf, ownership);
+      detectedSkills = canonicalizeSkills(pdf.detected_topics ?? []);
+      skillScores = canonicalizeSkillScores(pdf.skill_scores);
+      payload.ownership = ownership;
+    }
+
+    // Supersession-guarded write: only the still-processing run may complete.
+    const updated = await this.prisma.workVerification.updateMany({
+      where: { postId, status: 'processing', sourceRef: row.sourceRef },
+      data: {
+        status: 'completed',
+        confidence: score.confidence,
+        workScore: score.workScore,
+        scoreComponents: score.scoreComponents as unknown as Prisma.InputJsonValue,
+        strongSignals: score.strongSignals as unknown as Prisma.InputJsonValue,
+        weakSignals: score.weakSignals as unknown as Prisma.InputJsonValue,
+        concerns: score.concerns as unknown as Prisma.InputJsonValue,
+        detectedSkills,
+        skillScores: skillScores as unknown as Prisma.InputJsonValue,
+        stepOutputs: payload as Prisma.InputJsonValue,
+        failureReason: null,
+        completedAt: new Date(),
+      },
+    });
+    if (updated.count === 0) {
+      this.logger.debug(`Verification for ${postId} superseded during pipeline; dropped`);
+      return;
+    }
+
+    // Verified-skills overwrite: the work card shows ONLY skills the evidence
+    // supports. The user's claimed tags went into the scoring prompt; now the
+    // whole `work_skills` set is REPLACED by the verified set — every skill
+    // (claimed or AI-detected) scoring ≥ VERIFIED_SKILL_MIN_SCORE, strongest
+    // first, capped at MAX_WORK_SKILLS. Two carve-outs: vouched tags are never
+    // removed (a voucher's signal outlives re-verification), and alias
+    // collisions keep the vouched/raw spelling (react.js beats react).
+    const vouched = await this.prisma.workVouch.findMany({
+      where: { postId },
+      select: { skill: true },
+      distinct: ['skill'],
+    });
+    const seen = new Set<string>();
+    const finalSkills: string[] = [];
+    for (const { skill } of vouched) {
+      const n = normalizeSkill(skill);
+      if (n && !seen.has(n)) {
+        seen.add(n);
+        finalSkills.push(skill);
+      }
+    }
+    const verifiedSkills = [...skillScores]
+      .filter((s) => s.score >= VERIFIED_SKILL_MIN_SCORE)
+      .sort((a, b) => b.score - a.score);
+    for (const { skill } of verifiedSkills) {
+      if (finalSkills.length >= MAX_WORK_SKILLS) break;
+      if (seen.has(skill)) continue; // skillScores entries are already canonical
+      seen.add(skill);
+      finalSkills.push(skill);
+    }
+    await this.prisma.$transaction([
+      this.prisma.workSkill.deleteMany({
+        where: { postId, skill: { notIn: finalSkills } },
+      }),
+      this.prisma.workSkill.createMany({
+        data: finalSkills.map((skill) => ({ postId, skill })),
+        skipDuplicates: true,
+      }),
+    ]);
+
+    const verified = score.confidence >= VERIFIED_THRESHOLD;
+
+    await this.dispatcher.emit(
+      createDomainEvent('work.verification.completed', 'post', postId, null, {
+        targetUserId: post.authorId,
+        postId,
+        confidence: score.confidence,
+        workScore: score.workScore,
+        verified,
+      }),
+    );
+
+    // The publish gate. A passing run is the ONLY thing that makes a submitted
+    // work public; a below-threshold one leaves it in `pending_verification`
+    // for the author to improve and re-submit.
+    if (verified && post.status === 'pending_verification') {
+      await this.publishVerifiedWork(postId, post.authorId);
+    }
+  }
+
+  /**
+   * Promote a work that just passed verification: `pending_verification` →
+   * `published`, then emit `work.published` (activity log, search index, match
+   * index). `created_at` is reset to the go-live moment so the feed's recency
+   * keyset orders it as freshly published rather than as of submission —
+   * the `publishScheduledPost` precedent.
+   *
+   * The status filter makes this idempotent: a redelivered job, or a
+   * re-verification of an already-live work, updates 0 rows and emits nothing.
+   */
+  private async publishVerifiedWork(postId: string, authorId: string): Promise<void> {
+    const promoted = await this.prisma.post.updateMany({
+      where: { id: postId, status: 'pending_verification', deletedAt: null },
+      data: { status: 'published', createdAt: new Date() },
+    });
+    if (promoted.count === 0) return;
+
+    await this.dispatcher.emit(
+      createDomainEvent('work.published', 'portfolio', postId, authorId, { authorId }),
+    );
+  }
+
+  /**
+   * Auto-verify on submit: consumes `work.submitted`, creates the processing
+   * row exactly like the manual POST, and re-emits
+   * `work.verification.requested` actor-less so the normal pipeline runs.
+   *
+   * No verifiable source is now a TERMINAL `unverifiable` report rather than a
+   * silent skip: with the publish gate in place a sourceless work would sit
+   * invisible forever with nothing on screen explaining why, so the author gets
+   * a report saying exactly what to add.
+   */
+  private async autoRequest(event: DomainEvent): Promise<void> {
+    const postId = event.entity_id;
+    const post = await this.prisma.post.findFirst({
+      where: {
+        id: postId,
+        postType: 'work',
+        deletedAt: null,
+        status: { in: ['pending_verification', 'published'] },
+      },
+      select: {
+        authorId: true,
+        portfolio: {
+          select: {
+            githubUrl: true,
+            docsUrl: true,
+            mediumUrl: true,
+            dribbbleUrl: true,
+            dribbbleProfileUrl: true,
+          },
+        },
+      },
+    });
+    if (!post?.portfolio) return; // deleted or not a work — nothing to verify
+
+    const existing = await this.prisma.workVerification.findUnique({
+      where: { postId },
+      select: { status: true },
+    });
+    if (existing?.status === 'processing') return; // a run is already in flight
+
+    const source = await selectVerificationSource(this.prisma, postId, {
+      githubUrl: post.portfolio.githubUrl,
+      docsUrl: post.portfolio.docsUrl,
+      mediumUrl: post.portfolio.mediumUrl,
+      dribbbleUrl: post.portfolio.dribbbleUrl,
+      dribbbleProfileUrl: post.portfolio.dribbbleProfileUrl,
+    });
+    if (!source) {
+      this.logger.debug(`Work ${postId} has no verifiable source; cannot publish`);
+      await this.upsertUnverifiableNoSource(postId, post.authorId);
+      return;
+    }
+
+    await startVerificationRun(this.prisma, postId, source);
+    await this.dispatcher.emit(
+      createDomainEvent('work.verification.requested', 'post', postId, null, {
+        postId,
+        authorId: post.authorId,
+      }),
+    );
+  }
+
+  /**
+   * The other URLs the author attached to this work — the comparison set for
+   * Medium's cross-source arm. An article that links to the very repo/demo the
+   * author independently claimed here is much harder to fake than a byline.
+   */
+  /** The Dribbble profile the author claims owns this work's shot. */
+  private async dribbbleProfileUrl(postId: string): Promise<string | null> {
+    const pf = await this.prisma.portfolio.findUnique({
+      where: { postId },
+      select: { dribbbleProfileUrl: true },
+    });
+    return pf?.dribbbleProfileUrl ?? null;
+  }
+
+  private async claimedWorkLinks(postId: string): Promise<string[]> {
+    const pf = await this.prisma.portfolio.findUnique({
+      where: { postId },
+      select: { githubUrl: true, figmaUrl: true, youtubeUrl: true, docsUrl: true },
+    });
+    if (!pf) return [];
+    return [pf.githubUrl, pf.figmaUrl, pf.youtubeUrl, pf.docsUrl].filter(
+      (u): u is string => !!u,
+    );
+  }
+
+  /**
+   * Terminal `unverifiable` for a work with nothing to verify against. Written
+   * outside `markTerminal` because there is no `processing` row to supersede —
+   * this run never started.
+   */
+  private async upsertUnverifiableNoSource(postId: string, authorId: string): Promise<void> {
+    const reason = 'no_verifiable_source';
+    await this.prisma.workVerification.upsert({
+      where: { postId },
+      create: { postId, status: 'unverifiable', failureReason: reason, completedAt: new Date() },
+      update: {
+        status: 'unverifiable',
+        failureReason: reason,
+        sourceType: null,
+        sourceRef: null,
+        confidence: null,
+        workScore: null,
+        completedAt: new Date(),
+      },
+    });
+    await this.dispatcher.emit(
+      createDomainEvent('work.verification.failed', 'post', postId, null, {
+        postId,
+        targetUserId: authorId,
+        reason,
+      }),
+    );
+  }
+
+  /**
+   * BullMQ retries exhausted ⇒ mark the row failed (only the final attempt
+   * persists; guarded by the `processing` filter so a later re-verify is never
+   * clobbered).
+   */
+  @OnWorkerEvent('failed')
+  async onFailed(job: Job<DomainEvent>): Promise<void> {
+    if (job.name !== 'work.verification.requested') return;
+    const maxAttempts = job.opts.attempts ?? 1;
+    if (job.attemptsMade < maxAttempts) return; // more retries pending
+    const { postId, authorId } = (job.data.payload ?? {}) as {
+      postId?: string;
+      authorId?: string;
+    };
+    if (!postId) return;
+    await this.markTerminal(postId, 'failed', 'sidecar_unavailable', authorId ?? null);
+  }
+
+  private async callSidecar(path: string, body: unknown): Promise<Response> {
+    try {
+      return await fetch(`${this.config.get('AI_SERVICE_URL')}${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Service-Token': this.config.get('AI_SERVICE_TOKEN'),
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(SIDECAR_TIMEOUT_MS),
+      });
+    } catch (err) {
+      // Network error / timeout ⇒ throw so BullMQ retries.
+      throw new Error(`vinden-service unreachable: ${(err as Error).message}`);
+    }
+  }
+
+  private async markTerminal(
+    postId: string,
+    status: 'failed' | 'unverifiable',
+    reason: string,
+    authorId: string | null,
+  ): Promise<void> {
+    const updated = await this.prisma.workVerification.updateMany({
+      where: { postId, status: 'processing' },
+      data: {
+        status,
+        failureReason: reason.slice(0, 200),
+        completedAt: new Date(),
+      },
+    });
+    if (updated.count === 0) return;
+    await this.dispatcher.emit(
+      createDomainEvent('work.verification.failed', 'post', postId, null, {
+        postId,
+        targetUserId: authorId,
+        reason,
+      }),
+    );
+  }
+
+  private reasonOf(body: any, fallback: string): string {
+    const r = body?.reason ?? body?.detail?.reason ?? body?.detail;
+    return typeof r === 'string' ? r : fallback;
+  }
+
+  private async safeJson(res: Response): Promise<any> {
+    try {
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+}

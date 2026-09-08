@@ -1,0 +1,154 @@
+# Stage 10 — the real deploy pipeline (replaces the old echo-stub deploy.yml).
+#
+# Flow: OIDC role assumption (no long-lived AWS keys in GitHub) → build the API
+# + ai-service images → push to ECR (:<git-sha> + :latest) → register new
+# task-def revisions (api, worker, migrate, ai) → run the one-off migration
+# task (prisma migrate deploy, direct DB URL from Secrets Manager) → roll
+# api + worker + ai with the deployment circuit breaker (auto-rollback on
+# failed health checks) → smoke-check /health and verify its version == the
+# git sha.
+#
+# GATED: every AWS step requires the repository variable AWS_DEPLOY_ENABLED to
+# be 'true', so this workflow merges and stays runnable-later until the AWS
+# account/Terraform stack exists (see deployment_aws.md §13 for the variables
+# to configure). Until then a manual dispatch simply skips the deploy job.
+name: CD (AWS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  id-token: write # OIDC federation to AWS
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: hatch-api
+  ECR_REPOSITORY_AI: hatch-ai
+  ECS_CLUSTER: hatch
+  ECS_SERVICE_API: hatch-api
+  ECS_SERVICE_WORKER: hatch-worker
+  ECS_SERVICE_AI: hatch-ai
+  MIGRATE_TASK_FAMILY: hatch-migrate
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    environment: production # manual approval gate configured on the environment
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        id: image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
+          docker build -f infra/docker/Dockerfile.api -t "$IMAGE" .
+          docker tag "$IMAGE" "$REGISTRY/$ECR_REPOSITORY:latest"
+          docker push "$IMAGE"
+          docker push "$REGISTRY/$ECR_REPOSITORY:latest"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push ai-service image
+        id: ai_image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/$ECR_REPOSITORY_AI:${{ github.sha }}"
+          docker build -t "$IMAGE" ai-service/
+          docker tag "$IMAGE" "$REGISTRY/$ECR_REPOSITORY_AI:latest"
+          docker push "$IMAGE"
+          docker push "$REGISTRY/$ECR_REPOSITORY_AI:latest"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      # Point the task definitions at the immutable :<git-sha> image (never
+      # :latest — rollback = redeploy the previous sha's revision). The api,
+      # worker, and migrate families all run the SAME Node image; deploying
+      # api without worker would leave workers on old code against a migrated
+      # schema, so they always roll together.
+      - name: Register new task definition revisions
+        id: taskdefs
+        run: |
+          for FAMILY in "$ECS_SERVICE_API" "$ECS_SERVICE_WORKER" "$MIGRATE_TASK_FAMILY"; do
+            aws ecs describe-task-definition --task-definition "$FAMILY" \
+              --query 'taskDefinition' > td.json
+            jq --arg IMAGE "${{ steps.image.outputs.image }}" \
+               --arg TAG "${{ github.sha }}" '
+              .containerDefinitions[0].image = $IMAGE |
+              .containerDefinitions[0].environment =
+                ([.containerDefinitions[0].environment[]? | select(.name != "IMAGE_TAG")]
+                 + [{"name":"IMAGE_TAG","value":$TAG}]) |
+              del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                  .compatibilities, .registeredAt, .registeredBy)' td.json > td-new.json
+            aws ecs register-task-definition --cli-input-json file://td-new.json \
+              --query 'taskDefinition.taskDefinitionArn' --output text
+          done
+
+          # hatch-ai runs its own image
+          aws ecs describe-task-definition --task-definition "$ECS_SERVICE_AI" \
+            --query 'taskDefinition' > td.json
+          jq --arg IMAGE "${{ steps.ai_image.outputs.image }}" '
+            .containerDefinitions[0].image = $IMAGE |
+            del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                .compatibilities, .registeredAt, .registeredBy)' td.json > td-new.json
+          aws ecs register-task-definition --cli-input-json file://td-new.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text
+
+      # Migrations FIRST, as a one-off Fargate task (dev-plan §C4: forward-only
+      # + expand/contract, so the still-running old code keeps working against
+      # the new schema during the rolling window).
+      - name: Run database migrations
+        run: |
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "$ECS_CLUSTER" \
+            --task-definition "$MIGRATE_TASK_FAMILY" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[${{ vars.PRIVATE_SUBNET_IDS }}],securityGroups=[${{ vars.APP_SECURITY_GROUP_ID }}],assignPublicIp=DISABLED}" \
+            --overrides '{"containerOverrides":[{"name":"api","command":["npx","prisma","migrate","deploy"]}]}' \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN"
+          EXIT_CODE=$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN" \
+            --query 'tasks[0].containers[0].exitCode' --output text)
+          echo "migration exit code: $EXIT_CODE"
+          test "$EXIT_CODE" = "0"
+
+      # Rolling deploy — each service's deployment circuit breaker
+      # auto-rolls-back if the new tasks fail health checks.
+      - name: Deploy services (api + worker + ai)
+        run: |
+          for SERVICE in "$ECS_SERVICE_API" "$ECS_SERVICE_WORKER" "$ECS_SERVICE_AI"; do
+            aws ecs update-service \
+              --cluster "$ECS_CLUSTER" \
+              --service "$SERVICE" \
+              --task-definition "$SERVICE" \
+              --force-new-deployment
+          done
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE_API" "$ECS_SERVICE_WORKER" "$ECS_SERVICE_AI"
+
+      # /health surfaces IMAGE_TAG as "version" — proves the NEW build is
+      # serving, not just that something answers.
+      - name: Smoke check
+        run: |
+          for i in $(seq 1 10); do
+            BODY=$(curl -fsS "${{ vars.API_BASE_URL }}/api/v1/health" || true)
+            echo "$BODY"
+            if echo "$BODY" | grep -q '"status":"ok"' && \
+               echo "$BODY" | grep -q '"version":"${{ github.sha }}"'; then exit 0; fi
+            sleep 10
+          done
+          echo "smoke check failed" && exit 1

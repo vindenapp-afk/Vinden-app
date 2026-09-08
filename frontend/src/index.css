@@ -1,0 +1,131 @@
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--gray-2);
+}
+
+/* App is designed mobile-first; on wider viewports we frame it like a phone
+   so the experience still reads as "a mobile app" in a desktop browser. */
+.app-viewport {
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: var(--gray-3);
+}
+
+.app-screen {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  background: var(--color-background);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow-x: hidden;
+}
+
+@media (min-width: 431px) {
+  .app-viewport {
+    padding: 32px 16px;
+  }
+  .app-screen {
+    min-height: 852px;
+    height: 852px;
+    border-radius: 40px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.35), 0 0 0 10px #111319;
+    overflow: hidden;
+  }
+  .app-screen-scroll {
+    overflow-y: auto;
+  }
+}
+
+.app-screen-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app-screen-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.app-screen-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+.tap-target {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Keyboard-only focus ring for the app's custom `.tap-target` controls
+   (see src/a11y/tapTargetSupport.js) — invisible on mouse/touch interaction,
+   so it doesn't change how anything looks for the vast majority of users. */
+.tap-target:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 2px;
+  border-radius: var(--radius-2);
+}
+
+/* Radix's default "soft" Badge/Button text color (--{color}-a11) measures
+   3.98-4.28:1 against its own soft background for several of the accent
+   colors this app's mock data assigns to status badges ("Verified",
+   "HIRING URGENTLY"), skill/community/industry tags, and a couple of
+   soft-variant buttons ("Review") — just under the 4.5:1 AA threshold for
+   normal-size text. Bumping to the corresponding *-12 step (the same
+   color, one notch darker — the step Radix itself switches to via its own
+   `highContrast` prop) clears it without changing which color anything
+   is. Written for every accent Radix ships, not just the ones currently
+   in use, since community/status colors here are picked from mock data
+   and which ones actually render can change. */
+.rt-variant-soft[data-accent-color='amber'] { color: var(--amber-12); }
+.rt-variant-soft[data-accent-color='blue'] { color: var(--blue-12); }
+.rt-variant-soft[data-accent-color='bronze'] { color: var(--bronze-12); }
+.rt-variant-soft[data-accent-color='brown'] { color: var(--brown-12); }
+.rt-variant-soft[data-accent-color='crimson'] { color: var(--crimson-12); }
+.rt-variant-soft[data-accent-color='cyan'] { color: var(--cyan-12); }
+.rt-variant-soft[data-accent-color='gold'] { color: var(--gold-12); }
+.rt-variant-soft[data-accent-color='grass'] { color: var(--grass-12); }
+.rt-variant-soft[data-accent-color='green'] { color: var(--green-12); }
+.rt-variant-soft[data-accent-color='indigo'] { color: var(--indigo-12); }
+.rt-variant-soft[data-accent-color='iris'] { color: var(--iris-12); }
+.rt-variant-soft[data-accent-color='jade'] { color: var(--jade-12); }
+.rt-variant-soft[data-accent-color='lime'] { color: var(--lime-12); }
+.rt-variant-soft[data-accent-color='mint'] { color: var(--mint-12); }
+.rt-variant-soft[data-accent-color='orange'] { color: var(--orange-12); }
+.rt-variant-soft[data-accent-color='pink'] { color: var(--pink-12); }
+.rt-variant-soft[data-accent-color='plum'] { color: var(--plum-12); }
+.rt-variant-soft[data-accent-color='purple'] { color: var(--purple-12); }
+.rt-variant-soft[data-accent-color='red'] { color: var(--red-12); }
+.rt-variant-soft[data-accent-color='ruby'] { color: var(--ruby-12); }
+.rt-variant-soft[data-accent-color='sky'] { color: var(--sky-12); }
+.rt-variant-soft[data-accent-color='teal'] { color: var(--teal-12); }
+.rt-variant-soft[data-accent-color='tomato'] { color: var(--tomato-12); }
+.rt-variant-soft[data-accent-color='violet'] { color: var(--violet-12); }
+.rt-variant-soft[data-accent-color='yellow'] { color: var(--yellow-12); }

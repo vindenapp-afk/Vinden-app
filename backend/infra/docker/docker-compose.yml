@@ -1,0 +1,125 @@
+services:
+  postgres:
+    # pgvector image (not plain postgres:16-alpine) — job matching stores
+    # vector(1024) columns; `CREATE EXTENSION vector` fails without it.
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: hatch
+      POSTGRES_PASSWORD: hatch_dev
+      POSTGRES_DB: hatch
+    ports: ['5433:5432']
+    volumes: ['pgdata:/var/lib/postgresql/data']
+
+  redis-cache:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports: ['6379:6379']
+
+  redis-queue:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 256mb --maxmemory-policy noeviction
+    ports: ['6380:6379']
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ['9000:9000', '9001:9001']
+    volumes: ['miniodata:/data']
+
+  mailhog:
+    image: mailhog/mailhog
+    ports: ['1025:1025', '8025:8025']
+
+  # Unified AI sidecar (resume + vinden). FastAPI + Groq. Needs git for
+  # anonymous shallow clones (vinden verification).
+  ai-service:
+    build: ../../ai-service
+    ports: ['8000:8000']
+    env_file: ../../ai-service/.env
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---- Observability stack (Stage 10 WS2.4) --------------------------------
+  # Opt-in: `docker compose --profile observability up -d`. Kept behind a
+  # profile so the default dev loop does not pay for four extra containers.
+  #
+  # Point the API at Tempo to get traces:
+  #   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 npm run dev
+  #
+  # Grafana: http://localhost:3001 (admin/admin) — datasources and all four
+  # dashboards are provisioned from infra/observability/, so it comes up wired.
+
+  prometheus:
+    profiles: ['observability']
+    image: prom/prometheus:v2.54.1
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=15d'
+      # Needed for the alerts to link back to a queryable UI.
+      - '--web.enable-lifecycle'
+    ports: ['9090:9090']
+    volumes:
+      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    extra_hosts:
+      # Lets the container scrape an API running on the host (npm run dev).
+      # Docker Desktop provides this automatically; Linux needs it declared.
+      - 'host.docker.internal:host-gateway'
+
+  alertmanager:
+    profiles: ['observability']
+    image: prom/alertmanager:v0.27.0
+    command: ['--config.file=/etc/alertmanager/alertmanager.yml']
+    ports: ['9093:9093']
+    volumes:
+      - ../observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  tempo:
+    profiles: ['observability']
+    image: grafana/tempo:2.6.0
+    command: ['-config.file=/etc/tempo.yml']
+    ports:
+      - '3200:3200' # query API (Grafana datasource)
+      - '4318:4318' # OTLP/HTTP — what src/tracing.ts exports to
+      - '4317:4317' # OTLP/gRPC — for an ADOT sidecar
+    volumes:
+      - ../observability/tempo.yml:/etc/tempo.yml:ro
+      - tempodata:/var/tempo
+
+  grafana:
+    profiles: ['observability']
+    image: grafana/grafana:11.2.0
+    # 3001 on the host: 3000 is the API's port.
+    ports: ['3001:3000']
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Local-only convenience: skips the change-password prompt on first load.
+      GF_USERS_DEFAULT_THEME: dark
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on: [prometheus, tempo]
+
+volumes:
+  pgdata:
+  miniodata:
+  promdata:
+  tempodata:
+  grafanadata:

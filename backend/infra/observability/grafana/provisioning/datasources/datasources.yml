@@ -1,0 +1,25 @@
+# Stage 10 (WS2.4) — Grafana datasources, provisioned from disk so the local
+# stack comes up already wired (no click-ops, and the config is reviewable).
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      timeInterval: 15s # match the scrape interval so rate() windows line up
+
+  - name: Tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      # Jump from a trace's service graph straight into its metrics.
+      tracesToMetrics:
+        datasourceUid: prometheus
+      # And from a span back to the RED histogram for that route.
+      serviceMap:
+        datasourceUid: prometheus

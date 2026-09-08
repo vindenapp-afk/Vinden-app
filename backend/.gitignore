@@ -1,0 +1,40 @@
+node_modules
+dist
+# tsc --incremental cache. Landed in the repo root once tsconfig.build.json
+# stopped emitting into dist/ alongside the JS.
+*.tsbuildinfo
+.env*
+!.env.example
+!.env.development
+coverage
+.turbo
+.DS_Store
+deployment_hetzner.md
+hosting-cost-comparison.md
+# Zip archives (e.g. Design System package backups) — never commit
+*.zip
+# Python bytecode (ai-service) — was being tracked, so compiled caches showed
+# up as diffs on every test run.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Terraform — provider plugins (large), local state, crash logs, tfvars secrets.
+# NOTE: .terraform.lock.hcl is deliberately NOT ignored — it should be committed
+# so everyone resolves identical provider versions. Generate it for every
+# platform your team and CI use before committing, or a Linux runner will reject
+# a Windows-only lock:
+#   terraform providers lock -platform=linux_amd64 -platform=windows_amd64
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+ai_chat.txt

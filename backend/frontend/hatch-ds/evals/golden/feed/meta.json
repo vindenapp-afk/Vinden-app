@@ -1,0 +1,6 @@
+{
+  "screen": "FeedScreen",
+  "figmaNode": "TBD — paste the Feed frame node id",
+  "threshold": 0.02,
+  "note": "Add figma.png (design export) and actual.png (render of examples/FeedScreen) to activate this check."
+}

@@ -1,0 +1,1965 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_DATABASE_URL")
+  // `vector` (pgvector) backs job matching. Local dev needs the
+  // pgvector/pgvector image; Neon ships it natively in production.
+  extensions = [citext, pg_trgm, vector]
+}
+
+// ---- Enums ----
+
+enum AccountStatus {
+  pending_onboarding
+  active
+  suspended
+  pending_deletion
+
+  @@map("account_status")
+}
+
+enum IdentityProvider {
+  google
+  apple
+  email
+
+  @@map("identity_provider")
+}
+
+enum MediaKind {
+  avatar
+  cover_image
+  post_media
+  event_poster
+  company_banner
+  company_logo
+  chat_image
+  chat_audio
+  chat_document
+  resume
+  community_icon
+  community_cover
+
+  @@map("media_kind")
+}
+
+enum MediaStatus {
+  pending
+  ready
+  failed
+
+  @@map("media_status")
+}
+
+enum NotificationCategory {
+  activities
+  connections
+  events
+  mentions
+
+  @@map("notification_category")
+}
+
+enum Role {
+  student
+  founder
+  professional
+  freelancer
+
+  @@map("role")
+}
+
+enum EmploymentType {
+  full_time
+  part_time
+  contract
+  internship
+  freelance
+  co_founder // Stage 7 (Jobs spec) — additive; user_experiences rows unaffected
+
+  @@map("employment_type")
+}
+
+enum WorkMode {
+  onsite
+  hybrid
+  remote
+
+  @@map("work_mode")
+}
+
+// ---- Stage 7: Jobs & ATS ----
+
+enum JobStatus {
+  draft
+  active
+  paused // Stage 8 — "Hiring Paused"; closed-like seeker semantics (§0)
+  closed
+
+  @@map("job_status")
+}
+
+enum JobUrgency {
+  none
+  hiring_urgently
+
+  @@map("job_urgency")
+}
+
+enum SalaryPeriod {
+  yearly
+  monthly
+  hourly
+
+  @@map("salary_period")
+}
+
+// Stage 7 seeds `applied` only; transitions (under_review…rejected) are the
+// Stage-8 recruiter pipeline. The enum ships complete so Stage 8 is additive.
+enum ApplicationStatus {
+  applied
+  under_review
+  shortlisted
+  interview
+  offered
+  rejected
+
+  @@map("application_status")
+}
+
+enum ResumeParseStatus {
+  processing
+  ready
+  failed
+
+  @@map("resume_parse_status")
+}
+
+// ---- Stage 8: Company & Recruiter Panel ----
+
+enum CompanySize {
+  only_me
+  s1_5 // "1-5"
+  s5_10
+  s10_20
+  s20_50
+  s50_plus
+
+  @@map("company_size")
+}
+
+enum CompanyType {
+  startup
+  smb
+  enterprise
+  education
+  non_profit
+
+  @@map("company_type")
+}
+
+enum InvestmentStage {
+  seed
+  series_a
+  series_b
+  growth
+  ipo
+  acquired
+
+  @@map("investment_stage")
+}
+
+enum SocialPlatform {
+  linkedin
+  x
+  instagram
+  github
+
+  @@map("social_platform")
+}
+
+enum CompanyMemberRole {
+  admin
+  moderator
+  member
+
+  @@map("company_member_role")
+}
+
+enum InterviewMode {
+  online
+  in_person
+
+  @@map("interview_mode")
+}
+
+enum InterviewStatus {
+  scheduled
+  completed
+  cancelled
+
+  @@map("interview_status")
+}
+
+enum ConnectionState {
+  pending
+  accepted
+  blocked
+
+  @@map("connection_state")
+}
+
+enum PostsVisibility {
+  everyone
+  communities
+  connections
+
+  @@map("posts_visibility")
+}
+
+/// Who may see which communities a user belongs to. Distinct from
+/// `CommunityVisibility` below, which is the community's own public/private flag.
+enum ProfileCommunityVisibility {
+  everyone
+  communities
+  connections
+  no_one
+
+  @@map("profile_community_visibility")
+}
+
+enum ContactVisibility {
+  public
+  connections
+  no_one
+
+  @@map("contact_visibility")
+}
+
+enum CommunityMemberRole {
+  member
+  admin
+  moderator
+  analyst
+
+  @@map("community_member_role")
+}
+
+enum CommunityMemberStatus {
+  active
+  banned
+
+  @@map("community_member_status")
+}
+
+// ---- Stage 5: Communities (full module) ----
+
+enum CommunityVisibility {
+  public
+  private
+
+  @@map("community_visibility")
+}
+
+enum CommunityPostingAccess {
+  everyone
+  approved
+  admins
+
+  @@map("community_posting_access")
+}
+
+// Shared by event_access / discussion_access feature toggles
+enum CommunityFeatureAccess {
+  everyone
+  admins
+
+  @@map("community_feature_access")
+}
+
+enum CommunityInviteStatus {
+  pending
+  accepted
+  declined
+
+  @@map("community_invite_status")
+}
+
+enum CommunityJoinRequestStatus {
+  pending
+  approved
+  declined
+
+  @@map("community_join_request_status")
+}
+
+enum PostType {
+  text
+  media
+  article // blog (Markdown)
+  work // portfolio (block-based)
+  event // reserved: body table built in Stage 6; surfaced as a card only
+  job // Stage 8 — share-job card projection (createJobCard mirrors createEventCard)
+
+  @@map("post_type")
+}
+
+enum PostVisibility {
+  everyone
+  connections
+  only_me // portfolios only; posts validate to everyone|connections in Zod
+
+  @@map("post_visibility")
+}
+
+enum PostStatus {
+  published
+  draft
+  scheduled
+  // Vinden V1 — a work the author submitted for publication that has NOT yet
+  // passed verification. Author-visible only (their Work tab); every public
+  // read path filters `status = 'published'`, so it is invisible to the world
+  // until VerificationWorker promotes it. Works-only; no other post type uses it.
+  pending_verification
+
+  @@map("post_status")
+}
+
+enum ReactionType {
+  like
+  celebrate
+  support
+  love
+  insightful
+  funny
+
+  @@map("reaction_type")
+}
+
+enum WorkType {
+  case_study
+  research
+  code
+  marketing
+  other
+
+  @@map("work_type")
+}
+
+enum ProjectCategory {
+  open_source
+  academic
+  company
+  startup
+  other
+
+  @@map("project_category")
+}
+
+enum ReportEntityType {
+  post
+  comment
+  profile
+  community
+  event
+  job
+  company // Stage 8
+
+  @@map("report_entity_type")
+}
+
+enum ReportStatus {
+  pending
+  reviewed
+  actioned
+  dismissed
+
+  @@map("report_status")
+}
+
+// ---- Stage 6: Events ----
+
+enum EventCategory {
+  technology
+  business
+  design
+  marketing
+  career
+  education
+  networking
+  other
+
+  @@map("event_category") // option list TBD — Appendix C
+}
+
+// The event_type IS the Discover section bucket (server-tagged, §0).
+enum EventType {
+  mega_event
+  cohort
+  ama
+  workshop
+  career
+  other
+
+  @@map("event_type") // option list TBD — Appendix C
+}
+
+enum EventPriceType {
+  free
+  paid // display-only in V1; checkout is V2 billing
+
+  @@map("event_price_type")
+}
+
+enum EventStatus {
+  draft
+  upcoming // set at publish
+  live // materialized by delayed job; reads always re-derive
+  past // materialized by delayed job; reads always re-derive
+  cancelled
+
+  @@map("event_status")
+}
+
+enum EventAttendeeState {
+  attending
+  withdrawn
+
+  @@map("event_attendee_state")
+}
+
+// ---- Stage 9: Work Section (Social & Engagement Layer) ----
+
+enum WorkIntentType {
+  showcasing
+  collaborators
+  opportunities
+  feedback
+  beta_testers
+  investors
+  hiring
+
+  @@map("work_intent_type")
+}
+
+enum WorkIntentStatus {
+  open
+  filled
+
+  @@map("work_intent_status")
+}
+
+enum WorkViewSource {
+  feed
+  profile
+  community
+  search
+  direct
+
+  @@map("work_view_source")
+}
+
+enum WorkLinkType {
+  github
+  figma
+  youtube
+
+  @@map("work_link_type")
+}
+
+// Vinden V1 — proof-of-work verification (vinden/implementation_plan_vinden.md)
+enum WorkVerificationStatus {
+  processing
+  completed
+  failed
+  unverifiable
+
+  @@map("work_verification_status")
+}
+
+enum WorkVerificationSourceType {
+  github
+  pdf
+  pptx
+  gdoc
+  gslides
+  medium // Medium article (ai-service/Research.md §Medium)
+  dribbble // Dribbble shot (ai-service/Research.md §Dribbble)
+
+  @@map("work_verification_source_type")
+}
+
+// ---- Stage 4: Messaging & Real-time ----
+
+enum ConversationType {
+  direct
+  group
+  community
+
+  @@map("conversation_type")
+}
+
+enum ConversationPermission {
+  everyone
+  admins
+
+  @@map("conversation_permission")
+}
+
+enum ConversationRole {
+  member
+  admin
+
+  @@map("conversation_role")
+}
+
+enum MessageContentType {
+  text
+  image
+  audio
+  document
+  location
+
+  @@map("message_content_type")
+}
+
+enum MessageDeletedScope {
+  everyone // 'self' is represented by message_hides rows, see Stage 4 plan §0
+
+  @@map("message_deleted_scope")
+}
+
+enum MessageNotifLevel {
+  all
+  mentions
+
+  @@map("message_notif_level")
+}
+
+enum DevicePlatform {
+  ios
+  android
+
+  @@map("device_platform")
+}
+
+// ---- Identity & Auth ----
+
+model User {
+  id                   String        @id @db.Uuid
+  clerkId              String        @unique @map("clerk_id")
+  primaryEmail         String?       @map("primary_email") @db.Citext
+  username             String?       @unique @db.Citext
+  firstName            String?       @map("first_name") @db.VarChar(50)
+  lastName             String?       @map("last_name") @db.VarChar(50)
+  avatarUrl            String?       @map("avatar_url")
+  headline             String?       @db.VarChar(100)
+  pronouns             String?
+  location             String?
+  mobile               String?       @db.VarChar(20)
+  countryCode          String?       @map("country_code") @db.VarChar(8)
+  displayLanguage      String?       @map("display_language") @db.VarChar(40)
+  journeyPoint         String?       @map("journey_point") @db.VarChar(40)
+  aboutMe              String?       @map("about_me") @db.VarChar(1500)
+  coverImageUrl        String?       @map("cover_image_url")
+  isHatchPro           Boolean       @default(false) @map("is_hatch_pro")
+  isCampusRep          Boolean       @default(false) @map("is_campus_rep")
+  isVerified           Boolean       @default(false) @map("is_verified")
+  showOnlineStatus     Boolean       @default(true) @map("show_online_status")
+  connectionCount      Int           @default(0) @map("connection_count")
+  isOnboardingComplete Boolean       @default(false) @map("is_onboarding_complete")
+  onboardingStep       Int           @default(0) @map("onboarding_step")
+  accountStatus        AccountStatus @default(pending_onboarding) @map("account_status")
+  lastActiveAt         DateTime?     @map("last_active_at") @db.Timestamptz()
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz()
+
+  // Relations
+  identities               Identity[]
+  mediaAssets              MediaAsset[]
+  notifications            Notification[]
+  notificationSettings     UserNotificationSettings?
+  privacySettings          UserPrivacySettings?
+  roleProfiles             RoleProfile[]
+  topics                   UserTopic[]
+  experiences              UserExperience[]
+  educations               UserEducation[]
+  skills                   UserSkill[]
+  socialLinks              UserSocialLink[]
+  communityMemberships     CommunityMember[]
+  // Stage 3: Content, Feed & Search
+  posts                    Post[]
+  projects                 Project[]
+  reactions                Reaction[]
+  comments                 Comment[]
+  commentReactions         CommentReaction[]
+  postSaves                PostSave[]
+  reposts                  Repost[]
+  recentSearches           UserRecentSearch[]
+  reports                  Report[]
+  // Stage 4: Messaging & Real-time
+  conversationParticipants ConversationParticipant[]
+  messages                 Message[]
+  devices                  UserDevice[]
+  // Stage 6: Events
+  eventAttendances         EventAttendee[]
+  eventSaves               EventSave[]
+  // Stage 7: Jobs & ATS
+  createdCompanies         Company[]                 @relation("CompanyCreator")
+  hiringContactJobs        Job[]                     @relation("JobHiringContact")
+  jobSaves                 JobSave[]
+  jobHides                 JobHide[]
+  jobApplications          JobApplication[]          @relation("JobApplicant")
+  jobPreference            JobPreference?
+  candidateResume          CandidateResume?
+  matchProfile             SeekerMatchProfile?
+  // Stage 8: Company & Recruiter Panel
+  companyMemberships       CompanyMember[]
+  companyFollows           CompanyFollow[]
+  // Stage 9: Work Section — vouches this user gave (views/clicks keep raw ids)
+  workVouches              WorkVouch[]
+
+  @@map("users")
+}
+
+model Identity {
+  id          String           @id @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  provider    IdentityProvider
+  providerSub String           @map("provider_sub")
+  email       String?
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSub])
+  @@map("identities")
+}
+
+// ---- Media ----
+
+model MediaAsset {
+  id          String      @id @db.Uuid
+  ownerUserId String      @map("owner_user_id") @db.Uuid
+  kind        MediaKind
+  storageKey  String      @map("storage_key")
+  cdnUrl      String?     @map("cdn_url")
+  contentType String      @map("content_type")
+  byteSize    Int         @map("byte_size")
+  status      MediaStatus @default(pending)
+  width       Int?
+  height      Int?
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@map("media_assets")
+}
+
+// ---- Notifications ----
+
+model Notification {
+  id                  String               @id @db.Uuid
+  recipientId         String               @map("recipient_id") @db.Uuid
+  category            NotificationCategory
+  notifType           String               @map("notif_type")
+  actorId             String?              @map("actor_id") @db.Uuid
+  templateDisplayText String               @map("template_display_text")
+  entityType          String               @map("entity_type")
+  entityId            String               @map("entity_id")
+  aggregatedActorIds  Json?                @map("aggregated_actor_ids") @db.JsonB
+  aggregateCount      Int                  @default(1) @map("aggregate_count")
+  isRead              Boolean              @default(false) @map("is_read")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model UserNotificationSettings {
+  userId         String  @id @map("user_id") @db.Uuid
+  allEnabled     Boolean @default(true) @map("all_enabled")
+  newFollowers   Boolean @default(true) @map("new_followers")
+  newConnections Boolean @default(true) @map("new_connections")
+  mentions       Boolean @default(true)
+  messages       Boolean @default(true)
+  events         Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_notification_settings")
+}
+
+/// Settings · Privacy & Visibility. Row is created lazily on first read/write —
+/// absence means "defaults" (see DEFAULT_PRIVACY in settings.schema.ts), so a
+/// user who never opened the screen is never treated as having opted out.
+model UserPrivacySettings {
+  userId              String              @id @map("user_id") @db.Uuid
+  // showOnProfile — enforced in ProfileService.getProfileByUsername for viewers
+  // other than the owner. Email/phone are off by default (never leaked today).
+  showEmail           Boolean             @default(false) @map("show_email")
+  showPhone           Boolean             @default(false) @map("show_phone")
+  showLocation        Boolean             @default(true) @map("show_location")
+  showSchool          Boolean             @default(true) @map("show_school")
+  showCompanies       Boolean             @default(true) @map("show_companies")
+  postsVisibility     PostsVisibility     @default(everyone) @map("posts_visibility")
+  communityVisibility ProfileCommunityVisibility @default(everyone) @map("community_visibility")
+  contactVisibility   ContactVisibility   @default(connections) @map("contact_visibility")
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_privacy_settings")
+}
+
+// ---- Onboarding / Role profiles / Interests ----
+
+model RoleProfile {
+  id              String   @id @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  role            Role
+  data            Json     @db.JsonB
+  // promoted queryable columns (nullable):
+  industry        String?
+  stage           String?
+  experienceLevel String?  @map("experience_level")
+  primarySkill    String?  @map("primary_skill")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("role_profiles")
+}
+
+model UserTopic {
+  userId    String @map("user_id") @db.Uuid
+  topicName String @map("topic_name")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicName])
+  @@map("user_topics")
+}
+
+// ---- Profile: About tab ----
+
+model UserExperience {
+  id             String          @id @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  jobTitle       String          @map("job_title")
+  company        String?
+  employmentType EmploymentType? @map("employment_type")
+  startDate      DateTime?       @map("start_date") @db.Date
+  endDate        DateTime?       @map("end_date") @db.Date
+  isCurrent      Boolean         @default(false) @map("is_current")
+  location       String?
+  workMode       WorkMode?       @map("work_mode")
+  description    String?         @db.VarChar(1000)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_experiences")
+}
+
+model UserEducation {
+  id          String    @id @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  institution String
+  degree      String?
+  course      String?
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  isCurrent   Boolean   @default(false) @map("is_current")
+  description String?   @db.VarChar(1000)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_educations")
+}
+
+model UserSkill {
+  userId String @map("user_id") @db.Uuid
+  skill  String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, skill])
+  @@map("user_skills")
+}
+
+model UserSocialLink {
+  userId   String @map("user_id") @db.Uuid
+  platform String
+  url      String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, platform])
+  @@unique([platform, url])
+  @@map("user_social_links")
+}
+
+// ---- Connections ----
+
+model UserConnection {
+  id           String          @id @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  connectionId String          @map("connection_id") @db.Uuid
+  state        ConnectionState
+  requestedBy  String          @map("requested_by") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz()
+  // CHECK (user_id <> connection_id) + normalized-pair UNIQUE added via raw SQL
+
+  @@index([userId, state])
+  @@index([connectionId, state])
+  @@map("user_connections")
+}
+
+// ---- Activity log projection ----
+
+model ActivityLog {
+  id            String   @id @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  activityType  String   @map("activity_type")
+  entityType    String   @map("entity_type")
+  entityId      String   @map("entity_id")
+  displayString String   @map("display_string")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("activity_log")
+}
+
+// ---- Communities (core in Stage 2; full module in Stage 5) ----
+
+model Community {
+  id                 String                 @id @db.Uuid
+  name               String                 @db.VarChar(120)
+  description        String?                @db.VarChar(1500)
+  category           String?                @db.VarChar(60) // admin-panel field; option list TBD
+  profileMediaId     String?                @map("profile_media_id") @db.Uuid
+  coverMediaId       String?                @map("cover_media_id") @db.Uuid
+  visibility         CommunityVisibility    @default(public)
+  postingAccess      CommunityPostingAccess @default(everyone) @map("posting_access")
+  eventsEnabled      Boolean                @default(true) @map("events_enabled")
+  eventAccess        CommunityFeatureAccess @default(everyone) @map("event_access")
+  discussionsEnabled Boolean                @default(true) @map("discussions_enabled")
+  discussionAccess   CommunityFeatureAccess @default(everyone) @map("discussion_access")
+  memberCount        Int                    @default(0) @map("member_count")
+  isRecommended      Boolean                @default(false) @map("is_recommended")
+  createdBy          String?                @map("created_by") @db.Uuid
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt          DateTime?              @map("deleted_at") @db.Timestamptz()
+
+  members      CommunityMember[]
+  tags         CommunityTag[]
+  guidelines   CommunityGuideline[]
+  invites      CommunityInvite[]
+  joinRequests CommunityJoinRequest[]
+  workShares   WorkCommunityShare[] // Stage 9 — works shared into this community
+
+  @@index([isRecommended])
+  @@map("communities")
+}
+
+model CommunityMember {
+  communityId      String                @map("community_id") @db.Uuid
+  userId           String                @map("user_id") @db.Uuid
+  role             CommunityMemberRole   @default(member)
+  status           CommunityMemberStatus @default(active)
+  isApprovedPoster Boolean               @default(false) @map("is_approved_poster")
+  joinedAt         DateTime              @default(now()) @map("joined_at") @db.Timestamptz()
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, userId])
+  @@index([userId]) // "my communities" read
+  @@map("community_members")
+}
+
+model CommunityTag {
+  communityId String @map("community_id") @db.Uuid
+  tag         String @db.VarChar(40)
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, tag]) // ≤10 tags per community (app-enforced, mirrors post_tags)
+  @@map("community_tags")
+}
+
+model CommunityGuideline {
+  communityId String @map("community_id") @db.Uuid
+  ordinal     Int
+  text        String @db.VarChar(300)
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@id([communityId, ordinal]) // atomic clear + batch-insert-by-ordinal rewrite
+  @@map("community_guidelines")
+}
+
+model CommunityInvite {
+  id          String                @id @db.Uuid
+  communityId String                @map("community_id") @db.Uuid
+  inviterId   String                @map("inviter_id") @db.Uuid
+  inviteeId   String                @map("invitee_id") @db.Uuid
+  status      CommunityInviteStatus @default(pending)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+  respondedAt DateTime?             @map("responded_at") @db.Timestamptz()
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@index([inviteeId, status]) // "my pending invites"
+  @@index([communityId, status]) // admin invites list
+  @@map("community_invites")
+}
+
+model CommunityJoinRequest {
+  id          String                     @id @db.Uuid
+  communityId String                     @map("community_id") @db.Uuid
+  userId      String                     @map("user_id") @db.Uuid
+  status      CommunityJoinRequestStatus @default(pending)
+  decidedBy   String?                    @map("decided_by") @db.Uuid
+  createdAt   DateTime                   @default(now()) @map("created_at") @db.Timestamptz()
+  decidedAt   DateTime?                  @map("decided_at") @db.Timestamptz()
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@index([communityId, status]) // admin approval queue
+  @@index([userId, status])
+  @@map("community_join_requests")
+}
+
+// Pre-aggregated analyst rows — the panel NEVER reads transactional tables
+// (arch §12.3). Raw ids, no relations (projection-table convention).
+model CommunityAnalyticsDaily {
+  communityId         String   @map("community_id") @db.Uuid
+  date                DateTime @db.Date
+  membersJoined       Int      @default(0) @map("members_joined")
+  membersLeft         Int      @default(0) @map("members_left")
+  postsCreated        Int      @default(0) @map("posts_created")
+  reactions           Int      @default(0)
+  comments            Int      @default(0)
+  eventsCreated       Int      @default(0) @map("events_created") // Stage-6 producers; reserved
+  rsvps               Int      @default(0) // Stage-6 producers; reserved
+  memberCountSnapshot Int      @default(0) @map("member_count_snapshot")
+  hourlyActivity      Json     @default("{}") @map("hourly_activity") @db.JsonB // {"0":n,…,"23":n}
+
+  @@id([communityId, date])
+  @@map("community_analytics_daily")
+}
+
+// ---- Content: posts (polymorphic) ----
+
+model Post {
+  id           String         @id @db.Uuid
+  authorId     String         @map("author_id") @db.Uuid
+  postType     PostType       @map("post_type")
+  contentText  String?        @map("content_text") @db.VarChar(10000) // ≤10,000 chars
+  visibility   PostVisibility @default(everyone)
+  communityId  String?        @map("community_id") @db.Uuid // single community per post (V1)
+  location     String?
+  status       PostStatus     @default(published)
+  scheduledFor DateTime?      @map("scheduled_for") @db.Timestamptz()
+  isRepostOf   String?        @map("is_repost_of") @db.Uuid // self-ref kept raw; chk_repost_self in SQL
+  jobId        String?        @map("job_id") @db.Uuid // Stage 8 — share-job card link (post_type='job')
+  companyId    String?        @map("company_id") @db.Uuid // Stage 8 — Overview rails backing + share card
+  likeCount    Int            @default(0) @map("like_count")
+  commentCount Int            @default(0) @map("comment_count")
+  repostCount  Int            @default(0) @map("repost_count")
+  shareCount   Int            @default(0) @map("share_count")
+  saveCount    Int            @default(0) @map("save_count")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  editedAt     DateTime?      @map("edited_at") @db.Timestamptz()
+  deletedAt    DateTime?      @map("deleted_at") @db.Timestamptz()
+
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  job       Job?        @relation(fields: [jobId], references: [id]) // Stage 8 — share-job card
+  company   Company?    @relation(fields: [companyId], references: [id]) // Stage 8
+  media     PostMedia[]
+  tags      PostTag[]
+  blog      Blog?
+  portfolio Portfolio?
+  comments  Comment[]
+  reactions Reaction[]
+  saves     PostSave[]
+  reposts   Repost[]
+  // Stage 9 — Work Section social/metadata tables (work posts only)
+  workSkills     WorkSkill[]
+  workVouches    WorkVouch[]
+  workIntents    WorkIntent[]
+  workShares     WorkCommunityShare[]
+  workViews      WorkView[]
+  workLinkClicks WorkLinkClick[]
+  workDailyStats WorkDailyStat[]
+  // Vinden V1 — one verification report per work (upserted on re-verify)
+  workVerification WorkVerification?
+
+  @@index([visibility, createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([communityId, createdAt(sort: Desc)])
+  @@index([companyId, createdAt(sort: Desc)]) // Stage 8 — Overview rails
+  @@index([status, scheduledFor])
+  @@map("posts")
+}
+
+model PostMedia {
+  id      String @id @db.Uuid
+  postId  String @map("post_id") @db.Uuid
+  mediaId String @map("media_id") @db.Uuid
+  ordinal Int
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, ordinal])
+  @@index([postId])
+  @@map("post_media")
+}
+
+model PostTag {
+  postId String @map("post_id") @db.Uuid
+  tag    String
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tag]) // ≤10 tags per post (app-enforced)
+  @@index([tag])
+  @@map("post_tags")
+}
+
+// ---- Content: editors (blog + portfolio) ----
+
+model Blog {
+  postId       String  @id @map("post_id") @db.Uuid
+  title        String  @db.VarChar(200)
+  description  String? @db.VarChar(300)
+  contentMd    String  @map("content_md") // Markdown TEXT — no block JSON
+  coverMediaId String? @map("cover_media_id") @db.Uuid
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("blogs")
+}
+
+model Portfolio {
+  postId           String         @id @map("post_id") @db.Uuid
+  title            String         @db.VarChar(50)
+  shortDescription String?        @map("short_description") @db.VarChar(100)
+  workType         WorkType       @map("work_type")
+  startDate        DateTime?      @map("start_date") @db.Date
+  endDate          DateTime?      @map("end_date") @db.Date
+  isCurrent        Boolean        @default(false) @map("is_current")
+  selfProject      Boolean        @default(false) @map("self_project")
+  visibility       PostVisibility @default(everyone)
+  coverMediaId     String?        @map("cover_media_id") @db.Uuid
+  projectId        String?        @map("project_id") @db.Uuid
+  githubUrl        String?        @map("github_url")
+  figmaUrl         String?        @map("figma_url")
+  youtubeUrl       String?        @map("youtube_url")
+  docsUrl          String?        @map("docs_url") // Google Docs/Slides source link (vinden gdrive verification)
+  mediumUrl        String?        @map("medium_url") // Medium article link (vinden medium verification)
+  dribbbleUrl      String?        @map("dribbble_url") // Dribbble shot link (vinden dribbble verification)
+  // The profile that owns the shot. Required alongside dribbbleUrl because
+  // Dribbble WAF-blocks shot pages — the profile grid is the only readable
+  // proof the shot is the author's (ai-service/Research.md §Dribbble).
+  dribbbleProfileUrl String?      @map("dribbble_profile_url")
+  // Stage 9 — works-only denorm counters (maintained by PostCountersWorker +
+  // nightly reconcile). vouch_count is a works-only concept (⇒ lives here, not
+  // on posts); view_count is incremented in-path in the same insert tx (§0).
+  vouchCount       Int            @default(0) @map("vouch_count")
+  viewCount        Int            @default(0) @map("view_count")
+
+  post         Post                   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  project      Project?               @relation(fields: [projectId], references: [id])
+  blocks       PortfolioBlock[]
+  contributors PortfolioContributor[]
+
+  @@map("portfolios")
+}
+
+model PortfolioBlock {
+  id          String  @id @db.Uuid
+  portfolioId String  @map("portfolio_id") @db.Uuid
+  ordinal     Int
+  blockType   String  @map("block_type") // heading|paragraph|list|divider|tags|link|mention|button|image|code|file|embed
+  contentText String? @map("content_text")
+  mediaId     String? @map("media_id") @db.Uuid
+  meta        Json?   @db.JsonB // e.g. { language, embedProvider, url }
+
+  portfolio Portfolio @relation(fields: [portfolioId], references: [postId], onDelete: Cascade)
+
+  @@unique([portfolioId, ordinal])
+  @@index([portfolioId])
+  @@map("portfolio_blocks")
+}
+
+model Project {
+  id          String          @id @db.Uuid
+  ownerId     String          @map("owner_id") @db.Uuid
+  title       String          @db.VarChar(120)
+  logoMediaId String?         @map("logo_media_id") @db.Uuid
+  category    ProjectCategory
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  portfolios Portfolio[]
+
+  @@index([ownerId])
+  @@map("projects")
+}
+
+model PortfolioContributor {
+  portfolioId String @map("portfolio_id") @db.Uuid
+  userId      String @map("user_id") @db.Uuid
+
+  portfolio Portfolio @relation(fields: [portfolioId], references: [postId], onDelete: Cascade)
+
+  @@id([portfolioId, userId])
+  @@map("portfolio_contributors")
+}
+
+// ---- Content: engagement ----
+
+model Reaction {
+  id           String       @id @db.Uuid
+  postId       String       @map("post_id") @db.Uuid
+  userId       String       @map("user_id") @db.Uuid
+  reactionType ReactionType @map("reaction_type")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId]) // one active reaction per user per post
+  @@index([postId])
+  @@map("reactions")
+}
+
+model Comment {
+  id              String    @id @db.Uuid
+  postId          String    @map("post_id") @db.Uuid
+  authorId        String    @map("author_id") @db.Uuid
+  parentCommentId String?   @map("parent_comment_id") @db.Uuid
+  contentText     String    @map("content_text") @db.VarChar(1000)
+  likeCount       Int       @default(0) @map("like_count")
+  depth           Int       @default(0) // 0..2 (max 3 levels); chk_comment_depth in SQL
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
+
+  post      Post              @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    Comment?          @relation("CommentReplies", fields: [parentCommentId], references: [id], onDelete: SetNull)
+  replies   Comment[]         @relation("CommentReplies")
+  reactions CommentReaction[]
+
+  @@index([postId, createdAt])
+  @@index([parentCommentId])
+  @@map("comments")
+}
+
+model CommentReaction {
+  commentId String @map("comment_id") @db.Uuid
+  userId    String @map("user_id") @db.Uuid
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@map("comment_reactions")
+}
+
+model PostSave {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId, createdAt(sort: Desc)]) // "saved posts" list
+  @@map("post_saves")
+}
+
+model Repost {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@map("reposts")
+}
+
+// Graph-like table (dual actor semantics) — follows user_connections precedent: raw ids, no relations.
+model PostAuthorMute {
+  muterId       String   @map("muter_id") @db.Uuid
+  mutedAuthorId String   @map("muted_author_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@id([muterId, mutedAuthorId])
+  @@index([muterId])
+  @@map("post_author_mutes")
+}
+
+model Report {
+  id          String           @id @db.Uuid
+  reporterId  String           @map("reporter_id") @db.Uuid
+  entityType  ReportEntityType @map("entity_type")
+  entityId    String           @map("entity_id") @db.Uuid
+  communityId String?          @map("community_id") @db.Uuid // Stage 5: scopes the moderator panel
+  reason      String
+  detail      String?
+  status      ReportStatus     @default(pending)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterId, entityType, entityId]) // one report per user per entity
+  @@index([entityType, entityId])
+  @@index([status, createdAt])
+  @@index([communityId, status, createdAt]) // moderator-panel read
+  @@map("reports")
+}
+
+// ---- Search (projection + recent searches) ----
+
+// Projection table (like activity_log): raw ids, no relations. tsv column added via raw SQL.
+model SearchDocument {
+  id         String   @id @db.Uuid
+  entityType String   @map("entity_type") // post | blog | portfolio | user | community
+  entityId   String   @map("entity_id") @db.Uuid
+  title      String?
+  body       String?
+  authorId   String?  @map("author_id") @db.Uuid
+  visibility String? // mirror for query-time visibility filtering
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@unique([entityType, entityId])
+  @@map("search_documents")
+}
+
+model UserRecentSearch {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  query     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, query]) // upsert bumps createdAt; cap at 10 in app
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("user_recent_searches")
+}
+
+// ---- Stage 4: Messaging & Real-time ----
+
+model Conversation {
+  id             String                 @id @db.Uuid
+  type           ConversationType
+  title          String?                @db.VarChar(120) // group/community only
+  avatarMediaId  String?                @map("avatar_media_id") @db.Uuid
+  communityId    String?                @unique @map("community_id") @db.Uuid // type=community only
+  createdBy      String?                @map("created_by") @db.Uuid
+  sendPermission ConversationPermission @default(everyone) @map("send_permission")
+  addPermission  ConversationPermission @default(everyone) @map("add_permission")
+  directKey      String?                @unique @map("direct_key") // "{minUserId}:{maxUserId}", type=direct only
+  lastMessageId  String?                @map("last_message_id") @db.Uuid
+  lastMessageAt  DateTime?              @map("last_message_at") @db.Timestamptz()
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+  deletedAt      DateTime?              @map("deleted_at") @db.Timestamptz()
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([type, lastMessageAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  conversationId         String            @map("conversation_id") @db.Uuid
+  userId                 String            @map("user_id") @db.Uuid
+  role                   ConversationRole  @default(member)
+  isMuted                Boolean           @default(false) @map("is_muted")
+  isPinned               Boolean           @default(false) @map("is_pinned")
+  notifLevel             MessageNotifLevel @default(all) @map("notif_level")
+  showReadReceipts       Boolean           @default(true) @map("show_read_receipts")
+  lastReadMessageId      String?           @map("last_read_message_id") @db.Uuid
+  lastDeliveredMessageId String?           @map("last_delivered_message_id") @db.Uuid
+  joinedAt               DateTime          @default(now()) @map("joined_at") @db.Timestamptz()
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId, isPinned]) // inbox: pinned-first per user
+  @@map("conversation_participants")
+}
+
+model Message {
+  id                 String               @id @db.Uuid // UUIDv7 ⇒ id order == time order
+  conversationId     String               @map("conversation_id") @db.Uuid
+  senderId           String               @map("sender_id") @db.Uuid
+  contentType        MessageContentType   @default(text) @map("content_type")
+  contentBody        String?              @map("content_body") @db.VarChar(5000)
+  attachmentMediaId  String?              @map("attachment_media_id") @db.Uuid
+  locationLat        Float?               @map("location_lat")
+  locationLng        Float?               @map("location_lng")
+  clientNonce        String?              @map("client_nonce") @db.VarChar(64)
+  replyToMessageId   String?              @map("reply_to_message_id") @db.Uuid
+  forwardOfMessageId String?              @map("forward_of_message_id") @db.Uuid
+  linkPreview        Json?                @map("link_preview") @db.JsonB
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+  deletedAt          DateTime?            @map("deleted_at") @db.Timestamptz()
+  deletedScope       MessageDeletedScope? @map("deleted_scope")
+
+  conversation Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  hides        MessageHide[]
+
+  @@index([conversationId, id(sort: Desc)]) // history paging + sync backfill
+  @@map("messages")
+}
+
+// Per-user "delete for me" (see Stage 4 plan §0 — arch's deleted_scope=self can't say WHO hid it)
+model MessageHide {
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_hides")
+}
+
+model UserDevice {
+  id         String         @id @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  platform   DevicePlatform
+  pushToken  String         @unique @map("push_token")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_devices")
+}
+
+// ---- Stage 6: Events ----
+
+model Event {
+  id            String         @id @db.Uuid
+  creatorId     String         @map("creator_id") @db.Uuid
+  communityId   String?        @map("community_id") @db.Uuid
+  companyId     String?        @map("company_id") @db.Uuid // Stage 8 — company events (FK + create path)
+  postId        String?        @unique @map("post_id") @db.Uuid // card link; set at publish
+  title         String         @db.VarChar(120)
+  description   String?        @db.VarChar(1000)
+  posterMediaId String?        @map("poster_media_id") @db.Uuid
+  startAt       DateTime       @map("start_at") @db.Timestamptz()
+  endAt         DateTime       @map("end_at") @db.Timestamptz()
+  timezone      String         @db.VarChar(64) // creator's IANA zone (display metadata)
+  venue         String?        @db.VarChar(300)
+  meetingUrl    String?        @map("meeting_url") @db.VarChar(500)
+  language      String?        @db.VarChar(40)
+  category      EventCategory
+  eventType     EventType      @map("event_type")
+  priceType     EventPriceType @default(free) @map("price_type")
+  capacity      Int? // NULL = unlimited
+  attendeeCount Int            @default(0) @map("attendee_count")
+  status        EventStatus    @default(draft)
+  cancelledAt   DateTime?      @map("cancelled_at") @db.Timestamptz()
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz() // moderation removal only
+
+  company    Company?         @relation(fields: [companyId], references: [id]) // Stage 8
+  speakers   EventSpeaker[]
+  guidelines EventGuideline[]
+  tags       EventTag[]
+  attendees  EventAttendee[]
+  saves      EventSave[]
+
+  @@index([status, startAt]) // discover default scan
+  @@index([communityId, startAt]) // community events tab
+  @@index([companyId, startAt]) // Stage 8 — company events tab + overview rail
+  @@index([creatorId, startAt(sort: Desc)])
+  @@map("events")
+}
+
+model EventSpeaker {
+  eventId     String  @map("event_id") @db.Uuid
+  ordinal     Int
+  name        String  @db.VarChar(80)
+  company     String? @db.VarChar(80)
+  designation String? @db.VarChar(80)
+  intro       String? @db.VarChar(100)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, ordinal]) // atomic clear + batch-insert-by-ordinal (portfolio-blocks pattern)
+  @@map("event_speakers")
+}
+
+model EventGuideline {
+  eventId String @map("event_id") @db.Uuid
+  ordinal Int
+  text    String @db.VarChar(100) // arch §13.1: ≤100 (communities' is 300 — different spec)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, ordinal])
+  @@map("event_guidelines")
+}
+
+model EventTag {
+  eventId String @map("event_id") @db.Uuid
+  tag     String @db.VarChar(40)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, tag]) // ≤10 tags (app-enforced, mirrors post_tags)
+  @@index([tag])
+  @@map("event_tags")
+}
+
+model EventAttendee {
+  eventId   String             @map("event_id") @db.Uuid
+  userId    String             @map("user_id") @db.Uuid
+  state     EventAttendeeState @default(attending)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz()
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId]) // UNIQUE (event_id, user_id) — double-RSVP killed at the constraint
+  @@index([userId, state]) // "My Events" read
+  @@map("event_attendees")
+}
+
+model EventSave {
+  eventId   String   @map("event_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+  @@index([userId]) // "Saved" chip
+  @@map("event_saves")
+}
+
+// ==== Stage 7: Jobs & ATS ====
+
+// Stage 8 — full Company entity. Ownership transferred jobs-module → CompanyModule
+// (writes are CompanyModule-only; the jobs module keeps read-only card-hydration
+// joins on this table). Extended expand/contract from the Stage-7 stub: every new
+// column nullable or defaulted, no rebuild.
+model Company {
+  id              String           @id @db.Uuid
+  name            String           @db.VarChar(100)
+  logoMediaId     String?          @map("logo_media_id") @db.Uuid // job-card logo (spec)
+  bannerMediaId   String?          @map("banner_media_id") @db.Uuid // Stage 8
+  tagline         String?          @db.VarChar(160) // job-card "name + tagline" line (spec)
+  description     String?          @db.VarChar(100) // Stage 8 — README bio ≤100
+  industryTags    Json             @default("[]") @map("industry_tags") @db.JsonB // string[] chips
+  size            CompanySize? // Stage 8
+  companyType     CompanyType?     @map("company_type") // Stage 8
+  websiteUrl      String?          @map("website_url") @db.VarChar(100) // Stage 8
+  investmentStage InvestmentStage? @map("investment_stage") // Stage 8
+  followerCount   Int              @default(0) @map("follower_count") // Stage 8 denorm (nightly reconcile)
+  isVerified      Boolean          @default(false) @map("is_verified") // Stage 8 — V2 badge seam (D3 #1)
+  createdBy       String           @map("created_by") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz() // Stage 8
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz()
+
+  creator      User                  @relation("CompanyCreator", fields: [createdBy], references: [id])
+  jobs         Job[]
+  locations    CompanyLocation[]
+  socialLinks  CompanySocialLink[]
+  benefits     CompanyBenefit[]
+  cultureMedia CompanyCultureMedia[]
+  members      CompanyMember[]
+  follows      CompanyFollow[]
+  posts        Post[] // Stage 8 — Overview rails + share cards (posts.company_id)
+  events       Event[] // Stage 8 — company events (events.company_id)
+
+  @@map("companies")
+}
+
+model CompanyLocation {
+  companyId String @map("company_id") @db.Uuid
+  location  String @db.VarChar(120) // ≤10 app-enforced
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, location])
+  @@map("company_locations")
+}
+
+model CompanySocialLink {
+  companyId String         @map("company_id") @db.Uuid
+  platform  SocialPlatform
+  url       String         @db.VarChar(300)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, platform]) // one link per platform
+  @@map("company_social_links")
+}
+
+model CompanyBenefit {
+  companyId String @map("company_id") @db.Uuid
+  benefit   String @db.VarChar(80) // ≤15 app-enforced
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, benefit])
+  @@map("company_benefits")
+}
+
+model CompanyCultureMedia {
+  companyId String   @map("company_id") @db.Uuid
+  mediaId   String   @map("media_id") @db.Uuid
+  ordinal   Int // atomic clear + batch-insert-by-ordinal (portfolio-blocks pattern); ≤10 app-enforced
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, ordinal])
+  @@unique([companyId, mediaId])
+  @@map("company_culture_media")
+}
+
+// §15.2 — the contextual-authorization table. Writes CompanyModule-only;
+// read via src/lib/company-access (shared with EventsModule).
+model CompanyMember {
+  companyId String            @map("company_id") @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  role      CompanyMemberRole @default(member)
+  title     String?           @db.VarChar(80) // "Founder", "Engineer" — People-tab display
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, userId])
+  @@index([userId]) // "mine" listing + people-you-may-know intersection
+  @@map("company_members")
+}
+
+model CompanyFollow {
+  companyId String   @map("company_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, userId])
+  @@index([userId])
+  @@map("company_follows")
+}
+
+model Interview {
+  id              String          @id @db.Uuid
+  applicationId   String          @map("application_id") @db.Uuid
+  scheduledAt     DateTime        @map("scheduled_at") @db.Timestamptz()
+  durationMinutes Int             @default(30) @map("duration_minutes")
+  mode            InterviewMode   @default(online)
+  locationOrLink  String?         @map("location_or_link") @db.VarChar(500)
+  assignedTo      String?         @map("assigned_to") @db.Uuid // interviewer (member) — README card field
+  status          InterviewStatus @default(scheduled)
+  notes           String?         @db.VarChar(1000)
+  createdBy       String          @map("created_by") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@index([status, scheduledAt]) // Upcoming/Completed/Cancelled tabs
+  @@map("interviews")
+}
+
+model Job {
+  id              String         @id @db.Uuid
+  companyId       String         @map("company_id") @db.Uuid
+  roleTitle       String         @map("role_title") @db.VarChar(120)
+  employmentType  EmploymentType @map("employment_type")
+  workMode        WorkMode       @map("work_mode")
+  salaryMin       Int?           @map("salary_min") // both null = "not disclosed"
+  salaryMax       Int?           @map("salary_max")
+  salaryCurrency  String         @default("INR") @map("salary_currency") @db.VarChar(3)
+  salaryPeriod    SalaryPeriod   @default(yearly) @map("salary_period")
+  visaSponsorship Boolean        @default(false) @map("visa_sponsorship")
+  description     String?        @db.VarChar(10000)
+  urgency         JobUrgency     @default(none)
+  hiringContactId String         @map("hiring_contact_id") @db.Uuid
+  status          JobStatus      @default(draft)
+  postedAt        DateTime?      @map("posted_at") @db.Timestamptz() // set on activation
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+  deletedAt       DateTime?      @map("deleted_at") @db.Timestamptz()
+
+  company       Company            @relation(fields: [companyId], references: [id])
+  hiringContact User               @relation("JobHiringContact", fields: [hiringContactId], references: [id])
+  skills        JobSkillRequired[]
+  locations     JobLocation[]
+  saves         JobSave[]
+  hides         JobHide[]
+  applications  JobApplication[]
+  sharePosts    Post[] // Stage 8 — share-job card projections (posts.job_id)
+  embedding     JobEmbedding? // job matching — 1:1, written via raw SQL
+
+  @@index([status, postedAt(sort: Desc)]) // arch §14.1's named index — the feed scan
+  @@index([companyId]) // Stage-8 company Jobs tab seam
+  @@map("jobs")
+}
+
+model JobSkillRequired {
+  jobId String @map("job_id") @db.Uuid
+  skill String @db.VarChar(60) // stored lowercased (§0); ≤20 app-enforced
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, skill])
+  @@index([skill]) // preference-skills + résumé-keyword feed filter
+  @@map("job_skills_required")
+}
+
+model JobLocation {
+  jobId    String @map("job_id") @db.Uuid
+  location String @db.VarChar(120) // ≤5 app-enforced
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, location])
+  @@map("job_locations")
+}
+
+model JobSave {
+  jobId     String   @map("job_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, userId])
+  @@index([userId]) // saved list
+  @@map("job_saves")
+}
+
+// Spec's 3-dot "Hide Job" — private per-viewer exclusion from feed/recommendations (§0)
+model JobHide {
+  jobId     String   @map("job_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, userId])
+  @@index([userId]) // feed-exclusion lookup
+  @@map("job_hides")
+}
+
+model JobApplication {
+  id                       String            @id @db.Uuid
+  jobId                    String            @map("job_id") @db.Uuid
+  applicantId              String            @map("applicant_id") @db.Uuid
+  resumeMediaId            String            @map("resume_media_id") @db.Uuid // snapshot of the profile résumé at apply time (§0 — NOT NULL, arch deviation)
+  coverLetter              String?           @map("cover_letter") @db.VarChar(2000)
+  status                   ApplicationStatus @default(applied)
+  matchScore               Int?              @map("match_score") // ATS worker writes; null until scored
+  skillMatchScore          Int?              @map("skill_match_score")
+  portfolioRelevanceScore  Int?              @map("portfolio_relevance_score")
+  experienceLevelScore     Int?              @map("experience_level_score") // Stage 8 — ATS v1
+  profileCompletenessScore Int?              @map("profile_completeness_score") // Stage 8 — ATS v1
+  appliedAt                DateTime          @default(now()) @map("applied_at") @db.Timestamptz()
+  updatedAt                DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
+
+  job        Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicant  User        @relation("JobApplicant", fields: [applicantId], references: [id], onDelete: Cascade)
+  interviews Interview[] // Stage 8
+
+  @@unique([jobId, applicantId]) // duplicate apply killed at the constraint
+  @@index([applicantId, appliedAt(sort: Desc)]) // applied list
+  @@index([jobId, matchScore(sort: Desc)]) // Stage-8 recruiter ranking seam
+  @@map("job_applications")
+}
+
+model JobPreference {
+  userId          String   @id @map("user_id") @db.Uuid
+  role            String?  @db.VarChar(120)
+  location        String?  @db.VarChar(120)
+  salaryMin       Int?     @map("salary_min")
+  salaryMax       Int?     @map("salary_max")
+  skills          Json     @default("[]") @db.JsonB // string[], lowercased, ≤20
+  workModes       Json     @default("[]") @map("work_modes") @db.JsonB // WorkMode[], applied; ≥1 enforced at save (§0 spec trio)
+  markets         Json     @default("[]") @db.JsonB // stored-only in V1 (§0)
+  jobTypes        Json     @default("[]") @map("job_types") @db.JsonB // EmploymentType[], applied; ≥1 enforced at save
+  experience      String?  @db.VarChar(40) // stored-only in V1 (§0)
+  companySize     String?  @map("company_size") @db.VarChar(40) // stored-only
+  investmentStage String?  @map("investment_stage") @db.VarChar(40) // stored-only
+  onlyRemote      Boolean  @default(false) @map("only_remote")
+  onlyResponsive  Boolean  @default(false) @map("only_responsive")
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("job_preferences")
+}
+
+// Profile résumé + LLM-extracted keywords (§0, WS5.0, WS8)
+model CandidateResume {
+  userId        String            @id @map("user_id") @db.Uuid
+  resumeMediaId String            @map("resume_media_id") @db.Uuid
+  status        ResumeParseStatus @default(processing)
+  keywords      Json              @default("[]") @db.JsonB // string[≤10], lowercased; written by ResumeParseWorker only
+  /**
+   * Best-effort form-fill hints from the parse: {role, location, yearsExperience}.
+   * SUGGESTIONS ONLY — the user's saved job_preferences always win; these merely
+   * pre-fill the form on first visit. Written by ResumeParseWorker only.
+   */
+  suggestions   Json              @default("{}") @map("suggestions") @db.JsonB
+  failureReason String?           @map("failure_reason") @db.VarChar(200)
+  parsedAt      DateTime?         @map("parsed_at") @db.Timestamptz()
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("candidate_resumes")
+}
+
+// ==== Job matching (Work-section + résumé driven) ====
+//
+// Both embeddings are written ONLY via $executeRaw — Prisma has no native
+// `vector` type, so the columns are Unsupported() and optional: a row may hold
+// a computed skill profile while its vector is still pending (or permanently
+// absent when no embedding key is configured, in which case matching runs
+// lexical-only). Dimension must match ai-service's `embed_dimension`.
+
+model JobEmbedding {
+  jobId       String                       @id @map("job_id") @db.Uuid
+  embedding   Unsupported("vector(1024)")?
+  model       String                       @db.VarChar(60)
+  /** sha256 of the embedded text — skips re-embedding untouched jobs on backfill. */
+  contentHash String                       @map("content_hash") @db.VarChar(64)
+  updatedAt   DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("job_embeddings")
+}
+
+model SeekerMatchProfile {
+  userId String @id @map("user_id") @db.Uuid
+
+  embedding Unsupported("vector(1024)")?
+  /** WeightedSkill[] — {skill, weight, source, verified}, weight-sorted. */
+  skills             Json     @default("[]") @db.JsonB
+  /** Family → share, normalised to 1. Drives the discipline guard. */
+  families           Json     @default("{}") @db.JsonB
+  contentHash        String   @map("content_hash") @db.VarChar(64)
+  model              String?  @db.VarChar(60)
+  skillCount         Int      @default(0) @map("skill_count")
+  verifiedSkillCount Int      @default(0) @map("verified_skill_count")
+  hasResume          Boolean  @default(false) @map("has_resume")
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("seeker_match_profiles")
+}
+
+// ==== Stage 9: Work Section (Social & Engagement Layer) ====
+
+// Authored metadata (ContentModule owns writes; ≤10/work app-enforced).
+model WorkSkill {
+  postId String @map("post_id") @db.Uuid
+  skill  String @db.VarChar(60) // lowercased app-side
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, skill])
+  @@index([skill]) // feed skill-overlap + future ATS v2
+  @@map("work_skills")
+}
+
+// A viewer validates a specific skill a work demonstrates (replaces Like on works).
+model WorkVouch {
+  id        String   @id @db.Uuid // UUIDv7 app-side
+  postId    String   @map("post_id") @db.Uuid
+  voucherId String   @map("voucher_id") @db.Uuid
+  skill     String   @db.VarChar(60)
+  weight    Float    @default(1) // cached at write; Stage-11 reputation seam
+  note      String?  @db.VarChar(140)
+  quiet     Boolean  @default(false) // V2 seam — no API accepts it
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  post    Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  voucher User @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, voucherId, skill])
+  @@index([postId, skill]) // per-skill counts
+  @@index([voucherId, createdAt(sort: Desc)]) // vouches-given + daily rollup window
+  @@index([createdAt]) // rollup window scan
+  @@map("work_vouches")
+}
+
+// "What do you want next?" intent tags — authored metadata (ContentModule owns writes).
+model WorkIntent {
+  id         String           @id @db.Uuid
+  postId     String           @map("post_id") @db.Uuid
+  intentType WorkIntentType   @map("intent_type")
+  detail     String?          @db.VarChar(120)
+  status     WorkIntentStatus @default(open)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, intentType]) // one per type, ≤7 per work
+  @@map("work_intents")
+}
+
+// One work post surfaced into a community (share-row model, not card projections).
+model WorkCommunityShare {
+  postId      String   @map("post_id") @db.Uuid
+  communityId String   @map("community_id") @db.Uuid
+  sharedBy    String   @map("shared_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@id([postId, communityId])
+  @@index([communityId, createdAt(sort: Desc)]) // community-feed surfacing
+  @@map("work_community_shares")
+}
+
+// Engagement capture — direct insert, no bus event (§0). Raw viewer id (no relation).
+model WorkView {
+  id           String         @id @db.Uuid
+  postId       String         @map("post_id") @db.Uuid
+  viewerId     String         @map("viewer_id") @db.Uuid
+  isRecruiter  Boolean        @default(false) @map("is_recruiter") // captured at view time (§0)
+  dwellSeconds Int?           @map("dwell_seconds")
+  source       WorkViewSource
+  communityId  String?        @map("community_id") @db.Uuid // per-community stats seam
+  viewedAt     DateTime       @default(now()) @map("viewed_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, viewedAt(sort: Desc)])
+  @@index([viewedAt]) // nightly window scan
+  @@map("work_views")
+}
+
+model WorkLinkClick {
+  id        String       @id @db.Uuid
+  postId    String       @map("post_id") @db.Uuid
+  clickerId String       @map("clicker_id") @db.Uuid
+  linkType  WorkLinkType @map("link_type")
+  clickedAt DateTime     @default(now()) @map("clicked_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, clickedAt(sort: Desc)])
+  @@index([clickedAt])
+  @@map("work_link_clicks")
+}
+
+// Nightly rollup output (WorkAnalyticsService.rollupDaily); idempotent upsert.
+model WorkDailyStat {
+  postId         String   @map("post_id") @db.Uuid
+  statDate       DateTime @map("stat_date") @db.Date
+  views          Int      @default(0)
+  uniqueViews    Int      @default(0) @map("unique_views")
+  recruiterViews Int      @default(0) @map("recruiter_views")
+  linkClicks     Int      @default(0) @map("link_clicks")
+  vouchesGained  Int      @default(0) @map("vouches_gained")
+  commentsGained Int      @default(0) @map("comments_gained")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, statDate])
+  @@map("work_daily_stats")
+}
+
+// ==== Vinden V1: Proof-of-Work Verification ====
+
+// One report per work; upserted on re-verify (Stage-7 candidate_resumes
+// precedent — no history in V1, report_version keeps future rubrics comparable).
+model WorkVerification {
+  postId          String                      @id @map("post_id") @db.Uuid
+  status          WorkVerificationStatus
+  sourceType      WorkVerificationSourceType? @map("source_type")
+  sourceRef       String?                     @map("source_ref") // repo URL or media id snapshot at verify time
+  confidence      Int? // 0..100 (ownership cap ⇒ ≈76 max, §0-2)
+  workScore       Int?                        @map("work_score") // 0..100
+  scoreComponents Json?                       @map("score_components")
+  strongSignals   Json?                       @map("strong_signals") // [{code, message}] (§0-16)
+  weakSignals     Json?                       @map("weak_signals")
+  concerns        Json?
+  detectedSkills  String[]                    @map("detected_skills") // canonicalized; read-time ∩ work_skills = evidence-backed (§0-13)
+  skillScores     Json?                       @map("skill_scores") // [{skill, score 0..100}] — per claimed work_skill at verify time
+  stepOutputs     Json?                       @map("step_outputs") // raw sidecar payload + ownership result (owner-only in API)
+  reportVersion   String                      @default("v1") @map("report_version")
+  failureReason   String?                     @map("failure_reason")
+  requestedAt     DateTime                    @default(now()) @map("requested_at") @db.Timestamptz()
+  completedAt     DateTime?                   @map("completed_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("work_verifications")
+}
+
+// Stage 10 (WS1.2): Dead-letter store for exhausted BullMQ jobs. Captures
+// the full job payload + error so ops can inspect and replay without Redis.
+model DeadLetterJob {
+  id          String   @id @default(uuid()) @db.Uuid
+  queue       String   @db.VarChar(100)
+  jobName     String   @map("job_name") @db.VarChar(200)
+  jobId       String?  @map("job_id") @db.VarChar(300)
+  payload     Json
+  error       String   @db.Text
+  attempts    Int
+  failedAt    DateTime @default(now()) @map("failed_at") @db.Timestamptz()
+  replayedAt  DateTime? @map("replayed_at") @db.Timestamptz()
+
+  @@index([queue])
+  @@index([failedAt])
+  @@map("dead_letter_jobs")
+}

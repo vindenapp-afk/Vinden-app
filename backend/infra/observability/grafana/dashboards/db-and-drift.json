@@ -1,0 +1,142 @@
+{
+  "uid": "hatch-db-drift",
+  "title": "Hatch — DB & Counter Drift",
+  "tags": ["hatch", "data"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "1m",
+  "time": { "from": "now-7d", "to": "now" },
+  "description": "Data-integrity view. counter_drift_corrections is set nightly by the reconcile job and counts rows whose denormalized counter DISAGREED with its source table. Healthy is ~0 — the counter workers are idempotent and floor at 0, so persistent drift means the event bus is losing or double-applying messages.",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total drift, last reconcile",
+      "description": "Alert fires above 100 on any single counter.",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 100 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [{ "refId": "A", "expr": "sum(counter_drift_corrections)" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Worst counter",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "max(counter_drift_corrections)" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Hours since last reconcile",
+      "description": "The nightly job runs at 03:00. Above 26h means it stopped and drift is now accumulating unseen.",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 26 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time() - max(timestamp(counter_drift_corrections))) / 3600"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Dead-lettered jobs (failed state)",
+      "description": "Every one of these is an event whose side effect never happened. Replay with scripts/replay-dlq.ts once the cause is fixed.",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [{ "refId": "A", "expr": "sum(queue_jobs{state=\"failed\"})" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Drift by counter, night over night",
+      "description": "A counter that drifts consistently points at one specific event path. A spike on one night points at an incident that day — correlate with the DLQ panel.",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 60 } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{counter}}",
+          "expr": "counter_drift_corrections"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Current drift per counter",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "instant": true,
+          "expr": "sort_desc(counter_drift_corrections)"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Event-bus throughput (domain-events queue)",
+      "description": "The producer side of every counter. Drift appearing while this is flat is a consumer problem; drift during a throughput spike is backpressure.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{state}}",
+          "expr": "queue_jobs{queue=\"domain-events\"}"
+        }
+      ]
+    }
+  ]
+}

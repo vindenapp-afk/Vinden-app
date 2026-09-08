@@ -1,0 +1,19 @@
+# Stage 10 (WS2.4) — dashboard provider. Loads every JSON in the mounted
+# directory, so adding a dashboard is adding a file (and reviewing it in a PR)
+# rather than editing one live and losing it on container restart.
+
+apiVersion: 1
+
+providers:
+  - name: hatch
+    orgId: 1
+    folder: Hatch
+    type: file
+    disableDeletion: false
+    # Picks up edits without a restart, which makes iterating on a panel during
+    # an incident practical.
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

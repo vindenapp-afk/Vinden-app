@@ -1,0 +1,46 @@
+# Stage 10 (WS2.4) — Grafana Tempo, single-binary local trace backend.
+#
+# The app already ships spans via OTLP HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is
+# set (src/tracing.ts). Point it here:
+#
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+#
+# The payoff is the §C6 requirement: follow a like from the HTTP request, across
+# the BullMQ hop, into the notification row it produced — the auto-instrumented
+# producer/consumer spans link automatically once a backend exists to receive
+# them.
+
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        # 4318 is OTLP/HTTP, which is what @opentelemetry/exporter-trace-otlp-http
+        # speaks. gRPC is enabled too so an ADOT sidecar can point here unchanged.
+        http:
+          endpoint: 0.0.0.0:4318
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+ingester:
+  # Short flush windows: locally you want a trace queryable seconds after the
+  # request, not after the default multi-minute block cut.
+  max_block_duration: 5m
+
+compactor:
+  compaction:
+    # Local dev keeps one hour of traces. Production uses managed retention.
+    block_retention: 1h
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/blocks
+    wal:
+      path: /var/tempo/wal
+
+usage_report:
+  reporting_enabled: false

@@ -1,19 +1,34 @@
 import { useState } from 'react'
-import { Flex, Heading, Text, TextField, Button, IconButton } from '@radix-ui/themes'
+import { Flex, Heading, Text, TextField, Button, IconButton, Separator } from '@radix-ui/themes'
 import { EyeOpenIcon, EyeClosedIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Logo from '../../components/Logo.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
+import { isGoogleSignInConfigured, requestGoogleIdToken } from '../../utils/googleSignIn.js'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function LoginScreen() {
-  const { signIn } = useAuth()
+  const { signIn, signInWithGoogle } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
+  const googleEnabled = isGoogleSignInConfigured()
+
+  const handleGoogle = async () => {
+    setGoogleBusy(true)
+    setError('')
+    try {
+      const idToken = await requestGoogleIdToken()
+      await signInWithGoogle(idToken)
+    } catch (err) {
+      setError(err?.message || 'Google sign-in failed.')
+      setGoogleBusy(false)
+    }
+  }
 
   const canSubmit = EMAIL_RE.test(email) && password.length > 0 && !submitting
 
@@ -90,6 +105,26 @@ export default function LoginScreen() {
           <Button size="3" type="submit" disabled={!canSubmit} mt="4">
             {submitting ? 'Logging in…' : 'Log in'}
           </Button>
+
+          {googleEnabled && (
+            <>
+              <Flex align="center" gap="3" my="4">
+                <Separator size="4" style={{ flex: 1 }} />
+                <Text size="1" color="gray">or</Text>
+                <Separator size="4" style={{ flex: 1 }} />
+              </Flex>
+              <Button
+                size="3"
+                type="button"
+                variant="surface"
+                color="gray"
+                disabled={googleBusy || submitting}
+                onClick={handleGoogle}
+              >
+                {googleBusy ? 'Opening Google…' : 'Continue with Google'}
+              </Button>
+            </>
+          )}
         </form>
       </Flex>
     </PhoneShell>

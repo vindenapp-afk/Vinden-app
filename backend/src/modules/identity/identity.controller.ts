@@ -1,24 +1,26 @@
 import { Controller, Get, Delete, Param, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { IdentityService } from './identity.service';
 import { LocalAuthService } from './local-auth.service';
+import { GoogleAuthService } from './google-auth.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Principal } from '../../common/guards/auth.guard';
 import { SkipOnboardingCheck } from '../../common/decorators/skip-onboarding.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { LoginDto } from './schemas/auth.schema';
+import { LoginDto, GoogleLoginDto } from './schemas/auth.schema';
 
 /**
  * Identity controller — auth info + session management.
  *
  * POST /auth/login   → email/password admin login (local JWT).
+ * POST /auth/google  → Google Sign-In (verifies the Google ID token, mints the same local JWT).
  * GET  /auth/me      → routing decision, called after login.
- * (Google sign-in — POST /auth/google — is Phase 2.)
  */
 @Controller('auth')
 export class IdentityController {
   constructor(
     private identityService: IdentityService,
     private localAuthService: LocalAuthService,
+    private googleAuthService: GoogleAuthService,
   ) {}
 
   /**
@@ -33,6 +35,22 @@ export class IdentityController {
   @HttpCode(HttpStatus.OK)
   async login(@Body() body: LoginDto) {
     return this.localAuthService.login(body);
+  }
+
+  /**
+   * POST /api/v1/auth/google
+   *
+   * Google Sign-In: verifies the Google ID token against Google's JWKS and
+   * mints the same local JWT as `/auth/login`. Public + onboarding-exempt.
+   * Returns `{ token, route, user }`; a brand-new Google user gets
+   * `route: 'onboarding'`.
+   */
+  @Public()
+  @SkipOnboardingCheck()
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  async google(@Body() body: GoogleLoginDto) {
+    return this.googleAuthService.login(body);
   }
 
   /**

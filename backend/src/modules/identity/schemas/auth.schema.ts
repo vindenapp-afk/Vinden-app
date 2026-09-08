@@ -38,3 +38,11 @@ export const loginSchema = z.object({
 });
 
 export class LoginDto extends createZodDto(loginSchema) {}
+
+// ---- Google sign-in ----
+
+export const googleLoginSchema = z.object({
+  idToken: z.string().min(1),
+});
+
+export class GoogleLoginDto extends createZodDto(googleLoginSchema) {}

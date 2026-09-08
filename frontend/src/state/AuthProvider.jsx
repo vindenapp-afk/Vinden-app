@@ -132,16 +132,23 @@ export function AuthProvider({ children }) {
     }
   }, [client, persist])
 
+  const applySession = useCallback((res) => {
+    persist(res.token)
+    setUser(res.user ?? null)
+    setRoute(res.route ?? null)
+    setStatus('authenticated')
+    return res
+  }, [persist])
+
   const signIn = useCallback(
-    async ({ email, password }) => {
-      const res = await client.post('/auth/login', { email, password })
-      persist(res.token)
-      setUser(res.user ?? null)
-      setRoute(res.route ?? null)
-      setStatus('authenticated')
-      return res
-    },
-    [client, persist],
+    async ({ email, password }) => applySession(await client.post('/auth/login', { email, password })),
+    [client, applySession],
+  )
+
+  /** Exchange a Google ID token (from Google Identity Services) for a session. */
+  const signInWithGoogle = useCallback(
+    async (idToken) => applySession(await client.post('/auth/google', { idToken })),
+    [client, applySession],
   )
 
   /**
@@ -222,13 +229,14 @@ export function AuthProvider({ children }) {
       route,
       getToken,
       signIn,
+      signInWithGoogle,
       finishOnboarding,
       refresh,
       setToken,
       clearToken,
       signOut: clearToken,
     }),
-    [status, user, route, getToken, signIn, finishOnboarding, refresh, setToken, clearToken],
+    [status, user, route, getToken, signIn, signInWithGoogle, finishOnboarding, refresh, setToken, clearToken],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

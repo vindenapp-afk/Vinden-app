@@ -42,6 +42,9 @@ export const configSchema = z
     JWT_SECRET: z.string().min(32).default('dev-insecure-jwt-secret-change-me-0000000'),
     ADMIN_EMAIL: z.string().email().optional(),
     ADMIN_PASSWORD_HASH: z.string().optional(),
+    // Google Sign-In (optional): the OAuth client id the frontend renders the
+    // GSI button with and the backend verifies the ID token's `aud` against.
+    GOOGLE_CLIENT_ID: z.string().optional(),
 
     // Observability
     OTEL_SERVICE_NAME: z.string().default('hatch-api'),

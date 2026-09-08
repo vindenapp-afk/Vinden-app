@@ -16,3 +16,7 @@ export const WS_URL =
 // app / browser devtools / Postman) to exercise authenticated endpoints.
 // Leave empty and authenticated requests will 401 until auth is integrated.
 export const DEV_TOKEN = env.VITE_DEV_TOKEN || ''
+
+// Google Sign-In: the OAuth Web client id. Empty → the "Continue with Google"
+// button is hidden. Must match the backend's GOOGLE_CLIENT_ID.
+export const GOOGLE_CLIENT_ID = env.VITE_GOOGLE_CLIENT_ID || ''

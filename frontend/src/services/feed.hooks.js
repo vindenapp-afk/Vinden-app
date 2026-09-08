@@ -1,7 +1,16 @@
 import { useSuspenseInfiniteQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useApi } from '../state/ApiProvider.jsx'
 import { fetchHomeFeed, mapFeedItemToCard } from './feed.js'
-import { react, unreact, toggleSave, toggleRepost, deletePost } from './engagement.js'
+import {
+  react,
+  unreact,
+  toggleSave,
+  toggleRepost,
+  deletePost,
+  sharePost,
+  reportPost,
+  muteAuthor,
+} from './engagement.js'
 
 // The backend home feed (GET /feed/home) is cursor-only — it is NOT filterable
 // by post type server-side. The FeedFilterBar therefore filters the loaded
@@ -109,6 +118,28 @@ export function useDeletePostMutation() {
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(key, ctx.prev),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  })
+}
+
+/** Record a share (fire-and-forget). `vars: { postId }` */
+export function useSharePostMutation() {
+  const client = useApi()
+  return useMutation({ mutationFn: ({ postId }) => sharePost(client, postId) })
+}
+
+/** Report a post. `vars: { postId, reason }` */
+export function useReportPostMutation() {
+  const client = useApi()
+  return useMutation({ mutationFn: ({ postId, reason }) => reportPost(client, postId, reason) })
+}
+
+/** Mute a post's author and drop their posts from the feed. `vars: { postId }` */
+export function useMuteAuthorMutation() {
+  const client = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ postId }) => muteAuthor(client, postId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: feedKeys.all }),
   })
 }
 

@@ -9,10 +9,16 @@ import BottomSheet from '../../components/BottomSheet.jsx'
 import FeedFilterBar from '../../components/FeedFilterBar.jsx'
 import PostCard from '../../components/PostCard.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
+import ReasonSheet from '../../components/ReasonSheet.jsx'
+import { REPORT_REASONS } from '../../services/engagement.js'
 import {
   useHomeFeed,
   useReactMutation,
   useDeletePostMutation,
+  useToggleSaveMutation,
+  useSharePostMutation,
+  useReportPostMutation,
+  useMuteAuthorMutation,
 } from '../../services/feed.hooks.js'
 
 const ADD_NEW_OPTIONS = [
@@ -41,6 +47,11 @@ function FeedList({ filter, displayName }) {
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useHomeFeed()
   const reactM = useReactMutation()
   const deleteM = useDeletePostMutation()
+  const saveM = useToggleSaveMutation()
+  const shareM = useSharePostMutation()
+  const reportM = useReportPostMutation()
+  const muteM = useMuteAuthorMutation()
+  const [reportForPost, setReportForPost] = useState(null)
 
   const allowed = filter ? FILTER_POST_TYPES[filter] : null
   const cards = allowed ? data.cards.filter((c) => allowed.includes(c.postType)) : data.cards
@@ -65,6 +76,10 @@ function FeedList({ filter, displayName }) {
           onOpenComments={(id) => navigate(`/posts/${id}/comments`)}
           onReact={(postId, key) => reactM.mutate({ postId, reactionType: key })}
           onDelete={(postId) => deleteM.mutate({ postId })}
+          onSave={(postId) => saveM.mutate({ postId })}
+          onShare={(postId) => shareM.mutate({ postId })}
+          onMute={(postId) => muteM.mutate({ postId })}
+          onReport={(postId) => setReportForPost(postId)}
         />
       ))}
 
@@ -85,6 +100,19 @@ function FeedList({ filter, displayName }) {
           <Text size="1" color="gray">You&apos;re all caught up ✨</Text>
         </Flex>
       )}
+
+      <ReasonSheet
+        open={!!reportForPost}
+        onClose={() => setReportForPost(null)}
+        title="Report this post"
+        placeholder="Tell us what's wrong"
+        reasons={REPORT_REASONS}
+        submitLabel="Submit report"
+        onSubmit={(reason) => {
+          reportM.mutate({ postId: reportForPost, reason })
+          setReportForPost(null)
+        }}
+      />
     </Flex>
   )
 }

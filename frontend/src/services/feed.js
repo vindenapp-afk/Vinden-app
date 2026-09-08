@@ -48,8 +48,9 @@ export function avatarColorFor(id = '') {
  * myReaction, isSaved, …) ride along for screens/menus that need them.
  */
 export function mapFeedItemToCard(item) {
+  // `url` on feed items, `cdnUrl` on a single-post read (GET /posts/:id).
   const imageUris = (item.media ?? [])
-    .map((m) => m.url)
+    .map((m) => m.url ?? m.cdnUrl)
     .filter((u) => typeof u === 'string' && u.length > 0)
 
   return {
@@ -79,6 +80,8 @@ export function mapFeedItemToCard(item) {
     connectionState:
       item.connectionState ?? (item.signals?.fromConnection ? 'accepted' : 'none'),
     event: item.event ?? null,
+    location: item.location ?? null,
+    tags: (item.tags ?? []).map((t) => (typeof t === 'string' ? t : t.tag)).filter(Boolean),
     createdAt: item.createdAt,
   }
 }

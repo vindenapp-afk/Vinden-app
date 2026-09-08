@@ -13,7 +13,19 @@ const AUTHOR_PROFILE_IDS = {
   'Ananya Mehta': 'ananya-mehta',
 }
 
-export default function PostCard({ post, isOwn, onOpen, onOpenComments, onReact, onDelete, onOpenProfile }) {
+export default function PostCard({
+  post,
+  isOwn,
+  onOpen,
+  onOpenComments,
+  onReact,
+  onDelete,
+  onOpenProfile,
+  onSave,
+  onShare,
+  onReport,
+  onMute,
+}) {
   const navigate = useNavigate()
   const [following, setFollowing] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -66,7 +78,16 @@ export default function PostCard({ post, isOwn, onOpen, onOpenComments, onReact,
               <PlusIcon style={{ transform: following ? 'rotate(45deg)' : 'none', transition: 'transform 150ms' }} />
             </IconButton>
           )}
-          <PostOptionsMenu isOwn={isOwn} onEdit={() => navigate('/posts/edit-unavailable')} onDelete={() => onDelete?.(post.id)} />
+          <PostOptionsMenu
+            isOwn={isOwn}
+            saved={post.isSaved}
+            onEdit={() => navigate('/posts/edit-unavailable')}
+            onDelete={() => onDelete?.(post.id)}
+            onSave={() => onSave?.(post.id)}
+            onShare={() => onShare?.(post.id)}
+            onReport={() => onReport?.(post.id)}
+            onMute={() => onMute?.(post.id)}
+          />
         </Flex>
       </Flex>
 

@@ -1,159 +1,214 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Box, IconButton, TextField, Button, Heading } from '@radix-ui/themes'
-import { ArrowLeftIcon, PersonIcon, PaperPlaneIcon } from '@radix-ui/react-icons'
+import {
+  Flex,
+  Text,
+  Box,
+  IconButton,
+  TextField,
+  DropdownMenu,
+} from '@radix-ui/themes'
+import { ArrowLeftIcon, PersonIcon, PaperPlaneIcon, DotsHorizontalIcon } from '@radix-ui/react-icons'
 import { Heart } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
-import { SELF_PROFILE } from '../../data/profileData.js'
+import ReasonSheet from '../../components/ReasonSheet.jsx'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { timeAgo, avatarColorFor } from '../../services/feed.js'
+import { REPORT_REASONS } from '../../services/engagement.js'
+import { usePost, useComments, usePostActions } from '../../services/engagement.hooks.js'
+import { useAuth } from '../../state/AuthProvider.jsx'
 
-function CommentRow({ comment }) {
-  const [liked, setLiked] = useState(false)
-  const [likes, setLikes] = useState(comment.likes)
-
+function CommentRow({ comment, isOwn, isPostAuthor, onLike, onDelete, onReport }) {
   return (
-    <Flex gap="3" py="3" style={{ borderBottom: '1px solid var(--gray-3)' }}>
+    <Flex
+      gap="3"
+      py="3"
+      style={{
+        borderBottom: '1px solid var(--gray-3)',
+        marginLeft: comment.depth ? comment.depth * 24 : 0,
+      }}
+    >
       <Flex
         align="center"
         justify="center"
-        style={{ width: 34, height: 34, borderRadius: '50%', background: comment.avatarColor, flexShrink: 0 }}
+        style={{
+          width: 34,
+          height: 34,
+          borderRadius: '50%',
+          background: comment.avatarUrl
+            ? `center/cover url(${comment.avatarUrl})`
+            : avatarColorFor(comment.authorId || comment.id),
+          flexShrink: 0,
+        }}
       >
-        <PersonIcon width="15" height="15" style={{ color: 'white' }} />
+        {!comment.avatarUrl && <PersonIcon width="15" height="15" style={{ color: 'white' }} />}
       </Flex>
       <Box style={{ minWidth: 0, flex: 1 }}>
-        <Flex align="center" gap="2">
-          <Text size="2" weight="bold">{comment.author}</Text>
-          {comment.isAuthor && (
-            <Text size="1" style={{ background: 'var(--accent-4)', color: 'var(--accent-11)', padding: '1px 6px', borderRadius: 999 }}>
-              Author
-            </Text>
+        <Flex align="center" justify="between">
+          <Flex align="center" gap="2">
+            <Text size="2" weight="bold">{comment.name}</Text>
+            {isPostAuthor && (
+              <Text
+                size="1"
+                style={{ background: 'var(--accent-4)', color: 'var(--accent-11)', padding: '1px 6px', borderRadius: 999 }}
+              >
+                Author
+              </Text>
+            )}
+          </Flex>
+          {!comment.isDeleted && (
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                <IconButton size="1" variant="ghost" color="gray" aria-label="Comment options">
+                  <DotsHorizontalIcon />
+                </IconButton>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="end">
+                <DropdownMenu.Item
+                  onClick={() => navigator.clipboard?.writeText(window.location.href)}
+                >
+                  Copy link
+                </DropdownMenu.Item>
+                {isOwn ? (
+                  <DropdownMenu.Item color="red" onClick={onDelete}>Delete</DropdownMenu.Item>
+                ) : (
+                  <DropdownMenu.Item color="red" onClick={onReport}>Report</DropdownMenu.Item>
+                )}
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
           )}
         </Flex>
-        <Text size="2" style={{ display: 'block', marginTop: 2 }}>{comment.text}</Text>
+        <Text size="2" color={comment.isDeleted ? 'gray' : undefined} style={{ display: 'block', marginTop: 2 }}>
+          {comment.text}
+        </Text>
         <Flex align="center" gap="3" mt="1">
-          <Text size="1" color="gray">{comment.time}</Text>
-          <Text size="1" color="gray" weight="medium" className="tap-target">Reply</Text>
-          <Flex
-            align="center"
-            gap="1"
-            className="tap-target"
-            onClick={() => {
-              setLiked((v) => !v)
-              setLikes((n) => (liked ? n - 1 : n + 1))
-            }}
-          >
-            <Heart size={13} fill={liked ? '#EF4444' : 'none'} style={{ color: liked ? '#EF4444' : 'var(--gray-9)' }} />
-            <Text size="1" color="gray">{likes}</Text>
-          </Flex>
+          <Text size="1" color="gray">{timeAgo(comment.createdAt)}</Text>
+          {!comment.isDeleted && (
+            <Flex align="center" gap="1" className="tap-target" onClick={onLike}>
+              <Heart
+                size={13}
+                fill={comment.likedByViewer ? '#EF4444' : 'none'}
+                style={{ color: comment.likedByViewer ? '#EF4444' : 'var(--gray-9)' }}
+              />
+              <Text size="1" color="gray">{comment.likes}</Text>
+            </Flex>
+          )}
         </Flex>
       </Box>
     </Flex>
   )
 }
 
-// Dedicated comment thread — matches the Figma "Comment" frame: a flat list
-// of comments (the post's own author often pinned first) with a composer
-// bar fixed to the bottom. A condensed header ties it back to the post
-// being discussed.
-export default function CommentsScreen({ profile, posts, setPosts, commentsByPost, setCommentsByPost }) {
-  const navigate = useNavigate()
-  const { id } = useParams()
-  const post = posts.find((p) => p.id === id)
+function CommentsList({ postId }) {
+  const { user } = useAuth()
+  const { data: post } = usePost(postId)
+  const { data } = useComments(postId)
+  const actions = usePostActions(postId)
+  const [reportFor, setReportFor] = useState(null)
+
+  return (
+    <>
+      <Box px="4">
+        <Text size="1" color="gray">Replying to</Text>
+        <Text size="2" weight="medium" style={{ display: 'block' }}>{post.name}</Text>
+        {post.text && (
+          <Text size="1" color="gray" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {post.text}
+          </Text>
+        )}
+      </Box>
+
+      <Flex direction="column" px="4">
+        {data.comments.length === 0 && (
+          <Flex justify="center" py="6">
+            <Text size="2" color="gray">No comments yet. Be the first.</Text>
+          </Flex>
+        )}
+        {data.comments.map((c) => (
+          <CommentRow
+            key={c.id}
+            comment={c}
+            isOwn={!!user && c.authorId === user.id}
+            isPostAuthor={c.authorId === post.authorId}
+            onLike={() => actions.commentLike.mutate({ commentId: c.id, liked: c.likedByViewer })}
+            onDelete={() => actions.commentDelete.mutate(c.id)}
+            onReport={() => setReportFor(c.id)}
+          />
+        ))}
+      </Flex>
+
+      <ReasonSheet
+        open={!!reportFor}
+        onClose={() => setReportFor(null)}
+        title="Report this comment"
+        placeholder="Tell us what's wrong"
+        reasons={REPORT_REASONS}
+        submitLabel="Submit report"
+        onSubmit={(reason) => {
+          actions.commentReport.mutate({ commentId: reportFor, reason })
+          setReportFor(null)
+        }}
+      />
+    </>
+  )
+}
+
+function Composer({ postId }) {
+  const actions = usePostActions(postId)
   const [draft, setDraft] = useState('')
-
-  const displayName = profile?.firstName
-    ? `${profile.firstName} ${SELF_PROFILE.name.split(' ').slice(1).join(' ')}`.trim()
-    : SELF_PROFILE.name
-
-  if (!post) {
-    return (
-      <PhoneShell>
-        <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
-          <Text color="gray">Post not found.</Text>
-          <Button onClick={() => navigate('/home')}>Back to Home</Button>
-        </Flex>
-      </PhoneShell>
-    )
-  }
-
-  const comments = commentsByPost[id] || []
-
   const send = () => {
     const text = draft.trim()
     if (!text) return
-    const newComment = {
-      id: `${id}-local-${Date.now()}`,
-      author: displayName,
-      avatarColor: SELF_PROFILE.avatarColor,
-      isAuthor: post.name === displayName,
-      text,
-      time: 'Now',
-      likes: 0,
-    }
-    setCommentsByPost((prev) => ({ ...prev, [id]: [...(prev[id] || []), newComment] }))
-    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, comments: p.comments + 1 } : p)))
+    actions.addComment.mutate({ text })
     setDraft('')
   }
-
   return (
-    <PhoneShell
-      footer={
-        <Flex align="center" gap="2" px="4" py="3" style={{ borderTop: '1px solid var(--gray-4)' }} flexShrink="0">
-          <TextField.Root
-            size="3"
-            placeholder="Write a comment..."
-            aria-label="Comment"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') send()
-            }}
-            style={{ flex: 1 }}
-          />
-          <IconButton radius="full" disabled={!draft.trim()} onClick={send} aria-label="Send">
-            <PaperPlaneIcon />
-          </IconButton>
-        </Flex>
-      }
-    >
+    <Flex align="center" gap="2" px="4" py="3" style={{ borderTop: '1px solid var(--gray-4)' }} flexShrink="0">
+      <TextField.Root
+        size="3"
+        placeholder="Write a comment..."
+        aria-label="Comment"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') send()
+        }}
+        style={{ flex: 1 }}
+      />
+      <IconButton
+        radius="full"
+        disabled={!draft.trim() || actions.addComment.isPending}
+        onClick={send}
+        aria-label="Send"
+      >
+        <PaperPlaneIcon />
+      </IconButton>
+    </Flex>
+  )
+}
+
+export default function CommentsScreen() {
+  const navigate = useNavigate()
+  const { id } = useParams()
+  return (
+    <PhoneShell footer={<Composer postId={id} />}>
       <Flex direction="column" style={{ flex: 1 }}>
-        <Flex align="center" gap="3" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
+        <Flex
+          align="center"
+          gap="3"
+          px="4"
+          py="3"
+          flexShrink="0"
+          style={{ borderBottom: '1px solid var(--gray-4)' }}
+        >
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
-          <Heading size="4">Comments</Heading>
+          <Text size="3" weight="bold">Comments</Text>
         </Flex>
-
-        <Box
-          px="4"
-          py="3"
-          className="tap-target"
-          onClick={() => navigate(`/posts/${id}`)}
-          style={{ borderBottom: '1px solid var(--gray-4)' }}
-        >
-          <Flex align="center" gap="2" mb="1">
-            <Flex
-              align="center"
-              justify="center"
-              style={{ width: 28, height: 28, borderRadius: '50%', background: post.avatarColor, flexShrink: 0 }}
-            >
-              <PersonIcon width="13" height="13" style={{ color: 'white' }} />
-            </Flex>
-            <Text size="2" weight="bold">{post.name}</Text>
-          </Flex>
-          <Text size="2" color="gray" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-            {post.text}
-          </Text>
-        </Box>
-
-        <Flex direction="column" px="4">
-          {comments.length === 0 ? (
-            <Flex direction="column" align="center" justify="center" py="8">
-              <Text size="2" color="gray">No comments yet. Be the first to say something.</Text>
-            </Flex>
-          ) : (
-            comments.map((c) => <CommentRow key={c.id} comment={c} />)
-          )}
-        </Flex>
+        <QueryBoundary key={id}>
+          <CommentsList postId={id} />
+        </QueryBoundary>
       </Flex>
     </PhoneShell>
   )

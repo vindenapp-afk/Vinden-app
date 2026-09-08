@@ -7,6 +7,7 @@ import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomSheet from '../../components/BottomSheet.jsx'
 import { SELF_PROFILE } from '../../data/profileData.js'
 import { COMMUNITIES } from '../../data/mockData.js'
+import { useCreatePost } from '../../services/content.hooks.js'
 
 // A handful of stock-photo-style gradients to stand in for a real image
 // picker (frontend-only build, no file uploads / camera access).
@@ -87,9 +88,11 @@ function AudienceSheet({ open, onClose, everyone, setEveryone, postToCommunities
   )
 }
 
-export default function PostComposerScreen({ profile, setPosts }) {
+export default function PostComposerScreen() {
   const navigate = useNavigate()
+  const createPost = useCreatePost()
   const [text, setText] = useState('')
+  const [error, setError] = useState('')
   const [image, setImage] = useState(null)
   const [location, setLocation] = useState(null)
   const [imagePickerOpen, setImagePickerOpen] = useState(false)
@@ -104,10 +107,6 @@ export default function PostComposerScreen({ profile, setPosts }) {
     setTimeout(() => setToolToast((current) => (current === message ? null : current)), 2000)
   }
 
-  const displayName = profile?.firstName
-    ? `${profile.firstName} ${SELF_PROFILE.name.split(' ').slice(1).join(' ')}`.trim()
-    : SELF_PROFILE.name
-
   const toggleCommunity = (id) => {
     setSelectedCommunities((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]))
   }
@@ -116,28 +115,25 @@ export default function PostComposerScreen({ profile, setPosts }) {
     ? `${everyone ? 'Everyone' : 'Connections'} + ${selectedCommunities.length} ${selectedCommunities.length === 1 ? 'Community' : 'Communities'}`
     : everyone ? 'Everyone' : 'Connections'
 
-  const canPost = text.trim().length > 0
+  const canPost = text.trim().length > 0 && !createPost.isPending
 
   const handlePost = () => {
     if (!canPost) return
-    const newPost = {
-      id: `local-${Date.now()}`,
-      name: displayName,
-      role: SELF_PROFILE.roleLine,
-      time: 'Now',
-      avatarColor: SELF_PROFILE.avatarColor,
-      text: text.trim(),
-      image,
-      location,
-      audienceLabel,
-      communityIds: postToCommunities ? selectedCommunities : [],
-      likes: 0,
-      comments: 0,
-      reposts: 0,
-      reaction: null,
-    }
-    setPosts((prev) => [newPost, ...prev])
-    navigate('/home')
+    setError('')
+    // Note: image + community targeting are UI-only for now — image needs the
+    // media-upload pipeline, and the community picker still runs on mock ids.
+    createPost.mutate(
+      {
+        postType: 'text',
+        contentText: text.trim(),
+        visibility: everyone ? 'everyone' : 'connections',
+        ...(location ? { location } : {}),
+      },
+      {
+        onSuccess: () => navigate('/home'),
+        onError: (err) => setError(err?.message || 'Could not publish the post.'),
+      },
+    )
   }
 
   return (
@@ -148,8 +144,16 @@ export default function PostComposerScreen({ profile, setPosts }) {
             <Cross2Icon width="20" height="20" />
           </IconButton>
           <Heading size="4">New Post</Heading>
-          <Button size="2" disabled={!canPost} onClick={handlePost}>Post</Button>
+          <Button size="2" disabled={!canPost} onClick={handlePost}>
+            {createPost.isPending ? 'Posting…' : 'Post'}
+          </Button>
         </Flex>
+
+        {error && (
+          <Box px="4" pt="2" flexShrink="0">
+            <Text size="1" color="red">{error}</Text>
+          </Box>
+        )}
 
         <Flex direction="column" px="4" pt="4" gap="3" style={{ flex: 1 }}>
           <Flex gap="3">

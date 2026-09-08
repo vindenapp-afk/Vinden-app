@@ -63,7 +63,6 @@ const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
 import { POSTS } from './data/feedData.js'
-import { INITIAL_COMMENTS } from './data/commentsData.js'
 import { COMMUNITIES } from './data/mockData.js'
 import { WORK_POSTS } from './data/workData.js'
 import { SELF_PROFILE } from './data/profileData.js'
@@ -82,7 +81,6 @@ export default function App() {
     if (user) setProfile((p) => ({ ...p, ...user, firstName: user.firstName || p?.firstName }))
   }, [user, setProfile])
   const [posts, setPosts] = usePersistedState('posts', () => POSTS.map((p) => ({ ...p, reaction: null })))
-  const [commentsByPost, setCommentsByPost] = usePersistedState('commentsByPost', () => ({ ...INITIAL_COMMENTS }))
   const [communities, setCommunities] = usePersistedState('communities', () => COMMUNITIES)
   const [workPosts, setWorkPosts] = usePersistedState('workPosts', () => WORK_POSTS)
   const [vouchSessionCount, setVouchSessionCount] = useState(0)
@@ -249,13 +247,10 @@ export default function App() {
         />
         <Route path="/messages" element={<MessagesScreen />} />
         <Route path="/messages/:id" element={<ConversationScreen />} />
-        <Route path="/posts/new" element={<PostComposerScreen profile={profile} posts={posts} setPosts={setPosts} />} />
+        <Route path="/posts/new" element={<PostComposerScreen />} />
         <Route path="/posts/edit-unavailable" element={<ComingSoonScreen title="Edit Post" description="Editing an existing post exists as its own flow in Figma — not built out this pass." withBack />} />
-        <Route
-          path="/posts/:id/comments"
-          element={<CommentsScreen profile={profile} posts={posts} setPosts={setPosts} commentsByPost={commentsByPost} setCommentsByPost={setCommentsByPost} />}
-        />
-        <Route path="/posts/:id" element={<PostDetailScreen profile={profile} posts={posts} setPosts={setPosts} />} />
+        <Route path="/posts/:id/comments" element={<CommentsScreen />} />
+        <Route path="/posts/:id" element={<PostDetailScreen />} />
         <Route path="/write-a-blog" element={<ComingSoonScreen title="Write a Blog" description="The blog composer exists as its own flow in Figma — not built out this pass." withBack />} />
         <Route path="/add-podcast" element={<ComingSoonScreen title="Add Podcast" description="The podcast upload flow exists in Figma but wasn't built out this pass." withBack />} />
         <Route path="/host-event" element={<ComingSoonScreen title="Host Event" description="The event-creation flow exists in Figma but wasn't built out this pass." withBack />} />

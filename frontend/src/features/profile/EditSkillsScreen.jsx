@@ -1,30 +1,81 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, IconButton, TextField, Button, Box } from '@radix-ui/themes'
-import { ArrowLeftIcon, MagnifyingGlassIcon, PersonIcon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, MagnifyingGlassIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
-import { SELF_PROFILE } from '../../data/profileData.js'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { SKILL_OPTIONS } from '../../data/settingsData.js'
+import { useAuth } from '../../state/AuthProvider.jsx'
+import { useProfile, useProfileMutations } from '../../services/profile.hooks.js'
 
-// Figma's Edit Skills frame: the shared read-only profile header, a search
-// field, and a toggle-chip grid — mirrors the multi-select chip pattern
-// used across the app (see JobPreferencesScreen) rather than the old
-// free-text add/remove field this screen replaces.
-export default function EditSkillsScreen({ skills, setSkills }) {
+function SkillPicker({ username }) {
   const navigate = useNavigate()
+  const { data } = useProfile(username)
+  const { addSkill, deleteSkill } = useProfileMutations(username)
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState(skills || [])
+  const [custom, setCustom] = useState('')
 
-  const toggle = (skill) => setSelected((prev) => (prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]))
+  const selected = (data.user.skills ?? []).map((s) => (typeof s === 'string' ? s : s.skill)).filter(Boolean)
+  const busy = addSkill.isPending || deleteSkill.isPending
 
-  const allOptions = Array.from(new Set([...SKILL_OPTIONS, ...selected]))
-  const visible = allOptions.filter((s) => s.toLowerCase().includes(search.toLowerCase()))
-
-  const handleSave = () => {
-    setSkills(selected)
-    navigate(-1)
+  const toggle = (skill) => {
+    if (busy) return
+    if (selected.includes(skill)) deleteSkill.mutate(skill)
+    else addSkill.mutate(skill)
   }
+
+  const addCustom = () => {
+    const s = custom.trim()
+    if (!s || selected.includes(s) || busy) return
+    addSkill.mutate(s)
+    setCustom('')
+  }
+
+  const options = Array.from(new Set([...SKILL_OPTIONS, ...selected]))
+  const visible = options.filter((s) => s.toLowerCase().includes(search.toLowerCase()))
+
+  return (
+    <Flex direction="column" px="5" gap="4" style={{ flex: 1 }}>
+      <TextField.Root
+        size="3"
+        placeholder="Search skills"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      >
+        <TextField.Slot>
+          <MagnifyingGlassIcon />
+        </TextField.Slot>
+      </TextField.Root>
+
+      <Flex gap="2">
+        <TextField.Root
+          size="2"
+          placeholder="Add a skill not listed"
+          value={custom}
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && addCustom()}
+          style={{ flex: 1 }}
+        />
+        <Button size="2" variant="soft" disabled={!custom.trim() || busy} onClick={addCustom}>Add</Button>
+      </Flex>
+
+      <Flex gap="2" wrap="wrap">
+        {visible.map((s) => (
+          <Chip key={s} label={s} selected={selected.includes(s)} onClick={() => toggle(s)} />
+        ))}
+      </Flex>
+
+      <Box pt="2">
+        <Button size="3" style={{ width: '100%' }} onClick={() => navigate(-1)}>Done</Button>
+      </Box>
+    </Flex>
+  )
+}
+
+export default function EditSkillsScreen() {
+  const navigate = useNavigate()
+  const { user } = useAuth()
 
   return (
     <PhoneShell>
@@ -35,37 +86,13 @@ export default function EditSkillsScreen({ skills, setSkills }) {
           </IconButton>
           <Heading size="5">Edit Skills</Heading>
         </Flex>
-
-        <Flex align="center" gap="3" px="5" pb="4">
-          <Flex align="center" justify="center" style={{ width: 44, height: 44, borderRadius: '50%', background: SELF_PROFILE.avatarColor, flexShrink: 0 }}>
-            <PersonIcon width="20" height="20" style={{ color: 'white' }} />
-          </Flex>
-          <Box style={{ minWidth: 0 }}>
-            <Text size="2" weight="bold" style={{ display: 'block' }}>{SELF_PROFILE.name}</Text>
-            <Text size="1" color="gray" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {SELF_PROFILE.roleLine}
-            </Text>
-            <Text size="1" color="gray">{SELF_PROFILE.location}</Text>
-          </Box>
-        </Flex>
-
-        <Flex direction="column" px="5" gap="4" style={{ flex: 1 }}>
-          <TextField.Root size="3" placeholder="Search Skills" value={search} onChange={(e) => setSearch(e.target.value)}>
-            <TextField.Slot>
-              <MagnifyingGlassIcon />
-            </TextField.Slot>
-          </TextField.Root>
-
-          <Flex gap="2" wrap="wrap">
-            {visible.map((s) => (
-              <Chip key={s} label={s} selected={selected.includes(s)} onClick={() => toggle(s)} />
-            ))}
-          </Flex>
-        </Flex>
-
-        <Box px="5" pt="4">
-          <Button size="3" style={{ width: '100%' }} onClick={handleSave}>Save</Button>
-        </Box>
+        {user?.username ? (
+          <QueryBoundary>
+            <SkillPicker username={user.username} />
+          </QueryBoundary>
+        ) : (
+          <Text size="2" color="gray" px="5">Finish onboarding to edit your profile.</Text>
+        )}
       </Flex>
     </PhoneShell>
   )

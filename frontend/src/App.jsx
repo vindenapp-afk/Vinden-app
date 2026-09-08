@@ -65,7 +65,6 @@ const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
 import { POSTS } from './data/feedData.js'
 import { COMMUNITIES } from './data/mockData.js'
 import { WORK_POSTS } from './data/workData.js'
-import { SELF_PROFILE } from './data/profileData.js'
 import { INITIAL_POSTED_JOBS, INITIAL_INTERVIEWS } from './data/companyDashboardData.js'
 
 export default function App() {
@@ -85,9 +84,6 @@ export default function App() {
   const [workPosts, setWorkPosts] = usePersistedState('workPosts', () => WORK_POSTS)
   const [vouchSessionCount, setVouchSessionCount] = useState(0)
   const [followedWorkAuthors, setFollowedWorkAuthors] = usePersistedState('followedWorkAuthors', () => [])
-  const [profileExperience, setProfileExperience] = usePersistedState('profileExperience', () => SELF_PROFILE.experience)
-  const [profileEducation, setProfileEducation] = usePersistedState('profileEducation', () => SELF_PROFILE.education)
-  const [profileSkills, setProfileSkills] = usePersistedState('profileSkills', () => SELF_PROFILE.skills)
   const [employerJobs, setEmployerJobs] = usePersistedState('employerJobs', () => INITIAL_POSTED_JOBS)
   const [employerInterviews, setEmployerInterviews] = usePersistedState('employerInterviews', () => INITIAL_INTERVIEWS)
 
@@ -173,23 +169,12 @@ export default function App() {
         <Route path="/jobs" element={<JobsScreen profile={profile} setProfile={setProfile} />} />
         <Route path="/jobs/preferences" element={<JobPreferencesScreen profile={profile} setProfile={setProfile} />} />
         <Route path="/jobs/:id" element={<JobDetailScreen profile={profile} setProfile={setProfile} />} />
-        <Route
-          path="/profile/edit"
-          element={
-            <EditProfileScreen
-              profile={profile}
-              setProfile={setProfile}
-              experience={profileExperience}
-              education={profileEducation}
-              skills={profileSkills}
-            />
-          }
-        />
-        <Route path="/profile/edit/experience" element={<EditExperienceScreen experience={profileExperience} setExperience={setProfileExperience} />} />
-        <Route path="/profile/edit/experience/:index" element={<EditExperienceScreen experience={profileExperience} setExperience={setProfileExperience} />} />
-        <Route path="/profile/edit/education" element={<EditEducationScreen education={profileEducation} setEducation={setProfileEducation} />} />
-        <Route path="/profile/edit/education/:index" element={<EditEducationScreen education={profileEducation} setEducation={setProfileEducation} />} />
-        <Route path="/profile/edit/skills" element={<EditSkillsScreen skills={profileSkills} setSkills={setProfileSkills} />} />
+        <Route path="/profile/edit" element={<EditProfileScreen />} />
+        <Route path="/profile/edit/experience" element={<EditExperienceScreen />} />
+        <Route path="/profile/edit/experience/:index" element={<EditExperienceScreen />} />
+        <Route path="/profile/edit/education" element={<EditEducationScreen />} />
+        <Route path="/profile/edit/education/:index" element={<EditEducationScreen />} />
+        <Route path="/profile/edit/skills" element={<EditSkillsScreen />} />
         <Route path="/profile/:id" element={<ProfileScreen />} />
         <Route path="/profile" element={<ProfileScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />

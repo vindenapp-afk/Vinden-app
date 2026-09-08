@@ -1,133 +1,149 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField, TextArea, Button, Checkbox } from '@radix-ui/themes'
-import { ArrowLeftIcon, TrashIcon } from '@radix-ui/react-icons'
+import { useNavigate } from 'react-router-dom'
+import {
+  Flex,
+  Text,
+  Heading,
+  IconButton,
+  TextField,
+  TextArea,
+  Button,
+  Checkbox,
+} from '@radix-ui/themes'
+import { ArrowLeftIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
-import { EMPLOYMENT_TYPE_OPTIONS, WORK_MODE_OPTIONS } from '../../data/settingsData.js'
+import { useAuth } from '../../state/AuthProvider.jsx'
+import { useProfileMutations } from '../../services/profile.hooks.js'
 
-const DEFAULT_COLORS = ['#4F46E5', '#16A34A', '#DB2777', '#0EA5E9', '#D97706', '#7C3AED']
+const EMPLOYMENT_TYPES = [
+  ['full_time', 'Full-time'],
+  ['part_time', 'Part-time'],
+  ['contract', 'Contract'],
+  ['internship', 'Internship'],
+  ['freelance', 'Freelance'],
+  ['co_founder', 'Co-founder'],
+]
+const WORK_MODES = [
+  ['onsite', 'On-site'],
+  ['hybrid', 'Hybrid'],
+  ['remote', 'Remote'],
+]
 
-function SingleChipRow({ title, options, value, onChange }) {
+const iso = (d) => (d ? new Date(d).toISOString() : undefined)
+
+function ChipRow({ title, options, value, onChange }) {
   return (
     <Flex direction="column" gap="2">
       <Text size="2" weight="bold">{title}</Text>
       <Flex gap="2" wrap="wrap">
-        {options.map((o) => (
-          <Chip key={o} label={o} selected={value === o} onClick={() => onChange(o)} />
+        {options.map(([val, label]) => (
+          <Chip key={val} label={label} selected={value === val} onClick={() => onChange(val)} />
         ))}
       </Flex>
     </Flex>
   )
 }
 
-// Figma's Edit Experience frame. The existing data model stores a single
-// combined `location` string ("City · Work Mode") rather than separate
-// fields, so this form splits that string apart for editing and re-joins
-// it on save to keep every other screen that reads `location` unchanged.
-export default function EditExperienceScreen({ experience, setExperience }) {
+export default function EditExperienceScreen() {
   const navigate = useNavigate()
-  const { index } = useParams()
-  // A stale deep link (e.g. browser back to /profile/edit/experience/2
-  // after that entry was deleted) shouldn't silently show a blank "Edit"
-  // form that no-ops on save — treat an out-of-range index the same as
-  // "no index", which falls through to the already-built "Add Experience"
-  // flow instead.
-  const existing = index !== undefined ? experience[Number(index)] : undefined
-  const isEditing = existing !== undefined
+  const { user } = useAuth()
+  const { addExperience } = useProfileMutations(user?.username)
 
-  const [locationPart, workModePart] = (() => {
-    if (!existing?.location) return ['', WORK_MODE_OPTIONS[0]]
-    const parts = existing.location.split(' · ')
-    const last = parts[parts.length - 1]
-    if (WORK_MODE_OPTIONS.includes(last) && parts.length > 1) {
-      return [parts.slice(0, -1).join(' · '), last]
+  const [jobTitle, setJobTitle] = useState('')
+  const [company, setCompany] = useState('')
+  const [employmentType, setEmploymentType] = useState('full_time')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [isCurrent, setIsCurrent] = useState(false)
+  const [location, setLocation] = useState('')
+  const [workMode, setWorkMode] = useState('onsite')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState('')
+
+  const save = () => {
+    if (!jobTitle.trim()) {
+      setError('Job title is required.')
+      return
     }
-    return [existing.location, WORK_MODE_OPTIONS[0]]
-  })()
-
-  const [role, setRole] = useState(existing?.role || '')
-  const [company, setCompany] = useState(existing?.company || '')
-  const [employmentType, setEmploymentType] = useState(existing?.type || EMPLOYMENT_TYPE_OPTIONS[0])
-  const [duration, setDuration] = useState(existing?.duration || '')
-  const [currentlyWork, setCurrentlyWork] = useState(existing ? /present/i.test(existing.duration || '') : false)
-  const [location, setLocation] = useState(locationPart)
-  const [workMode, setWorkMode] = useState(workModePart)
-  const [description, setDescription] = useState(existing?.description || '')
-
-  const handleSave = () => {
-    const entry = {
-      role: role.trim() || 'Untitled Role',
-      company: company.trim() || 'Company',
-      type: employmentType,
-      duration: duration.trim() || (currentlyWork ? 'Present' : ''),
-      location: [location.trim(), workMode].filter(Boolean).join(' · '),
-      description: description.trim(),
-      color: existing?.color || DEFAULT_COLORS[Math.floor(Math.random() * DEFAULT_COLORS.length)],
-    }
-    setExperience((prev) => (isEditing ? prev.map((e, i) => (i === Number(index) ? entry : e)) : [...prev, entry]))
-    navigate(-1)
-  }
-
-  const handleRemove = () => {
-    setExperience((prev) => prev.filter((_, i) => i !== Number(index)))
-    navigate(-1)
+    setError('')
+    addExperience.mutate(
+      {
+        jobTitle: jobTitle.trim(),
+        company: company.trim() || undefined,
+        employmentType,
+        startDate: iso(startDate),
+        endDate: isCurrent ? undefined : iso(endDate),
+        isCurrent,
+        location: location.trim() || undefined,
+        workMode,
+        description: description.trim() || undefined,
+      },
+      {
+        onSuccess: () => navigate(-1),
+        onError: (e) => setError(e?.message || 'Could not save.'),
+      },
+    )
   }
 
   return (
     <PhoneShell>
       <Flex direction="column" pb="6">
-        <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-          <Flex align="center" gap="3">
-            <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-              <ArrowLeftIcon width="20" height="20" />
-            </IconButton>
-            <Heading size="5">{isEditing ? 'Edit Experience' : 'Add Experience'}</Heading>
-          </Flex>
-          {isEditing && (
-            <IconButton variant="ghost" color="red" onClick={handleRemove} aria-label="Remove experience">
-              <TrashIcon />
-            </IconButton>
-          )}
+        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
+          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+            <ArrowLeftIcon width="20" height="20" />
+          </IconButton>
+          <Heading size="5">Add Experience</Heading>
         </Flex>
 
         <Flex direction="column" px="5" gap="5">
           <Flex direction="column" gap="2">
             <Text size="2" weight="bold">Job Title</Text>
-            <TextField.Root size="3" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Product Designer" />
+            <TextField.Root size="3" value={jobTitle} maxLength={100} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Product Designer" />
           </Flex>
 
           <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Company Name</Text>
-            <TextField.Root size="3" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. Bytecover" />
+            <Text size="2" weight="bold">Company</Text>
+            <TextField.Root size="3" value={company} maxLength={100} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. Acme" />
           </Flex>
 
-          <SingleChipRow title="Employment Type" options={EMPLOYMENT_TYPE_OPTIONS} value={employmentType} onChange={setEmploymentType} />
+          <ChipRow title="Employment Type" options={EMPLOYMENT_TYPES} value={employmentType} onChange={setEmploymentType} />
 
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Duration</Text>
-            <TextField.Root size="3" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="e.g. Mar 2024 - Present" />
-            <Flex align="center" gap="2" asChild>
-              <label>
-                <Checkbox checked={currentlyWork} onCheckedChange={(v) => setCurrentlyWork(!!v)} />
-                <Text size="2">I currently work here</Text>
-              </label>
+          <Flex gap="3">
+            <Flex direction="column" gap="2" style={{ flex: 1 }}>
+              <Text size="2" weight="bold">Start</Text>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1px solid var(--gray-6)' }} />
             </Flex>
+            <Flex direction="column" gap="2" style={{ flex: 1 }}>
+              <Text size="2" weight="bold">End</Text>
+              <input type="date" value={endDate} disabled={isCurrent} onChange={(e) => setEndDate(e.target.value)} style={{ padding: 8, borderRadius: 8, border: '1px solid var(--gray-6)' }} />
+            </Flex>
+          </Flex>
+
+          <Flex align="center" gap="2" asChild>
+            <label>
+              <Checkbox checked={isCurrent} onCheckedChange={(v) => setIsCurrent(!!v)} />
+              <Text size="2">I currently work here</Text>
+            </label>
           </Flex>
 
           <Flex direction="column" gap="2">
             <Text size="2" weight="bold">Location</Text>
-            <TextField.Root size="3" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City, State, Country" />
+            <TextField.Root size="3" value={location} maxLength={100} onChange={(e) => setLocation(e.target.value)} placeholder="City, Country" />
           </Flex>
 
-          <SingleChipRow title="Work Mode" options={WORK_MODE_OPTIONS} value={workMode} onChange={setWorkMode} />
+          <ChipRow title="Work Mode" options={WORK_MODES} value={workMode} onChange={setWorkMode} />
 
           <Flex direction="column" gap="2">
             <Text size="2" weight="bold">Description</Text>
-            <TextArea size="3" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What did you work on?" />
+            <TextArea size="3" rows={4} value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} placeholder="What did you work on?" />
           </Flex>
 
-          <Button size="3" mt="2" onClick={handleSave}>Save</Button>
+          {error && <Text size="1" color="red">{error}</Text>}
+
+          <Button size="3" mt="2" disabled={addExperience.isPending} onClick={save}>
+            {addExperience.isPending ? 'Saving…' : 'Save'}
+          </Button>
         </Flex>
       </Flex>
     </PhoneShell>

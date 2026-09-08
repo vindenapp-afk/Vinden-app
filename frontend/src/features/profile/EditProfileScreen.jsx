@@ -1,35 +1,182 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField, TextArea, Button, Box } from '@radix-ui/themes'
-import { ArrowLeftIcon, PlusIcon, Pencil1Icon, LinkedInLogoIcon, TwitterLogoIcon, InstagramLogoIcon } from '@radix-ui/react-icons'
+import {
+  Flex,
+  Text,
+  Heading,
+  IconButton,
+  TextField,
+  TextArea,
+  Button,
+  Box,
+  Select,
+} from '@radix-ui/themes'
+import { ArrowLeftIcon, PlusIcon, Pencil1Icon, TrashIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
-import { SELF_PROFILE } from '../../data/profileData.js'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { useAuth } from '../../state/AuthProvider.jsx'
+import { useProfile, useProfileMutations } from '../../services/profile.hooks.js'
+import { dateRange } from '../../services/profile.js'
 
-export default function EditProfileScreen({ profile, setProfile, experience, education, skills }) {
+const SOCIAL_PLATFORMS = ['linkedin', 'x', 'instagram', 'github']
+
+function Editor({ username }) {
   const navigate = useNavigate()
+  const { data } = useProfile(username)
+  const user = data.user
+  const m = useProfileMutations(username)
 
-  const [firstName, setFirstName] = useState(profile?.firstName || SELF_PROFILE.name.split(' ')[0])
-  const [bio, setBio] = useState(profile?.aboutMe ?? SELF_PROFILE.aboutMe)
-  const [location, setLocation] = useState(profile?.location ?? SELF_PROFILE.location)
-  const [linkedin, setLinkedin] = useState(profile?.socialLinks?.linkedin ?? SELF_PROFILE.socialLinks.linkedin)
-  const [x, setX] = useState(profile?.socialLinks?.x ?? SELF_PROFILE.socialLinks.x)
-  const [instagram, setInstagram] = useState(profile?.socialLinks?.instagram ?? SELF_PROFILE.socialLinks.instagram)
+  const [headline, setHeadline] = useState(user.headline ?? '')
+  const [pronouns, setPronouns] = useState(user.pronouns ?? '')
+  const [location, setLocation] = useState(user.location ?? '')
+  const [aboutMe, setAboutMe] = useState(user.aboutMe ?? '')
+  const [newPlatform, setNewPlatform] = useState('linkedin')
+  const [newUrl, setNewUrl] = useState('')
 
-  const experienceList = experience || SELF_PROFILE.experience
-  const educationList = education || SELF_PROFILE.education
-  const skillsList = skills || SELF_PROFILE.skills
+  const skills = (user.skills ?? []).map((s) => (typeof s === 'string' ? s : s.skill)).filter(Boolean)
+  const links = user.socialLinks ?? []
+  const usedPlatforms = new Set(links.map((l) => String(l.platform).toLowerCase()))
+  const platformOptions = SOCIAL_PLATFORMS.filter((p) => !usedPlatforms.has(p))
 
-  const handleSave = () => {
-    setProfile?.((p) => ({
-      ...p,
-      firstName: firstName.trim() || p?.firstName,
-      aboutMe: bio,
-      location,
-      socialLinks: { linkedin, x, instagram },
-    }))
-    navigate(-1)
+  const saveBasics = () => {
+    m.update.mutate(
+      {
+        headline: headline.trim() || undefined,
+        pronouns: pronouns.trim() || undefined,
+        location: location.trim() || undefined,
+        aboutMe: aboutMe.trim() || undefined,
+      },
+      { onSuccess: () => navigate(-1) },
+    )
   }
+
+  const addLink = () => {
+    const url = newUrl.trim()
+    if (!url) return
+    m.addSocialLink.mutate(
+      { platform: newPlatform, url: url.startsWith('http') ? url : `https://${url}` },
+      { onSuccess: () => setNewUrl('') },
+    )
+  }
+
+  return (
+    <Flex direction="column" px="5" gap="6">
+      <Flex direction="column" gap="2">
+        <Text size="2" weight="bold">Headline</Text>
+        <TextField.Root size="3" value={headline} maxLength={100} onChange={(e) => setHeadline(e.target.value)} placeholder="e.g. Product Designer at Acme" aria-label="Headline" />
+      </Flex>
+
+      <Flex direction="column" gap="2">
+        <Text size="2" weight="bold">Pronouns</Text>
+        <TextField.Root size="3" value={pronouns} maxLength={50} onChange={(e) => setPronouns(e.target.value)} placeholder="e.g. she/her" aria-label="Pronouns" />
+      </Flex>
+
+      <Flex direction="column" gap="2">
+        <Text size="2" weight="bold">Location</Text>
+        <TextField.Root size="3" value={location} maxLength={100} onChange={(e) => setLocation(e.target.value)} aria-label="Location" />
+      </Flex>
+
+      <Flex direction="column" gap="2">
+        <Text size="2" weight="bold">About Me</Text>
+        <TextArea size="3" value={aboutMe} rows={4} maxLength={1500} onChange={(e) => setAboutMe(e.target.value)} aria-label="About Me" />
+      </Flex>
+
+      <Flex direction="column" gap="3">
+        <Flex align="center" justify="between">
+          <Heading size="4">Experience</Heading>
+          <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/experience')} aria-label="Add experience">
+            <PlusIcon />
+          </IconButton>
+        </Flex>
+        {(user.experiences ?? []).map((e) => (
+          <Flex key={e.id} align="center" justify="between" gap="3">
+            <Box style={{ minWidth: 0 }}>
+              <Text size="2" weight="bold" style={{ display: 'block' }}>{e.jobTitle}</Text>
+              <Text size="1" color="gray">
+                {[e.company, dateRange(e.startDate, e.endDate, e.isCurrent)].filter(Boolean).join(' · ')}
+              </Text>
+            </Box>
+            <IconButton size="1" variant="ghost" color="red" onClick={() => m.deleteExperience.mutate(e.id)} aria-label="Remove experience">
+              <TrashIcon />
+            </IconButton>
+          </Flex>
+        ))}
+      </Flex>
+
+      <Flex direction="column" gap="3">
+        <Flex align="center" justify="between">
+          <Heading size="4">Education</Heading>
+          <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/education')} aria-label="Add education">
+            <PlusIcon />
+          </IconButton>
+        </Flex>
+        {(user.educations ?? []).map((e) => (
+          <Flex key={e.id} align="center" justify="between" gap="3">
+            <Box style={{ minWidth: 0 }}>
+              <Text size="2" weight="bold" style={{ display: 'block' }}>{e.institution}</Text>
+              <Text size="1" color="gray">
+                {[e.degree, e.course].filter(Boolean).join(' · ')}
+              </Text>
+            </Box>
+            <IconButton size="1" variant="ghost" color="red" onClick={() => m.deleteEducation.mutate(e.id)} aria-label="Remove education">
+              <TrashIcon />
+            </IconButton>
+          </Flex>
+        ))}
+      </Flex>
+
+      <Flex direction="column" gap="3">
+        <Flex align="center" justify="between">
+          <Heading size="4">Skills</Heading>
+          <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/skills')} aria-label="Edit skills">
+            <Pencil1Icon />
+          </IconButton>
+        </Flex>
+        <Flex gap="2" wrap="wrap">
+          {skills.length === 0 ? <Text size="2" color="gray">None yet.</Text> : skills.map((s) => <Chip key={s} label={s} selected={false} />)}
+        </Flex>
+      </Flex>
+
+      <Flex direction="column" gap="3">
+        <Heading size="4">Social Links</Heading>
+        {links.map((l) => (
+          <Flex key={l.platform} align="center" justify="between" gap="2">
+            <Box style={{ minWidth: 0 }}>
+              <Text size="1" color="gray" style={{ textTransform: 'capitalize', display: 'block' }}>{l.platform}</Text>
+              <Text size="2" style={{ color: 'var(--accent-9)' }}>{l.url}</Text>
+            </Box>
+            <IconButton size="1" variant="ghost" color="red" onClick={() => m.deleteSocialLink.mutate(l.platform)} aria-label={`Remove ${l.platform}`}>
+              <TrashIcon />
+            </IconButton>
+          </Flex>
+        ))}
+        {platformOptions.length > 0 && (
+          <Flex gap="2" align="center">
+            <Select.Root value={newPlatform} onValueChange={setNewPlatform}>
+              <Select.Trigger />
+              <Select.Content>
+                {platformOptions.map((p) => (
+                  <Select.Item key={p} value={p} style={{ textTransform: 'capitalize' }}>{p}</Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+            <TextField.Root size="2" placeholder="profile URL" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} style={{ flex: 1 }} />
+            <Button size="2" variant="soft" disabled={!newUrl.trim() || m.addSocialLink.isPending} onClick={addLink}>Add</Button>
+          </Flex>
+        )}
+      </Flex>
+
+      <Button size="3" mt="2" disabled={m.update.isPending} onClick={saveBasics}>
+        {m.update.isPending ? 'Saving…' : 'Save Changes'}
+      </Button>
+    </Flex>
+  )
+}
+
+export default function EditProfileScreen() {
+  const navigate = useNavigate()
+  const { user } = useAuth()
 
   return (
     <PhoneShell>
@@ -40,101 +187,13 @@ export default function EditProfileScreen({ profile, setProfile, experience, edu
           </IconButton>
           <Heading size="5">Edit Profile</Heading>
         </Flex>
-
-        <Flex direction="column" px="5" gap="6">
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Name</Text>
-            <TextField.Root size="3" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Your name" aria-label="Name" />
-          </Flex>
-
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Bio</Text>
-            <TextArea size="3" value={bio} onChange={(e) => setBio(e.target.value)} rows={4} aria-label="Bio" />
-          </Flex>
-
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Location</Text>
-            <TextField.Root size="3" value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Location" />
-          </Flex>
-
-          <Flex direction="column" gap="3">
-            <Flex align="center" justify="between">
-              <Heading size="4">Experience</Heading>
-              <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/experience')} aria-label="Add experience">
-                <PlusIcon />
-              </IconButton>
-            </Flex>
-            {experienceList.map((e, i) => (
-              <Flex key={i} align="center" justify="between" gap="3">
-                <Flex gap="3" style={{ minWidth: 0 }}>
-                  <Box style={{ width: 32, height: 32, borderRadius: 'var(--radius-3)', background: e.color, flexShrink: 0 }} />
-                  <Box style={{ minWidth: 0 }}>
-                    <Text size="2" weight="bold" style={{ display: 'block' }}>{e.role}</Text>
-                    <Text size="1" color="gray" style={{ display: 'block' }}>{e.company} · {e.type}</Text>
-                  </Box>
-                </Flex>
-                <IconButton size="1" variant="ghost" color="gray" onClick={() => navigate(`/profile/edit/experience/${i}`)} aria-label="Edit">
-                  <Pencil1Icon />
-                </IconButton>
-              </Flex>
-            ))}
-          </Flex>
-
-          <Flex direction="column" gap="3">
-            <Flex align="center" justify="between">
-              <Heading size="4">Education</Heading>
-              <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/education')} aria-label="Add education">
-                <PlusIcon />
-              </IconButton>
-            </Flex>
-            {educationList.map((e, i) => (
-              <Flex key={i} align="center" justify="between" gap="3">
-                <Flex gap="3" style={{ minWidth: 0 }}>
-                  <Box style={{ width: 32, height: 32, borderRadius: 'var(--radius-3)', background: 'var(--gray-4)', flexShrink: 0 }} />
-                  <Box style={{ minWidth: 0 }}>
-                    <Text size="2" weight="bold" style={{ display: 'block' }}>{e.school}</Text>
-                    <Text size="1" color="gray" style={{ display: 'block' }}>{e.degree}</Text>
-                  </Box>
-                </Flex>
-                <IconButton size="1" variant="ghost" color="gray" onClick={() => navigate(`/profile/edit/education/${i}`)} aria-label="Edit">
-                  <Pencil1Icon />
-                </IconButton>
-              </Flex>
-            ))}
-          </Flex>
-
-          <Flex direction="column" gap="3">
-            <Flex align="center" justify="between">
-              <Heading size="4">Skills</Heading>
-              <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/skills')} aria-label="Edit skills">
-                <Pencil1Icon />
-              </IconButton>
-            </Flex>
-            <Flex gap="2" wrap="wrap">
-              {skillsList.map((s) => (
-                <Chip key={s} label={s} selected={false} />
-              ))}
-            </Flex>
-          </Flex>
-
-          <Flex direction="column" gap="3">
-            <Heading size="4">Social Links</Heading>
-            <Flex align="center" gap="2">
-              <LinkedInLogoIcon width="18" height="18" style={{ color: 'var(--gray-10)' }} />
-              <TextField.Root size="2" value={linkedin} onChange={(e) => setLinkedin(e.target.value)} aria-label="LinkedIn" style={{ flex: 1 }} />
-            </Flex>
-            <Flex align="center" gap="2">
-              <TwitterLogoIcon width="18" height="18" style={{ color: 'var(--gray-10)' }} />
-              <TextField.Root size="2" value={x} onChange={(e) => setX(e.target.value)} aria-label="X (Twitter)" style={{ flex: 1 }} />
-            </Flex>
-            <Flex align="center" gap="2">
-              <InstagramLogoIcon width="18" height="18" style={{ color: 'var(--gray-10)' }} />
-              <TextField.Root size="2" value={instagram} onChange={(e) => setInstagram(e.target.value)} aria-label="Instagram" style={{ flex: 1 }} />
-            </Flex>
-          </Flex>
-
-          <Button size="3" mt="2" onClick={handleSave}>Save Changes</Button>
-        </Flex>
+        {user?.username ? (
+          <QueryBoundary>
+            <Editor username={user.username} />
+          </QueryBoundary>
+        ) : (
+          <Text size="2" color="gray" px="5">Finish onboarding to edit your profile.</Text>
+        )}
       </Flex>
     </PhoneShell>
   )

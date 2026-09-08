@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import RouteFallback from './components/RouteFallback.jsx'
 import usePersistedState from './hooks/usePersistedState.js'
@@ -25,7 +25,6 @@ const EventDetailScreen = lazy(() => import('./features/events/EventDetailScreen
 const HostEventScreen = lazy(() => import('./features/events/HostEventScreen.jsx'))
 const WorkScreen = lazy(() => import('./features/work/WorkScreen.jsx'))
 const WorkDetailScreen = lazy(() => import('./features/work/WorkDetailScreen.jsx'))
-const WorkUploadFlow = lazy(() => import('./features/work/WorkUploadFlow.jsx'))
 const WorkAnalyticsScreen = lazy(() => import('./features/work/WorkAnalyticsScreen.jsx'))
 const JobsScreen = lazy(() => import('./features/jobs/JobsScreen.jsx'))
 const JobPreferencesScreen = lazy(() => import('./features/jobs/JobPreferencesScreen.jsx'))
@@ -65,8 +64,6 @@ const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
 import { POSTS } from './data/feedData.js'
-import { COMMUNITIES } from './data/mockData.js'
-import { WORK_POSTS } from './data/workData.js'
 import { INITIAL_POSTED_JOBS, INITIAL_INTERVIEWS } from './data/companyDashboardData.js'
 
 export default function App() {
@@ -82,12 +79,6 @@ export default function App() {
     if (user) setProfile((p) => ({ ...p, ...user, firstName: user.firstName || p?.firstName }))
   }, [user, setProfile])
   const [posts, setPosts] = usePersistedState('posts', () => POSTS.map((p) => ({ ...p, reaction: null })))
-  // Still mock-backed for WorkScreen (community picker) until M5; communities
-  // proper are live via src/services/communities.js.
-  const [communities] = usePersistedState('communities', () => COMMUNITIES)
-  const [workPosts, setWorkPosts] = usePersistedState('workPosts', () => WORK_POSTS)
-  const [vouchSessionCount, setVouchSessionCount] = useState(0)
-  const [followedWorkAuthors, setFollowedWorkAuthors] = usePersistedState('followedWorkAuthors', () => [])
   const [employerJobs, setEmployerJobs] = usePersistedState('employerJobs', () => INITIAL_POSTED_JOBS)
   const [employerInterviews, setEmployerInterviews] = usePersistedState('employerInterviews', () => INITIAL_INTERVIEWS)
 
@@ -139,38 +130,13 @@ export default function App() {
         <Route path="/events/all/:section" element={<EventsViewAllScreen />} />
         <Route path="/events/:id" element={<EventDetailScreen />} />
         <Route path="/host-event" element={<HostEventScreen />} />
-        <Route
-          path="/work"
-          element={
-            <WorkScreen
-              workPosts={workPosts}
-              setWorkPosts={setWorkPosts}
-              profile={profile}
-              communities={communities}
-              followedWorkAuthors={followedWorkAuthors}
-              vouchSessionCount={vouchSessionCount}
-              setVouchSessionCount={setVouchSessionCount}
-            />
-          }
-        />
-        <Route
-          path="/work/:id"
-          element={
-            <WorkDetailScreen
-              workPosts={workPosts}
-              setWorkPosts={setWorkPosts}
-              vouchSessionCount={vouchSessionCount}
-              setVouchSessionCount={setVouchSessionCount}
-              followedWorkAuthors={followedWorkAuthors}
-              setFollowedWorkAuthors={setFollowedWorkAuthors}
-            />
-          }
-        />
-        <Route path="/work/new" element={<WorkUploadFlow profile={profile} setWorkPosts={setWorkPosts} />} />
-        <Route path="/work/analytics" element={<WorkAnalyticsScreen workPosts={workPosts} />} />
-        <Route path="/jobs" element={<JobsScreen profile={profile} setProfile={setProfile} />} />
-        <Route path="/jobs/preferences" element={<JobPreferencesScreen profile={profile} setProfile={setProfile} />} />
-        <Route path="/jobs/:id" element={<JobDetailScreen profile={profile} setProfile={setProfile} />} />
+        <Route path="/work" element={<WorkScreen />} />
+        <Route path="/work/:id" element={<WorkDetailScreen />} />
+        <Route path="/work/new" element={<ComingSoonScreen title="Add Work" description="The portfolio composer (rich blocks + cover + verification submit) hooks into the blog/portfolio editor and media pipeline — landing with M8." withBack />} />
+        <Route path="/work/analytics" element={<WorkAnalyticsScreen />} />
+        <Route path="/jobs" element={<JobsScreen />} />
+        <Route path="/jobs/preferences" element={<JobPreferencesScreen />} />
+        <Route path="/jobs/:id" element={<JobDetailScreen />} />
         <Route path="/profile/edit" element={<EditProfileScreen />} />
         <Route path="/profile/edit/experience" element={<EditExperienceScreen />} />
         <Route path="/profile/edit/experience/:index" element={<EditExperienceScreen />} />

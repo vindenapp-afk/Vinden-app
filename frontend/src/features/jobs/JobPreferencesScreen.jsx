@@ -1,196 +1,186 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField, Button, Checkbox } from '@radix-ui/themes'
-import { ArrowLeftIcon, MagnifyingGlassIcon, FileTextIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, IconButton, TextField, Button, Checkbox, Callout } from '@radix-ui/themes'
+import { ArrowLeftIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
+import QueryBoundary from '../../components/QueryBoundary.jsx'
+import { useJobPreferences, useSaveJobPreferences } from '../../services/jobs.hooks.js'
 import {
-  JOB_TYPE_OPTIONS,
-  WORK_PREFERENCE_OPTIONS,
-  SKILL_OPTIONS,
-  MARKET_OPTIONS,
-  EXPERIENCE_OPTIONS,
-  COMPANY_SIZE_OPTIONS,
-  INVESTMENT_STAGE_OPTIONS,
-} from '../../data/jobsData.js'
+  WORK_MODES,
+  WORK_MODE_LABELS,
+  EMPLOYMENT_TYPES,
+  EMPLOYMENT_LABELS,
+  EXPERIENCE_LEVELS,
+  EXPERIENCE_LABELS,
+  COMPANY_SIZES,
+  COMPANY_SIZE_LABELS,
+  INVESTMENT_STAGES,
+  INVESTMENT_STAGE_LABELS,
+} from '../../services/jobs.js'
 
-function ChipSection({ title, options, selected, onToggle, search, onSearchChange }) {
+function MultiChips({ title, options, labels, selected, onToggle, note }) {
   return (
-    <Flex direction="column" gap="3">
+    <Flex direction="column" gap="2">
       <Heading size="4">{title}</Heading>
-      {onSearchChange && (
-        <TextField.Root size="3" placeholder="Search" value={search} onChange={(e) => onSearchChange(e.target.value)}>
-          <TextField.Slot>
-            <MagnifyingGlassIcon />
-          </TextField.Slot>
-        </TextField.Root>
-      )}
+      {note && <Text size="1" color="gray">{note}</Text>}
       <Flex gap="2" wrap="wrap">
         {options.map((o) => (
-          <Chip key={o} label={o} selected={selected.includes(o)} onClick={() => onToggle(o)} />
+          <Chip key={o} label={labels[o] ?? o} selected={selected.includes(o)} onClick={() => onToggle(o)} />
         ))}
       </Flex>
     </Flex>
   )
 }
 
-export default function JobPreferencesScreen({ profile, setProfile }) {
+function SingleChips({ title, options, labels, value, onChange }) {
+  return (
+    <Flex direction="column" gap="2">
+      <Heading size="4">{title}</Heading>
+      <Flex gap="2" wrap="wrap">
+        {options.map((o) => (
+          <Chip key={o} label={labels[o] ?? o} selected={value === o} onClick={() => onChange(value === o ? null : o)} />
+        ))}
+      </Flex>
+    </Flex>
+  )
+}
+
+function PreferencesForm() {
   const navigate = useNavigate()
-  const existing = profile?.jobPreferences || {}
-  const [resumeFileName, setResumeFileName] = useState('Priya_R6_Resume.pdf')
-  const resumeInputRef = useRef(null)
+  const { data: prefs } = useJobPreferences()
+  const save = useSaveJobPreferences()
+  const existing = prefs.preferences ?? {}
 
-  const [role, setRole] = useState(existing.role || '')
-  const [location, setLocation] = useState(existing.location || 'Bengaluru, India')
-  const [salaryMin, setSalaryMin] = useState(existing.salaryMin ?? 20)
-  const [salaryMax, setSalaryMax] = useState(existing.salaryMax ?? 25)
-  const [jobType, setJobType] = useState(existing.jobType || ['Full Time'])
-  const [workPreference, setWorkPreference] = useState(existing.workPreference || ['On Site'])
-  const [skillSearch, setSkillSearch] = useState('')
-  const [skills, setSkills] = useState(existing.skills || ['UI/UX Design', 'Interaction Design'])
-  const [markets, setMarkets] = useState(existing.markets || [])
-  const [experience, setExperience] = useState(existing.experience || [])
-  const [companySize, setCompanySize] = useState(existing.companySize || [])
-  const [investmentStage, setInvestmentStage] = useState(existing.investmentStage || [])
-  const [remoteCultureOnly, setRemoteCultureOnly] = useState(existing.remoteCultureOnly ?? true)
-  const [responsivenessOnly, setResponsivenessOnly] = useState(existing.responsivenessOnly ?? true)
+  const [role, setRole] = useState(existing.role ?? '')
+  const [location, setLocation] = useState(existing.location ?? '')
+  const [salaryMin, setSalaryMin] = useState(existing.salaryMin ?? '')
+  const [salaryMax, setSalaryMax] = useState(existing.salaryMax ?? '')
+  const [workModes, setWorkModes] = useState(existing.workModes ?? [])
+  const [jobTypes, setJobTypes] = useState(existing.jobTypes ?? [])
+  const [skills, setSkills] = useState((existing.skills ?? []).join(', '))
+  const [markets, setMarkets] = useState((existing.markets ?? []).join(', '))
+  const [experience, setExperience] = useState(existing.experience ?? null)
+  const [companySize, setCompanySize] = useState(existing.companySize ?? null)
+  const [investmentStage, setInvestmentStage] = useState(existing.investmentStage ?? null)
+  const [onlyRemote, setOnlyRemote] = useState(existing.onlyRemote ?? false)
+  const [onlyResponsive, setOnlyResponsive] = useState(existing.onlyResponsive ?? false)
+  const [error, setError] = useState(null)
 
-  const toggle = (arr, setArr) => (value) => setArr(arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value])
+  const toggle = (list, setList) => (v) =>
+    setList(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
-  const visibleSkills = SKILL_OPTIONS.filter((s) => s.toLowerCase().includes(skillSearch.toLowerCase()))
+  const csv = (s) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean)
 
-  const handleUpdate = () => {
-    setProfile?.((p) => ({
-      ...p,
-      jobPreferences: {
-        role: role.trim() || 'Any role',
-        location,
-        salaryMin,
-        salaryMax,
-        jobType,
-        workPreference,
-        skills,
-        markets,
-        experience,
-        companySize,
-        investmentStage,
-        remoteCultureOnly,
-        responsivenessOnly,
-      },
-    }))
-    navigate(-1)
+  const canSave = role.trim().length > 0 && workModes.length > 0 && jobTypes.length > 0 && !save.isPending
+
+  const submit = () => {
+    if (!canSave) {
+      setError('Role, at least one work mode and at least one job type are required.')
+      return
+    }
+    setError(null)
+    const body = {
+      role: role.trim(),
+      workModes,
+      jobTypes,
+      ...(location.trim() ? { location: location.trim() } : {}),
+      ...(salaryMin !== '' && Number(salaryMin) >= 0 ? { salaryMin: Math.round(Number(salaryMin)) } : {}),
+      ...(salaryMax !== '' && Number(salaryMax) >= 0 ? { salaryMax: Math.round(Number(salaryMax)) } : {}),
+      ...(csv(skills).length ? { skills: csv(skills).slice(0, 20) } : {}),
+      ...(csv(markets).length ? { markets: csv(markets).slice(0, 10) } : {}),
+      ...(experience ? { experience } : {}),
+      ...(companySize ? { companySize } : {}),
+      ...(investmentStage ? { investmentStage } : {}),
+      onlyRemote,
+      onlyResponsive,
+    }
+    save.mutate(body, {
+      onSuccess: () => navigate('/jobs'),
+      onError: (err) => setError(err?.message || 'Could not save your preferences.'),
+    })
   }
 
   return (
-    <PhoneShell>
-      <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Heading size="5">Job Preferences</Heading>
-        </Flex>
-
-        <Flex direction="column" px="5" gap="6">
-          <Flex direction="column" gap="3">
-            <Heading size="4">Upload Resume</Heading>
-            <Flex align="center" justify="between" style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-3)', padding: 12 }}>
-              <Flex align="center" gap="2" style={{ minWidth: 0 }}>
-                <FileTextIcon width="18" height="18" style={{ color: 'var(--accent-9)', flexShrink: 0 }} />
-                <Text size="2" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{resumeFileName}</Text>
-              </Flex>
-              <Text
-                size="2"
-                color="accent"
-                weight="medium"
-                className="tap-target"
-                style={{ flexShrink: 0 }}
-                onClick={() => resumeInputRef.current?.click()}
-              >
-                Upload from device
-              </Text>
-              <input
-                ref={resumeInputRef}
-                type="file"
-                accept=".pdf,.doc,.docx"
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) setResumeFileName(file.name)
-                }}
-              />
-            </Flex>
-          </Flex>
-
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">
-              Job Role
-            </Text>
-            <TextField.Root size="3" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Product Designer" aria-label="Job Role" />
-          </Flex>
-
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">
-              Location
-            </Text>
-            <TextField.Root size="3" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City, Country" aria-label="Location" />
-          </Flex>
-
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">
-              Salary (LPA)
-            </Text>
-            <Flex align="center" gap="3">
-              <TextField.Root size="3" type="number" value={salaryMin} onChange={(e) => setSalaryMin(e.target.value)} aria-label="Minimum salary (LPA)" style={{ flex: 1 }}>
-                <TextField.Slot>₹</TextField.Slot>
-              </TextField.Root>
-              <Text color="gray">—</Text>
-              <TextField.Root size="3" type="number" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} aria-label="Maximum salary (LPA)" style={{ flex: 1 }}>
-                <TextField.Slot>₹</TextField.Slot>
-              </TextField.Root>
-            </Flex>
-          </Flex>
-
-          <ChipSection title="Job Type" options={JOB_TYPE_OPTIONS} selected={jobType} onToggle={toggle(jobType, setJobType)} />
-          <ChipSection title="Work Preference" options={WORK_PREFERENCE_OPTIONS} selected={workPreference} onToggle={toggle(workPreference, setWorkPreference)} />
-          <ChipSection
-            title="Skills"
-            options={visibleSkills}
-            selected={skills}
-            onToggle={toggle(skills, setSkills)}
-            search={skillSearch}
-            onSearchChange={setSkillSearch}
-          />
-          <ChipSection title="Markets" options={MARKET_OPTIONS} selected={markets} onToggle={toggle(markets, setMarkets)} />
-          <ChipSection title="Experience" options={EXPERIENCE_OPTIONS} selected={experience} onToggle={toggle(experience, setExperience)} />
-          <ChipSection title="Company Size (employees)" options={COMPANY_SIZE_OPTIONS} selected={companySize} onToggle={toggle(companySize, setCompanySize)} />
-          <ChipSection title="Investment Stage" options={INVESTMENT_STAGE_OPTIONS} selected={investmentStage} onToggle={toggle(investmentStage, setInvestmentStage)} />
-
-          <Flex direction="column" gap="3">
-            <Heading size="4">Remote Culture</Heading>
-            <Flex align="center" gap="2" asChild>
-              <label>
-                <Checkbox checked={remoteCultureOnly} onCheckedChange={(v) => setRemoteCultureOnly(!!v)} />
-                <Text size="2">Only show jobs at companies that are mostly or fully remote</Text>
-              </label>
-            </Flex>
-          </Flex>
-
-          <Flex direction="column" gap="3">
-            <Heading size="4">Responsiveness</Heading>
-            <Flex align="center" gap="2" asChild>
-              <label>
-                <Checkbox checked={responsivenessOnly} onCheckedChange={(v) => setResponsivenessOnly(!!v)} />
-                <Text size="2">Only show jobs at companies that are highly responsive to incoming applications</Text>
-              </label>
-            </Flex>
-          </Flex>
-
-          <Button size="3" mt="2" onClick={handleUpdate}>
-            Update
-          </Button>
-        </Flex>
+    <Flex direction="column" pb="6">
+      <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
+        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <ArrowLeftIcon width="20" height="20" />
+        </IconButton>
+        <Heading size="5">Job Preferences</Heading>
       </Flex>
+
+      <Flex direction="column" px="5" gap="6">
+        {error && (
+          <Callout.Root color="red" size="1">
+            <Callout.Icon><ExclamationTriangleIcon /></Callout.Icon>
+            <Callout.Text>{error}</Callout.Text>
+          </Callout.Root>
+        )}
+
+        <Flex direction="column" gap="2">
+          <Text size="2" weight="bold">Job Role *</Text>
+          <TextField.Root size="3" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Product Designer" aria-label="Job Role" />
+        </Flex>
+
+        <Flex direction="column" gap="2">
+          <Text size="2" weight="bold">Location</Text>
+          <TextField.Root size="3" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City, Country" aria-label="Location" />
+        </Flex>
+
+        <Flex direction="column" gap="2">
+          <Text size="2" weight="bold">Salary range (per year)</Text>
+          <Flex align="center" gap="3">
+            <TextField.Root size="3" type="number" min="0" value={salaryMin} onChange={(e) => setSalaryMin(e.target.value)} aria-label="Minimum salary" style={{ flex: 1 }} placeholder="Min" />
+            <Text color="gray">—</Text>
+            <TextField.Root size="3" type="number" min="0" value={salaryMax} onChange={(e) => setSalaryMax(e.target.value)} aria-label="Maximum salary" style={{ flex: 1 }} placeholder="Max" />
+          </Flex>
+        </Flex>
+
+        <MultiChips title="Work mode *" options={WORK_MODES} labels={WORK_MODE_LABELS} selected={workModes} onToggle={toggle(workModes, setWorkModes)} />
+        <MultiChips title="Job type *" options={EMPLOYMENT_TYPES} labels={EMPLOYMENT_LABELS} selected={jobTypes} onToggle={toggle(jobTypes, setJobTypes)} />
+
+        <Flex direction="column" gap="2">
+          <Text size="2" weight="bold">Skills</Text>
+          <TextField.Root size="3" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="figma, prototyping, design systems" aria-label="Skills" />
+        </Flex>
+
+        <Flex direction="column" gap="2">
+          <Text size="2" weight="bold">Markets</Text>
+          <TextField.Root size="3" value={markets} onChange={(e) => setMarkets(e.target.value)} placeholder="fintech, saas, healthcare" aria-label="Markets" />
+        </Flex>
+
+        <SingleChips title="Experience" options={EXPERIENCE_LEVELS} labels={EXPERIENCE_LABELS} value={experience} onChange={setExperience} />
+        <SingleChips title="Company size (employees)" options={COMPANY_SIZES} labels={COMPANY_SIZE_LABELS} value={companySize} onChange={setCompanySize} />
+        <SingleChips title="Investment stage" options={INVESTMENT_STAGES} labels={INVESTMENT_STAGE_LABELS} value={investmentStage} onChange={setInvestmentStage} />
+
+        <Flex align="center" gap="2" asChild>
+          <label>
+            <Checkbox checked={onlyRemote} onCheckedChange={(v) => setOnlyRemote(!!v)} />
+            <Text size="2">Only show jobs at mostly/fully remote companies</Text>
+          </label>
+        </Flex>
+        <Flex align="center" gap="2" asChild>
+          <label>
+            <Checkbox checked={onlyResponsive} onCheckedChange={(v) => setOnlyResponsive(!!v)} />
+            <Text size="2">Only show jobs at companies that respond quickly to applicants</Text>
+          </label>
+        </Flex>
+
+        <Button size="3" mt="2" disabled={!canSave} onClick={submit}>
+          {save.isPending ? 'Saving…' : 'Save preferences'}
+        </Button>
+      </Flex>
+    </Flex>
+  )
+}
+
+export default function JobPreferencesScreen() {
+  return (
+    <PhoneShell>
+      <QueryBoundary>
+        <PreferencesForm />
+      </QueryBoundary>
     </PhoneShell>
   )
 }

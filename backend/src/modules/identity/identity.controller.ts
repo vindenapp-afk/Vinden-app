@@ -1,19 +1,39 @@
-import { Controller, Get, Delete, Param } from '@nestjs/common';
+import { Controller, Get, Delete, Param, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { IdentityService } from './identity.service';
+import { LocalAuthService } from './local-auth.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Principal } from '../../common/guards/auth.guard';
 import { SkipOnboardingCheck } from '../../common/decorators/skip-onboarding.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { LoginDto } from './schemas/auth.schema';
 
 /**
- * Identity controller — endpoints for auth info and session management.
+ * Identity controller — auth info + session management.
  *
- * POST /auth/google is NOT needed — Clerk handles the entire OAuth flow
- * on the client side. The frontend calls GET /auth/me after Clerk sign-in
- * to get the routing decision.
+ * POST /auth/login   → email/password admin login (local JWT).
+ * GET  /auth/me      → routing decision, called after login.
+ * (Google sign-in — POST /auth/google — is Phase 2.)
  */
 @Controller('auth')
 export class IdentityController {
-  constructor(private identityService: IdentityService) {}
+  constructor(
+    private identityService: IdentityService,
+    private localAuthService: LocalAuthService,
+  ) {}
+
+  /**
+   * POST /api/v1/auth/login
+   *
+   * Email/password login for the bootstrap admin. Public + onboarding-exempt
+   * because the caller has no token yet. Returns `{ token, route, user }`.
+   */
+  @Public()
+  @SkipOnboardingCheck()
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() body: LoginDto) {
+    return this.localAuthService.login(body);
+  }
 
   /**
    * GET /api/v1/auth/me

@@ -14,7 +14,7 @@ npm install
 npx prisma generate
 
 # Development (requires Docker for infra services)
-docker compose -f infra/docker/docker-compose.yml up -d   # Postgres :5433, Redis :6379/:6380, MinIO :9000, Mailhog :8025
+docker compose -f ../infra/docker/docker-compose.yml up -d   # Postgres :5433, Redis :6379/:6380, MinIO :9000, Mailhog :8025
 npm run dev                                                 # NestJS watch mode on :3000
 
 # Build & run
@@ -49,7 +49,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Key patterns
 
-- **Auth**: Clerk handles identity (Google OAuth). The `ClerkAuthGuard` runs globally; use `@Public()` to skip. The `OnboardingGuard` blocks non-onboarded users from gated routes; use `@SkipOnboarding()` to bypass.
+- **Auth**: local HS256 JWT (`src/lib/auth`, Web Crypto — edge-portable). `POST /auth/login` (email/password admin; Google later) mints it; `ClerkService.verifySessionToken` verifies it (Clerk fallback still wired but unused — see docs/decisions/0008). `ClerkAuthGuard` runs globally; use `@Public()` to skip. `OnboardingGuard` blocks non-onboarded users; use `@SkipOnboarding()` to bypass.
 - **Validation**: Zod schemas via `nestjs-zod`. One Zod schema per request/response — no class-validator DTOs.
 - **IDs**: UUIDv7 generated app-side via `uuidv7` package (`src/lib/db/id.helper.ts`).
 - **Event bus**: Domain events go through BullMQ with a dispatcher pattern (fan-out to consumer queues). Side effects (notifications, search indexing, activity log) happen async via events, never in the request path.

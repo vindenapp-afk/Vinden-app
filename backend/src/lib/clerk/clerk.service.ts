@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createClerkClient, verifyToken, type ClerkClient } from '@clerk/backend';
 import { HatchConfigService } from '../config/config.service';
+import { AuthTokenService } from '../auth';
 
 /** Bearer-token prefix recognised only when LOAD_TEST_AUTH_BYPASS is on. */
 export const LOAD_TEST_PREFIX = 'loadtest:';
@@ -22,7 +23,10 @@ export class ClerkService {
   private readonly jwtKey?: string;
   private readonly loadTestBypass: boolean;
 
-  constructor(private config: HatchConfigService) {
+  constructor(
+    private config: HatchConfigService,
+    private readonly authTokenService: AuthTokenService,
+  ) {
     this.secretKey = config.get('CLERK_SECRET_KEY');
     this.jwtKey = config.get('CLERK_JWT_KEY') || undefined;
     this.loadTestBypass = config.get('LOAD_TEST_AUTH_BYPASS');
@@ -63,6 +67,15 @@ export class ClerkService {
       const clerkUserId = token.slice(LOAD_TEST_PREFIX.length);
       if (!clerkUserId) throw new Error('load-test token carries no clerk id');
       return { sub: clerkUserId, email: `${clerkUserId}@loadtest.local`, sessionId: 'loadtest' };
+    }
+
+    // Local session token (email/password admin now; Google sign-in later —
+    // both mint the same token, see src/lib/auth). Shares this method so the
+    // REST guard and the WS gateway need no changes; `sub` is the user's
+    // clerk_id, which is what both resolve users by.
+    const local = await this.authTokenService.verify(token);
+    if (local) {
+      return { sub: local.sub, email: local.email, sessionId: 'local' };
     }
 
     const verifyOptions: Parameters<typeof verifyToken>[1] = {

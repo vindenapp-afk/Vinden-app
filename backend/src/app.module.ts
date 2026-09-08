@@ -6,6 +6,7 @@ import { RedisModule } from './lib/redis/redis.module';
 import { QueueModule } from './lib/queue/queue.module';
 import { StorageModule } from './lib/storage/storage.module';
 import { ClerkModule } from './lib/clerk/clerk.module';
+import { AuthModule } from './lib/auth';
 import { CanaryModule } from './modules/canary/canary.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { MediaModule } from './modules/media/media.module';
@@ -61,6 +62,7 @@ import { MetricsModule } from './lib/metrics';
     QueueModule,
     StorageModule,
     ClerkModule,
+    AuthModule,
     CanaryModule,
     IdentityModule,
     MediaModule,

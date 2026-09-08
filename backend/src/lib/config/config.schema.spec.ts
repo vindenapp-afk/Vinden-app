@@ -17,6 +17,7 @@ describe('configSchema production guards', () => {
     CLERK_SECRET_KEY: 'sk_live_x',
     CLERK_PUBLISHABLE_KEY: 'pk_live_x',
     CLERK_WEBHOOK_SECRET: 'whsec_x',
+    JWT_SECRET: 'prod-jwt-secret-that-is-32-plus-characters',
     CLOUDFRONT_DOMAIN: 'cdn.hatch.co.in',
     AI_SERVICE_URL: 'http://ai.internal:8000',
     AI_SERVICE_TOKEN: 'a-real-secret',
@@ -60,6 +61,12 @@ describe('configSchema production guards', () => {
 
   it('rejects the dev AI token in production', () => {
     expect(production({ AI_SERVICE_TOKEN: 'dev-ai-service-token' }).success).toBe(false);
+  });
+
+  it('rejects the dev-default JWT_SECRET in production', () => {
+    const result = production({ JWT_SECRET: 'dev-insecure-jwt-secret-change-me-0000000' });
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).toContain('JWT_SECRET');
   });
 
   it('requires CLOUDFRONT_DOMAIN in production', () => {

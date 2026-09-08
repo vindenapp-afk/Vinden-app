@@ -35,11 +35,19 @@ export const configSchema = z
     // Origin header, so it is unaffected). Unset in dev = allow all.
     CORS_ORIGINS: z.string().optional(),
 
-    // Auth — Clerk
+    // Auth — Clerk (legacy; being replaced by local JWT auth, see below)
     CLERK_SECRET_KEY: z.string().startsWith('sk_'),
     CLERK_PUBLISHABLE_KEY: z.string().startsWith('pk_'),
     CLERK_WEBHOOK_SECRET: z.string().startsWith('whsec_'),
     CLERK_JWT_KEY: z.string().optional(), // PEM public key for networkless verification
+
+    // Auth — local session tokens (email/password admin now, Google later).
+    // JWT_SECRET signs them (HS256, src/lib/auth). Name matches the var already
+    // set in test/setup/test-containers.ts. The superRefine below refuses the
+    // dev default in production (mirrors AI_SERVICE_TOKEN).
+    JWT_SECRET: z.string().min(32).default('dev-insecure-jwt-secret-change-me-0000000'),
+    ADMIN_EMAIL: z.string().email().optional(),
+    ADMIN_PASSWORD_HASH: z.string().optional(),
 
     // Observability
     OTEL_SERVICE_NAME: z.string().default('hatch-api'),
@@ -116,6 +124,14 @@ export const configSchema = z
           path: ['AI_SERVICE_TOKEN'],
           message:
             'AI_SERVICE_TOKEN is still the dev default in production — set the shared secret',
+        });
+      }
+      if (env.JWT_SECRET === 'dev-insecure-jwt-secret-change-me-0000000') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['JWT_SECRET'],
+          message:
+            'JWT_SECRET is still the dev default in production — set a strong random secret',
         });
       }
       if (env.AI_SERVICE_URL.includes('localhost')) {

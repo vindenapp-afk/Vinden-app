@@ -59,3 +59,12 @@ export const sessionListResponseSchema = z.object({
 });
 
 export class SessionListResponseDto extends createZodDto(sessionListResponseSchema) {}
+
+// ---- Local auth (email/password) ----
+
+export const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+export class LoginDto extends createZodDto(loginSchema) {}

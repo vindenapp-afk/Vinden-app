@@ -1,13 +1,14 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import RouteFallback from './components/RouteFallback.jsx'
 import usePersistedState from './hooks/usePersistedState.js'
+import { useAuth } from './state/AuthProvider.jsx'
 
 // Every screen is code-split by route: each import() below becomes its own
 // chunk that only downloads the first time a user navigates there, instead
-// of all screens shipping in one bundle up front. Auth/Onboarding are the
+// of all screens shipping in one bundle up front. Login/Onboarding are the
 // only two loaded eagerly by nature of being the very first thing rendered.
-const AuthFlow = lazy(() => import('./features/auth/AuthFlow.jsx'))
+const LoginScreen = lazy(() => import('./features/auth/LoginScreen.jsx'))
 const OnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow.jsx'))
 const HomeFeedScreen = lazy(() => import('./features/home/HomeFeedScreen.jsx'))
 const SearchScreen = lazy(() => import('./features/home/SearchScreen.jsx'))
@@ -69,13 +70,17 @@ import { SELF_PROFILE } from './data/profileData.js'
 import { INITIAL_POSTED_JOBS, INITIAL_INTERVIEWS } from './data/companyDashboardData.js'
 
 export default function App() {
-  // Persisted to localStorage under a "hatch:" prefix, so this mock session
-  // survives a page reload instead of snapping back to the seeded data every
-  // time — see src/hooks/usePersistedState.js. vouchSessionCount is the one
-  // exception: it's a rate-limit nudge meant to track "vouches in this
-  // sitting," so it deliberately resets on reload like a real session would.
-  const [phase, setPhase] = usePersistedState('phase', 'auth') // auth | onboarding | app
+  // Auth + routing come from the backend (GET /auth/me via <AuthProvider>).
+  // The remaining usePersistedState below still seeds screens that have not
+  // yet been migrated off mock data — removed domain-by-domain (plan M2+).
+  const { status, route, user, finishOnboarding } = useAuth()
   const [profile, setProfile] = usePersistedState('profile', null)
+
+  // Keep the mock `profile` loosely in sync with the signed-in user so
+  // already-migrated header/avatar bits show the right name in the meantime.
+  useEffect(() => {
+    if (user) setProfile((p) => ({ ...p, ...user, firstName: user.firstName || p?.firstName }))
+  }, [user, setProfile])
   const [posts, setPosts] = usePersistedState('posts', () => POSTS.map((p) => ({ ...p, reaction: null })))
   const [commentsByPost, setCommentsByPost] = usePersistedState('commentsByPost', () => ({ ...INITIAL_COMMENTS }))
   const [communities, setCommunities] = usePersistedState('communities', () => COMMUNITIES)
@@ -88,26 +93,30 @@ export default function App() {
   const [employerJobs, setEmployerJobs] = usePersistedState('employerJobs', () => INITIAL_POSTED_JOBS)
   const [employerInterviews, setEmployerInterviews] = usePersistedState('employerInterviews', () => INITIAL_INTERVIEWS)
 
-  if (phase === 'auth') {
+  if (status === 'loading') {
+    return <RouteFallback />
+  }
+
+  if (status === 'anonymous') {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <AuthFlow
-          onComplete={(account) => {
-            setProfile((p) => ({ ...p, ...account }))
-            setPhase('onboarding')
-          }}
-        />
+        <LoginScreen />
       </Suspense>
     )
   }
 
-  if (phase === 'onboarding') {
+  if (route === 'onboarding') {
     return (
       <Suspense fallback={<RouteFallback />}>
         <OnboardingFlow
-          onComplete={(data) => {
+          onComplete={async (data) => {
             setProfile((p) => ({ ...p, ...data }))
-            setPhase('app')
+            try {
+              await finishOnboarding({ firstName: data.firstName, lastName: data.lastName })
+            } catch (err) {
+              // eslint-disable-next-line no-alert
+              window.alert(err?.message || 'Could not finish onboarding.')
+            }
           }}
         />
       </Suspense>

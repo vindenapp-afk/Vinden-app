@@ -4,18 +4,16 @@ import { createApiClient } from '../services/client.js'
 import { ApiError } from '../services/ApiError.js'
 
 /**
- * Auth SEAM — intentionally minimal for now.
+ * Auth for the web SPA. Backed by the backend's local JWT auth
+ * (`POST /auth/login` — email/password admin now, Google later). The bearer
+ * token is kept in `localStorage`; `getToken()` hands it to the API client.
  *
- * Real authentication is deferred; the priority is wiring the frontend to the
- * backend API. Every consumer uses the same `useAuth()` shape so swapping in a
- * real implementation later touches only this file:
- *
- *   { status, user, route, getToken, setToken, clearToken, refresh, signOut }
- *
- * The bearer token comes from (in order): a runtime token set via `setToken`
- * (persisted to localStorage), or `VITE_DEV_TOKEN` from .env. With no token,
- * `getToken()` returns null and authenticated endpoints will 401 — expected
- * until auth is integrated.
+ * `useAuth()` shape:
+ *   { status, user, route, getToken, signIn, finishOnboarding, refresh, signOut,
+ *     setToken, clearToken }
+ *   status : 'loading' | 'anonymous' | 'authenticated'
+ *   user   : the `/auth/me` user payload or null
+ *   route  : 'onboarding' | 'home' | null  (backend routing decision)
  */
 
 const TOKEN_KEY = 'hatch:auth-token'
@@ -71,6 +69,7 @@ export function AuthProvider({ children }) {
       return res
     } catch (err) {
       if (err instanceof ApiError && err.isUnauthorized) {
+        persist(null)
         setUser(null)
         setRoute(null)
         setStatus('anonymous')
@@ -79,7 +78,38 @@ export function AuthProvider({ children }) {
       setStatus('anonymous')
       throw err
     }
-  }, [client])
+  }, [client, persist])
+
+  const signIn = useCallback(
+    async ({ email, password }) => {
+      const res = await client.post('/auth/login', { email, password })
+      persist(res.token)
+      setUser(res.user ?? null)
+      setRoute(res.route ?? null)
+      setStatus('authenticated')
+      return res
+    },
+    [client, persist],
+  )
+
+  /**
+   * Minimal onboarding completion for a brand-new user: set the profile base
+   * (also assigns the username the profile routes need), mark onboarding
+   * complete, then re-read the routing decision.
+   */
+  const finishOnboarding = useCallback(
+    async ({ firstName, lastName } = {}) => {
+      if (firstName) {
+        await client.put('/onboarding/profile-base', {
+          firstName,
+          ...(lastName ? { lastName } : {}),
+        })
+      }
+      await client.post('/onboarding/complete')
+      return refresh()
+    },
+    [client, refresh],
+  )
 
   const setToken = useCallback(
     (token) => {
@@ -108,12 +138,14 @@ export function AuthProvider({ children }) {
       user,
       route,
       getToken,
+      signIn,
+      finishOnboarding,
+      refresh,
       setToken,
       clearToken,
-      refresh,
       signOut: clearToken,
     }),
-    [status, user, route, getToken, setToken, clearToken, refresh],
+    [status, user, route, getToken, signIn, finishOnboarding, refresh, setToken, clearToken],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

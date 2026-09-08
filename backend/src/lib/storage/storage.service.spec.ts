@@ -97,6 +97,7 @@ describe('configSchema production media guards', () => {
     CLERK_SECRET_KEY: 'sk_live_x',
     CLERK_PUBLISHABLE_KEY: 'pk_live_x',
     CLERK_WEBHOOK_SECRET: 'whsec_x',
+    JWT_SECRET: 'prod-jwt-secret-that-is-32-plus-characters',
     AI_SERVICE_URL: 'http://hatch-ai.hatch.local:8000',
     AI_SERVICE_TOKEN: 'a-real-token',
     CLOUDFRONT_DOMAIN: 'cdn.hatch.co.in',

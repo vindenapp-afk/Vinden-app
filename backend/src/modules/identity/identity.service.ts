@@ -81,6 +81,10 @@ export class IdentityService {
    * Powers Settings → Security → Active Sessions.
    */
   async listSessions(clerkUserId: string) {
+    // Local (non-Clerk) sessions aren't tracked device-by-device yet.
+    if (clerkUserId.startsWith('local_')) {
+      return { sessions: [] };
+    }
     const sessions = await this.clerkService.listUserSessions(clerkUserId);
     return {
       sessions: sessions.data.map((s) => ({
@@ -164,6 +168,10 @@ export class IdentityService {
    * Powers Settings → Security → Revoke Device.
    */
   async revokeSession(sessionId: string, clerkUserId: string) {
+    if (clerkUserId.startsWith('local_')) {
+      // No per-device session store for local auth yet — nothing to revoke.
+      return { revoked: true };
+    }
     await this.clerkService.revokeSession(sessionId);
 
     // Emit domain event

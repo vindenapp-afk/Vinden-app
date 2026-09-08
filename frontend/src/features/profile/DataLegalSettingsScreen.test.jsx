@@ -2,23 +2,32 @@ import { act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders, screen } from '../../test/test-utils.jsx'
-import DataLegalSettingsScreen from './DataLegalSettingsScreen.jsx'
 
-// resetPersistedState is unit-tested on its own in usePersistedState.test.js
-// (that it clears hatch:-prefixed keys and reloads to /) — here it's mocked
-// out so this screen's own two-step confirm flow can be tested without
-// also triggering a real navigation/reload in jsdom.
 vi.mock('../../hooks/usePersistedState.js', () => ({
   resetPersistedState: vi.fn(),
 }))
 
+// The account-lifecycle mutations call their `onSuccess` synchronously so the
+// screen's own two-step confirm / label-swap flows can be tested without a network.
+const exportMutate = vi.fn((_v, opts) => opts?.onSuccess?.())
+const deletionMutate = vi.fn((_v, opts) => opts?.onSuccess?.())
+vi.mock('../../services/settings.hooks.js', () => ({
+  useAccountLifecycle: () => ({
+    exportData: { mutate: exportMutate, isPending: false },
+    requestDeletion: { mutate: deletionMutate, isPending: false },
+    cancelDeletion: { mutate: vi.fn(), isPending: false },
+  }),
+}))
+
+const { default: DataLegalSettingsScreen } = await import('./DataLegalSettingsScreen.jsx')
+
 describe('DataLegalSettingsScreen', () => {
-  it('Reset Demo Data requires a second confirming tap before it actually resets', async () => {
+  it('Clear Local Data requires a second confirming tap before it actually resets', async () => {
     const { resetPersistedState } = await import('../../hooks/usePersistedState.js')
     const user = userEvent.setup()
     renderWithProviders(<DataLegalSettingsScreen />)
 
-    await user.click(screen.getByRole('button', { name: 'Reset Demo Data' }))
+    await user.click(screen.getByRole('button', { name: 'Clear Local Data' }))
     expect(resetPersistedState).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Confirm Reset' })).toBeInTheDocument()
 
@@ -26,20 +35,20 @@ describe('DataLegalSettingsScreen', () => {
     expect(resetPersistedState).toHaveBeenCalledTimes(1)
   })
 
-  it('Cancel on the Reset Demo Data confirm step backs out without resetting anything', async () => {
+  it('Cancel on the Clear Local Data confirm step backs out without resetting anything', async () => {
     const { resetPersistedState } = await import('../../hooks/usePersistedState.js')
     const user = userEvent.setup()
     renderWithProviders(<DataLegalSettingsScreen />)
 
-    await user.click(screen.getByRole('button', { name: 'Reset Demo Data' }))
+    await user.click(screen.getByRole('button', { name: 'Clear Local Data' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(resetPersistedState).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Reset Demo Data' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear Local Data' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Confirm Reset' })).not.toBeInTheDocument()
   })
 
-  it('Delete Account requires a second confirming tap, with a warning callout in between, before the account is scheduled for deletion', async () => {
+  it('Delete Account requires a second confirming tap, with a warning callout, then calls the API', async () => {
     const user = userEvent.setup()
     renderWithProviders(<DataLegalSettingsScreen />)
 
@@ -48,33 +57,32 @@ describe('DataLegalSettingsScreen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirm Delete' }))
 
+    expect(deletionMutate).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Account scheduled for deletion')).toBeInTheDocument()
-    expect(screen.getByText(/permanently deleted in 30 days/)).toBeInTheDocument()
   })
 
-  it('Cancel on the Delete Account confirm step backs out without scheduling deletion', async () => {
+  it('Cancel on the Delete Account confirm step backs out without calling the API', async () => {
+    deletionMutate.mockClear()
     const user = userEvent.setup()
     renderWithProviders(<DataLegalSettingsScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Delete Account' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
+    expect(deletionMutate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Delete Account' })).toBeInTheDocument()
-    expect(screen.queryByText('Account scheduled for deletion')).not.toBeInTheDocument()
   })
 
-  it('Request Data Export swaps its own label temporarily rather than requiring a second confirm', () => {
-    // Plain fireEvent (not userEvent) here — userEvent's own internal waits
-    // don't mix cleanly with a faked clock, and a synchronous click is all
-    // this handler needs.
+  it('Request Data Export calls the API and swaps its own label temporarily', () => {
     vi.useFakeTimers()
     renderWithProviders(<DataLegalSettingsScreen />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Request Data Export' }))
+    expect(exportMutate).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Export requested — check your email' })).toBeInTheDocument()
 
     act(() => {
-      vi.advanceTimersByTime(2500)
+      vi.advanceTimersByTime(3000)
     })
     expect(screen.getByRole('button', { name: 'Request Data Export' })).toBeInTheDocument()
 

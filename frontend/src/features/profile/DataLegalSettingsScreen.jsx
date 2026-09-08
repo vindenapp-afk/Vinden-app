@@ -4,6 +4,7 @@ import { Flex, Text, Heading, IconButton, Button, Separator, Callout } from '@ra
 import { ArrowLeftIcon, ChevronRightIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import { resetPersistedState } from '../../hooks/usePersistedState.js'
+import { useAccountLifecycle } from '../../services/settings.hooks.js'
 
 const LEGAL_LINKS = [
   { label: 'Terms of Service', path: '/settings/data-legal/terms' },
@@ -13,14 +14,23 @@ const LEGAL_LINKS = [
 
 export default function DataLegalSettingsScreen() {
   const navigate = useNavigate()
+  const { exportData, requestDeletion } = useAccountLifecycle()
   const [exportRequested, setExportRequested] = useState(false)
   const [confirmingReset, setConfirmingReset] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleted, setDeleted] = useState(false)
 
   const requestExport = () => {
-    setExportRequested(true)
-    setTimeout(() => setExportRequested(false), 2500)
+    exportData.mutate(undefined, {
+      onSuccess: () => {
+        setExportRequested(true)
+        setTimeout(() => setExportRequested(false), 3000)
+      },
+    })
+  }
+
+  const confirmDelete = () => {
+    requestDeletion.mutate(undefined, { onSuccess: () => setDeleted(true) })
   }
 
   if (deleted) {
@@ -68,19 +78,18 @@ export default function DataLegalSettingsScreen() {
           <Flex direction="column" gap="3">
             <Heading size="4">Your Data</Heading>
             <Text size="2" color="gray">Download a copy of everything you&apos;ve posted and shared on Hatch.</Text>
-            <Button size="3" variant="soft" onClick={requestExport}>
-              {exportRequested ? 'Export requested — check your email' : 'Request Data Export'}
+            <Button size="3" variant="soft" disabled={exportData.isPending} onClick={requestExport}>
+              {exportRequested ? 'Export requested — check your email' : exportData.isPending ? 'Requesting…' : 'Request Data Export'}
             </Button>
           </Flex>
 
           <Separator size="4" my="1" />
 
           <Flex direction="column" gap="3">
-            <Heading size="4">Reset Demo Data</Heading>
+            <Heading size="4">Clear local data</Heading>
             <Text size="2" color="gray">
-              This build has no real backend — everything you do here (posts, saved jobs, joined
-              communities, messages) is saved to this browser only. Reset to start over from the
-              seeded demo data.
+              Clears browser-only state (draft posts, filters, remembered tabs) and signs you out.
+              Your account and server data are not affected.
             </Text>
             {confirmingReset ? (
               <Flex gap="3">
@@ -93,7 +102,7 @@ export default function DataLegalSettingsScreen() {
               </Flex>
             ) : (
               <Button size="3" variant="soft" color="gray" onClick={() => setConfirmingReset(true)}>
-                Reset Demo Data
+                Clear Local Data
               </Button>
             )}
           </Flex>
@@ -114,7 +123,7 @@ export default function DataLegalSettingsScreen() {
             {confirmingDelete ? (
               <Flex gap="3">
                 <Button size="3" variant="soft" style={{ flex: 1 }} onClick={() => setConfirmingDelete(false)}>Cancel</Button>
-                <Button size="3" color="red" style={{ flex: 1 }} onClick={() => setDeleted(true)}>Confirm Delete</Button>
+                <Button size="3" color="red" style={{ flex: 1 }} disabled={requestDeletion.isPending} onClick={confirmDelete}>Confirm Delete</Button>
               </Flex>
             ) : (
               <Button size="3" color="red" variant="soft" onClick={() => setConfirmingDelete(true)}>Delete Account</Button>

@@ -36,6 +36,7 @@ const EditEducationScreen = lazy(() => import('./features/profile/EditEducationS
 const EditSkillsScreen = lazy(() => import('./features/profile/EditSkillsScreen.jsx'))
 const SettingsScreen = lazy(() => import('./features/profile/SettingsScreen.jsx'))
 const SettingsSubScreen = lazy(() => import('./features/profile/SettingsSubScreen.jsx'))
+const ConnectionsScreen = lazy(() => import('./features/profile/ConnectionsScreen.jsx'))
 const SettingsProfileScreen = lazy(() => import('./features/profile/SettingsProfileScreen.jsx'))
 const AccountSettingsScreen = lazy(() => import('./features/profile/AccountSettingsScreen.jsx'))
 const PrivacySettingsScreen = lazy(() => import('./features/profile/PrivacySettingsScreen.jsx'))
@@ -177,6 +178,7 @@ export default function App() {
         <Route path="/profile/edit/skills" element={<EditSkillsScreen />} />
         <Route path="/profile/:id" element={<ProfileScreen />} />
         <Route path="/profile" element={<ProfileScreen />} />
+        <Route path="/connections" element={<ConnectionsScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
         <Route path="/settings/profile" element={<SettingsProfileScreen profile={profile} setProfile={setProfile} />} />
         <Route path="/settings/account" element={<AccountSettingsScreen />} />

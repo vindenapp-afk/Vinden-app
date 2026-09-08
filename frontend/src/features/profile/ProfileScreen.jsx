@@ -334,7 +334,15 @@ function ProfileView({ username }) {
           )}
         </Flex>
 
-        <Text size="2" weight="medium">{compactCount(user.connectionCount)} Connections</Text>
+        <Text
+          size="2"
+          weight="medium"
+          className={isSelf ? 'tap-target' : undefined}
+          onClick={() => isSelf && navigate('/connections')}
+          style={isSelf ? { color: 'var(--accent-11)' } : undefined}
+        >
+          {compactCount(user.connectionCount)} Connections
+        </Text>
 
         <Flex align="center" gap="5" pt="1" style={{ borderBottom: '1px solid var(--gray-4)' }}>
           {tabs.map((t) => (

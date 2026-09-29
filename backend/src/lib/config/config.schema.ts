@@ -46,6 +46,12 @@ export const configSchema = z
     // GSI button with and the backend verifies the ID token's `aud` against.
     GOOGLE_CLIENT_ID: z.string().optional(),
 
+    // Email/password signup OTP delivery (EmailAuthService). Defaults to the
+    // local MailHog container (infra/docker/docker-compose.yml) — same
+    // localhost-default-refused-in-prod shape as AI_SERVICE_URL below.
+    SMTP_URL: z.string().default('smtp://localhost:1025'),
+    MAIL_FROM: z.string().default('Hatch <no-reply@hatch.local>'),
+
     // Observability
     OTEL_SERVICE_NAME: z.string().default('hatch-api'),
     // Stage 10: when set, tracing.ts ships spans via OTLP HTTP (ADOT/Tempo);
@@ -137,6 +143,13 @@ export const configSchema = z
           path: ['AI_SERVICE_URL'],
           message:
             'AI_SERVICE_URL points at localhost in production — set the Cloud Map DNS name',
+        });
+      }
+      if (env.SMTP_URL.includes('localhost')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SMTP_URL'],
+          message: 'SMTP_URL points at localhost (MailHog) in production — set a real SMTP relay',
         });
       }
       if (env.PUSH_DRIVER === 'fcm' && !env.FCM_SERVICE_ACCOUNT_JSON) {

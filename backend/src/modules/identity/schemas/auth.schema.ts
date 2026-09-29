@@ -46,3 +46,50 @@ export const googleLoginSchema = z.object({
 });
 
 export class GoogleLoginDto extends createZodDto(googleLoginSchema) {}
+
+// ---- Email/password signup + OTP verification ----
+
+// Mirrors the checklist mobile/web show live while typing (Figma's Create
+// Password screen): 8+ chars, a number, a symbol, an uppercase letter.
+export const passwordStrengthSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .regex(/[0-9]/, 'Password must include a number')
+  .regex(/[^A-Za-z0-9]/, 'Password must include a symbol')
+  .regex(/[A-Z]/, 'Password must include an uppercase letter');
+
+export const registerSchema = z.object({
+  email: z.string().email(),
+  password: passwordStrengthSchema,
+});
+
+export class RegisterDto extends createZodDto(registerSchema) {}
+
+export const verifyOtpSchema = z.object({
+  email: z.string().email(),
+  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
+});
+
+export class VerifyOtpDto extends createZodDto(verifyOtpSchema) {}
+
+export const resendOtpSchema = z.object({
+  email: z.string().email(),
+});
+
+export class ResendOtpDto extends createZodDto(resendOtpSchema) {}
+
+// ---- Password reset (existing accounts) ----
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+
+export class ForgotPasswordDto extends createZodDto(forgotPasswordSchema) {}
+
+export const resetPasswordSchema = z.object({
+  email: z.string().email(),
+  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
+  newPassword: passwordStrengthSchema,
+});
+
+export class ResetPasswordDto extends createZodDto(resetPasswordSchema) {}

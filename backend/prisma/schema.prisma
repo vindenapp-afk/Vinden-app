@@ -15,6 +15,7 @@ datasource db {
 // ---- Enums ----
 
 enum AccountStatus {
+  pending_verification
   pending_onboarding
   active
   suspended
@@ -580,6 +581,14 @@ model User {
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
   deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz()
 
+  // Email/password signup (register + OTP verify) — see EmailAuthService.
+  // Null for admin/Google users. otpCodeHash is cleared once verified.
+  passwordHash    String?   @map("password_hash")
+  otpCodeHash     String?   @map("otp_code_hash")
+  otpExpiresAt    DateTime? @map("otp_expires_at") @db.Timestamptz()
+  otpSentAt       DateTime? @map("otp_sent_at") @db.Timestamptz()
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz()
+
   // Relations
   identities               Identity[]
   mediaAssets              MediaAsset[]
@@ -702,18 +711,18 @@ model UserNotificationSettings {
 /// absence means "defaults" (see DEFAULT_PRIVACY in settings.schema.ts), so a
 /// user who never opened the screen is never treated as having opted out.
 model UserPrivacySettings {
-  userId              String              @id @map("user_id") @db.Uuid
+  userId              String                     @id @map("user_id") @db.Uuid
   // showOnProfile — enforced in ProfileService.getProfileByUsername for viewers
   // other than the owner. Email/phone are off by default (never leaked today).
-  showEmail           Boolean             @default(false) @map("show_email")
-  showPhone           Boolean             @default(false) @map("show_phone")
-  showLocation        Boolean             @default(true) @map("show_location")
-  showSchool          Boolean             @default(true) @map("show_school")
-  showCompanies       Boolean             @default(true) @map("show_companies")
-  postsVisibility     PostsVisibility     @default(everyone) @map("posts_visibility")
+  showEmail           Boolean                    @default(false) @map("show_email")
+  showPhone           Boolean                    @default(false) @map("show_phone")
+  showLocation        Boolean                    @default(true) @map("show_location")
+  showSchool          Boolean                    @default(true) @map("show_school")
+  showCompanies       Boolean                    @default(true) @map("show_companies")
+  postsVisibility     PostsVisibility            @default(everyone) @map("posts_visibility")
   communityVisibility ProfileCommunityVisibility @default(everyone) @map("community_visibility")
-  contactVisibility   ContactVisibility   @default(connections) @map("contact_visibility")
-  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz()
+  contactVisibility   ContactVisibility          @default(connections) @map("contact_visibility")
+  updatedAt           DateTime                   @updatedAt @map("updated_at") @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -990,25 +999,25 @@ model Post {
   editedAt     DateTime?      @map("edited_at") @db.Timestamptz()
   deletedAt    DateTime?      @map("deleted_at") @db.Timestamptz()
 
-  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  job       Job?        @relation(fields: [jobId], references: [id]) // Stage 8 — share-job card
-  company   Company?    @relation(fields: [companyId], references: [id]) // Stage 8
-  media     PostMedia[]
-  tags      PostTag[]
-  blog      Blog?
-  portfolio Portfolio?
-  comments  Comment[]
-  reactions Reaction[]
-  saves     PostSave[]
-  reposts   Repost[]
+  author           User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  job              Job?                 @relation(fields: [jobId], references: [id]) // Stage 8 — share-job card
+  company          Company?             @relation(fields: [companyId], references: [id]) // Stage 8
+  media            PostMedia[]
+  tags             PostTag[]
+  blog             Blog?
+  portfolio        Portfolio?
+  comments         Comment[]
+  reactions        Reaction[]
+  saves            PostSave[]
+  reposts          Repost[]
   // Stage 9 — Work Section social/metadata tables (work posts only)
-  workSkills     WorkSkill[]
-  workVouches    WorkVouch[]
-  workIntents    WorkIntent[]
-  workShares     WorkCommunityShare[]
-  workViews      WorkView[]
-  workLinkClicks WorkLinkClick[]
-  workDailyStats WorkDailyStat[]
+  workSkills       WorkSkill[]
+  workVouches      WorkVouch[]
+  workIntents      WorkIntent[]
+  workShares       WorkCommunityShare[]
+  workViews        WorkView[]
+  workLinkClicks   WorkLinkClick[]
+  workDailyStats   WorkDailyStat[]
   // Vinden V1 — one verification report per work (upserted on re-verify)
   workVerification WorkVerification?
 
@@ -1059,32 +1068,32 @@ model Blog {
 }
 
 model Portfolio {
-  postId           String         @id @map("post_id") @db.Uuid
-  title            String         @db.VarChar(50)
-  shortDescription String?        @map("short_description") @db.VarChar(100)
-  workType         WorkType       @map("work_type")
-  startDate        DateTime?      @map("start_date") @db.Date
-  endDate          DateTime?      @map("end_date") @db.Date
-  isCurrent        Boolean        @default(false) @map("is_current")
-  selfProject      Boolean        @default(false) @map("self_project")
-  visibility       PostVisibility @default(everyone)
-  coverMediaId     String?        @map("cover_media_id") @db.Uuid
-  projectId        String?        @map("project_id") @db.Uuid
-  githubUrl        String?        @map("github_url")
-  figmaUrl         String?        @map("figma_url")
-  youtubeUrl       String?        @map("youtube_url")
-  docsUrl          String?        @map("docs_url") // Google Docs/Slides source link (vinden gdrive verification)
-  mediumUrl        String?        @map("medium_url") // Medium article link (vinden medium verification)
-  dribbbleUrl      String?        @map("dribbble_url") // Dribbble shot link (vinden dribbble verification)
+  postId             String         @id @map("post_id") @db.Uuid
+  title              String         @db.VarChar(50)
+  shortDescription   String?        @map("short_description") @db.VarChar(100)
+  workType           WorkType       @map("work_type")
+  startDate          DateTime?      @map("start_date") @db.Date
+  endDate            DateTime?      @map("end_date") @db.Date
+  isCurrent          Boolean        @default(false) @map("is_current")
+  selfProject        Boolean        @default(false) @map("self_project")
+  visibility         PostVisibility @default(everyone)
+  coverMediaId       String?        @map("cover_media_id") @db.Uuid
+  projectId          String?        @map("project_id") @db.Uuid
+  githubUrl          String?        @map("github_url")
+  figmaUrl           String?        @map("figma_url")
+  youtubeUrl         String?        @map("youtube_url")
+  docsUrl            String?        @map("docs_url") // Google Docs/Slides source link (vinden gdrive verification)
+  mediumUrl          String?        @map("medium_url") // Medium article link (vinden medium verification)
+  dribbbleUrl        String?        @map("dribbble_url") // Dribbble shot link (vinden dribbble verification)
   // The profile that owns the shot. Required alongside dribbbleUrl because
   // Dribbble WAF-blocks shot pages — the profile grid is the only readable
   // proof the shot is the author's (ai-service/Research.md §Dribbble).
-  dribbbleProfileUrl String?      @map("dribbble_profile_url")
+  dribbbleProfileUrl String?        @map("dribbble_profile_url")
   // Stage 9 — works-only denorm counters (maintained by PostCountersWorker +
   // nightly reconcile). vouch_count is a works-only concept (⇒ lives here, not
   // on posts); view_count is incremented in-path in the same insert tx (§0).
-  vouchCount       Int            @default(0) @map("vouch_count")
-  viewCount        Int            @default(0) @map("view_count")
+  vouchCount         Int            @default(0) @map("vouch_count")
+  viewCount          Int            @default(0) @map("view_count")
 
   post         Post                   @relation(fields: [postId], references: [id], onDelete: Cascade)
   project      Project?               @relation(fields: [projectId], references: [id])
@@ -1773,7 +1782,9 @@ model JobEmbedding {
   jobId       String                       @id @map("job_id") @db.Uuid
   embedding   Unsupported("vector(1024)")?
   model       String                       @db.VarChar(60)
-  /** sha256 of the embedded text — skips re-embedding untouched jobs on backfill. */
+  /**
+   * sha256 of the embedded text — skips re-embedding untouched jobs on backfill.
+   */
   contentHash String                       @map("content_hash") @db.VarChar(64)
   updatedAt   DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
@@ -1785,17 +1796,21 @@ model JobEmbedding {
 model SeekerMatchProfile {
   userId String @id @map("user_id") @db.Uuid
 
-  embedding Unsupported("vector(1024)")?
-  /** WeightedSkill[] — {skill, weight, source, verified}, weight-sorted. */
-  skills             Json     @default("[]") @db.JsonB
-  /** Family → share, normalised to 1. Drives the discipline guard. */
-  families           Json     @default("{}") @db.JsonB
-  contentHash        String   @map("content_hash") @db.VarChar(64)
-  model              String?  @db.VarChar(60)
-  skillCount         Int      @default(0) @map("skill_count")
-  verifiedSkillCount Int      @default(0) @map("verified_skill_count")
-  hasResume          Boolean  @default(false) @map("has_resume")
-  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  embedding          Unsupported("vector(1024)")?
+  /**
+   * WeightedSkill[] — {skill, weight, source, verified}, weight-sorted.
+   */
+  skills             Json                         @default("[]") @db.JsonB
+  /**
+   * Family → share, normalised to 1. Drives the discipline guard.
+   */
+  families           Json                         @default("{}") @db.JsonB
+  contentHash        String                       @map("content_hash") @db.VarChar(64)
+  model              String?                      @db.VarChar(60)
+  skillCount         Int                          @default(0) @map("skill_count")
+  verifiedSkillCount Int                          @default(0) @map("verified_skill_count")
+  hasResume          Boolean                      @default(false) @map("has_resume")
+  updatedAt          DateTime                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1949,15 +1964,15 @@ model WorkVerification {
 // Stage 10 (WS1.2): Dead-letter store for exhausted BullMQ jobs. Captures
 // the full job payload + error so ops can inspect and replay without Redis.
 model DeadLetterJob {
-  id          String   @id @default(uuid()) @db.Uuid
-  queue       String   @db.VarChar(100)
-  jobName     String   @map("job_name") @db.VarChar(200)
-  jobId       String?  @map("job_id") @db.VarChar(300)
-  payload     Json
-  error       String   @db.Text
-  attempts    Int
-  failedAt    DateTime @default(now()) @map("failed_at") @db.Timestamptz()
-  replayedAt  DateTime? @map("replayed_at") @db.Timestamptz()
+  id         String    @id @default(uuid()) @db.Uuid
+  queue      String    @db.VarChar(100)
+  jobName    String    @map("job_name") @db.VarChar(200)
+  jobId      String?   @map("job_id") @db.VarChar(300)
+  payload    Json
+  error      String    @db.Text
+  attempts   Int
+  failedAt   DateTime  @default(now()) @map("failed_at") @db.Timestamptz()
+  replayedAt DateTime? @map("replayed_at") @db.Timestamptz()
 
   @@index([queue])
   @@index([failedAt])

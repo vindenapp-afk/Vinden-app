@@ -2,11 +2,20 @@ import { Controller, Get, Delete, Param, Post, Body, HttpCode, HttpStatus } from
 import { IdentityService } from './identity.service';
 import { LocalAuthService } from './local-auth.service';
 import { GoogleAuthService } from './google-auth.service';
+import { EmailAuthService } from './email-auth.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Principal } from '../../common/guards/auth.guard';
 import { SkipOnboardingCheck } from '../../common/decorators/skip-onboarding.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { LoginDto, GoogleLoginDto } from './schemas/auth.schema';
+import {
+  LoginDto,
+  GoogleLoginDto,
+  RegisterDto,
+  VerifyOtpDto,
+  ResendOtpDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+} from './schemas/auth.schema';
 
 /**
  * Identity controller — auth info + session management.
@@ -21,6 +30,7 @@ export class IdentityController {
     private identityService: IdentityService,
     private localAuthService: LocalAuthService,
     private googleAuthService: GoogleAuthService,
+    private emailAuthService: EmailAuthService,
   ) {}
 
   /**
@@ -51,6 +61,78 @@ export class IdentityController {
   @HttpCode(HttpStatus.OK)
   async google(@Body() body: GoogleLoginDto) {
     return this.googleAuthService.login(body);
+  }
+
+  /**
+   * POST /api/v1/auth/register
+   *
+   * Starts email/password signup: creates a `pending_verification` user and
+   * emails a 6-digit OTP (MailHog locally). Returns `{ email }` — no token
+   * yet; call /auth/verify-otp to actually get a session.
+   */
+  @Public()
+  @SkipOnboardingCheck()
+  @Post('register')
+  @HttpCode(HttpStatus.OK)
+  async register(@Body() body: RegisterDto) {
+    return this.emailAuthService.register(body);
+  }
+
+  /**
+   * POST /api/v1/auth/verify-otp
+   *
+   * Confirms the code sent by /auth/register (or /auth/resend-otp) and mints
+   * the session — same `{ token, route, user }` shape as /auth/login.
+   */
+  @Public()
+  @SkipOnboardingCheck()
+  @Post('verify-otp')
+  @HttpCode(HttpStatus.OK)
+  async verifyOtp(@Body() body: VerifyOtpDto) {
+    return this.emailAuthService.verifyOtp(body);
+  }
+
+  /**
+   * POST /api/v1/auth/resend-otp
+   *
+   * Re-sends the signup OTP. 30s cooldown enforced server-side (matches the
+   * "Resend in 30s" countdown on the verify-email screen).
+   */
+  @Public()
+  @SkipOnboardingCheck()
+  @Post('resend-otp')
+  @HttpCode(HttpStatus.OK)
+  async resendOtp(@Body() body: ResendOtpDto) {
+    return this.emailAuthService.resendOtp(body);
+  }
+
+  /**
+   * POST /api/v1/auth/forgot-password
+   *
+   * Starts a password reset for an existing email/password account: emails
+   * a 6-digit OTP (same delivery + cooldown as signup). Returns `{ email }`.
+   */
+  @Public()
+  @SkipOnboardingCheck()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(@Body() body: ForgotPasswordDto) {
+    return this.emailAuthService.forgotPassword(body);
+  }
+
+  /**
+   * POST /api/v1/auth/reset-password
+   *
+   * Verifies the OTP from /auth/forgot-password and sets the new password
+   * in one call — no separate "verify" step, no session minted. The user
+   * signs in fresh afterward via /auth/login.
+   */
+  @Public()
+  @SkipOnboardingCheck()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(@Body() body: ResetPasswordDto) {
+    return this.emailAuthService.resetPassword(body);
   }
 
   /**

@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { HatchConfigService } from '../../lib/config/config.service';
 import { AuthTokenService, verifyPassword } from '../../lib/auth';
@@ -18,10 +13,13 @@ import { IdentityService } from './identity.service';
 const ADMIN_CLERK_ID = 'local_admin';
 
 /**
- * Email/password login for the bootstrap admin. Credentials come from
- * ADMIN_EMAIL + ADMIN_PASSWORD_HASH (generate the hash with
- * `ts-node scripts/hash-password.ts`). Google sign-in (Phase 2) will add a
- * sibling method that mints the same token via AuthTokenService.
+ * Email/password login. Two paths:
+ * 1. The bootstrap admin — credentials come from ADMIN_EMAIL +
+ *    ADMIN_PASSWORD_HASH (generate the hash with `ts-node scripts/hash-password.ts`).
+ * 2. Anyone who signed up via EmailAuthService.register — keyed on the same
+ *    `clerk_id = email_<email>` convention, checked against their own
+ *    `passwordHash`. Must have finished OTP verification (accountStatus is
+ *    never `pending_verification` for a real login).
  */
 @Injectable()
 export class LocalAuthService {
@@ -35,21 +33,32 @@ export class LocalAuthService {
   ) {}
 
   async login(body: { email: string; password: string }) {
-    const adminEmail = this.config.get('ADMIN_EMAIL');
-    const adminHash = this.config.get('ADMIN_PASSWORD_HASH');
-    if (!adminEmail || !adminHash) {
-      throw new ServiceUnavailableException('Local auth is not configured');
-    }
-
     const email = body.email.trim().toLowerCase();
-    const ok =
-      email === adminEmail.trim().toLowerCase() &&
-      (await verifyPassword(body.password, adminHash));
-    if (!ok) {
+
+    const user = await this.tryAdminLogin(email, body.password) ?? await this.tryEmailLogin(email, body.password);
+    if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const user = await this.prisma.user.upsert({
+    const token = await this.authTokenService.issue({
+      sub: user.clerkId,
+      uid: user.id,
+      email: user.primaryEmail ?? email,
+    });
+    const routing = await this.identityService.getRoutingDecision(user.id);
+
+    this.logger.log(`Local login: ${email}`);
+    return { token, ...routing };
+  }
+
+  private async tryAdminLogin(email: string, password: string) {
+    const adminEmail = this.config.get('ADMIN_EMAIL');
+    const adminHash = this.config.get('ADMIN_PASSWORD_HASH');
+    if (!adminEmail || !adminHash) return null;
+    if (email !== adminEmail.trim().toLowerCase()) return null;
+    if (!(await verifyPassword(password, adminHash))) return null;
+
+    return this.prisma.user.upsert({
       where: { clerkId: ADMIN_CLERK_ID },
       create: {
         id: generateId(),
@@ -63,15 +72,12 @@ export class LocalAuthService {
       },
       update: {},
     });
+  }
 
-    const token = await this.authTokenService.issue({
-      sub: user.clerkId,
-      uid: user.id,
-      email: user.primaryEmail ?? email,
-    });
-    const routing = await this.identityService.getRoutingDecision(user.id);
-
-    this.logger.log(`Local admin login: ${email}`);
-    return { token, ...routing };
+  private async tryEmailLogin(email: string, password: string) {
+    const user = await this.prisma.user.findUnique({ where: { clerkId: `email_${email}` } });
+    if (!user || !user.passwordHash || user.accountStatus === 'pending_verification') return null;
+    if (!(await verifyPassword(password, user.passwordHash))) return null;
+    return user;
   }
 }

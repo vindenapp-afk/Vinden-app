@@ -12,19 +12,18 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true,
-    "baseUrl": ".",
     "paths": {
       "@hatch/ui": [
-        "src/index.ts"
+        "./src/index.ts"
       ],
       "@theme/*": [
-        "src/theme/*"
+        "./src/theme/*"
       ],
       "@atoms/*": [
-        "src/atoms/*"
+        "./src/atoms/*"
       ],
       "@components/*": [
-        "src/components/*"
+        "./src/components/*"
       ]
     }
   },

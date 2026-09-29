@@ -1,9 +1,13 @@
 import { useRef, useState } from 'react'
 import { Image, KeyboardAvoidingView, Platform, Pressable, type TextInput } from 'react-native'
 import { router } from 'expo-router'
+import { useTheme } from '@shopify/restyle'
 import { Box, Text, Button, HatchProvider } from '@hatch/ui'
+import type { Theme } from '@hatch/ui'
 import { useAuth } from '../../src/state/AuthProvider'
 import { PillField } from '../../src/features/auth/PillField'
+import { GoogleGlyph } from '../../src/features/auth/GoogleGlyph'
+import { isGoogleSignInConfigured, useGoogleIdToken } from '../../src/utils/googleSignIn'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -16,12 +20,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * there's no dark variant in the design to match, so this fixed brand
  * screen shouldn't shift with the OS theme the way the rest of the app does.
  *
- * Google Sign-In is still deferred (needs a native OAuth flow). "Reset
- * Password" needs a valid email already typed here — it calls
- * forgotPassword(email) then hands off to reset-password.tsx.
+ * Google Sign-In button is hidden until EXPO_PUBLIC_GOOGLE_CLIENT_ID is set
+ * (see .env.example) — same gating web already does. "Reset Password" needs
+ * a valid email already typed here — it calls forgotPassword(email) then
+ * hands off to reset-password.tsx.
  */
 function LoginBody() {
-  const { signIn, forgotPassword } = useAuth()
+  const theme = useTheme<Theme>()
+  const { signIn, signInWithGoogle, forgotPassword } = useAuth()
   const [email, setEmail] = useState('')
   const [emailTouched, setEmailTouched] = useState(false)
   const [password, setPassword] = useState('')
@@ -29,7 +35,9 @@ function LoginBody() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
   const emailRef = useRef<TextInput>(null)
+  const requestGoogleIdToken = useGoogleIdToken()
 
   const emailValid = EMAIL_RE.test(email)
   const emailError = emailTouched && email.length > 0 && !emailValid ? 'Enter a valid email address' : ''
@@ -47,6 +55,18 @@ function LoginBody() {
     } catch (err: any) {
       setError(err?.message || 'Incorrect password')
       setSubmitting(false)
+    }
+  }
+
+  const handleGoogle = async () => {
+    setGoogleBusy(true)
+    setError('')
+    try {
+      const idToken = await requestGoogleIdToken()
+      await signInWithGoogle(idToken)
+    } catch (err: any) {
+      setError(err?.message || 'Google sign-in failed.')
+      setGoogleBusy(false)
     }
   }
 
@@ -130,6 +150,29 @@ function LoginBody() {
             {submitting ? 'Logging in…' : 'Continue'}
           </Button>
         </Box>
+
+        {isGoogleSignInConfigured() ? (
+          <>
+            <Box flexDirection="row" alignItems="center" gap={3} marginTop={5}>
+              <Box flex={1} height={1} style={{ backgroundColor: theme.colors.border }} />
+              <Text variant="caption" color="textMuted">or</Text>
+              <Box flex={1} height={1} style={{ backgroundColor: theme.colors.border }} />
+            </Box>
+
+            <Box marginTop={5}>
+              <Button
+                size={4}
+                variant="surface"
+                color="neutral"
+                disabled={googleBusy || submitting}
+                onPress={handleGoogle}
+                leading={<GoogleGlyph />}
+              >
+                {googleBusy ? 'Opening Google…' : 'Sign in with Google'}
+              </Button>
+            </Box>
+          </>
+        ) : null}
 
         <Box alignItems="center" gap={4} marginTop={5}>
           <Pressable onPress={handleResetPassword} disabled={resetting}>

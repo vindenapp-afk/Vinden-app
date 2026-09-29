@@ -41,7 +41,7 @@ The mobile app is built in the same domain-by-domain sequence the original web i
 
 | # | Domain | Status | Notes |
 |---|---|---|---|
-| M0 | Foundation | ✅ Done | Workspace scaffold, local JWT auth, realtime socket client, navigation shell, login |
+| M0 | Foundation | ✅ Done | Workspace scaffold, local JWT auth, realtime socket client, navigation shell, login (2026-09-29: restyled against the real Figma export, plus signup/OTP/password-reset and Google Sign-In — see below) |
 | M1 | Home feed + engagement + onboarding | ✅ Done | Home, post detail, comments, text composer, full onboarding flow |
 | M2 | Profile + connections + settings | ✅ Done | Profile incl. edit/experience/education/skills, connections, settings |
 | M3 | Communities | ✅ Done | List, detail, members, moderator panel, role management |
@@ -51,7 +51,20 @@ The mobile app is built in the same domain-by-domain sequence the original web i
 | M7 | Messaging + Realtime UI | ✅ Done | Messages list, conversation screen, notifications screen, live unread badges on Home |
 | M8 | Search + Verification + Media + Push | Not started | Search, résumé/avatar/cover media upload, Vinden verification UI, push token registration (`PUT /devices`) |
 
-**Deliberately deferred within completed milestones** (not gaps, explicit scope cuts): avatar/cover photo upload and résumé upload (all wait on M8's media pipeline); Google Sign-In on mobile (needs a native OAuth flow); real reason-picker action sheets (currently a native `Alert` with static reasons); native date pickers for experience/education forms (plain `YYYY-MM-DD` text fields instead); `WorkAnalyticsScreen`'s and `PortfolioComposerScreen`'s cover-image fields (text-only block editor, matching the post composer's same scope cut); message image attachments and rich notification preview cards (M7 — image send waits on M8's media pipeline; preview cards because the real API mapper never populates one, only mock data did on web); group-admin management screens (M7, not built).
+**Deliberately deferred within completed milestones** (not gaps, explicit scope cuts): avatar/cover photo upload and résumé upload (all wait on M8's media pipeline); real reason-picker action sheets (currently a native `Alert` with static reasons); native date pickers for experience/education forms (plain `YYYY-MM-DD` text fields instead); `WorkAnalyticsScreen`'s and `PortfolioComposerScreen`'s cover-image fields (text-only block editor, matching the post composer's same scope cut); message image attachments and rich notification preview cards (M7 — image send waits on M8's media pipeline; preview cards because the real API mapper never populates one, only mock data did on web); group-admin management screens (M7, not built).
+
+**Auth capability beyond the original milestones (2026-09-29):** local auth
+was, until now, a single hardcoded bootstrap admin plus Google sign-in with
+no way to actually create an account. Login/Create Account/Verify
+OTP/Account Verified/Reset Password were all restyled against the real
+Figma auth export, and the backend gained the capability those screens
+needed: `EmailAuthService` (`POST /auth/register`, `/auth/verify-otp`,
+`/auth/resend-otp`, `/auth/forgot-password`, `/auth/reset-password`) —
+6-digit OTP email verification via MailHog locally, `LocalAuthService.login`
+now authenticates these accounts too. Mobile's Google Sign-In button is
+wired end-to-end (GIS on web, `expo-auth-session` on native) but stays
+hidden until `EXPO_PUBLIC_GOOGLE_CLIENT_ID` + the backend's matching
+`GOOGLE_CLIENT_ID` are actually set — see `mobile/.env.example`.
 
 **Verified on a real device:** the app was built, installed, and exercised on a hardware-accelerated Android emulator and, separately, run as a web preview via React Native Web (`expo start --web`) for fast iteration. Both surfaced and led to fixing two real bugs: a `react-native-svg` native-autolinking gap (a transitive-only dependency silently failing to link) and a login screen that never navigated away after a successful sign-in (no route guard reacted to the auth-state change). Full device-verification notes: [`docs/development/integration-plan.md`](../development/integration-plan.md#live-device-verification-2026-09-27).
 

@@ -11,6 +11,6 @@ export const WS_URL =
 // Optional bearer token for local development before signing in manually.
 export const DEV_TOKEN = process.env.EXPO_PUBLIC_DEV_TOKEN || ''
 
-// Google Sign-In OAuth Web client id (must match the backend's GOOGLE_CLIENT_ID).
-// Not wired yet in the mobile app — see AuthProvider.signInWithGoogle.
+// Google Sign-In OAuth client id (must match the backend's GOOGLE_CLIENT_ID).
+// See src/utils/googleSignIn.ts + AuthProvider.signInWithGoogle.
 export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || ''

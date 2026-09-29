@@ -57,8 +57,11 @@ local MailHog container, view sent mail at http://localhost:8025).
 Previously local auth was a single hardcoded bootstrap admin only, with no
 signup or reset path at all.
 
-**Note:** this directory is not yet committed to git (`git log -- mobile/`
-is empty) — all of the above exists only in the working tree.
+**Google Sign-In is wired end-to-end** (Google Identity Services on the web
+target, `expo-auth-session` on native — untested there, no device/simulator
+available in this environment) but the button stays hidden until you set
+`EXPO_PUBLIC_GOOGLE_CLIENT_ID` here and the backend's matching
+`GOOGLE_CLIENT_ID` — see both `.env.example` files for setup.
 
 Bottom tabs are **Home / Community / Events / Work / Jobs** (matching Figma's
 `BottomNav`, confirmed while building M3) — Profile is reached via the

@@ -544,8 +544,9 @@ design system, and the API layer is ported from `frontend/src/services/*`
 the stale `frontend/reference/expo-api-lib/*.ts`.
 
 **Key decisions:**
-- New top-level `mobile/`, Expo SDK 51 / RN 0.74.5 — pinned to match
-  `design-system` (`@hatch/ui`) exactly.
+- New top-level `mobile/`, Expo SDK 57 / RN 0.86 / React 19 (bumped from
+  SDK 51 on 2026-09-29 — see below) — pinned to match `design-system`
+  (`@hatch/ui`) exactly.
 - Repo is now an **npm workspace** (root `package.json`,
   `workspaces: [frontend, backend, design-system, mobile]`) so `mobile`
   consumes `@hatch/ui` directly with one deduped `react`/`react-native`
@@ -583,10 +584,24 @@ port), `src/realtime/SocketProvider.tsx` (AppState port); `app/_layout.tsx`
 `app/(tabs)/*` (5 placeholder tabs; `profile.tsx` is a real minimal screen
 showing `/auth/me` + sign-out, for end-to-end auth verification).
 
-**Not done in M0:** Google Sign-In on mobile (needs a native OAuth flow —
-follow-up), bumping `design-system`'s Expo SDK (currently 51, well behind the
-old deleted app's 57 — only worth doing if it blocks something concrete),
-M1–M8 above (each its own pass).
+**Not done in M0:** M1–M8 above (each its own pass). Google Sign-In on
+mobile and the Expo SDK bump were both later completed — see below.
+
+**Expo SDK 51 → 57 bump (2026-09-29):** a physical-device test via Expo Go
+hit "Project is incompatible with this version of Expo Go" — the app-store
+Expo Go only supports the current SDK, and 51 had aged 6 majors behind.
+Bumped `design-system` and `mobile` together (`npx expo install expo@^57 && npx
+expo install --fix` in each, then a full clean reinstall from the workspace
+root — a stray root-hoisted `react-native@0.74.5` survived the per-package
+installs and only a full `rm -rf node_modules package-lock.json && npm
+install` actually deduped it). Real breakage was narrow: `@types/react` and
+`typescript` needed manual bumps to 19.x/6.x (not expo-install-managed),
+`app.json`'s `newArchEnabled`/`splash` fields moved (New Architecture is
+now the only option; `splash` config moved into the `expo-splash-screen`
+plugin entry), and React 19's stricter `cloneElement` typing needed an
+explicit `TriggerProps` type threaded through `_FloatingPanel` → `Popover`/
+`HoverCard`/`_MenuPanel` → `DropdownMenu`/`ContextMenu`. `tsc --noEmit` and
+`expo export --platform web` both clean afterward (1154 modules).
 
 **M1 delivered (2026-09-27):** `src/services/{feed,engagement,content}.ts` +
 `.hooks.ts` (ports of the matching web modules) + `src/state/ApiProvider.tsx`

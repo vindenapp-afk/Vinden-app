@@ -9,9 +9,12 @@ Clerk-based one. Full rationale and milestone roadmap:
 
 ## Stack
 
-- Expo SDK 51 / React Native 0.74.5 — pinned to match `design-system` exactly
-  (see root `package.json`'s npm workspace; `@hatch/ui` is consumed directly,
-  never vendored).
+- Expo SDK 57 / React Native 0.86 / React 19 (2026-09-29: bumped from SDK 51
+  — Expo Go on the app stores only supports the current SDK, and SDK 51 had
+  aged out) — pinned to match `design-system` exactly (see root
+  `package.json`'s npm workspace; `@hatch/ui` is consumed directly, never
+  vendored). Both packages must move together: a version mismatch means two
+  copies of `react-native` in `node_modules`, which RN doesn't tolerate.
 - Expo Router (file-based navigation, under `app/`).
 - Local JWT auth (`src/state/AuthProvider.tsx`), token in `expo-secure-store`
   — same backend scheme as `frontend/`, not Clerk.

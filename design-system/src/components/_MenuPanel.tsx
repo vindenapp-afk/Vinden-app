@@ -7,12 +7,12 @@ import { useTheme } from '@shopify/restyle';
 import { Theme } from '../theme/theme';
 import { Box } from '../atoms/Box';
 import { MenuItem, MenuItemProps } from '../atoms/MenuItem';
-import { FloatingPanel } from './_FloatingPanel';
+import { FloatingPanel, type TriggerProps } from './_FloatingPanel';
 
 export type MenuOption = Pick<MenuItemProps, 'label' | 'icon' | 'color' | 'disabled'> & { value: string };
 
 export type MenuPanelProps = {
-  trigger: React.ReactElement;
+  trigger: React.ReactElement<TriggerProps>;
   triggerGesture: 'press' | 'longPress';
   options: MenuOption[];
   onSelect: (value: string) => void;

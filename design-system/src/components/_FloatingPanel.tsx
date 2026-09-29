@@ -16,8 +16,10 @@ import { View, Modal, Pressable, StyleSheet } from 'react-native';
 
 type Anchor = { x: number; y: number; width: number; height: number };
 
+export type TriggerProps = { onPress?: (...args: unknown[]) => void; onLongPress?: (...args: unknown[]) => void };
+
 export type FloatingPanelProps = {
-  trigger: React.ReactElement;
+  trigger: React.ReactElement<TriggerProps>;
   triggerGesture: 'press' | 'longPress';
   visible: boolean;
   onOpenChange: (visible: boolean) => void;
@@ -35,7 +37,7 @@ export function FloatingPanel({ trigger, triggerGesture, visible, onOpenChange, 
     });
   };
 
-  const triggerProps = trigger.props as { onPress?: (...a: unknown[]) => void; onLongPress?: (...a: unknown[]) => void };
+  const triggerProps = trigger.props;
   const mergedTrigger = React.cloneElement(
     trigger,
     triggerGesture === 'longPress'

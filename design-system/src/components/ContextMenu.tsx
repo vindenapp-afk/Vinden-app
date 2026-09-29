@@ -6,11 +6,12 @@
  */
 import React from 'react';
 import { MenuPanel, MenuOption } from './_MenuPanel';
+import type { TriggerProps } from './_FloatingPanel';
 
 export type { MenuOption };
 
 export type ContextMenuProps = {
-  trigger: React.ReactElement;
+  trigger: React.ReactElement<TriggerProps>;
   options: MenuOption[];
   onSelect: (value: string) => void;
   visible: boolean;

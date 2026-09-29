@@ -25,26 +25,26 @@
     "test:visual": "node evals/run-visual-diff.js"
   },
   "dependencies": {
-    "@expo/metro-runtime": "~3.2.3",
+    "@expo/metro-runtime": "~57.0.16",
     "@shopify/restyle": "^2.4.5",
-    "expo": "~51.0.0",
-    "expo-font": "~12.0.10",
-    "expo-status-bar": "~1.12.1",
-    "react": "18.2.0",
-    "react-dom": "^18.2.0",
-    "react-native": "0.74.5",
-    "react-native-svg": "15.2.0",
-    "react-native-web": "^0.19.13"
+    "expo": "^57.0.0",
+    "expo-font": "~57.0.4",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-svg": "15.15.4",
+    "react-native-web": "^0.21.2"
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",
-    "@types/react": "~18.2.79",
+    "@types/react": "~19.1.1",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "eslint": "^8.57.0",
     "eslint-plugin-react": "^7.37.5",
     "pixelmatch": "^7.2.0",
     "pngjs": "^7.0.0",
-    "typescript": "~5.3.3"
+    "typescript": "~6.0.3"
   }
 }

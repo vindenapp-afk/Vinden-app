@@ -9,12 +9,12 @@ import React from 'react';
 import { useTheme } from '@shopify/restyle';
 import { Theme } from '../theme/theme';
 import { Box } from '../atoms/Box';
-import { FloatingPanel } from './_FloatingPanel';
+import { FloatingPanel, type TriggerProps } from './_FloatingPanel';
 
 type Size = 1 | 2 | 3;
 
 export type HoverCardProps = {
-  trigger: React.ReactElement;
+  trigger: React.ReactElement<TriggerProps>;
   children: React.ReactNode;
   visible: boolean;
   onOpenChange: (visible: boolean) => void;

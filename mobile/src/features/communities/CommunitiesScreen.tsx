@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Pressable } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { Box, Text, IconButton, TextField, Button, Icon } from '@hatch/ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
@@ -24,6 +25,7 @@ function CommunityRow({ community, joined, onToggleJoin, onOpen }: { community: 
 }
 
 function CommunitiesView() {
+  const insets = useSafeAreaInsets()
   const [tab, setTab] = useState<'joined' | 'discover'>('joined')
   const [query, setQuery] = useState('')
   const { data: mine } = useMyCommunities()
@@ -40,7 +42,7 @@ function CommunitiesView() {
   }, [tab, mine, notJoined, query])
 
   return (
-    <Box flex={1} paddingHorizontal={5} paddingTop={2}>
+    <Box flex={1} paddingHorizontal={5} style={{ paddingTop: insets.top + 8 }}>
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" marginBottom={4}>
         <Box flexDirection="row" gap={5}>
           {(['joined', 'discover'] as const).map((t) => (

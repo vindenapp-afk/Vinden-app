@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Alert, Pressable, ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { Box, Text, Button, Tag, Icon } from '@hatch/ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
@@ -55,11 +56,12 @@ function EventList({ scope, chip }: { scope: string; chip: string }) {
 // Port of frontend/src/features/events/EventsScreen.jsx — "Host" navigates to
 // a coming-soon TODO for now (HostEventScreen isn't ported this pass).
 export default function EventsScreen() {
+  const insets = useSafeAreaInsets()
   const [tab, setTab] = useState<'discover' | 'mine'>('discover')
   const [chip, setChip] = useState('all')
 
   return (
-    <Box flex={1} backgroundColor="bg" paddingTop={2}>
+    <Box flex={1} backgroundColor="bg" style={{ paddingTop: insets.top + 8 }}>
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5} marginBottom={3}>
         <Box flexDirection="row" gap={5}>
           {(['discover', 'mine'] as const).map((t) => (

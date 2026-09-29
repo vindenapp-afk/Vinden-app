@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Pressable } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { Box, Text, IconButton, TextField, Button, Icon } from '@hatch/ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
@@ -70,6 +71,7 @@ function JobListTab({ tab, query }: { tab: Tab; query: string }) {
 }
 
 function JobsView() {
+  const insets = useSafeAreaInsets()
   const [tab, setTab] = useState<Tab>('Discover')
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -77,7 +79,7 @@ function JobsView() {
 
   if (!prefs.preferencesSet) {
     return (
-      <Box paddingHorizontal={5} paddingTop={7} gap={5} alignItems="center">
+      <Box paddingHorizontal={5} gap={5} alignItems="center" style={{ paddingTop: insets.top + 32 }}>
         <Box width={120} height={120} borderRadius="full" alignItems="center" justifyContent="center" backgroundColor="accentSubtle">
           <Icon name="upload" size="lg" color="accent" />
         </Box>
@@ -97,7 +99,7 @@ function JobsView() {
   const typeLine = (p.jobTypes ?? []).map((t: string) => EMPLOYMENT_LABELS[t] ?? t).join(', ')
 
   return (
-    <Box paddingTop={2} gap={3}>
+    <Box gap={3} style={{ paddingTop: insets.top + 8 }}>
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5}>
         <Box flexDirection="row" gap={4}>
           {TABS.map((t) => (

@@ -1,4 +1,5 @@
 import { Pressable, ScrollView } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { Box, Text, Button, IconButton, Tag, Badge, Icon } from '@hatch/ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
@@ -88,11 +89,12 @@ function WorkFeed({ scope, sort }: { scope: string; sort: string }) {
 
 // Port of frontend/src/features/work/WorkScreen.jsx.
 export default function WorkScreen() {
+  const insets = useSafeAreaInsets()
   const [scope, setScope] = useState('discover')
   const [sort, setSort] = useState('recommended')
 
   return (
-    <Box flex={1} backgroundColor="bg" paddingTop={2}>
+    <Box flex={1} backgroundColor="bg" style={{ paddingTop: insets.top + 8 }}>
       <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5} marginBottom={3}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <Box flexDirection="row" gap={4}>

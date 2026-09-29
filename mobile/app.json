@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Hatch",
+    "slug": "hatch-mobile",
+    "scheme": "hatch",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hatch.mobile"
+    },
+    "android": {
+      "package": "com.hatch.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications"
+    ]
+  }
+}

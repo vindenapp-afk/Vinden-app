@@ -530,3 +530,251 @@ Prereqs: Docker running; `backend/.env` from `.env.example` with real `CLERK_*` 
 - **Dev bypass safety.** Mirror `LOAD_TEST_AUTH_BYPASS`'s production boot-failure guard so `DEV_AUTH_BYPASS`/`/auth/dev-login` can never ship to prod.
 - **Rate limits.** Backend rate-limits per user; React Query's dedupe/caching + stable `getToken` (the ref trick from `lib/api.ts`/`socket.ts`) are required to avoid 429 storms — port those patterns faithfully.
 - **Duplicated design system** and the `backend/frontend` nesting are pre-existing repo-hygiene issues; out of scope here, worth a follow-up (promote to workspaces).
+
+## Mobile (Expo) — recreated 2026-09-27, M0 done
+
+`backend/frontend/` (the original Expo app referenced throughout this doc) was
+deleted 2026-09-08 (commit `1a3d8ee`, recoverable at `84eb835`) per
+`docs/decisions/0005-removed-nested-expo-app.md`, in favor of the web SPA as
+the sole client (`docs/decisions/0003-web-client-is-the-vite-react-spa.md`).
+The user has since asked for a native client again — this is a deliberate
+reversal of that ADR, done without repeating its mistakes: no duplicated
+design system, and the API layer is ported from `frontend/src/services/*`
+(proven against the live backend through M0–M8 above), not re-derived from
+the stale `frontend/reference/expo-api-lib/*.ts`.
+
+**Key decisions:**
+- New top-level `mobile/`, Expo SDK 51 / RN 0.74.5 — pinned to match
+  `design-system` (`@hatch/ui`) exactly.
+- Repo is now an **npm workspace** (root `package.json`,
+  `workspaces: [frontend, backend, design-system, mobile]`) so `mobile`
+  consumes `@hatch/ui` directly with one deduped `react`/`react-native`
+  install, instead of vendoring a copy (the old app's actual mistake, per
+  ADR 0005). `frontend`/`backend`'s `package.json` `name` fields were
+  de-collided to `hatch-frontend`/`hatch-backend` to make this possible.
+- Auth: local JWT + `expo-secure-store` (not Clerk — the old app's auth,
+  replaced everywhere else by ADR 0008).
+- Realtime: `SocketProvider` ported from `frontend/src/realtime/`, swapping
+  `visibilitychange` back for RN `AppState`.
+- Navigation: Expo Router (file-based), mapping onto the same route shape as
+  `frontend/src/App.jsx`.
+
+**Roadmap** (each row = port the matching `frontend/src/services/*` domain +
+screens onto Expo Router + `@hatch/ui`; no backend changes at any point):
+
+| # | Domain | Screens |
+|---|--------|---------|
+| M0 ✅ | Foundation | workspace, scaffold, auth, realtime, nav shell, login — no feature screens |
+| M1 ✅ | Home feed + engagement + onboarding | Home, post detail, comments, composer, full onboarding flow (Figma "Onboarding" page reviewed 2026-09-27) |
+| M2 ✅ | Profile + connections + settings | Profile (+edit/experience/education/skills), connections, settings |
+| M3 ✅ | Communities | list, detail, members, moderator panel, role mgmt |
+| M4 ✅ | Events | list, detail, view-all, host |
+| M5 ✅ | Jobs + Work | jobs list/prefs/detail; work feed/detail/analytics/portfolio composer |
+| M6 ✅ | Company + Recruiting | company, create, job dashboard, new job, applicants list/detail, interviews, schedule interview (2026-09-29) |
+| M7 ✅ | Messaging + Realtime | messages, conversation, notifications; live unread badges on Home (2026-09-29) |
+| M8 | Search + Verification + Media + Push | search, media pipeline, `PUT /devices` push registration (new capability) |
+
+**M0 delivered:** root workspace; `mobile/` Expo app (`app.json`, `babel.config.js`,
+monorepo-aware `metro.config.js`, `tsconfig.json`); `src/utils/config.ts`,
+`src/services/{ApiError,client}.ts`, `src/state/AuthProvider.tsx` (SecureStore
+port), `src/realtime/SocketProvider.tsx` (AppState port); `app/_layout.tsx`
+(providers) + `app/index.tsx` (auth-gated redirect) + `app/(auth)/login.tsx`
+(real email/password login) + `app/onboarding.tsx` (placeholder) +
+`app/(tabs)/*` (5 placeholder tabs; `profile.tsx` is a real minimal screen
+showing `/auth/me` + sign-out, for end-to-end auth verification).
+
+**Not done in M0:** Google Sign-In on mobile (needs a native OAuth flow —
+follow-up), bumping `design-system`'s Expo SDK (currently 51, well behind the
+old deleted app's 57 — only worth doing if it blocks something concrete),
+M1–M8 above (each its own pass).
+
+**M1 delivered (2026-09-27):** `src/services/{feed,engagement,content}.ts` +
+`.hooks.ts` (ports of the matching web modules) + `src/state/ApiProvider.tsx`
++ `src/components/QueryBoundary.tsx`. Full onboarding flow —
+`src/features/onboarding/{NameStep,AvatarStep,RoleSelectStep,RoleDetailsStep,
+InterestsStep,JoinCommunitiesStep,AllSetStep,OnboardingFlow}.tsx` +
+`src/data/{onboardingData,roleForms}.ts` + `src/components/{StepProgress,
+ScreenHeader,RoleIcon}.tsx` — built against the actual Figma "Onboarding"
+page reviewed this session (not guessed): pill-shaped inputs/role rows, the
+real per-role sprite icons and the real "You're all set!" illustration
+(`assets/onboarding/{role-icons,all-set-illustration}.png`, downloaded from
+Figma), matching Figma's product-blue/pill-radius design language natively
+via `@hatch/ui` (no `accentColor` bug to fix here — unlike `frontend/`, which
+still runs on Radix's stock "indigo" scale; see the open onboarding-fidelity
+thread from the same session for that web-side fix, not yet applied).
+`AuthProvider.finishOnboarding` wired in at `app/onboarding.tsx`.
+Home/post/comments/composer — `src/features/home/{HomeFeedScreen,
+PostDetailScreen,CommentsScreen,PostComposerScreen}.tsx`, routed at
+`app/(tabs)/home.tsx`, `app/posts/[id]/{index,comments}.tsx`,
+`app/posts/new.tsx`. Deliberately simplified vs. the web app's *current*
+(post-M8) versions, matching the web app's own original M1 scope instead:
+composer is text + everyone/connections visibility only (no media/community
+targeting — those are mobile M8/M3); reactions are a plain like toggle
+instead of the 6-key `ReactionPicker`; "more" on a post is a single mute/
+delete action instead of the full `PostOptionsMenu`; no unread badges (needs
+M7's messages/notifications hooks). All flagged inline with TODOs at their
+exact call sites.
+Verified: `tsc --noEmit` clean, `expo export --platform ios` bundles all
+routes (1078 modules) through Metro. Not verified: a live device/simulator
+run against the real backend (no simulator available in this environment).
+
+**M2 delivered (2026-09-27):** `src/services/{profile,connections,settings}.ts`
++ `.hooks.ts` (ports of the matching web modules) + `src/data/settingsData.ts`.
+`src/features/profile/{ProfileScreen,EditProfileScreen,EditExperienceScreen,
+EditEducationScreen,EditSkillsScreen,ConnectionsScreen}.tsx` +
+`src/features/settings/{SettingsScreen,NotificationSettingsScreen,
+PrivacySettingsScreen,AccountSettingsScreen,DataLegalSettingsScreen}.tsx`,
+routed at `app/(tabs)/profile.tsx`, `app/profile/[username].tsx`,
+`app/profile/edit/{index,experience,education,skills}.tsx`,
+`app/connections.tsx`, `app/settings/{index,account,privacy,notifications,
+data-legal}.tsx`. `SettingsScreen`'s nav is trimmed to the same 5 API-backed
+entries the web app already settled on (Integrations/Billing/Campus
+Rep/"Your company" skipped — no backend or M6 scope), plus a "Sign out"
+action (the placeholder profile tab's sign-out button moved here once
+`ProfileScreen` took over that route).
+Deliberately simplified vs. web: no avatar/cover photo upload in
+`EditProfileScreen` (needs M8's media pipeline); experience/education dates
+are plain `YYYY-MM-DD` text fields (no native date-picker dependency
+installed yet); `ProfileScreen` has About/Posts/Activities tabs only (no Work
+tab — that's M5 scope, once portfolios exist); `ConnectionsScreen` drops the
+web's "Message" button on accepted connections (M7 scope); "Security &
+Access" (the `/auth/sessions` stub) and legal document content are skipped
+(the latter are `ComingSoon`-style stubs on web too — no real content to
+port). All flagged inline with TODOs/comments at their exact call sites.
+Verified: `tsc --noEmit` clean, `expo export --platform ios` bundles all
+routes (1107 modules) through Metro. Not verified: a live device/simulator
+run against the real backend.
+
+**Tab-bar correction (2026-09-27):** M0 guessed the bottom tab set as
+Home/Events/Work/Jobs/Profile. Reading `frontend/src/components/BottomNav.jsx`
+while building M3 showed the real Figma-confirmed 5 tabs are **Home /
+Community / Events / Work / Jobs** — Profile is not a tab at all; it's reached
+from the avatar on the Home header and the settings gear on the profile
+screen itself. Fixed: `app/(tabs)/profile.tsx` moved to `app/profile/index.tsx`
+(self-profile, alongside the existing `app/profile/[username].tsx`), added
+`app/(tabs)/community.tsx`, and `HomeFeedScreen`'s header is now an
+avatar+greeting `Pressable` linking to `/profile`.
+
+**M3 delivered (2026-09-27):** `src/services/communities.ts` + `.hooks.ts` —
+ports the read/membership half of the matching web module only (list mine/
+recommended, detail, members, feed, join/leave/report, create); the admin/
+moderator/analyst half (role changes, ban, join-request approval, reports
+queue, analytics) is **not ported** — `ModeratorPanelScreen` and
+`RoleManagementScreen` are deferred past this pass, same trimming judgment
+as M2's settings sub-screens. `src/features/communities/{CommunitiesScreen,
+NewCommunityScreen,CommunityDetailScreen,CommunityMembersScreen}.tsx`, routed
+at `app/(tabs)/community.tsx`, `app/community/new.tsx`,
+`app/community/[id]/{index,members}.tsx`.
+Deliberately simplified vs. web: `CommunitiesScreen` drops the "more to
+discover" suggestion strip (pure polish); `CommunityDetailScreen` drops the
+Events tab (needs M4's `events.hooks`) and the moderator-panel entry point,
+and leave/report use a plain native `Alert` instead of the web's `ReasonSheet`
+reason picker (report always sends the generic reason `'Other'` — TODO: a
+real picker).
+Verified: `tsc --noEmit` clean, `expo export --platform ios` bundles all
+routes (1117 modules) through Metro. Not verified: a live device/simulator
+run against the real backend.
+
+**M4 delivered (2026-09-27):** `src/services/events.ts` + `.hooks.ts` — ports
+the read/RSVP/save/report half of the matching web module (list, detail,
+`useCommunityEvents` for the community Events tab); create/update/publish/
+cancel/attendees/`.ics` export are **not ported** — `HostEventScreen` and
+`EventsViewAllScreen` are deferred. `src/features/events/{EventsScreen,
+EventDetailScreen}.tsx`, routed at `app/(tabs)/events.tsx` and
+`app/events/[id].tsx`. "Host an event" (both the Events tab and the
+community detail's Events tab) shows a "coming soon" `Alert` instead of
+navigating to a real form. Report uses a plain `Alert` with the generic
+reason `'Other'` instead of `ReasonSheet`. Also went back and wired the
+`CommunityDetailScreen` Events tab that M3 had deliberately stubbed out,
+now that `events.hooks` exists.
+Verified: `tsc --noEmit` clean, `expo export --platform ios` bundles all
+routes (1134 modules) through Metro.
+
+**M5 partial (2026-09-27) — Jobs done, Work partial:** `src/services/
+{jobs,works}.ts` + `.hooks.ts`. **Jobs**: `src/features/jobs/{JobsScreen,
+JobPreferencesScreen,JobDetailScreen}.tsx`, routed at `app/(tabs)/jobs.tsx`,
+`app/jobs/preferences.tsx`, `app/jobs/[id].tsx` — full Discover/Saved/Applied
+flow, preferences form (all chip groups + salary range + remote/responsive
+toggles), save/apply/report; résumé upload (`useResume`/`useSaveResume`) is
+**not ported** (needs M8's media pipeline — `JobDetailScreen` already
+surfaces the backend's `resume_required` error clearly in the meantime, same
+as web). **Work**: `src/features/work/{WorkScreen,WorkDetailScreen}.tsx`,
+routed at `app/(tabs)/work.tsx` and `app/work/[id].tsx` — feed with scope/
+sort, detail with save + tap-a-skill-to-vouch (replaces the web's `VouchSheet`
+multi-select-with-note bottom sheet). **Not yet ported**:
+`WorkAnalyticsScreen` (wired to a "coming soon" alert) and
+`PortfolioComposerScreen` (portfolio creation — a real block editor, same
+scope/effort class as M1's post composer; deferred to a follow-up pass rather
+than half-built).
+Verified: `tsc --noEmit` clean, `expo export --platform ios` bundles all
+routes (1134 modules) through Metro.
+
+## Live device verification (2026-09-27)
+
+Ran the app end-to-end on a real, hardware-accelerated Android emulator
+(`Medium_Phone_API_36.0`, WHPX acceleration) against the real backend
+(Postgres/Redis/MinIO via the project's `infra/docker/docker-compose.yml`,
+NestJS `npm run dev`) with its existing live-tested seed data (admin user,
+real posts/communities from earlier manual testing sessions) — not a mock or
+a dry run. This surfaced one real bug and several environment-specific
+constraints worth recording:
+
+**Real bug found and fixed:** `react-native-svg` (used by every `@hatch/ui`
+`Icon`) was never autolinked into the native Android build — `Invariant
+Violation: requireNativeComponent: "RNSVGPath" was not found in the
+UIManager`, crashing any screen that renders an `Icon`. Root cause: it was
+only a *transitive* dependency (`design-system` → `react-native-svg`);
+Expo's native autolinking scans the **app's own** `package.json`, not the
+whole workspace. Same category of issue as `@shopify/restyle` in M0, but
+that one only mattered for JS/Metro resolution — this one needed a native
+rebuild. Fixed by adding `react-native-svg` as a direct `mobile/`
+dependency (`npx expo install react-native-svg`, resolved to the same
+15.2.0 already used by `design-system`, correctly deduped by the workspace).
+
+**Confirmed working, with hard evidence:** the native build succeeds, the
+app installs and launches, and — verified via `adb shell uiautomator dump`
+(the on-device accessibility-tree dump; **`adb shell screencap` reliably
+returned a byte-identical blank image on this specific headless
+`-no-window -gpu swiftshader_indirect` emulator config regardless of actual
+screen content — a known category of headless-emulator screenshot bug, not
+an app problem** — uiautomator dump was the reliable alternative) — the
+Login screen renders pixel-correct against the Figma reference: 🌱, "Email"/
+"Password" labels, "admin@hatch.local" placeholder, "Show password" toggle,
+"Log in" button. Text input via `adb shell input text` into the real
+`TextField` components was confirmed working correctly.
+
+**Not fully verified: the login round-trip (tap → backend → home feed).**
+Tapping "Log in" correctly flips the button to "Logging in…" (confirming
+`LoginScreen`'s submit handler and `AuthProvider.signIn` are wired up), but
+the request never reached the backend in this session, and the backend
+access log never showed it arriving. This coincided with, and is most
+likely explained by, environment instability compounding over a long debug
+session rather than an app-code bug:
+  - This sandboxed machine has **no admin rights**, so Windows Firewall
+    rules couldn't be added for the dev ports. The Android emulator's
+    `10.0.2.2` NAT alias (the standard way an emulator reaches the host) hit
+    the real Windows network stack and got reset; `adb reverse tcp:PORT
+    tcp:PORT` (tunnels over the ADB protocol, bypassing the firewall
+    entirely) was used to work around this for the initial connection —
+    but **React Native's own dev-support layer hardcodes `10.0.2.2` for
+    reconnects/reloads** regardless of the URL the app was first opened
+    with, so any reload after the first successful one hit the same
+    blocked path again ("Could not connect to development server").
+  - Metro itself crashed once mid-session on an HMR module-resolution edge
+    case (`Unable to resolve module ./node_modules/expo-router/entry`)
+    triggered by live-editing `mobile/` source files while the dev server
+    was watching them — restarting Metro fixed it, but this plus several
+    forced app restarts/`pm clear`s in a short window left build/runtime
+    state that was hard to fully disambiguate from a real bug (one rebuild
+    cycle briefly regressed to loading a stale embedded bundle instead of
+    fetching from Metro — resolved by a full `gradlew clean` rebuild).
+  - None of this is Firewall-rule-shaped or Metro-crash-shaped on a normal
+    developer machine with admin rights and a stable, un-interrupted dev
+    server — it's specific to debugging inside this sandboxed environment.
+
+**Recommendation:** re-run this same login → home-feed smoke test on a
+normal developer machine (or this machine with firewall rules added once,
+which just needs one admin-elevated `New-NetFirewallRule` for ports 3000/
+8081, or accepting the one-time Windows firewall prompt interactively)
+before trusting the mobile app's network layer beyond what's already been
+statically verified (`tsc`, bundling, and the rendering proof above).

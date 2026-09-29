@@ -1,0 +1,192 @@
+import { useEffect, useRef, useState } from 'react'
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable } from 'react-native'
+import { router } from 'expo-router'
+import { Box, Text, IconButton, TextField, Avatar, Icon, Button, Spinner } from '@hatch/ui'
+import { QueryBoundary, DefaultErrorState } from '../../components/QueryBoundary'
+import { useAuth } from '../../state/AuthProvider'
+import { useSocketEmit, useSocketEvent } from '../../realtime/SocketProvider'
+import {
+  useThread,
+  useSendMessage,
+  useMarkRead,
+  useConversationPrefs,
+  useConversationMeta,
+  useConversationPresence,
+} from '../../services/messages.hooks'
+import { dayLabel } from '../../services/messages'
+
+// Port of frontend/src/features/messages/ConversationScreen.jsx — drops
+// image attachment (needs M8's media pipeline) and the inline reply preview,
+// matching PostComposerScreen's text-only scope on mobile.
+function Bubble({ message, isGroup }: { message: any; isGroup: boolean }) {
+  const mine = message.from === 'me'
+  return (
+    <Box alignItems={mine ? 'flex-end' : 'flex-start'} marginBottom={3}>
+      {isGroup && !mine && message.sender ? (
+        <Text variant="caption" color="textMuted" style={{ marginBottom: 4, marginLeft: 8 }}>{message.sender}</Text>
+      ) : null}
+      <Box
+        maxWidth="78%"
+        paddingHorizontal={4}
+        paddingVertical={3}
+        borderRadius={5}
+        style={{
+          borderBottomRightRadius: mine ? 4 : 20,
+          borderBottomLeftRadius: mine ? 20 : 4,
+          backgroundColor: mine ? '#2977ff' : 'rgba(0,0,0,0.06)',
+        }}
+      >
+        <Text variant="body" style={{ color: mine ? 'white' : undefined }}>{message.text}</Text>
+      </Box>
+      <Box flexDirection="row" alignItems="center" gap={1} marginTop={1}>
+        <Text variant="caption" color="textMuted">{message.time}</Text>
+        {mine && message.read ? <Text variant="caption" color="textMuted">✓✓</Text> : null}
+      </Box>
+    </Box>
+  )
+}
+
+function Thread({ conversationId }: { conversationId: string }) {
+  const { user } = useAuth()
+  const meId = user?.id as string
+  const emit = useSocketEmit()
+
+  const meta = useConversationMeta(conversationId) as any
+  const { data } = useThread(conversationId, meId, useSocketEvent)
+  const send = useSendMessage(conversationId)
+  const markRead = useMarkRead(conversationId)
+  const prefs = useConversationPrefs(conversationId)
+
+  const [draft, setDraft] = useState('')
+  const [muted, setMuted] = useState(meta?.muted ?? false)
+  const [peerTyping, setPeerTyping] = useState(false)
+  const typingStopRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useConversationPresence(emit, conversationId)
+
+  useSocketEvent('TYPING', (d: any) => {
+    if (d?.conversationId !== conversationId || d?.userId === meId) return
+    setPeerTyping(!!d.isTyping)
+  })
+
+  const newestId = data.raw[data.raw.length - 1]?.id
+  useEffect(() => {
+    if (newestId) markRead.mutate(newestId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newestId])
+
+  const isGroup = meta?.type === 'community' || meta?.type === 'group'
+  const title = meta?.name ?? 'Conversation'
+
+  const onDraftChange = (v: string) => {
+    setDraft(v)
+    emit('TYPING_START', { conversationId })
+    if (typingStopRef.current) clearTimeout(typingStopRef.current)
+    typingStopRef.current = setTimeout(() => emit('TYPING_STOP', { conversationId }), 1500)
+  }
+
+  const doSend = () => {
+    const text = draft.trim()
+    if (!text || send.isPending) return
+    send.mutate(text)
+    setDraft('')
+    emit('TYPING_STOP', { conversationId })
+  }
+
+  const toggleMute = () => {
+    const next = !muted
+    setMuted(next)
+    prefs.mutate({ isMuted: next })
+  }
+
+  const openMenu = () => {
+    Alert.alert(title, undefined, [
+      { text: muted ? 'Unmute' : 'Mute', onPress: toggleMute },
+      { text: 'Report', style: 'destructive' },
+      { text: 'Cancel', style: 'cancel' },
+    ])
+  }
+
+  let lastDay: string | null = null
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Box flex={1} backgroundColor="bg">
+        <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={4} paddingVertical={3} borderBottomWidth={1} style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+          <Box flexDirection="row" alignItems="center" gap={3} flex={1} style={{ minWidth: 0 }}>
+            <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
+            <Pressable
+              disabled={!meta?.peerUsername}
+              onPress={() => meta?.peerUsername && router.push(`/profile/${meta.peerUsername}` as any)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}
+            >
+              <Avatar uri={undefined} name={title} size="sm" />
+              <Box style={{ minWidth: 0 }}>
+                <Text variant="bodyStrong" numberOfLines={1}>{title}</Text>
+                {peerTyping ? (
+                  <Text variant="caption" color="accentText">typing…</Text>
+                ) : meta?.online ? (
+                  <Text variant="caption" style={{ color: '#1c7a4d' }}>online</Text>
+                ) : null}
+                {muted ? <Text variant="caption" color="textMuted">Muted</Text> : null}
+              </Box>
+            </Pressable>
+          </Box>
+          <IconButton name="more" accessibilityLabel="More" variant="ghost" color="neutral" onPress={openMenu} />
+        </Box>
+
+        <FlatList
+          data={data.messages}
+          keyExtractor={(m: any) => m.id}
+          inverted={false}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8, flexGrow: 1, justifyContent: data.messages.length === 0 ? 'center' : undefined }}
+          ListEmptyComponent={<Text variant="body" color="textMuted" style={{ textAlign: 'center' }}>No messages yet — say hello.</Text>}
+          renderItem={({ item }) => {
+            const day = dayLabel(item.createdAt)
+            const sep = day !== lastDay ? day : null
+            lastDay = day
+            return (
+              <Box>
+                {sep ? <Box alignItems="center" marginBottom={3}><Text variant="caption" color="textMuted">{sep}</Text></Box> : null}
+                <Bubble message={item} isGroup={isGroup} />
+              </Box>
+            )
+          }}
+          ListFooterComponent={peerTyping ? <Text variant="caption" color="textMuted" style={{ marginLeft: 8, marginBottom: 8 }}>typing…</Text> : null}
+        />
+
+        <Box flexDirection="row" alignItems="center" gap={2} paddingHorizontal={4} paddingVertical={3} borderTopWidth={1} style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+          <Box flex={1}>
+            <TextField
+              size={3}
+              placeholder="Write a message..."
+              accessibilityLabel="Message"
+              value={draft}
+              onChangeText={onDraftChange}
+              onSubmitEditing={doSend}
+            />
+          </Box>
+          <IconButton name="send" accessibilityLabel="Send" variant="solid" color="accent" disabled={!draft.trim() || send.isPending} onPress={doSend} />
+        </Box>
+      </Box>
+    </KeyboardAvoidingView>
+  )
+}
+
+export default function ConversationScreen({ id }: { id: string }) {
+  return (
+    <QueryBoundary
+      key={id}
+      pending={<Box flex={1} alignItems="center" justifyContent="center" backgroundColor="bg"><Spinner size={3} /></Box>}
+      fallback={(err, retry) => (
+        <Box flex={1} alignItems="center" justifyContent="center" backgroundColor="bg" gap={3}>
+          <DefaultErrorState error={err} />
+          <Button onPress={() => router.replace('/messages' as any)}>Back to Messages</Button>
+          <Button variant="soft" color="neutral" onPress={retry}>Retry</Button>
+        </Box>
+      )}
+    >
+      <Thread conversationId={id} />
+    </QueryBoundary>
+  )
+}

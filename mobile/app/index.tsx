@@ -1,0 +1,24 @@
+import { Redirect } from 'expo-router'
+import { Box, Spinner } from '@hatch/ui'
+import { useAuth } from '../src/state/AuthProvider'
+
+/**
+ * Root gate: mirrors the branching in frontend/src/App.jsx (`status`/`route`
+ * from useAuth) — but expressed as Expo Router redirects instead of
+ * conditional rendering, since that's the idiomatic way to gate a stack here.
+ */
+export default function Index() {
+  const { status, route } = useAuth()
+
+  if (status === 'loading') {
+    return (
+      <Box flex={1} alignItems="center" justifyContent="center" backgroundColor="bg">
+        <Spinner size={3} />
+      </Box>
+    )
+  }
+
+  if (status === 'anonymous') return <Redirect href="/login" />
+  if (route === 'onboarding') return <Redirect href="/onboarding" />
+  return <Redirect href="/(tabs)/home" />
+}

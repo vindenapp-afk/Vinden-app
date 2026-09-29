@@ -8,6 +8,7 @@ import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useNotificationList, useMarkNotificationsRead } from '../../services/notifications.hooks.js'
 import { NOTIF_CATEGORIES, DATE_PRESETS, notificationRoute } from '../../services/notifications.js'
+import { useSocketEvent } from '../../realtime/SocketProvider.jsx'
 
 const TABS = [{ key: 'all', label: 'All' }, ...NOTIF_CATEGORIES]
 
@@ -16,7 +17,7 @@ function List({ category, datePreset }) {
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useNotificationList({
     category: category === 'all' ? undefined : category,
     datePreset,
-  })
+  }, useSocketEvent)
   const markRead = useMarkNotificationsRead()
 
   if (data.notifications.length === 0) {

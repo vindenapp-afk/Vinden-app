@@ -24,6 +24,14 @@ build/
 coverage/
 *.tsbuildinfo
 
+# Expo (mobile/)
+.expo/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
 # Terraform (infra/terraform) — provider plugins (large), local state, crash
 # logs, tfvars secrets. NOTE: .terraform.lock.hcl is deliberately NOT ignored —
 # it should be committed so everyone resolves identical provider versions.

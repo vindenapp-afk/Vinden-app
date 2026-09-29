@@ -68,7 +68,7 @@ function Thread({ conversationId }) {
   const emit = useSocketEmit()
 
   const meta = useConversationMeta(conversationId)
-  const { data } = useThread(conversationId, meId)
+  const { data } = useThread(conversationId, meId, useSocketEvent)
   const send = useSendMessage(conversationId)
   const markRead = useMarkRead(conversationId)
   const prefs = useConversationPrefs(conversationId)

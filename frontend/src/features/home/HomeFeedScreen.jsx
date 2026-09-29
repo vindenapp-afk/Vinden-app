@@ -22,6 +22,7 @@ import {
 } from '../../services/feed.hooks.js'
 import { useTotalUnreadMessages } from '../../services/messages.hooks.js'
 import { useNotificationCount } from '../../services/notifications.hooks.js'
+import { useSocketEvent } from '../../realtime/SocketProvider.jsx'
 
 const ADD_NEW_OPTIONS = [
   { key: 'post', label: 'New Post', icon: FileEdit, path: '/posts/new', color: 'var(--accent-9)', variant: 'solid' },
@@ -142,8 +143,8 @@ export default function HomeFeedScreen({ profile }) {
   const navigate = useNavigate()
   const [filter, setFilter] = useState(null)
   const [addNewOpen, setAddNewOpen] = useState(false)
-  const unreadMessages = useTotalUnreadMessages()
-  const unreadNotifications = useNotificationCount()
+  const unreadMessages = useTotalUnreadMessages(useSocketEvent)
+  const unreadNotifications = useNotificationCount(useSocketEvent)
 
   const avatarBg = profile?.avatar?.type === 'preset' ? profile.avatar.color : 'var(--accent-9)'
   const avatarImg = profile?.avatar?.type === 'upload' ? profile.avatar.src : null

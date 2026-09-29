@@ -8,6 +8,7 @@ import BottomNav from '../../components/BottomNav.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useSearchToggle } from '../../hooks/useSearchToggle.js'
 import { useConversations, useUnreadCounts } from '../../services/messages.hooks.js'
+import { useSocketEvent } from '../../realtime/SocketProvider.jsx'
 
 function ConversationRow({ convo, onOpen }) {
   const isGroup = convo.type === 'community' || convo.type === 'group'
@@ -45,8 +46,8 @@ function ConversationRow({ convo, onOpen }) {
 
 function Inbox({ query }) {
   const navigate = useNavigate()
-  const { data } = useConversations()
-  const { data: counts } = useUnreadCounts()
+  const { data } = useConversations(useSocketEvent)
+  const { data: counts } = useUnreadCounts(useSocketEvent)
 
   const rows = useMemo(() => {
     const byId = counts?.byConversation ?? {}

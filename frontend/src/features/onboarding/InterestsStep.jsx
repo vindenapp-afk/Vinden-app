@@ -9,7 +9,7 @@ import { INTERESTS } from '../../data/mockData.js'
 
 const MIN_INTERESTS = 3
 
-export default function InterestsStep({ data, setData, onBack, onNext, total, current }) {
+export default function InterestsStep({ data, setData, onBack, onNext, onSkip, total, current }) {
   const [search, setSearch] = useState('')
 
   const filtered = useMemo(
@@ -28,7 +28,7 @@ export default function InterestsStep({ data, setData, onBack, onNext, total, cu
 
   return (
     <PhoneShell>
-      <ScreenHeader title="" onBack={onBack} />
+      <ScreenHeader title="" onBack={onBack} onSkip={onSkip} />
       <StepProgress total={total} current={current} />
       <Flex direction="column" gap="1" px="5" mb="3">
         <Text size="5" weight="bold">Tell us about your studies</Text>

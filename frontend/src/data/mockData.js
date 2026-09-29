@@ -1,11 +1,32 @@
 // All mock/static data for the frontend-only build. No network calls.
 
+// The 24 illustrated onboarding avatars, exported from Figma as one sprite
+// sheet (frontend/public/onboarding-avatars.png, 6 cols x 4 rows) rather than
+// 24 separate files. `color` is the swatch's dominant background, kept as a
+// fallback (e.g. the picked-avatar ring) and for anywhere a flat color is
+// cheaper than the sprite.
+const AVATAR_GRID_COLS = 6
+const AVATAR_GRID_ROWS = 4
 export const PRESET_AVATARS = [
   '#6366F1', '#8B5CF6', '#3B82F6', '#22C55E', '#F97316', '#EC4899',
   '#F43F5E', '#EAB308', '#F59E0B', '#0EA5E9', '#16A34A', '#14B8A6',
   '#DB2777', '#DC2626', '#D97706', '#B91C1C', '#7C3AED', '#DC2626',
   '#F59E0B', '#0891B2', '#059669', '#BE123C', '#7C3AED', '#2563EB',
-].map((color, i) => ({ id: `avatar-${i}`, color }))
+].map((color, i) => ({
+  id: `avatar-${i}`,
+  color,
+  col: i % AVATAR_GRID_COLS,
+  row: Math.floor(i / AVATAR_GRID_COLS),
+}))
+
+/** CSS background-image/-size/-position for one sprite cell. */
+export function avatarSpriteStyle(col, row) {
+  return {
+    backgroundImage: 'url(/onboarding-avatars.png)',
+    backgroundSize: `${AVATAR_GRID_COLS * 100}% ${AVATAR_GRID_ROWS * 100}%`,
+    backgroundPosition: `${(col / (AVATAR_GRID_COLS - 1)) * 100}% ${(row / (AVATAR_GRID_ROWS - 1)) * 100}%`,
+  }
+}
 
 export const ROLE_OPTIONS = [
   { id: 'student', label: 'Student', emoji: '🎓' },
@@ -18,7 +39,8 @@ export const INTERESTS = [
   'JavaScript', 'AI Tech', 'New Tech', 'Video Editing', 'Hobbies', 'Python',
   'Data Science', 'Machine Learning', 'Cloud Computing', 'Cybersecurity',
   'Web Development', 'Mobile Development', 'Game Development', 'UI/UX Design',
-  'Databases', 'Card Games', 'Cosplay', 'Roleplaying', 'Puzzles',
+  'Databases', 'Sci-Fi', 'Fantasy', 'Comics', 'Board Games',
+  'Card Games', 'Cosplay', 'Roleplaying', 'Puzzles',
   'Stargazing', 'Astronomy', 'Birdwatching', 'Hiking', 'Camping', 'Fishing',
   'Gardening', 'Woodworking', 'Pottery', 'Knitting',
 ]
@@ -65,6 +87,8 @@ export const COMMUNITIES = [
   {
     id: 'founders-club',
     name: 'Founders Club',
+    icon: '🏆',
+    photo: '/communities/founders-club.jpg',
     description: 'For startup founders, co-founders, and aspiring entrepreneurs to discuss fundraising, scaling, product-market fit, and more.',
     members: '203/975',
     memberCountLabel: '20.2K members',
@@ -90,6 +114,8 @@ export const COMMUNITIES = [
   {
     id: 'design-circle',
     name: 'Design Circle',
+    icon: '🎨',
+    photo: '/communities/design-circle.jpg',
     description: 'For UX/UI designers, product designers, and creatives who love feedback, inspiration, and design chats.',
     members: '350/975',
     memberCountLabel: '28.3K members',
@@ -115,6 +141,8 @@ export const COMMUNITIES = [
   {
     id: 'freelancers-network',
     name: 'Freelancers Network',
+    icon: '💼',
+    photo: '/communities/freelancers-network.jpg',
     description: 'For freelancers across design, dev, writing, and marketing to swap client tips, gigs, and portfolio feedback.',
     members: '208/975',
     memberCountLabel: '20.7K members',
@@ -139,6 +167,8 @@ export const COMMUNITIES = [
   {
     id: 'career-launchpad',
     name: 'Career Launchpad',
+    icon: '🚀',
+    photo: '/communities/career-launchpad.jpg',
     description: 'For professionals and job seekers to talk interviews, resumes, career switches, and growth strategies.',
     members: '412/975',
     memberCountLabel: '41.2K members',
@@ -163,6 +193,8 @@ export const COMMUNITIES = [
   {
     id: 'content-creators',
     name: 'Content Creators',
+    icon: '🎥',
+    photo: '/communities/content-creators.jpg',
     description: 'For writers, streamers, and video creators to trade content strategy, growth tips, and monetization ideas.',
     members: '190/975',
     memberCountLabel: '19.0K members',
@@ -186,6 +218,8 @@ export const COMMUNITIES = [
   {
     id: 'tech-builders',
     name: 'Tech Builders',
+    icon: '🛠️',
+    photo: '/communities/tech-builders.jpg',
     description: 'For developers, engineers, and technical founders to talk shop about code, architecture, and tools.',
     members: '520/975',
     memberCountLabel: '52.0K members',

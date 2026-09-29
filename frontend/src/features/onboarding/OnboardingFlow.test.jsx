@@ -58,7 +58,7 @@ describe('OnboardingFlow', () => {
     const data = onComplete.mock.calls[0][0]
     expect(data.firstName).toBe('Ada')
     expect(data.lastName).toBe('Lovelace')
-    expect(data.avatar).toEqual({ type: 'preset', color: '#6366F1' })
+    expect(data.avatar).toEqual({ type: 'preset', id: 'avatar-0', color: '#6366F1', col: 0, row: 0 })
     expect(data.roles).toEqual(['student'])
     expect(data.interests).toEqual([INTERESTS[0], INTERESTS[1], INTERESTS[2]])
   })

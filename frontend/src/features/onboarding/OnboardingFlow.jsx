@@ -85,16 +85,16 @@ export default function OnboardingFlow({ onComplete }) {
 
     case 'interests':
       return (
-        <InterestsStep data={data} setData={setData} onBack={goBack} onNext={goNext} total={TOTAL_STEPS} current={5} />
+        <InterestsStep data={data} setData={setData} onBack={goBack} onNext={goNext} onSkip={goNext} total={TOTAL_STEPS} current={5} />
       )
 
     case 'communities':
       return (
-        <JoinCommunitiesStep data={data} setData={setData} onBack={goBack} onNext={goNext} onSkip={goNext} />
+        <JoinCommunitiesStep data={data} setData={setData} onBack={goBack} onNext={goNext} onSkip={goNext} total={TOTAL_STEPS} />
       )
 
     case 'done':
-      return <AllSetStep onFinish={() => onComplete(data)} />
+      return <AllSetStep onBack={goBack} onFinish={() => onComplete(data)} />
 
     default:
       return null

@@ -1,10 +1,10 @@
 import { useRef } from 'react'
 import { Flex, Text, Button, Grid, Box, Separator } from '@radix-ui/themes'
-import { PersonIcon, UploadIcon } from '@radix-ui/react-icons'
+import { PersonIcon, EyeOpenIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import ScreenHeader from '../../components/ScreenHeader.jsx'
 import StepProgress from '../../components/StepProgress.jsx'
-import { PRESET_AVATARS } from '../../data/mockData.js'
+import { PRESET_AVATARS, avatarSpriteStyle } from '../../data/mockData.js'
 
 export default function AvatarStep({ data, setData, onBack, onNext, total }) {
   const fileRef = useRef(null)
@@ -38,43 +38,38 @@ export default function AvatarStep({ data, setData, onBack, onNext, total }) {
             width: 88,
             height: 88,
             borderRadius: '50%',
-            background: data.avatar
-              ? data.avatar.type === 'upload' ? `center/cover url(${data.avatar.src})` : data.avatar.color
-              : 'var(--accent-3)',
+            overflow: 'hidden',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexDirection: 'column',
-            overflow: 'hidden',
+            ...(data.avatar?.type === 'upload'
+              ? { background: `center/cover url(${data.avatar.src})` }
+              : data.avatar?.type === 'preset'
+                ? { ...avatarSpriteStyle(data.avatar.col, data.avatar.row), backgroundColor: data.avatar.color }
+                : { background: 'var(--accent-3)' }),
           }}
         >
-          {!data.avatar && (
-            <>
-              <PersonIcon width="28" height="28" style={{ color: 'var(--accent-9)' }} />
-            </>
-          )}
+          {!data.avatar && <PersonIcon width="28" height="28" style={{ color: 'var(--accent-9)' }} />}
         </Box>
         {!data.avatar && <Text size="2" color="gray" mt="-4" mb="4">Pick avatar</Text>}
 
         <Grid columns="6" gap="3" width="100%" mb="4">
           {PRESET_AVATARS.map((a) => (
-            <Flex
+            <Box
               key={a.id}
-              align="center"
-              justify="center"
               className="tap-target"
-              onClick={() => setData({ ...data, avatar: { type: 'preset', color: a.color } })}
+              onClick={() => setData({ ...data, avatar: { type: 'preset', id: a.id, color: a.color, col: a.col, row: a.row } })}
               style={{
                 width: '100%',
                 aspectRatio: '1',
                 borderRadius: '50%',
-                background: a.color,
-                outline: data.avatar?.type === 'preset' && data.avatar.color === a.color ? '2px solid var(--accent-9)' : 'none',
+                backgroundColor: a.color,
+                ...avatarSpriteStyle(a.col, a.row),
+                outline: data.avatar?.type === 'preset' && data.avatar.id === a.id ? '2px solid var(--accent-9)' : 'none',
                 outlineOffset: 2,
               }}
-            >
-              <PersonIcon width="16" height="16" style={{ color: 'white' }} />
-            </Flex>
+            />
           ))}
         </Grid>
 
@@ -84,8 +79,8 @@ export default function AvatarStep({ data, setData, onBack, onNext, total }) {
           <Separator style={{ flex: 1 }} />
         </Flex>
 
-        <Button size="3" variant="surface" color="gray" style={{ width: '100%' }} onClick={() => fileRef.current?.click()}>
-          <UploadIcon /> Upload from device
+        <Button size="3" variant="outline" style={{ width: '100%' }} onClick={() => fileRef.current?.click()}>
+          <EyeOpenIcon /> Upload from device
         </Button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFile} />
       </Flex>

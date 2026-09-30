@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
-import * as Notifications from 'expo-notifications'
+import Constants, { ExecutionEnvironment } from 'expo-constants'
 import { useApi } from './ApiProvider'
 import { useAuth } from './AuthProvider'
 
@@ -14,6 +14,11 @@ import { useAuth } from './AuthProvider'
  * only accepts once the app is configured with Firebase — until then iOS
  * registration is stored but won't deliver.
  *
+ * Skipped entirely in Expo Go: since SDK 53 it no longer supports remote push,
+ * and merely *importing* `expo-notifications` there throws on Android — which
+ * would take down the whole app at startup. So the module is imported lazily,
+ * and only in a development/production build.
+ *
  * Best-effort: a denied permission or a failed call must never affect the
  * rest of the app, so every step is swallowed.
  */
@@ -22,11 +27,14 @@ export function PushRegistration() {
   const { status } = useAuth()
 
   useEffect(() => {
-    if (status !== 'authenticated' || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return
+    const isNative = Platform.OS === 'ios' || Platform.OS === 'android'
+    const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient
+    if (status !== 'authenticated' || !isNative || inExpoGo) return
     let cancelled = false
 
     ;(async () => {
       try {
+        const Notifications = await import('expo-notifications')
         const existing = await Notifications.getPermissionsAsync()
         const granted = existing.granted || (await Notifications.requestPermissionsAsync()).granted
         if (!granted || cancelled) return

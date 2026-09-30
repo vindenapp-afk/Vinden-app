@@ -18,7 +18,7 @@ export default function Index() {
     )
   }
 
-  if (status === 'anonymous') return <Redirect href="/login" />
+  if (status === 'anonymous') return <Redirect href="/welcome" />
   if (route === 'onboarding') return <Redirect href="/onboarding" />
   return <Redirect href="/(tabs)/home" />
 }

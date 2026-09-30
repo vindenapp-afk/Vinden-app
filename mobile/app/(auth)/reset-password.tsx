@@ -72,7 +72,7 @@ function ResetPasswordBody() {
     setError('')
     try {
       await resetPassword({ email, code: otp.code, newPassword: password })
-      router.replace('/login')
+      router.replace('/welcome')
     } catch (err: any) {
       setSubmitting(false)
       // The code was rejected (likely expired between steps) — send them

@@ -9,9 +9,9 @@ import type { Theme } from '@hatch/ui'
 // so the auth screens (a fixed brand moment, not reused elsewhere) build
 // their own. Shared here since Login, Create Account and Verify OTP all use it.
 export type PillFieldProps = Omit<TextInputProps, 'style'> & {
-  icon: IconName
-  iconAccessibilityLabel: string
-  onIconPress: () => void
+  icon?: IconName
+  iconAccessibilityLabel?: string
+  onIconPress?: () => void
   hasError?: boolean
 }
 
@@ -30,7 +30,7 @@ export const PillField = forwardRef<TextInput, PillFieldProps>(function PillFiel
       borderWidth={1}
       borderRadius="full"
       paddingHorizontal={4}
-      minHeight={52}
+      minHeight={39}
       style={{ borderColor, backgroundColor: theme.colors.bg }}
     >
       <TextInput
@@ -38,12 +38,14 @@ export const PillField = forwardRef<TextInput, PillFieldProps>(function PillFiel
         placeholderTextColor={theme.colors.textSubtle}
         onFocus={(e) => { setFocused(true); rest.onFocus?.(e) }}
         onBlur={(e) => { setFocused(false); rest.onBlur?.(e) }}
-        style={{ flex: 1, fontSize: 16, color: theme.colors.text, padding: 0 }}
+        style={{ flex: 1, fontSize: 17, color: theme.colors.text, padding: 0, paddingVertical: 0 }}
         {...rest}
       />
-      <Pressable onPress={onIconPress} hitSlop={8} accessibilityLabel={iconAccessibilityLabel}>
-        <Icon name={icon} size="sm" color="textMuted" />
-      </Pressable>
+      {icon && onIconPress ? (
+        <Pressable onPress={onIconPress} hitSlop={8} accessibilityLabel={iconAccessibilityLabel}>
+          <Icon name={icon} size="sm" color="textMuted" />
+        </Pressable>
+      ) : null}
     </Box>
   )
 })

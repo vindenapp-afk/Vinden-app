@@ -8,6 +8,10 @@ import { ApiError } from '../src/services/ApiError'
 import { AuthGate } from '../src/components/AuthGate'
 import { PushRegistration } from '../src/state/PushRegistration'
 
+// Expo Router's ErrorBoundary: a render error in any screen shows a message
+// with a "Try again" button instead of the red crash screen / a blank app.
+export { ErrorBoundary } from 'expo-router'
+
 // One QueryClient for the app's lifetime — created outside the component so
 // Fast Refresh during dev doesn't spin up a new cache (and lose it) on every edit.
 const queryClient = new QueryClient({

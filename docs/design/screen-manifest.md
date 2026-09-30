@@ -7,7 +7,7 @@ _Generated from `C:/Users/ASUS/Downloads/hatch all`. Statuses: **done** matched 
 | Section | Screens | done | restyle | new | preview | skip |
 |---|---:|---:|---:|---:|---:|---:|
 | 1 Auth & entry | 21 | 16 | 0 | 0 | 3 | 2 |
-| 2 Onboarding | 22 | 0 | 22 | 0 | 0 | 0 |
+| 2 Onboarding | 22 | 22 | 0 | 0 | 0 | 0 |
 | 3 Home | 56 | 0 | 39 | 16 | 0 | 1 |
 | 4 Events & Jobs | 19 | 0 | 12 | 7 | 0 | 0 |
 | 5 Profile, Settings, Company | 60 | 0 | 56 | 0 | 4 | 0 |
@@ -46,28 +46,28 @@ _Generated from `C:/Users/ASUS/Downloads/hatch all`. Statuses: **done** matched 
 
 | Design screen | Mobile target | Status | Backend | Verified |
 |---|---|---|---|---|
-| Onboarding/Adding Multiple roles/Select your Interests (2).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Adding Multiple roles/Select your Interests (3).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Adding Multiple roles/Select your Interests (4).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Adding Multiple roles/Select your Interests.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Founder/Select your Interests (2).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Founder/Select your Interests (3).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Founder/Select your Interests.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Freelancer/Select your Interests (2).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Freelancer/Select your Interests (3).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Freelancer/Select your Interests.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Join Communities/Join Communities.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Select your Interests.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Select your Interests/Select your Interests.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Student/Select your Interests (2).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Student/Select your Interests (3).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Student/Select your Interests.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Username/Create Username (2).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Username/Create Username.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Working Professional/Select your Interests (2).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Working Professional/Select your Interests (3).png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Working Professional/Select your Interests.png | src/features/onboarding/* | restyle | yes |  |
-| Onboarding/Youre all set/Youre all set.png | src/features/onboarding/* | restyle | yes |  |
+| Onboarding/Adding Multiple roles/Select your Interests (2).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Adding Multiple roles/Select your Interests (3).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Adding Multiple roles/Select your Interests (4).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Adding Multiple roles/Select your Interests.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Founder/Select your Interests (2).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Founder/Select your Interests (3).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Founder/Select your Interests.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Freelancer/Select your Interests (2).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Freelancer/Select your Interests (3).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Freelancer/Select your Interests.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Join Communities/Join Communities.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Select your Interests.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Select your Interests/Select your Interests.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Student/Select your Interests (2).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Student/Select your Interests (3).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Student/Select your Interests.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Username/Create Username (2).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Username/Create Username.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Working Professional/Select your Interests (2).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Working Professional/Select your Interests (3).png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Working Professional/Select your Interests.png | src/features/onboarding/* | done | yes | 2026-10-01 |
+| Onboarding/Youre all set/Youre all set.png | src/features/onboarding/* | done | yes | 2026-10-01 |
 
 ## 3 Home
 

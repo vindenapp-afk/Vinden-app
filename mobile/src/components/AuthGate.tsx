@@ -17,7 +17,8 @@ export function AuthGate() {
   const pathname = usePathname()
 
   useEffect(() => {
-    if (status === 'anonymous' && !PUBLIC_PATHS.has(pathname)) {
+    const isDevPreview = __DEV__ && pathname.startsWith('/dev/')
+    if (status === 'anonymous' && !PUBLIC_PATHS.has(pathname) && !isDevPreview) {
       router.replace('/')
     }
   }, [status, pathname])

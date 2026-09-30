@@ -17,10 +17,12 @@ export type PillFieldProps = Omit<TextInputProps, 'style'> & {
   hasError?: boolean
   /** Light-grey fill used by the password fields in the Create/Reset Password frames. */
   filled?: boolean
+  /** Icon shown before the text (search / location fields). */
+  leading?: React.ReactNode
 }
 
 export const PillField = forwardRef<TextInput, PillFieldProps>(function PillField(
-  { icon, iconAccessibilityLabel, onIconPress, hasError, filled, ...rest },
+  { icon, iconAccessibilityLabel, onIconPress, hasError, filled, leading, ...rest },
   ref,
 ) {
   const theme = useTheme<Theme>()
@@ -37,12 +39,13 @@ export const PillField = forwardRef<TextInput, PillFieldProps>(function PillFiel
       minHeight={39}
       style={{ borderColor, backgroundColor: filled ? AUTH_COLORS.filledBg : theme.colors.bg }}
     >
+      {leading ? <Box style={{ marginRight: 9 }}>{leading}</Box> : null}
       <TextInput
         ref={ref}
         placeholderTextColor={theme.colors.textSubtle}
         onFocus={(e) => { setFocused(true); rest.onFocus?.(e) }}
         onBlur={(e) => { setFocused(false); rest.onBlur?.(e) }}
-        style={{ flex: 1, fontSize: 17, color: theme.colors.text, padding: 0, paddingTop: 0, paddingBottom: 4, ...({ outlineStyle: 'none' } as object) }}
+        style={{ flex: 1, fontSize: leading ? 15.5 : 17, color: theme.colors.text, padding: 0, paddingTop: 0, paddingBottom: 4, ...({ outlineStyle: 'none' } as object) }}
         {...rest}
       />
       {icon && onIconPress ? (

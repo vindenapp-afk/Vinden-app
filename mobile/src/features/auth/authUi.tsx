@@ -101,11 +101,13 @@ export function PillButton({
   disabled,
   onPress,
   tone = 'accent',
+  height = AUTH.controlHeight,
 }: {
   label: string
   disabled?: boolean
   onPress: () => void
   tone?: 'accent' | 'success'
+  height?: number
 }) {
   const theme = useTheme<Theme>()
   return (
@@ -115,7 +117,7 @@ export function PillButton({
       disabled={disabled}
       onPress={onPress}
       style={{
-        height: AUTH.controlHeight,
+        height,
         borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',

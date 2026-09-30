@@ -1,63 +1,59 @@
-import { Pressable } from 'react-native'
-import { Box, Text, Button, Checkbox } from '@hatch/ui'
-import { useTheme } from '@shopify/restyle'
-import type { Theme } from '@hatch/ui'
-import { ScreenHeader } from '../../components/ScreenHeader'
-import { StepProgress } from '../../components/StepProgress'
+import { Pressable, View } from 'react-native'
+import { Text } from '@hatch/ui'
+import { OnbScreen, Checkbox15, ONB } from './onbUi'
 import { RoleIcon } from '../../components/RoleIcon'
 import { ROLE_OPTIONS, type RoleId } from '../../data/onboardingData'
 import type { StepProps } from './types'
 
-// Port of frontend/src/features/onboarding/RoleSelectStep.jsx onto the Figma
-// "Tell us about yourself" frame's pill "Tag" rows (icon + label + checkbox,
-// accent border ring when selected) rather than the web's plain bordered box.
-export default function RoleSelectStep({ data, setData, onBack, onNext, onSkip, total }: StepProps) {
-  const theme = useTheme<Theme>()
-
+/**
+ * Figma: Onboarding/Student|Founder|…/Select your Interests.png and
+ * Adding Multiple roles/* (progress 3 of 5). Rows are 55pt pills 13pt apart;
+ * several roles can be ticked — each then gets its own details form.
+ */
+export default function RoleSelectStep({ data, setData, onBack, onNext, total }: StepProps) {
   const toggleRole = (id: RoleId) => {
     const roles = data.roles.includes(id) ? data.roles.filter((r) => r !== id) : [...data.roles, id]
     setData({ ...data, roles })
   }
 
-  const canContinue = data.roles.length > 0
-
   return (
-    <Box flex={1} backgroundColor="bg">
-      <ScreenHeader title="Tell us about yourself" onBack={onBack} onSkip={onSkip} />
-      <StepProgress total={total} current={3} />
-      <Box flex={1} gap={3} paddingHorizontal={5}>
+    <OnbScreen
+      title="Tell us about yourself"
+      onBack={onBack}
+      current={3}
+      total={total}
+      contentTop={56.5}
+      cta={{ label: 'Continue', disabled: data.roles.length === 0, onPress: onNext }}
+    >
+      <View style={{ gap: 13 }}>
         {ROLE_OPTIONS.map((role) => {
           const checked = data.roles.includes(role.id)
           return (
-            <Pressable key={role.id} onPress={() => toggleRole(role.id)}>
-              <Box
-                flexDirection="row"
-                alignItems="center"
-                gap={3}
-                paddingHorizontal={4}
-                paddingVertical={3}
-                borderRadius="full"
-                borderWidth={checked ? 2 : 1}
-                style={{
-                  backgroundColor: theme.colors.surface,
-                  borderColor: checked ? theme.colors.accent : theme.colors.border,
-                }}
-              >
-                <RoleIcon icon={role.icon} size={32} />
-                <Text variant="bodyStrong" style={{ flex: 1 }}>
-                  {role.label}
-                </Text>
-                <Checkbox checked={checked} onValueChange={() => toggleRole(role.id)} accessibilityLabel={role.label} />
-              </Box>
+            <Pressable
+              key={role.id}
+              onPress={() => toggleRole(role.id)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked }}
+              accessibilityLabel={role.label}
+              style={{
+                height: 55,
+                borderRadius: 28,
+                borderWidth: checked ? 1.5 : 1,
+                borderColor: checked ? ONB.blue : '#ebebef',
+                backgroundColor: '#ffffff',
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingLeft: 19,
+                paddingRight: 16,
+              }}
+            >
+              <RoleIcon role={role.id} size={32} />
+              <Text style={{ flex: 1, marginLeft: 9, fontSize: 17.5, color: ONB.dark }}>{role.label}</Text>
+              <Checkbox15 checked={checked} />
             </Pressable>
           )
         })}
-      </Box>
-      <Box paddingHorizontal={5} paddingBottom={5} paddingTop={4}>
-        <Button size={4} disabled={!canContinue} onPress={onNext}>
-          Continue
-        </Button>
-      </Box>
-    </Box>
+      </View>
+    </OnbScreen>
   )
 }

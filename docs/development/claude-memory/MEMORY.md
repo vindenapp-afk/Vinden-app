@@ -1,0 +1,3 @@
+- [Frontend/backend integration](frontend-backend-integration.md) — wiring the web SPA to the NestJS API; milestone plan + progress (M0 done)
+- [Save files in repo on D:](feedback-save-files-in-repo-on-d.md) — generated files go in D:\Vinden-app (docs/ or .local/), never C: temp
+- [No Claude attribution](feedback-no-claude-attribution.md) — commits/pushes under the user's name only; no Claude trailer

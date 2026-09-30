@@ -4,6 +4,8 @@ import { Box, Text, IconButton, Button, Tag, Badge, Icon } from '@hatch/ui'
 import { QueryBoundary, DefaultErrorState } from '../../components/QueryBoundary'
 import { useAuth } from '../../state/AuthProvider'
 import { useWork, useWorkVouches, useWorkActions } from '../../services/works.hooks'
+import { useVerification, useRequestVerification } from '../../services/verification.hooks'
+import { verificationStateLabel, isVerificationBusy } from '../../services/verification'
 
 function formatWorkCount(n: number) {
   const v = Number(n) || 0
@@ -32,6 +34,31 @@ function VouchList({ id }: { id: string }) {
           </Box>
         )
       })}
+    </Box>
+  )
+}
+
+function VerificationPanel({ id, isOwn }: { id: string; isOwn: boolean }) {
+  const { data: report } = useVerification(id, isOwn) as { data: any }
+  const request = useRequestVerification(id)
+  if (!isOwn) return null
+
+  const busy = isVerificationBusy(report)
+  const verified = !!report?.verified
+  return (
+    <Box gap={2} borderWidth={1} borderRadius={4} padding={4} style={{ borderColor: 'rgba(0,0,0,0.12)' }}>
+      <Box flexDirection="row" alignItems="center" justifyContent="space-between">
+        <Text variant="bodyStrong">Vinden verification</Text>
+        <Badge color={verified ? 'success' : busy ? 'warning' : 'neutral'}>{verificationStateLabel(report)}</Badge>
+      </Box>
+      {report?.confidence != null ? (
+        <Text variant="caption" color="textMuted">Confidence {report.confidence} · score {report.workScore ?? '—'}</Text>
+      ) : null}
+      {!verified ? (
+        <Button size={2} variant="soft" disabled={busy || request.isPending} onPress={() => request.mutate()}>
+          {request.isPending || busy ? 'Verifying…' : 'Request verification'}
+        </Button>
+      ) : null}
     </Box>
   )
 }
@@ -117,6 +144,8 @@ function WorkView({ id }: { id: string }) {
           <Box flexDirection="row" alignItems="center" gap={1}><Icon name="eye" size="sm" color="textMuted" /><Text variant="caption" color="textMuted">{formatWorkCount(work.viewCount)}</Text></Box>
         </Box>
 
+        <VerificationPanel id={id} isOwn={isOwn} />
+
         <Box>
           <Text variant="title" style={{ marginBottom: 8 }}>Vouches</Text>
           <QueryBoundary key={`vouches-${id}`}>
@@ -128,9 +157,8 @@ function WorkView({ id }: { id: string }) {
   )
 }
 
-// Port of frontend/src/features/work/WorkDetailScreen.jsx — drops the
-// verification-request panel (needs M8's verification.hooks) and replaces
-// the VouchSheet skill-picker bottom sheet with tapping a skill Tag directly
+// Port of frontend/src/features/work/WorkDetailScreen.jsx — replaces the
+// VouchSheet skill-picker bottom sheet with tapping a skill Tag directly
 // (simpler, no multi-select-with-note flow).
 export default function WorkDetailScreen({ id }: { id: string }) {
   return (

@@ -1,16 +1,56 @@
 import { useState } from 'react'
-import { ScrollView } from 'react-native'
+import { Image, ScrollView } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, TextArea, Button, Tag, Select } from '@hatch/ui'
+import { Box, Text, Avatar, IconButton, TextField, TextArea, Button, Tag, Select } from '@hatch/ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import { useAuth } from '../../state/AuthProvider'
 import { useProfile, useProfileMutations } from '../../services/profile.hooks'
 import { dateRange } from '../../services/profile'
+import { useMediaUpload } from '../../services/media.hooks'
+import { pickImage } from '../../utils/pickImage'
 
 const SOCIAL_PLATFORMS = ['linkedin', 'x', 'instagram', 'github']
 
-// Port of frontend/src/features/profile/EditProfileScreen.jsx — avatar/cover
-// photo upload is deferred (needs services/media.ts, M8); text fields work.
+function PhotoHeader({ user, m }: { user: any; m: ReturnType<typeof useProfileMutations> }) {
+  const upload = useMediaUpload()
+  const [busy, setBusy] = useState<'avatar' | 'cover' | null>(null)
+  const [err, setErr] = useState('')
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
+
+  const change = async (which: 'avatar' | 'cover') => {
+    setErr('')
+    try {
+      const picked = await pickImage({ aspect: which === 'avatar' ? [1, 1] : [3, 1] })
+      if (!picked) return
+      setBusy(which)
+      const { mediaId, cdnUrl } = await upload.mutateAsync({ file: picked.blob, kind: which === 'avatar' ? 'avatar' : 'cover_image' })
+      await m.update.mutateAsync(which === 'avatar' ? { avatarMediaId: mediaId } : { coverImageUrl: cdnUrl })
+    } catch (e: any) {
+      setErr(e?.message || 'Could not update that photo.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Box gap={2}>
+      <Box style={{ height: 110, borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(41,119,255,0.15)' }}>
+        {user.coverImageUrl ? <Image source={{ uri: user.coverImageUrl }} accessibilityLabel="Cover photo" style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : null}
+        <Box style={{ position: 'absolute', top: 8, right: 8 }}>
+          <IconButton name="edit" accessibilityLabel="Change cover photo" variant="solid" color="neutral" disabled={!!busy} onPress={() => change('cover')} />
+        </Box>
+      </Box>
+      <Box flexDirection="row" alignItems="flex-end" gap={3} style={{ marginTop: -36, paddingLeft: 8 }}>
+        <Avatar uri={user.avatarUrl ?? undefined} name={name} size="lg" />
+        <IconButton name="edit" accessibilityLabel="Change profile photo" variant="soft" color="neutral" disabled={!!busy} onPress={() => change('avatar')} />
+        {busy ? <Text variant="caption" color="textMuted">Uploading {busy}…</Text> : null}
+      </Box>
+      {err ? <Text variant="caption" color="dangerText">{err}</Text> : null}
+    </Box>
+  )
+}
+
+// Port of frontend/src/features/profile/EditProfileScreen.jsx.
 function Editor({ username }: { username: string }) {
   const { data } = useProfile(username)
   const user = data.user
@@ -51,6 +91,8 @@ function Editor({ username }: { username: string }) {
 
   return (
     <Box paddingHorizontal={5} gap={6}>
+      <PhotoHeader user={user} m={m} />
+
       <Box gap={2}>
         <Text variant="label">Headline</Text>
         <TextField size={3} value={headline} maxLength={100} onChangeText={setHeadline} placeholder="e.g. Product Designer at Acme" />

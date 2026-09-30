@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable } from 'react-native'
+import { Alert, FlatList, Image, KeyboardAvoidingView, Platform, Pressable } from 'react-native'
 import { router } from 'expo-router'
 import { Box, Text, IconButton, TextField, Avatar, Icon, Button, Spinner } from '@hatch/ui'
 import { QueryBoundary, DefaultErrorState } from '../../components/QueryBoundary'
@@ -14,10 +14,11 @@ import {
   useConversationPresence,
 } from '../../services/messages.hooks'
 import { dayLabel } from '../../services/messages'
+import { useMediaUpload } from '../../services/media.hooks'
+import { pickImage } from '../../utils/pickImage'
 
-// Port of frontend/src/features/messages/ConversationScreen.jsx — drops
-// image attachment (needs M8's media pipeline) and the inline reply preview,
-// matching PostComposerScreen's text-only scope on mobile.
+// Port of frontend/src/features/messages/ConversationScreen.jsx — drops the
+// inline reply preview; image attachments go through the shared media pipeline.
 function Bubble({ message, isGroup }: { message: any; isGroup: boolean }) {
   const mine = message.from === 'me'
   return (
@@ -36,7 +37,10 @@ function Bubble({ message, isGroup }: { message: any; isGroup: boolean }) {
           backgroundColor: mine ? '#2977ff' : 'rgba(0,0,0,0.06)',
         }}
       >
-        <Text variant="body" style={{ color: mine ? 'white' : undefined }}>{message.text}</Text>
+        {message.image ? (
+          <Image source={{ uri: message.image }} accessibilityLabel="Photo" style={{ width: 200, height: 200, borderRadius: 12, marginBottom: message.text ? 8 : 0 }} resizeMode="cover" />
+        ) : null}
+        {message.text ? <Text variant="body" style={{ color: mine ? 'white' : undefined }}>{message.text}</Text> : null}
       </Box>
       <Box flexDirection="row" alignItems="center" gap={1} marginTop={1}>
         <Text variant="caption" color="textMuted">{message.time}</Text>
@@ -54,6 +58,7 @@ function Thread({ conversationId }: { conversationId: string }) {
   const meta = useConversationMeta(conversationId) as any
   const { data } = useThread(conversationId, meId, useSocketEvent)
   const send = useSendMessage(conversationId)
+  const upload = useMediaUpload()
   const markRead = useMarkRead(conversationId)
   const prefs = useConversationPrefs(conversationId)
 
@@ -91,6 +96,17 @@ function Thread({ conversationId }: { conversationId: string }) {
     send.mutate(text)
     setDraft('')
     emit('TYPING_STOP', { conversationId })
+  }
+
+  const attach = async () => {
+    try {
+      const picked = await pickImage()
+      if (!picked) return
+      const { mediaId } = await upload.mutateAsync({ file: picked.blob, kind: 'chat_image' })
+      send.sendImage({ attachmentMediaId: mediaId })
+    } catch (e: any) {
+      Alert.alert('Could not send photo', e?.message || 'Try again.')
+    }
   }
 
   const toggleMute = () => {
@@ -156,6 +172,7 @@ function Thread({ conversationId }: { conversationId: string }) {
         />
 
         <Box flexDirection="row" alignItems="center" gap={2} paddingHorizontal={4} paddingVertical={3} borderTopWidth={1} style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+          <IconButton name="upload" accessibilityLabel="Attach photo" variant="ghost" color="neutral" disabled={upload.isPending || send.isSendingImage} onPress={attach} />
           <Box flex={1}>
             <TextField
               size={3}

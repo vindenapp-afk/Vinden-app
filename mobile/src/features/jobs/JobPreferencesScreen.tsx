@@ -3,7 +3,9 @@ import { ScrollView } from 'react-native'
 import { router } from 'expo-router'
 import { Box, Text, IconButton, TextField, Button, Tag, Checkbox } from '@hatch/ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
-import { useJobPreferences, useSaveJobPreferences } from '../../services/jobs.hooks'
+import { useJobPreferences, useSaveJobPreferences, useResume, useSaveResume } from '../../services/jobs.hooks'
+import { useMediaUpload } from '../../services/media.hooks'
+import { pickResume } from '../../utils/pickDocument'
 import {
   WORK_MODES, WORK_MODE_LABELS, EMPLOYMENT_TYPES, EMPLOYMENT_LABELS,
   EXPERIENCE_LEVELS, EXPERIENCE_LABELS, COMPANY_SIZES, COMPANY_SIZE_LABELS,
@@ -36,9 +38,48 @@ function SingleChips({ title, options, labels, value, onChange }: { title: strin
   )
 }
 
-// Port of frontend/src/features/jobs/JobPreferencesScreen.jsx — drops
-// ResumeField (needs M8's media pipeline; JobDetailScreen's apply flow
-// already surfaces the resume_required error clearly in the meantime).
+function ResumeField() {
+  const { data: resume } = useResume() as { data: any }
+  const saveResume = useSaveResume()
+  const upload = useMediaUpload()
+  const [err, setErr] = useState('')
+
+  const busy = upload.isPending || saveResume.isPending
+  const status = resume?.uploaded
+    ? resume.status === 'ready'
+      ? 'Résumé on file'
+      : resume.status === 'failed'
+        ? 'Last résumé failed to parse'
+        : 'Résumé processing…'
+    : 'No résumé yet — required to apply to jobs'
+
+  const onPick = async () => {
+    setErr('')
+    try {
+      const picked = await pickResume()
+      if (!picked) return
+      const { mediaId } = await upload.mutateAsync({ file: picked.blob, kind: 'resume' })
+      await saveResume.mutateAsync(mediaId)
+    } catch (e: any) {
+      setErr(e?.message || 'Could not upload that résumé.')
+    }
+  }
+
+  return (
+    <Box gap={2}>
+      <Text variant="title">Résumé</Text>
+      <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap={3} borderWidth={1} borderRadius={4} padding={3} style={{ borderColor: 'rgba(0,0,0,0.12)' }}>
+        <Text variant="body" color="textMuted" style={{ flex: 1 }} numberOfLines={1}>{status}</Text>
+        <Button size={2} variant="soft" disabled={busy} onPress={onPick}>
+          {busy ? 'Uploading…' : resume?.uploaded ? 'Replace' : 'Upload'}
+        </Button>
+      </Box>
+      {err ? <Text variant="caption" color="dangerText">{err}</Text> : null}
+    </Box>
+  )
+}
+
+// Port of frontend/src/features/jobs/JobPreferencesScreen.jsx.
 function PreferencesForm() {
   const { data: prefs } = useJobPreferences()
   const save = useSaveJobPreferences()
@@ -94,6 +135,8 @@ function PreferencesForm() {
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48, gap: 24 }}>
       {error ? <Text variant="caption" color="dangerText">{error}</Text> : null}
+
+      <ResumeField />
 
       <Box gap={2}>
         <Text variant="label">Job Role *</Text>

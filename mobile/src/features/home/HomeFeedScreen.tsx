@@ -53,8 +53,7 @@ function NavBadge({ count, ...props }: { count: number; name: any; accessibility
  * Home/Post Options) — the previous version was a simplified M1 pass (no
  * filter bar, unread badges, or full reaction/connect/more-options support).
  * "Add New" still only offers the one composer that exists on mobile
- * (work/blog/podcast/event/product composers are later milestones); Search
- * is a visible-but-inert icon since search itself is M8 scope.
+ * (work/blog/podcast/event/product composers are later milestones).
  */
 function FeedList({ userId }: { userId?: string }) {
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage, refetch, isRefetching } = useHomeFeed()
@@ -175,7 +174,7 @@ export default function HomeFeedScreen() {
             accessibilityLabel="Search"
             variant="ghost"
             color="neutral"
-            onPress={() => Alert.alert('Search', "Search isn't built on mobile yet — use the web app for now.")}
+            onPress={() => router.push('/search' as any)}
           />
           <NavBadge name="bell" accessibilityLabel="Notifications" count={unreadNotifications} onPress={() => router.push('/notifications')} />
           <NavBadge name="comment" accessibilityLabel="Messages" count={unreadMessages} onPress={() => router.push('/messages')} />

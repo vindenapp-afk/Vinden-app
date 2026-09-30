@@ -6,6 +6,7 @@ import { ApiProvider } from '../src/state/ApiProvider'
 import { SocketProvider } from '../src/realtime/SocketProvider'
 import { ApiError } from '../src/services/ApiError'
 import { AuthGate } from '../src/components/AuthGate'
+import { PushRegistration } from '../src/state/PushRegistration'
 
 // One QueryClient for the app's lifetime — created outside the component so
 // Fast Refresh during dev doesn't spin up a new cache (and lose it) on every edit.
@@ -29,6 +30,7 @@ export default function RootLayout() {
           <ApiProvider>
             <SocketProvider>
               <AuthGate />
+              <PushRegistration />
               <Slot />
             </SocketProvider>
           </ApiProvider>

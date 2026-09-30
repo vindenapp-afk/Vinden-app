@@ -32,7 +32,7 @@ export function AuthScreen({ title, children }: { title: string; children: React
         >
           <Box alignItems="center">
             <Image source={require('../../../assets/auth/hatch-logo.png')} style={{ width: AUTH.logo, height: AUTH.logo }} />
-            <Text style={{ fontSize: 22, lineHeight: 30, fontWeight: "500", marginTop: 1.5, letterSpacing: -0.1 }}>{title}</Text>
+            <Text style={{ fontSize: 20, lineHeight: 30, fontFamily: 'Graphik-Medium', marginTop: 1.5, letterSpacing: -0.1 }}>{title}</Text>
           </Box>
           <Box style={{ marginTop: 40 }}>{children}</Box>
         </ScrollView>
@@ -58,7 +58,7 @@ export function PillButton({ label, disabled, onPress }: { label: string; disabl
         backgroundColor: disabled ? theme.colors.surfaceHover : theme.colors.accent,
       }}
     >
-      <Text style={{ fontSize: 17, fontWeight: '500', color: disabled ? '#b4b6c2' : '#ffffff' }}>{label}</Text>
+      <Text style={{ fontSize: 16, fontFamily: 'Graphik-Medium', color: disabled ? '#b4b6c2' : '#ffffff' }}>{label}</Text>
     </Pressable>
   )
 }
@@ -85,7 +85,7 @@ export function ProviderButton({ label, icon, onPress, disabled }: { label: stri
       }}
     >
       {icon}
-      <Text style={{ fontSize: 15, fontWeight: '500', color: theme.colors.textMuted }}>{label}</Text>
+      <Text style={{ fontSize: 14, fontFamily: 'Graphik-Medium', color: theme.colors.textMuted }}>{label}</Text>
     </Pressable>
   )
 }

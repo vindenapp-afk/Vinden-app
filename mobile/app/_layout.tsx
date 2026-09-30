@@ -1,4 +1,9 @@
+import { useEffect } from 'react'
 import { Slot } from 'expo-router'
+import { useFonts } from 'expo-font'
+import * as SplashScreen from 'expo-splash-screen'
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular'
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HatchProvider } from '@hatch/ui'
 import { AuthProvider } from '../src/state/AuthProvider'
@@ -26,7 +31,27 @@ const queryClient = new QueryClient({
   },
 })
 
+// Keep the splash screen up until fonts are ready so text never flashes in the
+// wrong face. (Errors in preventAutoHide are harmless — e.g. fast refresh.)
+SplashScreen.preventAutoHideAsync().catch(() => {})
+
 export default function RootLayout() {
+  // The design uses Graphik (licensed, not in the repo). Inter is loaded under
+  // Graphik's names because @hatch/ui's text variants already reference
+  // 'Graphik-Regular' / 'Graphik-Medium' — swap these two lines if the real
+  // font files are ever supplied.
+  const [fontsLoaded, fontError] = useFonts({
+    'Graphik-Regular': Inter_400Regular,
+    'Graphik-Medium': Inter_500Medium,
+  })
+  const ready = fontsLoaded || !!fontError
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {})
+  }, [ready])
+
+  if (!ready) return null
+
   return (
     <HatchProvider>
       <QueryClientProvider client={queryClient}>

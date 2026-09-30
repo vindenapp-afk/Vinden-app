@@ -7,7 +7,7 @@ import { AuthScreen, PillButton } from '../../src/features/auth/authUi'
 import { PillField } from '../../src/features/auth/PillField'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const label = { fontSize: 17, lineHeight: 24, fontWeight: '500' } as const
+const label = { fontSize: 16, lineHeight: 24, fontFamily: 'Graphik-Medium' } as const
 
 /**
  * Second screen of the flow — Figma: Authentication/Login Password/
@@ -115,12 +115,12 @@ export default function LoginScreen() {
 
       <Box alignItems="center" style={{ marginTop: 28 }}>
         <Pressable onPress={handleResetPassword} disabled={resetting}>
-          <Text style={{ fontSize: 15, lineHeight: 24 }} color="textMuted">{resetting ? 'Sending…' : 'Reset Password'}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 24 }} color="textMuted">{resetting ? 'Sending…' : 'Reset Password'}</Text>
         </Pressable>
         <Pressable onPress={() => router.push('/create-account')} style={{ marginTop: 11 }}>
           <Box flexDirection="row" style={{ gap: 6 }}>
-            <Text style={{ fontSize: 15, lineHeight: 24 }} color="textSubtle">Don&apos;t have an account?</Text>
-            <Text style={{ fontSize: 15, lineHeight: 24, fontWeight: '500' }} color="accentText">Create Account</Text>
+            <Text style={{ fontSize: 14, lineHeight: 24 }} color="textSubtle">Don&apos;t have an account?</Text>
+            <Text style={{ fontSize: 14, lineHeight: 24, fontFamily: 'Graphik-Medium' }} color="accentText">Create Account</Text>
           </Box>
         </Pressable>
       </Box>

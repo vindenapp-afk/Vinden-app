@@ -1,33 +1,18 @@
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-
-// @hatch/api is a workspace package shared with mobile/ (React 18, an
-// incompatible major). Its physical location under packages/api/ resolves
-// bare `react`/`@tanstack/react-query` imports by walking up from there,
-// landing on whatever got hoisted to the workspace root instead of this
-// app's own copies — a second React instance, causing "Invalid hook call".
-// Explicit aliases (not just `resolve.dedupe`, which vitest's non-browser
-// module graph doesn't consistently honor) pin every resolution to this
-// app's own node_modules regardless of where the importing file lives.
-const pin = (pkg) => path.resolve(__dirname, 'node_modules', pkg)
+// frontend/ and mobile/ share packages/api (@hatch/api), so they must resolve
+// to ONE copy of React. Both pin the exact same version (Expo dictates mobile's),
+// letting npm hoist a single copy to the workspace root. A second copy — e.g. a
+// `^` range drifting ahead of mobile's pin — breaks hooks with "Cannot read
+// properties of null (reading 'useRef')". Keep frontend's react/react-dom in
+// lockstep with mobile/package.json.
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   resolve: {
     dedupe: ['react', 'react-dom'],
-    // Only react/react-dom have two copies (frontend's own 19.x vs the
-    // workspace-root 18.x hoisted for mobile/) — @tanstack/react-query has
-    // just the one root copy since both apps' semver ranges accept it, so
-    // aliasing it too would point at a path that doesn't exist here.
-    alias: {
-      react: pin('react'),
-      'react-dom': pin('react-dom'),
-    },
   },
   server: {
     port: 5173,

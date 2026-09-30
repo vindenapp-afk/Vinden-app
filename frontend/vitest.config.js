@@ -1,10 +1,5 @@
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const pin = (pkg) => path.resolve(__dirname, 'node_modules', pkg)
 
 // Separate from vite.config.js on purpose: keeps the test runner's config
 // (jsdom env, setup file, globals) out of the production build config, so
@@ -12,13 +7,9 @@ const pin = (pkg) => path.resolve(__dirname, 'node_modules', pkg)
 export default defineConfig({
   plugins: [react()],
   resolve: {
+    // frontend/ and mobile/ pin the same React version, so there is exactly one
+    // hoisted copy. Keep these versions in lockstep (see vite.config.js).
     dedupe: ['react', 'react-dom'],
-    // See vite.config.js — @hatch/api (shared with mobile/'s React 18)
-    // otherwise resolves these to the hoisted root copy, not this app's own.
-    alias: {
-      react: pin('react'),
-      'react-dom': pin('react-dom'),
-    },
   },
   test: {
     environment: 'jsdom',

@@ -6,7 +6,7 @@ _Generated from `C:/Users/ASUS/Downloads/hatch all`. Statuses: **done** matched 
 
 | Section | Screens | done | restyle | new | preview | skip |
 |---|---:|---:|---:|---:|---:|---:|
-| 1 Auth & entry | 21 | 4 | 12 | 0 | 3 | 2 |
+| 1 Auth & entry | 21 | 16 | 0 | 0 | 3 | 2 |
 | 2 Onboarding | 22 | 0 | 22 | 0 | 0 | 0 |
 | 3 Home | 56 | 0 | 39 | 16 | 0 | 1 |
 | 4 Events & Jobs | 19 | 0 | 12 | 7 | 0 | 0 |
@@ -22,22 +22,22 @@ _Generated from `C:/Users/ASUS/Downloads/hatch all`. Statuses: **done** matched 
 |---|---|---|---|---|
 | Authentication (Web)/Activities.png | — (web-only / marketing) | skip | — |  |
 | Authentication (Web)/MacBook Air - 1.png | — (web-only / marketing) | skip | — |  |
-| Authentication/Create Password/Enter Password (2).png | app/(auth)/create-account.tsx | restyle | yes |  |
-| Authentication/Create Password/Enter Password.png | app/(auth)/create-account.tsx | restyle | yes |  |
-| Authentication/Error States/Enter Password.png | app/(auth)/* (error states) | restyle | yes |  |
-| Authentication/Error States/Invalid Email Address.png | app/(auth)/* (error states) | restyle | yes |  |
-| Authentication/Error States/Invalid OTP.png | app/(auth)/* (error states) | restyle | yes |  |
+| Authentication/Create Password/Enter Password (2).png | app/(auth)/create-account.tsx | done | yes | 2026-10-01 |
+| Authentication/Create Password/Enter Password.png | app/(auth)/create-account.tsx | done | yes | 2026-10-01 |
+| Authentication/Error States/Enter Password.png | app/(auth)/* (error states) | done | yes | 2026-10-01 |
+| Authentication/Error States/Invalid Email Address.png | app/(auth)/* (error states) | done | yes | 2026-10-01 |
+| Authentication/Error States/Invalid OTP.png | app/(auth)/* (error states) | done | yes | 2026-10-01 |
 | Authentication/Fetch Mail Address/Authentication.png | app/(auth)/welcome.tsx | done | yes | 2026-10-01 |
 | Authentication/Fetch Mail Address/Enter Mail Address.png | app/(auth)/welcome.tsx | done | yes | 2026-10-01 |
 | Authentication/Fetch Mail Address/Landing Screen.png | app/(auth)/welcome.tsx | done | yes | 2026-10-01 |
 | Authentication/Login Password/Enter Password.png | app/(auth)/login.tsx | done | yes | 2026-10-01 |
-| Authentication/Reset Password/Enter OTP - Stage 2.png | app/(auth)/reset-password.tsx | restyle | yes |  |
-| Authentication/Reset Password/Enter OTP - Stage 3.png | app/(auth)/reset-password.tsx | restyle | yes |  |
-| Authentication/Reset Password/Enter OTP.png | app/(auth)/reset-password.tsx | restyle | yes |  |
-| Authentication/Reset Password/Enter Password.png | app/(auth)/reset-password.tsx | restyle | yes |  |
-| Authentication/Sign Up Verify OTP/Account Already Exist (2).png | app/verify-otp.tsx, account-verified.tsx | restyle | yes |  |
-| Authentication/Sign Up Verify OTP/Account Already Exist.png | app/verify-otp.tsx, account-verified.tsx | restyle | yes |  |
-| Authentication/Sign Up Verify OTP/Account Verified.png | app/verify-otp.tsx, account-verified.tsx | restyle | yes |  |
+| Authentication/Reset Password/Enter OTP - Stage 2.png | app/(auth)/reset-password.tsx | done | yes | 2026-10-01 |
+| Authentication/Reset Password/Enter OTP - Stage 3.png | app/(auth)/reset-password.tsx | done | yes | 2026-10-01 |
+| Authentication/Reset Password/Enter OTP.png | app/(auth)/reset-password.tsx | done | yes | 2026-10-01 |
+| Authentication/Reset Password/Enter Password.png | app/(auth)/reset-password.tsx | done | yes | 2026-10-01 |
+| Authentication/Sign Up Verify OTP/Account Already Exist (2).png | app/verify-otp.tsx, account-verified.tsx | done | yes | 2026-10-01 |
+| Authentication/Sign Up Verify OTP/Account Already Exist.png | app/verify-otp.tsx, account-verified.tsx | done | yes | 2026-10-01 |
+| Authentication/Sign Up Verify OTP/Account Verified.png | app/verify-otp.tsx, account-verified.tsx | done | yes | 2026-10-01 |
 | Hatch Pro/Hatch Pro/Hatch Pro.png | new: HatchPro screen | preview | no |  |
 | Hatch Pro/When user try to create a community/When user try to create a community.png | new: HatchPro screen | preview | no |  |
 | Spotlight - Complete Profile/Account Already Exist.png | new: Spotlight screen | preview | no |  |

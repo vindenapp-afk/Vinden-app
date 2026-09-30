@@ -3,7 +3,7 @@ import { Alert } from 'react-native'
 import { router } from 'expo-router'
 import { Box, Text } from '@hatch/ui'
 import { useAuth } from '../../src/state/AuthProvider'
-import { AuthScreen, PillButton, ProviderButton, AUTH } from '../../src/features/auth/authUi'
+import { AuthScreen, PillButton, ProviderButton, FieldError, AUTH } from '../../src/features/auth/authUi'
 import { PillField } from '../../src/features/auth/PillField'
 import { GoogleGlyph } from '../../src/features/auth/GoogleGlyph'
 import { AppleGlyph } from '../../src/features/auth/AppleGlyph'
@@ -19,9 +19,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export default function WelcomeScreen() {
   const { signInWithGoogle } = useAuth()
   const [email, setEmail] = useState('')
+  const [touched, setTouched] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const requestGoogleIdToken = useGoogleIdToken()
   const valid = EMAIL_RE.test(email.trim())
+  // Error frame: shown once the field is left, or as soon as the text clearly is not an address.
+  const showError = email.trim().length > 0 && !valid && (touched || (!email.includes('@') && email.trim().length >= 6))
 
   const onContinue = () => {
     if (valid) router.push({ pathname: '/login', params: { email: email.trim() } })
@@ -46,6 +49,8 @@ export default function WelcomeScreen() {
       <PillField
         value={email}
         onChangeText={setEmail}
+        onBlur={() => setTouched(true)}
+        hasError={showError}
         placeholder="joe@gmail.com"
         accessibilityLabel="Email"
         autoCapitalize="none"
@@ -54,7 +59,8 @@ export default function WelcomeScreen() {
         returnKeyType="go"
         onSubmitEditing={onContinue}
       />
-      <Box style={{ marginTop: 21 }}>
+      {showError ? <FieldError>Enter a valid email address</FieldError> : null}
+      <Box style={{ marginTop: showError ? 19 : 21 }}>
         <PillButton label="Continue" disabled={!valid} onPress={onContinue} />
       </Box>
 

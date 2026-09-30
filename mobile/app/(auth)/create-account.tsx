@@ -1,37 +1,33 @@
-import { useRef, useState } from 'react'
-import { Image, KeyboardAvoidingView, Platform, Pressable, type TextInput } from 'react-native'
-import { router } from 'expo-router'
-import { Box, Text, Button, HatchProvider } from '@hatch/ui'
+import { useState } from 'react'
+import { router, useLocalSearchParams } from 'expo-router'
+import { Box } from '@hatch/ui'
 import { useAuth } from '../../src/state/AuthProvider'
+import { AuthScreen, PillButton, FieldError, LinkRow } from '../../src/features/auth/authUi'
 import { PillField } from '../../src/features/auth/PillField'
 import { PasswordRulesChecklist, passwordMeetsAllRules } from '../../src/features/auth/PasswordRules'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
- * Port of the Figma "Create Password" frame (Authentication/Create Password/
- * Enter Password*.png) — combined with the email step (Enter Mail Address)
- * into one screen, same simplification as the Login screen. Backed by the
- * new EmailAuthService.register (this session's addition — local auth was
- * previously a single hardcoded bootstrap admin, no real signup existed).
+ * Figma: Authentication/Create Password/Enter Password*.png. The email comes
+ * from the Landing/Login screens (`email` param); only if the screen is opened
+ * without one (deep link) does it show an email field above the passwords.
+ * NB: the design's heading on this frame reads "Login" — kept as drawn.
  */
-function CreateAccountBody() {
+export default function CreateAccountScreen() {
+  const { email: emailParam } = useLocalSearchParams<{ email?: string }>()
   const { register } = useAuth()
-  const [email, setEmail] = useState('')
-  const [emailTouched, setEmailTouched] = useState(false)
+  const [email, setEmail] = useState(emailParam ?? '')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirm, setShowConfirm] = useState(false)
+  const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const emailRef = useRef<TextInput>(null)
 
-  const emailValid = EMAIL_RE.test(email)
-  const emailError = emailTouched && email.length > 0 && !emailValid ? 'Enter a valid email address' : ''
-  const rulesMet = passwordMeetsAllRules(password)
-  const confirmError = confirm.length > 0 && confirm !== password ? 'Passwords don’t match' : ''
-  const canSubmit = emailValid && rulesMet && confirm === password && !emailError && !submitting
+  const needsEmail = !emailParam
+  const emailValid = EMAIL_RE.test(email.trim())
+  const confirmMismatch = confirm.length > 0 && confirm !== password
+  const canSubmit = emailValid && passwordMeetsAllRules(password) && confirm === password && !submitting
 
   const handleSubmit = async () => {
     if (!canSubmit) return
@@ -47,100 +43,63 @@ function CreateAccountBody() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Box flex={1} backgroundColor="bg" paddingHorizontal={6} paddingTop={9}>
-        <Box alignItems="center" gap={3} marginBottom={7}>
-          <Image source={require('../../assets/auth/hatch-logo.png')} style={{ width: 72, height: 72 }} />
-          <Text variant="heading">Create account</Text>
-        </Box>
-
-        {error ? <Text variant="caption" color="dangerText" style={{ marginBottom: 12 }}>{error}</Text> : null}
-
-        <Box gap={2} marginBottom={4}>
-          <Text variant="label">Enter mail address</Text>
+    <AuthScreen title="Login">
+      {needsEmail ? (
+        <Box style={{ marginBottom: 13 }}>
           <PillField
-            ref={emailRef}
             value={email}
-            onChangeText={(v) => {
-              setEmail(v)
-              if (error) setError('')
-            }}
-            onBlur={() => setEmailTouched(true)}
-            placeholder="you@hatch.com"
+            onChangeText={setEmail}
+            placeholder="joe@gmail.com"
             accessibilityLabel="Email"
             autoCapitalize="none"
-            autoComplete="username"
+            autoComplete="email"
             keyboardType="email-address"
-            icon="edit"
-            iconAccessibilityLabel="Edit email"
-            onIconPress={() => emailRef.current?.focus()}
-            hasError={!!emailError}
-          />
-          {emailError ? <Text variant="caption" color="dangerText">{emailError}</Text> : null}
-        </Box>
-
-        <Box gap={2} marginBottom={3}>
-          <Text variant="label">Password</Text>
-          <PillField
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Enter password"
-            accessibilityLabel="Password"
-            secureTextEntry={!showPassword}
-            autoComplete="new-password"
-            icon={showPassword ? 'eye' : 'eyeOff'}
-            iconAccessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-            onIconPress={() => setShowPassword((s) => !s)}
           />
         </Box>
+      ) : null}
 
-        <Box gap={2} marginBottom={4}>
-          <PillField
-            value={confirm}
-            onChangeText={setConfirm}
-            placeholder="Confirm password"
-            accessibilityLabel="Confirm password"
-            secureTextEntry={!showConfirm}
-            autoComplete="new-password"
-            icon={showConfirm ? 'eye' : 'eyeOff'}
-            iconAccessibilityLabel={showConfirm ? 'Hide password' : 'Show password'}
-            onIconPress={() => setShowConfirm((s) => !s)}
-            hasError={!!confirmError}
-          />
-          {confirmError ? <Text variant="caption" color="dangerText">{confirmError}</Text> : null}
-        </Box>
-
-        <Box marginBottom={5}>
-          <PasswordRulesChecklist password={password} />
-        </Box>
-
-        <Button
-          size={4}
-          variant={canSubmit ? 'solid' : 'soft'}
-          color={canSubmit ? 'accent' : 'neutral'}
-          disabled={!canSubmit}
-          onPress={handleSubmit}
-        >
-          {submitting ? 'Creating…' : 'Create Password'}
-        </Button>
-
-        <Box alignItems="center" marginTop={5}>
-          <Pressable onPress={() => router.back()}>
-            <Box flexDirection="row" gap={1}>
-              <Text variant="body" color="textMuted">Already have an account?</Text>
-              <Text variant="bodyStrong" color="accentText">Login</Text>
-            </Box>
-          </Pressable>
-        </Box>
+      <PillField
+        filled
+        value={password}
+        onChangeText={(v) => {
+          setPassword(v)
+          if (error) setError('')
+        }}
+        placeholder="Enter password"
+        accessibilityLabel="Password"
+        secureTextEntry={!show}
+        autoComplete="new-password"
+      />
+      <Box style={{ marginTop: 13 }}>
+        <PillField
+          filled
+          value={confirm}
+          onChangeText={setConfirm}
+          placeholder="Confirm password"
+          accessibilityLabel="Confirm password"
+          secureTextEntry={!show}
+          autoComplete="new-password"
+          icon={show ? 'eyeOff' : 'eye'}
+          iconAccessibilityLabel={show ? 'Hide password' : 'Show password'}
+          onIconPress={() => setShow((s) => !s)}
+          hasError={confirmMismatch}
+        />
       </Box>
-    </KeyboardAvoidingView>
-  )
-}
+      {confirmMismatch ? <FieldError>Passwords don’t match</FieldError> : null}
 
-export default function CreateAccountScreen() {
-  return (
-    <HatchProvider mode="light">
-      <CreateAccountBody />
-    </HatchProvider>
+      <Box style={{ marginTop: 17.5 }}>
+        <PasswordRulesChecklist password={password} />
+      </Box>
+
+      {error ? <FieldError>{error}</FieldError> : null}
+
+      <Box style={{ marginTop: 19.5 }}>
+        <PillButton label={submitting ? 'Creating…' : 'Create Password'} disabled={!canSubmit} onPress={handleSubmit} />
+      </Box>
+
+      <Box style={{ marginTop: 24.5 }}>
+        <LinkRow lead="Already have an account?" action="Login" onPress={() => router.replace({ pathname: '/login', params: email ? { email } : {} })} />
+      </Box>
+    </AuthScreen>
   )
 }

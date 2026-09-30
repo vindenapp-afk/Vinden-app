@@ -3,7 +3,7 @@ import { Pressable, type TextInput } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Box, Text } from '@hatch/ui'
 import { useAuth } from '../../src/state/AuthProvider'
-import { AuthScreen, PillButton } from '../../src/features/auth/authUi'
+import { AuthScreen, PillButton, FieldError, AUTH_COLORS } from '../../src/features/auth/authUi'
 import { PillField } from '../../src/features/auth/PillField'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -86,7 +86,7 @@ export default function LoginScreen() {
           hasError={!!emailError}
         />
       </Box>
-      {emailError ? <Text variant="caption" color="dangerText" style={{ marginTop: 6 }}>{emailError}</Text> : null}
+      {emailError ? <FieldError>{emailError}</FieldError> : null}
 
       <Text style={[label, { marginTop: 24 }]}>Password</Text>
       <Box style={{ marginTop: 9 }}>
@@ -107,7 +107,7 @@ export default function LoginScreen() {
           onSubmitEditing={handleSubmit}
         />
       </Box>
-      {error ? <Text variant="caption" color="dangerText" style={{ marginTop: 6 }}>{error}</Text> : null}
+      {error ? <FieldError>{error}</FieldError> : null}
 
       <Box style={{ marginTop: 24 }}>
         <PillButton label={submitting ? 'Logging in…' : 'Continue'} disabled={!canSubmit} onPress={handleSubmit} />
@@ -117,10 +117,10 @@ export default function LoginScreen() {
         <Pressable onPress={handleResetPassword} disabled={resetting}>
           <Text style={{ fontSize: 14, lineHeight: 24 }} color="textMuted">{resetting ? 'Sending…' : 'Reset Password'}</Text>
         </Pressable>
-        <Pressable onPress={() => router.push('/create-account')} style={{ marginTop: 11 }}>
-          <Box flexDirection="row" style={{ gap: 6 }}>
-            <Text style={{ fontSize: 14, lineHeight: 24 }} color="textSubtle">Don&apos;t have an account?</Text>
-            <Text style={{ fontSize: 14, lineHeight: 24, fontFamily: 'Graphik-Medium' }} color="accentText">Create Account</Text>
+        <Pressable onPress={() => router.push({ pathname: '/create-account', params: emailValid ? { email: email.trim() } : {} })} style={{ marginTop: 11 }}>
+          <Box flexDirection="row" style={{ gap: 12 }}>
+            <Text style={{ fontSize: 14, lineHeight: 24, color: AUTH_COLORS.subtle }}>Don’t have an account?</Text>
+            <Text style={{ fontSize: 14, lineHeight: 24, color: AUTH_COLORS.link }}>Create Account</Text>
           </Box>
         </Pressable>
       </Box>

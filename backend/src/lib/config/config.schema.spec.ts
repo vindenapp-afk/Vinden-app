@@ -18,6 +18,7 @@ describe('configSchema production guards', () => {
     CLOUDFRONT_DOMAIN: 'cdn.hatch.co.in',
     AI_SERVICE_URL: 'http://ai.internal:8000',
     AI_SERVICE_TOKEN: 'a-real-secret',
+    SMTP_URL: 'smtp://user:pass@smtp.mail.internal:587',
   };
 
   const production = (overrides: Record<string, unknown> = {}) =>

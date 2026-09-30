@@ -1,4 +1,4 @@
-import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { LocalAuthService } from './local-auth.service';
 import { hashPassword } from '../../lib/auth';
 import {
@@ -45,10 +45,10 @@ describe('LocalAuthService.login', () => {
     );
   });
 
-  it('503s when local auth is not configured', async () => {
+  it('401s when no admin is configured and no email account matches', async () => {
     config.get.mockReturnValue(undefined);
     await expect(service.login({ email: 'admin@hatch.local', password: 'devpass123' })).rejects.toThrow(
-      ServiceUnavailableException,
+      UnauthorizedException,
     );
   });
 

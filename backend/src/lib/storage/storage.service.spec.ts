@@ -98,6 +98,7 @@ describe('configSchema production media guards', () => {
     AI_SERVICE_URL: 'http://hatch-ai.hatch.local:8000',
     AI_SERVICE_TOKEN: 'a-real-token',
     CLOUDFRONT_DOMAIN: 'cdn.hatch.co.in',
+    SMTP_URL: 'smtp://user:pass@smtp.mail.internal:587',
   };
   const issues = (over: Record<string, unknown>) => {
     const r = configSchema.safeParse({ ...base, ...over });

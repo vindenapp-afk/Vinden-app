@@ -26,6 +26,40 @@ const REACTION_ART: Record<string, number> = {
   funny: require("../../../assets/home/react-funny.png"),
 };
 
+const REACTION_FALLBACK: Record<string, string> = {
+  like: "👍",
+  celebrate: "👏",
+  support: "💚",
+  love: "❤️",
+  insightful: "💡",
+  funny: "😂",
+};
+function ReactionArt({ reaction, size }: { reaction: string; size: number }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <View
+      accessibilityLabel={"Reaction " + reaction}
+      style={{
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {!loaded ? (
+        <Text style={{ fontSize: size * 0.85, lineHeight: size }}>
+          {REACTION_FALLBACK[reaction] || "👍"}
+        </Text>
+      ) : null}
+      <Image
+        source={REACTION_ART[reaction]}
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(false)}
+        style={{ width: size, height: size, position: "absolute" }}
+      />
+    </View>
+  );
+}
 function ReactionPicker({ onSelect }: { onSelect: (key: string) => void }) {
   return (
     <View style={styles.picker}>
@@ -37,7 +71,7 @@ function ReactionPicker({ onSelect }: { onSelect: (key: string) => void }) {
           accessibilityRole="button"
           accessibilityLabel={"React " + key}
         >
-          <Image source={REACTION_ART[key]} style={{ width: 32, height: 32 }} />
+          <ReactionArt reaction={key} size={32} />
         </Pressable>
       ))}
     </View>
@@ -404,10 +438,10 @@ export function FeedPostCard({
                 ]}
               >
                 {active ? (
-                  <Image
-                    accessibilityLabel={"Reaction " + card.reaction}
-                    source={active}
-                    style={{ width: 24, height: 24 }}
+                  <ReactionArt
+                    key={card.reaction}
+                    reaction={card.reaction!}
+                    size={24}
                   />
                 ) : (
                   <FIcon name="like" size={26} color={HOME.dark} />

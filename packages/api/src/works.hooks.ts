@@ -81,6 +81,13 @@ export function useMyWorkAnalytics() {
   });
 }
 
+const selectWorkFeed = (data: any) => ({
+  works: data.pages.flatMap((p: any) => (p.items ?? []).map(mapWorkCard)),
+  fallback: data.pages[0]?.fallback ?? false,
+  isEmpty:
+    data.pages[0]?.isEmpty ??
+    data.pages.every((p: any) => (p.items ?? []).length === 0),
+});
 export function useWorkFeed({
   scope = "discover",
   sort = "recommended",
@@ -92,13 +99,7 @@ export function useWorkFeed({
       workFeed(client, { scope, sort, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
-    select: (data) => ({
-      works: data.pages.flatMap((p: any) => (p.items ?? []).map(mapWorkCard)),
-      fallback: data.pages[0]?.fallback ?? false,
-      isEmpty:
-        data.pages[0]?.isEmpty ??
-        data.pages.every((p: any) => (p.items ?? []).length === 0),
-    }),
+    select: selectWorkFeed,
   });
 }
 

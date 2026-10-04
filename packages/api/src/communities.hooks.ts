@@ -1,5 +1,6 @@
 import {
   useSuspenseQuery,
+  useSuspenseQueries,
   useSuspenseInfiniteQuery,
   useQuery,
   useMutation,
@@ -64,12 +65,35 @@ export const communityKeys = {
 };
 
 /** Communities the viewer belongs to. Suspense. */
+const selectCommunities = (res: any) =>
+  (res.communities ?? []).map(mapListItem);
+
+/** Start independent requests together; sequential suspense hooks cause a waterfall. */
+export function useCommunityLists() {
+  const client = useApi();
+  const [mine, recommended] = useSuspenseQueries({
+    queries: [
+      {
+        queryKey: communityKeys.mine(),
+        queryFn: () => listMine(client),
+        select: selectCommunities,
+      },
+      {
+        queryKey: communityKeys.recommended(),
+        queryFn: () => listRecommended(client),
+        select: selectCommunities,
+      },
+    ],
+  });
+  return { mine: mine.data, recommended: recommended.data };
+}
+
 export function useMyCommunities() {
   const client = useApi();
   return useSuspenseQuery({
     queryKey: communityKeys.mine(),
     queryFn: () => listMine(client),
-    select: (res: any) => (res.communities ?? []).map(mapListItem),
+    select: selectCommunities,
   });
 }
 

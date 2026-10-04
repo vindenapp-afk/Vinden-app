@@ -1,0 +1,198 @@
+{
+  "date": "2026-10-04",
+  "scope": "Production Expo web bundle, Chromium 393x852, isolated empty-data fixtures; each API response delayed 120ms. Not a physical-device or real-backend benchmark.",
+  "initialTargetMs": 1000,
+  "interactionTargetMs": 200,
+  "screens": [
+    {
+      "route": "/home",
+      "coldLoadMs": [
+        570,
+        535,
+        549
+      ],
+      "medianMs": 549,
+      "maxMs": 570,
+      "targetMet": true
+    },
+    {
+      "route": "/community",
+      "coldLoadMs": [
+        686,
+        663,
+        681
+      ],
+      "medianMs": 681,
+      "maxMs": 686,
+      "targetMet": true,
+      "independentRequestStartSpreadMs": 0
+    },
+    {
+      "route": "/events",
+      "coldLoadMs": [
+        668,
+        664,
+        664
+      ],
+      "medianMs": 664,
+      "maxMs": 668,
+      "targetMet": true
+    },
+    {
+      "route": "/work",
+      "coldLoadMs": [
+        665,
+        700,
+        692
+      ],
+      "medianMs": 692,
+      "maxMs": 700,
+      "targetMet": true
+    },
+    {
+      "route": "/jobs",
+      "coldLoadMs": [
+        661,
+        666,
+        670
+      ],
+      "medianMs": 666,
+      "maxMs": 670,
+      "targetMet": true
+    },
+    {
+      "route": "/settings/account",
+      "coldLoadMs": [
+        649,
+        669,
+        659
+      ],
+      "medianMs": 659,
+      "maxMs": 669,
+      "targetMet": true
+    },
+    {
+      "route": "/settings/privacy",
+      "coldLoadMs": [
+        662,
+        636,
+        633
+      ],
+      "medianMs": 636,
+      "maxMs": 662,
+      "targetMet": true
+    },
+    {
+      "route": "/settings/notifications",
+      "coldLoadMs": [
+        652,
+        657,
+        647
+      ],
+      "medianMs": 652,
+      "maxMs": 657,
+      "targetMet": true
+    },
+    {
+      "route": "/settings/data-legal",
+      "coldLoadMs": [
+        368,
+        366,
+        348
+      ],
+      "medianMs": 366,
+      "maxMs": 368,
+      "targetMet": true
+    },
+    {
+      "route": "/posts/qa-post/comments",
+      "coldLoadMs": [
+        701,
+        675,
+        671
+      ],
+      "medianMs": 675,
+      "maxMs": 701,
+      "targetMet": true,
+      "independentRequestStartSpreadMs": 0
+    }
+  ],
+  "interactions": [
+    {
+      "action": "first account navigation",
+      "ms": 605,
+      "apiCalls": 2
+    },
+    {
+      "action": "edit account field",
+      "ms": 15
+    },
+    {
+      "action": "cached account navigation",
+      "ms": 41,
+      "apiCalls": 0
+    },
+    {
+      "action": "edit account field",
+      "ms": 8
+    },
+    {
+      "action": "cached account navigation",
+      "ms": 37,
+      "apiCalls": 0
+    },
+    {
+      "action": "edit account field",
+      "ms": 9
+    },
+    {
+      "action": "notification toggle",
+      "ms": 21
+    },
+    {
+      "action": "notification toggle",
+      "ms": 40
+    },
+    {
+      "action": "notification toggle",
+      "ms": 31
+    },
+    {
+      "action": "notification toggle",
+      "ms": 31
+    },
+    {
+      "action": "notification toggle",
+      "ms": 33
+    },
+    {
+      "action": "notification toggle",
+      "ms": 32
+    }
+  ],
+  "status": "TARGETS MET IN THIS BENCHMARK",
+  "largeList": {
+    "totalCards": 1000,
+    "renderedCards": 10,
+    "searchMs": 14,
+    "targetMet": true
+  },
+  "fonts": [
+    {
+      "family": "Graphik-Regular",
+      "status": "loaded"
+    },
+    {
+      "family": "Graphik-Medium",
+      "status": "loaded"
+    },
+    {
+      "family": "Graphik-Semibold",
+      "status": "loaded"
+    }
+  ],
+  "anonymousStartup": {
+    "status": "PASS",
+    "pageErrors": []
+  }
+}

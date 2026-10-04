@@ -4,7 +4,7 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../.."),
-  bundle = path.join(root, ".local/reliability/comments-web"),
+  bundle = path.resolve(root, process.env.QA_WEB_DIRECTORY || ".local/reliability/comments-web"),
   out = path.join(root, ".local/reliability/comments-browser");
 fs.mkdirSync(out, { recursive: true });
 const report = {

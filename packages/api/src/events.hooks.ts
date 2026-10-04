@@ -36,6 +36,10 @@ export const eventKeys = {
  * priceType, communityId }`. Suspense, infinite. Cards + optional
  * recommendations are pre-mapped to the EventCard prop shape.
  */
+const selectEventList = (data: any) => ({
+  events: data.pages.flatMap((p: any) => (p.items ?? []).map(mapEventCard)),
+  recommendations: (data.pages[0]?.recommendations ?? []).map(mapEventCard),
+});
 export function useEventList(
   params: {
     scope?: string;
@@ -58,10 +62,7 @@ export function useEventList(
       listEvents(client, { ...key, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
-    select: (data) => ({
-      events: data.pages.flatMap((p: any) => (p.items ?? []).map(mapEventCard)),
-      recommendations: (data.pages[0]?.recommendations ?? []).map(mapEventCard),
-    }),
+    select: selectEventList,
   });
 }
 

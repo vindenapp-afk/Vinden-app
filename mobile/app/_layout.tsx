@@ -4,9 +4,7 @@ import { Redirect, Slot, usePathname } from "expo-router";
 import { Box, Spinner } from "@hatch/ui";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
-import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
-import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
-import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
+import { FONT_SOURCES } from "../src/utils/fonts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HatchProvider } from "@hatch/ui";
 import { AuthProvider, useAuth } from "../src/state/AuthProvider";
@@ -73,18 +71,12 @@ export default function RootLayout() {
   // Graphik's names because @hatch/ui's text variants already reference
   // 'Graphik-Regular' / 'Graphik-Medium' — swap these two lines if the real
   // font files are ever supplied.
-  const [fontsLoaded, fontError] = useFonts({
-    "Graphik-Regular": Inter_400Regular,
-    "Graphik-Medium": Inter_500Medium,
-    "Graphik-Semibold": Inter_600SemiBold,
-  });
+  const [fontsLoaded, fontError] = useFonts(FONT_SOURCES);
   const ready = fontsLoaded || !!fontError;
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
-
-  if (!ready) return null;
 
   return (
     <HatchProvider>
@@ -100,9 +92,9 @@ export default function RootLayout() {
           <AuthProvider>
             <ApiProvider>
               <SocketProvider>
-                <AuthGate />
-                <PushRegistration />
-                <SessionRoutes />
+                {ready ? <AuthGate /> : null}
+                {ready ? <PushRegistration /> : null}
+                {ready ? <SessionRoutes /> : null}
               </SocketProvider>
             </ApiProvider>
           </AuthProvider>

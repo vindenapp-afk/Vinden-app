@@ -33,6 +33,10 @@ export const jobKeys = {
   preferences: () => ["jobs", "preferences"],
 };
 
+const selectJobList = (data: any) => ({
+  jobs: data.pages.flatMap((p: any) => (p.items ?? []).map(mapJobCard)),
+  recommendations: (data.pages[0]?.recommendations ?? []).map(mapJobCard),
+});
 function useJobListQuery(
   key: string[],
   fetchPage: (
@@ -47,10 +51,7 @@ function useJobListQuery(
       fetchPage(client, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
-    select: (data) => ({
-      jobs: data.pages.flatMap((p: any) => (p.items ?? []).map(mapJobCard)),
-      recommendations: (data.pages[0]?.recommendations ?? []).map(mapJobCard),
-    }),
+    select: selectJobList,
   });
 }
 

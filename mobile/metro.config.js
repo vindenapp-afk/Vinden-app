@@ -8,6 +8,8 @@ const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, '..');
 
 const config = getDefaultConfig(projectRoot);
+// Web uses compressed fonts; native continues to bundle the original TTFs.
+config.resolver.assetExts = [...new Set([...config.resolver.assetExts, 'woff'])];
 
 config.watchFolders = [workspaceRoot];
 config.resolver.nodeModulesPaths = [

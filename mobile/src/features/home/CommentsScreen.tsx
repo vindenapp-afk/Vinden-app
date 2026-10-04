@@ -18,11 +18,7 @@ import { ActionIcon } from "../../components/ActionIcon";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { useAuth } from "../../state/AuthProvider";
 import { timeAgo } from "../../services/feed";
-import {
-  usePost,
-  useComments,
-  usePostActions,
-} from "../../services/engagement.hooks";
+import { usePostThread, usePostActions } from "../../services/engagement.hooks";
 import { SettingsAction, SettingsHint } from "../settings/settingsUi";
 const C = {
   dark: "#202428",
@@ -32,9 +28,8 @@ const C = {
 };
 function Body({ postId }: { postId: string }) {
   const { user } = useAuth(),
-    { data: post } = usePost(postId);
-  const comments = useComments(postId),
-    actions = usePostActions(postId),
+    { post, comments } = usePostThread(postId);
+  const actions = usePostActions(postId),
     insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(""),
     [reply, setReply] = useState<any>(null),

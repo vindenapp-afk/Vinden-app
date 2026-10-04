@@ -1,97 +1,251 @@
-import { router } from 'expo-router'
-import { Box, Text, IconButton, Switch, Select, Avatar, Button } from '@hatch/ui'
-import { QueryBoundary } from '../../components/QueryBoundary'
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { QueryBoundary } from "../../components/QueryBoundary";
 import {
   PROFILE_VISIBILITY_FIELDS,
   POSTS_VISIBILITY,
   COMMUNITY_VISIBILITY,
   CONTACT_VISIBILITY,
   DEFAULT_PRIVACY,
-} from '../../services/settings'
-import { usePrivacySettings, useBlockedUsers } from '../../services/settings.hooks'
-import { useConnectionActions } from '../../services/connections.hooks'
-import { connectionName } from '../../services/connections'
-
-const cap = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-
-function VisSelect({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+} from "../../services/settings";
+import {
+  usePrivacySettings,
+  useBlockedUsers,
+  settingsKeys,
+} from "../../services/settings.hooks";
+import { useConnectionActions } from "../../services/connections.hooks";
+import { connectionName } from "../../services/connections";
+import { CircleAvatar } from "../home/homeUi";
+import {
+  SettingsBoundary,
+  SettingsPage,
+  SettingsSection,
+  SettingsToggle,
+  SettingsHint,
+  SettingsAction,
+  S,
+} from "./settingsUi";
+function Choices({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+  radio,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  disabled: boolean;
+  radio?: boolean;
+}) {
+  const names: Record<string, string> = {
+    everyone: "Everyone",
+    communities: "Communities only",
+    connections: radio ? "Connections" : "Connections only",
+    public: "Public",
+    no_one: "No one",
+  };
   return (
-    <Box gap={2}>
-      <Text variant="label">{label}</Text>
-      <Select value={value} onValueChange={onChange} options={options.map((o) => ({ value: o, label: cap(o) }))} />
-    </Box>
-  )
-}
-
-function Blocked() {
-  const { data: blocked } = useBlockedUsers()
-  const { unblock } = useConnectionActions()
-
-  if (blocked.length === 0) return <Text variant="body" color="textMuted">You haven&apos;t blocked anyone.</Text>
-  return (
-    <Box gap={3}>
-      {blocked.map((b: any) => (
-        <Box key={b.userId} flexDirection="row" alignItems="center" justifyContent="space-between">
-          <Box flexDirection="row" alignItems="center" gap={3} flex={1}>
-            <Avatar name={connectionName(b)} size="sm" />
-            <Box flex={1}>
-              <Text variant="bodyStrong" numberOfLines={1}>{connectionName(b)}</Text>
-              {b.headline ? <Text variant="caption" color="textMuted" numberOfLines={1}>{b.headline}</Text> : null}
-            </Box>
-          </Box>
-          <Button size={2} variant="soft" color="neutral" disabled={unblock.isPending} onPress={() => unblock.mutate(b.userId)}>Unblock</Button>
-        </Box>
-      ))}
-    </Box>
-  )
-}
-
-function Body() {
-  const { data, update } = usePrivacySettings()
-  const show = { ...DEFAULT_PRIVACY.showOnProfile, ...(data.showOnProfile ?? {}) }
-  const set = (patch: Record<string, unknown>) => update.mutate(patch)
-
-  return (
-    <Box gap={5}>
-      <Box gap={3}>
-        <Text variant="title">Show on profile</Text>
-        {PROFILE_VISIBILITY_FIELDS.map((f) => (
-          <Box key={f.key} flexDirection="row" alignItems="center" justifyContent="space-between">
-            <Text variant="bodyStrong">{f.label}</Text>
-            <Switch checked={!!(show as any)[f.key]} onValueChange={(v) => set({ showOnProfile: { ...show, [f.key]: v } })} accessibilityLabel={f.label} />
-          </Box>
+    <SettingsSection title={label}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}
+      >
+        {options.map((option) => (
+          <Pressable
+            key={option}
+            accessibilityRole="radio"
+            aria-checked={value === option}
+            aria-disabled={disabled}
+            accessibilityLabel={label + ": " + names[option]}
+            accessibilityState={{ checked: value === option, disabled }}
+            disabled={disabled}
+            onPress={() => onChange(option)}
+            style={{
+              minHeight: 44,
+              flexDirection: "row",
+              gap: 8,
+              alignItems: "center",
+              paddingHorizontal: radio ? 0 : 12,
+              borderRadius: 24,
+              borderWidth: radio ? 0 : 1,
+              borderColor: value === option ? "#b7c9ff" : S.line,
+              backgroundColor: radio
+                ? "white"
+                : value === option
+                  ? "#edf2ff"
+                  : "#efeff3",
+            }}
+          >
+            {radio ? (
+              <View
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 10,
+                  borderWidth: value === option ? 6 : 1,
+                  borderColor: value === option ? S.blue : S.line,
+                }}
+              />
+            ) : null}
+            <Text
+              style={{
+                fontSize: 14,
+                fontFamily: "Graphik-Regular",
+                color: value === option ? S.blue : S.muted,
+              }}
+            >
+              {names[option]}
+            </Text>
+          </Pressable>
         ))}
-      </Box>
-
-      <VisSelect label="Who can see your posts" value={data.postsVisibility ?? 'everyone'} options={POSTS_VISIBILITY} onChange={(v) => set({ postsVisibility: v })} />
-      <VisSelect label="Who can see your communities" value={data.communityVisibility ?? 'everyone'} options={COMMUNITY_VISIBILITY} onChange={(v) => set({ communityVisibility: v })} />
-      <VisSelect label="Contact info visibility" value={data.contactVisibility ?? 'connections'} options={CONTACT_VISIBILITY} onChange={(v) => set({ contactVisibility: v })} />
-
-      <Box height={1} backgroundColor="border" />
-
-      <Box gap={3}>
-        <Text variant="title">Blocked Accounts</Text>
-        <QueryBoundary fallback={() => <Text variant="body" color="textMuted">Couldn&apos;t load blocked accounts.</Text>}>
+      </View>
+    </SettingsSection>
+  );
+}
+function Blocked() {
+  const { data } = useBlockedUsers();
+  const { unblock } = useConnectionActions();
+  const qc = useQueryClient();
+  return (
+    <View style={{ gap: 12 }}>
+      {data.length ? (
+        data.map((b: any) => (
+          <View
+            key={b.userId}
+            style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
+          >
+            <CircleAvatar
+              name={connectionName(b)}
+              uri={b.avatarUrl}
+              size={40}
+            />
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  color: S.dark,
+                  fontSize: 16,
+                  fontFamily: "Graphik-Medium",
+                }}
+              >
+                {connectionName(b)}
+              </Text>
+              {b.headline ? <SettingsHint>{b.headline}</SettingsHint> : null}
+            </View>
+            <SettingsAction
+              label="Unblock"
+              disabled={unblock.isPending}
+              onPress={() =>
+                unblock.mutate(b.userId, {
+                  onSuccess: () =>
+                    qc.invalidateQueries({ queryKey: settingsKeys.blocked }),
+                })
+              }
+            />
+          </View>
+        ))
+      ) : (
+        <SettingsHint>You have not blocked anyone.</SettingsHint>
+      )}
+      {unblock.error ? (
+        <SettingsHint error>{unblock.error.message}</SettingsHint>
+      ) : null}
+    </View>
+  );
+}
+function Form() {
+  const { data, update } = usePrivacySettings();
+  const [draft, setDraft] = useState({
+    showOnProfile: { ...DEFAULT_PRIVACY.showOnProfile, ...data.showOnProfile },
+    postsVisibility: data.postsVisibility ?? "everyone",
+    communityVisibility: data.communityVisibility ?? "everyone",
+    contactVisibility: data.contactVisibility ?? "connections",
+  });
+  const [saved, setSaved] = useState(false);
+  const changed =
+    Object.entries(draft.showOnProfile).some(
+      ([key, value]) =>
+        value !==
+        (data.showOnProfile?.[key] ??
+          (DEFAULT_PRIVACY.showOnProfile as any)[key]),
+    ) ||
+    ["postsVisibility", "communityVisibility", "contactVisibility"].some(
+      (key) =>
+        (draft as any)[key] !== (data[key] ?? (DEFAULT_PRIVACY as any)[key]),
+    );
+  const set = (key: string, value: any) => {
+    setSaved(false);
+    setDraft((old) => ({ ...old, [key]: value }));
+  };
+  return (
+    <SettingsPage
+      title="Privacy & Visibility"
+      onSave={() => {
+        if (changed && !update.isPending)
+          update.mutate(draft, { onSuccess: () => setSaved(true) });
+      }}
+      disabled={!changed}
+      busy={update.isPending}
+    >
+      <SettingsSection title="Show on profile">
+        {PROFILE_VISIBILITY_FIELDS.map((f) => (
+          <SettingsToggle
+            key={f.key}
+            label={f.label}
+            checked={!!(draft.showOnProfile as any)[f.key]}
+            disabled={update.isPending}
+            onChange={(v) =>
+              set("showOnProfile", { ...draft.showOnProfile, [f.key]: v })
+            }
+          />
+        ))}
+      </SettingsSection>
+      <Choices
+        label="Posts visibility"
+        value={draft.postsVisibility}
+        options={POSTS_VISIBILITY}
+        disabled={update.isPending}
+        onChange={(v) => set("postsVisibility", v)}
+      />
+      <Choices
+        label="Joined Community visibility"
+        value={draft.communityVisibility}
+        options={COMMUNITY_VISIBILITY}
+        disabled={update.isPending}
+        onChange={(v) => set("communityVisibility", v)}
+      />
+      <Choices
+        label="Contact visibility"
+        radio
+        value={draft.contactVisibility}
+        options={CONTACT_VISIBILITY}
+        disabled={update.isPending}
+        onChange={(v) => set("contactVisibility", v)}
+      />
+      {update.error ? (
+        <SettingsHint error>
+          {update.error instanceof Error
+            ? update.error.message
+            : "Could not save privacy preferences. Try again."}
+        </SettingsHint>
+      ) : null}
+      {saved ? <SettingsHint>Privacy preferences updated.</SettingsHint> : null}
+      <SettingsSection title="Blocked Accounts">
+        <QueryBoundary>
           <Blocked />
         </QueryBoundary>
-      </Box>
-    </Box>
-  )
+      </SettingsSection>
+    </SettingsPage>
+  );
 }
-
-// Port of frontend/src/features/profile/PrivacySettingsScreen.jsx.
 export default function PrivacySettingsScreen() {
   return (
-    <Box flex={1} backgroundColor="bg">
-      <Box flexDirection="row" alignItems="center" gap={3} paddingHorizontal={5} paddingVertical={3}>
-        <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
-        <Text variant="heading">Privacy & Visibility</Text>
-      </Box>
-      <Box paddingHorizontal={5}>
-        <QueryBoundary>
-          <Body />
-        </QueryBoundary>
-      </Box>
-    </Box>
-  )
+    <SettingsBoundary title="Privacy & Visibility">
+      <Form />
+    </SettingsBoundary>
+  );
 }

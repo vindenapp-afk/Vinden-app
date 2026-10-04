@@ -120,6 +120,9 @@ export class MediaService {
     if (asset.ownerUserId !== userId) {
       throw new BadRequestException('Not owner of this media asset');
     }
+    if (asset.status === MediaStatus.failed) {
+      throw new BadRequestException('This upload failed validation. Start a new upload.');
+    }
     if (asset.status !== MediaStatus.pending) {
       return { cdnUrl: asset.cdnUrl }; // already complete
     }
@@ -144,6 +147,13 @@ export class MediaService {
       });
       throw new BadRequestException('Uploaded object content type does not match presign request');
     }
+    if (metadata.contentLength <= 0 || metadata.contentLength > MEDIA_CAPS[asset.kind].maxBytes) {
+      await this.prisma.mediaAsset.update({
+        where: { id: mediaId },
+        data: { status: MediaStatus.failed },
+      });
+      throw new BadRequestException('Uploaded object size is outside the allowed range');
+    }
 
     // Update the record with the actual byte size from storage.
     if (metadata.contentLength !== asset.byteSize) {
@@ -153,19 +163,19 @@ export class MediaService {
       });
     }
 
-    // 3. Mark ready
+    // Enqueue before acknowledging readiness. If enqueue fails, completion
+    // remains retryable; concurrent/crashed retries use the same event/job ID.
+    await this.eventDispatcher.emit({
+      ...createDomainEvent('media.uploaded', 'media_asset', mediaId, userId, {
+        kind: asset.kind,
+        storageKey: asset.storageKey,
+      }),
+      event_id: mediaId,
+    });
     await this.prisma.mediaAsset.update({
       where: { id: mediaId },
       data: { status: MediaStatus.ready },
     });
-
-    // 4. Emit event for post-processing (dimension extraction, thumbnailing)
-    await this.eventDispatcher.emit(
-      createDomainEvent('media.uploaded', 'media_asset', mediaId, userId, {
-        kind: asset.kind,
-        storageKey: asset.storageKey,
-      }),
-    );
 
     return { cdnUrl: asset.cdnUrl };
   }

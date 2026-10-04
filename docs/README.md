@@ -19,6 +19,9 @@ convention files).
 | [`setup/README.md`](setup/README.md) | Local development setup for the whole repo. |
 | [`deployment/`](deployment/) | AWS deployment guides, the ops runbook, disaster recovery. |
 | [`development/development-plan.md`](development/development-plan.md) | The staged development plan. |
+| [`development/end-to-end-stability-plan.md`](development/end-to-end-stability-plan.md) | End-to-end release plan covering supported journeys, reliability, stability, physical-device testing, CI and recovery gates. |
+| [`development/reliability-release-acceptance.md`](development/reliability-release-acceptance.md) | Repeatable checks, implemented safeguards, recovery limits and physical-device/staging acceptance. |
+| [`development/capability-inventory.md`](development/capability-inventory.md) | Current feature inventory, executed reliability baseline, first implementation changes and outstanding verification. |
 | [`development/integration-plan.md`](development/integration-plan.md) | **Active** — wiring the web SPA to the NestJS API: auth pivot, repo restructure, and the M0–M8 milestone roadmap (see "Milestone sequence"). |
 | [`development/testing.md`](development/testing.md) | Backend testing notes (see also `frontend/TESTING.md`). |
 | [`development/history/`](development/history/) | Per-stage implementation plans (historical; kept for context — their internal relative links may be stale). |

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Injectable, Logger } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
@@ -20,7 +21,21 @@ export class ActivityLogWorker extends IdempotentEventHandler {
     super();
   }
 
+  async process(job: Job<DomainEvent>): Promise<void> {
+    await this.handle(job.data);
+  }
+
   async handle(event: DomainEvent<any>): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const inserted = await tx.$executeRaw`
+        INSERT INTO event_consumer_receipts (consumer, event_id)
+        VALUES (${this.consumerName}, ${event.event_id})
+        ON CONFLICT (consumer, event_id) DO NOTHING`;
+      if (inserted) await this.apply(event, tx);
+    });
+  }
+
+  private async apply(event: DomainEvent<any>, tx: Prisma.TransactionClient): Promise<void> {
     const { type, entity_type, entity_id, actor_id, payload } = event;
 
     if (!actor_id) {
@@ -111,7 +126,7 @@ export class ActivityLogWorker extends IdempotentEventHandler {
         return;
     }
 
-    await this.prisma.activityLog.create({
+    await tx.activityLog.create({
       data: {
         id: generateId(),
         userId: actor_id,

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { Server } from 'socket.io';
 import Redis from 'ioredis';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
@@ -13,7 +13,7 @@ import { CACHE_REDIS } from '../../lib/redis/redis.provider';
  * on all API nodes, not just the local process.
  */
 @Injectable()
-export class RealtimeEmitter {
+export class RealtimeEmitter implements OnModuleDestroy {
   private readonly logger = new Logger(RealtimeEmitter.name);
   private server?: Server;
 
@@ -22,6 +22,12 @@ export class RealtimeEmitter {
   /** Called once by the gateway's afterInit. */
   registerServer(server: Server) {
     this.server = server;
+  }
+
+  onModuleDestroy() {
+    // Workers may finish durable notifications after the gateway starts closing.
+    // Reconnect/history provides backfill; never publish through a closed adapter.
+    this.server = undefined;
   }
 
   private roomEmit(room: string, event: string, payload: unknown) {

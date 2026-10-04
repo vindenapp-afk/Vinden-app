@@ -1,142 +1,428 @@
-import { useState } from 'react'
-import { Alert, Pressable, ScrollView } from 'react-native'
-import { router } from 'expo-router'
-import { Box, Text, IconButton, Button, Tag, Badge, Icon } from '@hatch/ui'
-import { QueryBoundary, DefaultErrorState } from '../../components/QueryBoundary'
-import { useJob, useJobActions } from '../../services/jobs.hooks'
-import { isResumeRequired } from '../../services/jobs'
-
-function JobView({ id }: { id: string }) {
-  const { data: job } = useJob(id)
-  const { toggleSave, apply, report } = useJobActions(id)
-  const [notice, setNotice] = useState('')
-
-  const doApply = () => {
-    apply.mutate(undefined, {
-      onError: (err: any) =>
-        setNotice(isResumeRequired(err) ? 'Add a résumé to your job preferences before applying.' : err?.message || 'Could not submit your application.'),
-      onSuccess: () => setNotice(''),
-    })
-  }
-
-  const confirmReport = () => {
-    Alert.alert('Report Job', 'Report this listing for review?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Report', style: 'destructive', onPress: () => report.mutate('Other') },
-    ])
-  }
-
+﻿import { useState } from "react";
+import { Linking, ScrollView, View } from "react-native";
+import { Text } from "@hatch/ui";
+import { router } from "expo-router";
+import { QueryBoundary } from "../../components/QueryBoundary";
+import { BottomSheet } from "../../components/BottomSheet";
+import { useJob, useJobActions } from "../../services/jobs.hooks";
+import { useConnectionActions } from "../../services/connections.hooks";
+import { useAuth } from "../../state/AuthProvider";
+import { startDirect } from "../../services/messages";
+import { isResumeRequired } from "../../services/jobs";
+import { CircleAvatar } from "../home/homeUi";
+import {
+  C,
+  Header,
+  Label,
+  Field,
+  Notice,
+  CompanyIdentity,
+  JobStatus,
+  JobButton,
+  JobChips,
+  JobSkeleton,
+  Copy,
+} from "./jobUi";
+function Description({ text }: { text: string }) {
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5} paddingVertical={3}>
-        <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
-        <Text variant="bodyStrong" numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{job.title}</Text>
-        <IconButton name="bookmark" accessibilityLabel={job.isSaved ? 'Unsave' : 'Save'} variant="ghost" color={job.isSaved ? 'accent' : 'neutral'} onPress={() => toggleSave.mutate()} />
-      </Box>
-
-      <Box paddingHorizontal={5} gap={5}>
-        <Pressable disabled={!job.company.id} onPress={() => job.company.id && router.push(`/company/${job.company.id}` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Box width={64} height={64} borderRadius={3} style={{ backgroundColor: job.company.logoColor }} />
-          <Box flex={1}>
-            <Text variant="heading">{job.company.name}</Text>
-          </Box>
-        </Pressable>
-
-        <Box gap={2}>
-          <Text variant="heading">{job.title}</Text>
-          <Text variant="body" color="textMuted">{job.employmentLabel} • {job.workMode} • {job.salary}</Text>
-          <Text variant="label" color="accentText">{job.statusLabel}</Text>
-          <Text variant="caption" color="textMuted">{job.postedLabel}</Text>
-        </Box>
-
-        <Box borderWidth={1} borderRadius={3} padding={4} style={{ borderColor: 'rgba(0,0,0,0.1)' }} gap={3}>
-          {[['Location', job.location], ['Work Mode', job.workMode]].map(([label, value]) => (
-            <Box key={label} flexDirection="row" justifyContent="space-between">
-              <Text variant="body" color="textMuted">{label}</Text>
-              <Text variant="bodyStrong">{value}</Text>
-            </Box>
-          ))}
-        </Box>
-
-        {job.skills.length > 0 ? (
-          <Box gap={2}>
-            <Text variant="title">Skills</Text>
-            <Box flexDirection="row" flexWrap="wrap" gap={2}>
-              {job.skills.map((s: string) => <Tag key={s} selected={job.matchedSkills.includes(s.toLowerCase())}>{s}</Tag>)}
-            </Box>
-          </Box>
-        ) : null}
-
-        {job.hiringContact ? (
-          <Box gap={2}>
-            <Text variant="title">Hiring Contact</Text>
-            <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-              <Box flexDirection="row" alignItems="center" gap={2} flex={1}>
-                <Box width={40} height={40} borderRadius="full" backgroundColor="surfaceHover" />
-                <Box flex={1}>
-                  <Text variant="bodyStrong">{job.hiringContact.name}</Text>
-                  {job.hiringContact.role ? <Text variant="caption" color="textMuted">{job.hiringContact.role}</Text> : null}
-                </Box>
-              </Box>
-              <IconButton name="more" accessibilityLabel="More" variant="ghost" color="neutral" onPress={confirmReport} />
-            </Box>
-          </Box>
-        ) : (
-          <Box alignItems="flex-end">
-            <IconButton name="more" accessibilityLabel="More" variant="ghost" color="neutral" onPress={confirmReport} />
-          </Box>
+    <View style={{ gap: 12 }}>
+      {text
+        .split(/\n\s*\n/)
+        .filter(Boolean)
+        .map((line, n) =>
+          /^https?:\/\/\S+$/.test(line.trim()) ? (
+            <Text
+              key={n}
+              onPress={() => Linking.openURL(line.trim())}
+              style={{ fontSize: 14, lineHeight: 22, color: C.blueText }}
+            >
+              {line.trim()}
+            </Text>
+          ) : (
+            <Text
+              selectable
+              key={n}
+              style={{ fontSize: 14, lineHeight: 22, color: C.dark }}
+            >
+              {line}
+            </Text>
+          ),
         )}
-
-        {job.description ? (
-          <Box gap={2}>
-            <Text variant="title">About the job</Text>
-            <Text variant="body" color="textMuted">{job.description}</Text>
-          </Box>
-        ) : null}
-
-        {notice ? (
-          <Box borderWidth={1} borderRadius={3} padding={3} style={{ borderColor: '#ffc53d', backgroundColor: '#fff7c2' }}>
-            <Text variant="caption">{notice}</Text>
-          </Box>
-        ) : null}
-
-        <Box flexDirection="row" alignItems="center" gap={3} marginTop={2}>
-          <Box flex={1}>
-            <Button size={4} variant="soft" color="neutral" disabled={toggleSave.isPending} onPress={() => toggleSave.mutate()}>
-              {job.isSaved ? 'Saved' : 'Save'}
-            </Button>
-          </Box>
-          <Box flex={1}>
-            {job.hasApplied ? (
-              <Badge color="success">Applied</Badge>
-            ) : (
-              <Button size={4} disabled={apply.isPending} onPress={doApply}>
-                {apply.isPending ? 'Applying…' : 'Apply'}
-              </Button>
-            )}
-          </Box>
-        </Box>
-      </Box>
-    </ScrollView>
-  )
+    </View>
+  );
 }
-
-// Port of frontend/src/features/jobs/JobDetailScreen.jsx — "Message hiring
-// contact" is dropped (M7 scope); report uses a plain Alert with a generic
-// reason instead of ReasonSheet.
+function JobView({ id }: { id: string }) {
+  const { data: job } = useJob(id),
+    actions = useJobActions(id),
+    connection = useConnectionActions(),
+    { client } = useAuth();
+  const [sheet, setSheet] = useState<"apply" | "options" | "report" | null>(
+      null,
+    ),
+    [letter, setLetter] = useState(""),
+    [reason, setReason] = useState(""),
+    [notice, setNotice] = useState(""),
+    [error, setError] = useState(false),
+    [resumeNeeded, setResumeNeeded] = useState(false),
+    [contactBusy, setContactBusy] = useState(false);
+  const unavailable = job.removed || job.status !== "active";
+  async function apply() {
+    setNotice("");
+    setError(false);
+    setResumeNeeded(false);
+    try {
+      await actions.apply.mutateAsync(letter.trim() || undefined);
+      setSheet(null);
+      setNotice("Application submitted.");
+    } catch (e: any) {
+      setError(true);
+      setResumeNeeded(isResumeRequired(e));
+      setNotice(
+        isResumeRequired(e)
+          ? "Upload a résumé in Job Preference before applying."
+          : e.message || "Could not apply. Your letter is kept.",
+      );
+    }
+  }
+  const save = () => {
+    setNotice("");
+    setError(false);
+    actions.toggleSave.mutate(undefined, {
+      onError: (e: any) => {
+        setError(true);
+        setNotice(e.message);
+      },
+    });
+  };
+  async function message() {
+    setContactBusy(true);
+    setNotice("");
+    try {
+      const convo = await startDirect(client, job.hiringContact!.userId);
+      if (!convo) throw new Error("Could not open this conversation.");
+      router.push(("/messages/" + convo) as any);
+    } catch (e: any) {
+      setError(true);
+      setNotice(e.message);
+    } finally {
+      setContactBusy(false);
+    }
+  }
+  return (
+    <View style={{ flex: 1, backgroundColor: "white" }}>
+      <Header
+        title={job.title}
+        right={
+          <JobButton
+            label={job.isSaved ? "Unsave" : "Save"}
+            tone="gray"
+            onPress={save}
+            disabled={actions.toggleSave.isPending}
+          />
+        }
+      />
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        <View style={{ padding: 16, gap: 24 }}>
+          <CompanyIdentity company={job.company} />
+          <View style={{ gap: 10 }}>
+            <Label size={20}>{job.title}</Label>
+            <Copy>
+              {job.employmentLabel} · {job.workMode} · {job.salary}
+            </Copy>
+            <JobStatus job={job} />
+            {job.hasApplied ? (
+              <Notice
+                message={
+                  "Applied" +
+                  (job.applicationStatus ? " · " + job.applicationStatus : "")
+                }
+              />
+            ) : null}
+            {unavailable ? (
+              <Notice message="This listing is no longer accepting applications." />
+            ) : null}
+          </View>
+          <View
+            style={{
+              borderWidth: 1,
+              borderColor: C.line,
+              borderRadius: 12,
+              paddingHorizontal: 16,
+            }}
+          >
+            {[
+              ["Location", job.location],
+              ["Work Mode", job.workMode],
+              ["Visa Sponsorship", job.visaSponsorship],
+            ].map(([label, value], n) => (
+              <View
+                key={label}
+                style={{
+                  paddingVertical: 12,
+                  borderBottomWidth: n === 2 ? 0 : 1,
+                  borderBottomColor: C.line,
+                  flexDirection: "row",
+                  gap: 12,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Copy>{label}</Copy>
+                </View>
+                <View style={{ flex: 1, alignItems: "flex-end" }}>
+                  <Copy muted>{value}</Copy>
+                </View>
+              </View>
+            ))}
+          </View>
+          {job.skills.length ? (
+            <View style={{ gap: 12 }}>
+              <Label>Skills</Label>
+              <JobChips
+                options={job.skills.map((key: string) => ({ key, label: key }))}
+                selected={job.matchedSkills}
+                onSelect={() => {}}
+              />
+            </View>
+          ) : null}
+          {job.hiringContact ? (
+            <View style={{ gap: 12 }}>
+              <Label>Hiring Contact</Label>
+              <View
+                style={{
+                  padding: 12,
+                  borderWidth: 1,
+                  borderColor: C.line,
+                  borderRadius: 12,
+                  flexDirection: "row",
+                  gap: 10,
+                  alignItems: "center",
+                }}
+              >
+                <CircleAvatar
+                  name={job.hiringContact.name || "Hiring contact"}
+                  uri={job.hiringContact.avatarUrl}
+                  size={40}
+                />
+                <View style={{ flex: 1 }}>
+                  <Label size={14}>
+                    {job.hiringContact.name || "Hiring contact"}
+                  </Label>
+                  <Copy muted>{job.hiringContact.role}</Copy>
+                </View>
+                <JobButton
+                  label="Connect"
+                  tone="soft"
+                  disabled={connection.connect.isPending}
+                  onPress={() =>
+                    connection.connect.mutate(job.hiringContact!.userId, {
+                      onSuccess: () => {
+                        setError(false);
+                        setNotice("Connection request sent.");
+                      },
+                      onError: (e: any) => {
+                        setError(true);
+                        setNotice(e.message);
+                      },
+                    })
+                  }
+                />
+              </View>
+              <JobButton
+                label={contactBusy ? "Opening…" : "Message hiring contact"}
+                tone="soft"
+                disabled={contactBusy}
+                onPress={message}
+              />
+            </View>
+          ) : null}
+          {!sheet ? <Notice message={notice} error={error} /> : null}
+          <JobButton
+            label="Job options"
+            tone="gray"
+            onPress={() => {
+              setSheet("options");
+              setNotice("");
+            }}
+          />
+        </View>
+        <View
+          style={{
+            padding: 16,
+            gap: 16,
+            borderTopWidth: 1,
+            borderTopColor: C.line,
+          }}
+        >
+          <Label size={20}>About The Job</Label>
+          {job.description ? (
+            <Description text={job.description} />
+          ) : (
+            <Copy muted>No description provided.</Copy>
+          )}
+        </View>
+      </ScrollView>
+      <View
+        style={{
+          padding: 16,
+          paddingBottom: 24,
+          flexDirection: "row",
+          gap: 12,
+          borderTopWidth: 1,
+          borderTopColor: C.line,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <JobButton
+            label={job.isSaved ? "Saved" : "Save"}
+            tone={job.isSaved ? "green" : "gray"}
+            disabled={actions.toggleSave.isPending}
+            onPress={save}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <JobButton
+            label={
+              job.hasApplied
+                ? "Applied"
+                : unavailable
+                  ? "Applications closed"
+                  : "Apply"
+            }
+            tone="green"
+            disabled={job.hasApplied || unavailable || actions.apply.isPending}
+            onPress={() => {
+              setSheet("apply");
+              setNotice("");
+            }}
+          />
+        </View>
+      </View>
+      <BottomSheet
+        visible={!!sheet}
+        onClose={() =>
+          !actions.apply.isPending &&
+          !actions.report.isPending &&
+          setSheet(null)
+        }
+      >
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+          {sheet === "apply" ? (
+            <>
+              <Label size={20}>Apply for {job.title}</Label>
+              <Copy muted>Your uploaded résumé will be included.</Copy>
+              <Field
+                accessibilityLabel="Cover letter"
+                placeholder="Cover letter (optional)"
+                multiline
+                maxLength={2000}
+                value={letter}
+                editable={!actions.apply.isPending}
+                onChangeText={setLetter}
+              />
+              <Copy muted>{letter.length}/2000</Copy>
+              <Notice message={notice} error={error} />
+              {resumeNeeded ? (
+                <JobButton
+                  label="Upload résumé"
+                  tone="soft"
+                  onPress={() => {
+                    setSheet(null);
+                    router.push("/jobs/preferences");
+                  }}
+                />
+              ) : null}
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                }}
+              >
+                <JobButton
+                  label="Cancel"
+                  tone="gray"
+                  disabled={actions.apply.isPending}
+                  onPress={() => setSheet(null)}
+                />
+                <JobButton
+                  label={
+                    actions.apply.isPending ? "Applying…" : "Submit Application"
+                  }
+                  tone="blue"
+                  disabled={actions.apply.isPending}
+                  onPress={apply}
+                />
+              </View>
+            </>
+          ) : sheet === "options" ? (
+            <>
+              <Label size={20}>Job options</Label>
+              <JobButton
+                label="Report Job"
+                tone="gray"
+                onPress={() => {
+                  setSheet("report");
+                  setReason("");
+                }}
+              />
+              <JobButton
+                label="Hide Job"
+                tone="gray"
+                disabled={actions.hide.isPending}
+                onPress={() =>
+                  actions.hide.mutate(undefined, {
+                    onSuccess: () => router.replace("/jobs" as any),
+                    onError: (e: any) => {
+                      setError(true);
+                      setNotice(e.message);
+                    },
+                  })
+                }
+              />
+              <Notice message={notice} error={error} />
+            </>
+          ) : (
+            <>
+              <Label size={20}>Report Job</Label>
+              <Field
+                accessibilityLabel="Report reason"
+                placeholder="What is wrong with this listing?"
+                value={reason}
+                maxLength={200}
+                multiline
+                onChangeText={setReason}
+              />
+              <Notice message={notice} error={error} />
+              <JobButton
+                label={
+                  actions.report.isPending ? "Reporting…" : "Submit Report"
+                }
+                tone="blue"
+                disabled={!reason.trim() || actions.report.isPending}
+                onPress={() =>
+                  actions.report.mutate(reason.trim(), {
+                    onSuccess: () => {
+                      setSheet(null);
+                      setError(false);
+                      setNotice("Job reported.");
+                    },
+                    onError: (e: any) => {
+                      setError(true);
+                      setNotice(e.message);
+                    },
+                  })
+                }
+              />
+            </>
+          )}
+        </ScrollView>
+      </BottomSheet>
+    </View>
+  );
+}
 export default function JobDetailScreen({ id }: { id: string }) {
   return (
-    <Box flex={1} backgroundColor="bg">
-      <QueryBoundary
-        key={id}
-        fallback={(err, retry) => (
-          <Box flex={1} alignItems="center" justifyContent="center" gap={3}>
-            <DefaultErrorState error={err} onRetry={retry} />
-          </Box>
-        )}
-      >
-        <JobView id={id} />
-      </QueryBoundary>
-    </Box>
-  )
+    <QueryBoundary key={id} pending={<JobSkeleton />}>
+      <JobView id={id} />
+    </QueryBoundary>
+  );
 }

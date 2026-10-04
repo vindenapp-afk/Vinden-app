@@ -76,7 +76,13 @@ export function usePostActions(postId: string) {
   })
   const removeMutation = useMutation({
     mutationFn: () => deletePostReq(client, postId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: feedKeys.all }),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: feedKeys.all }),
+      qc.invalidateQueries({ queryKey: ['profile'] }),
+      qc.invalidateQueries({ queryKey: ['communities'] }),
+      qc.invalidateQueries({ queryKey: ['blog'] }),
+      qc.invalidateQueries({ queryKey: ['works'] }),
+    ]),
   })
 
   const addCommentMutation = useMutation({

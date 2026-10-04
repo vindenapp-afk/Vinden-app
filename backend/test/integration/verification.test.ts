@@ -24,6 +24,7 @@ describe('Verification (Integration)', () => {
   let stub: http.Server;
 
   let stubResponse: { status: number; body: any } = { status: 200, body: {} };
+  let verificationGate: Promise<void> | null = null;
 
   const TOKENS = ['va', 'vb'];
   const ids: Record<string, string> = {};
@@ -42,8 +43,9 @@ describe('Verification (Integration)', () => {
   beforeAll(async () => {
     process.env.LINK_PREVIEW_ENABLED = 'false';
 
-    stub = http.createServer((req, res) => {
+    stub = http.createServer(async (req, res) => {
       if (req.url?.startsWith('/v1/verify/')) {
+        if (verificationGate) await verificationGate;
         res.writeHead(stubResponse.status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(stubResponse.body));
       } else if (req.url === '/v1/resume/parse') {
@@ -302,9 +304,7 @@ describe('Verification (Integration)', () => {
         .set('Authorization', auth('va'))
         .expect(200);
       expect(res.body.sourceType).toBe('medium');
-      expect(res.body.sourceRef).toBe(
-        'https://medium.com/@va/backpressure-in-rust-174f39336153',
-      );
+      expect(res.body.sourceRef).toBe('https://medium.com/@va/backpressure-in-rust-174f39336153');
 
       const row = await waitFor(
         () => prisma.workVerification.findUnique({ where: { postId } }),
@@ -664,24 +664,36 @@ describe('Verification (Integration)', () => {
     }
 
     it('a submitted work is author-only until it passes, then goes public', async () => {
-      const id = await submitWork();
+      let releaseVerification!: () => void;
+      verificationGate = new Promise<void>((resolve) => {
+        releaseVerification = resolve;
+      });
+      let id: string;
+      try {
+        id = await submitWork();
 
-      // Submitted ≠ published.
-      const fresh = await prisma.post.findUnique({ where: { id } });
-      expect(fresh?.status).toBe('pending_verification');
+        // Submitted ≠ published.
+        const fresh = await prisma.post.findUnique({ where: { id } });
+        expect(fresh?.status).toBe('pending_verification');
 
-      // Invisible to everyone else — including in their home feed.
-      await request(server())
-        .get(`/api/v1/portfolios/${id}`)
-        .set('Authorization', auth('vb'))
-        .expect(404);
+        // Invisible to everyone else — including in their home feed.
+        await request(server())
+          .get(`/api/v1/portfolios/${id}`)
+          .set('Authorization', auth('vb'))
+          .expect(404);
 
-      // …but the author sees it, with the gate stated on the report.
-      const own = await request(server())
-        .get(`/api/v1/portfolios/${id}`)
-        .set('Authorization', auth('va'))
-        .expect(200);
-      expect(own.body.status).toBe('pending_verification');
+        // …but the author sees it, with the gate stated on the report.
+        const own = await request(server())
+          .get(`/api/v1/portfolios/${id}`)
+          .set('Authorization', auth('va'))
+          .expect(200);
+        expect(own.body.status).toBe('pending_verification');
+      } finally {
+        // Never depend on the worker being slower than the HTTP assertions.
+        // Release on assertion failures too, so teardown cannot hang.
+        releaseVerification();
+        verificationGate = null;
+      }
 
       // The pipeline passes → the work is promoted.
       const promoted = await waitFor(

@@ -1,89 +1,121 @@
-import { useState } from 'react'
-import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, Button } from '@hatch/ui'
-import { QueryBoundary } from '../../components/QueryBoundary'
-import { useAccountSettings } from '../../services/settings.hooks'
-
+import { useState } from "react";
+import { View } from "react-native";
+import { QueryBoundary } from "../../components/QueryBoundary";
+import { useAccountSettings } from "../../services/settings.hooks";
+import {
+  SettingsBoundary,
+  SettingsPage,
+  SettingsSection,
+  SettingsField,
+  SettingsHint,
+} from "./settingsUi";
 function Form() {
-  const { data, update } = useAccountSettings()
-  const [mobile, setMobile] = useState(data.mobile ?? '')
-  const [countryCode, setCountryCode] = useState(data.countryCode ?? '')
-  const [displayLanguage, setDisplayLanguage] = useState(data.displayLanguage ?? '')
-  const [location, setLocation] = useState(data.location ?? '')
-  const [saved, setSaved] = useState(false)
-
+  const { data, update } = useAccountSettings();
+  const [form, setForm] = useState({
+    mobile: data.mobile ?? "",
+    countryCode: data.countryCode ?? "",
+    displayLanguage: data.displayLanguage ?? "",
+    location: data.location ?? "",
+  });
+  const [saved, setSaved] = useState(false);
+  const set = (key: keyof typeof form, value: string) => {
+    setSaved(false);
+    setForm((old) => ({ ...old, [key]: value }));
+  };
+  const changed = Object.entries(form).some(
+    ([key, value]) => value.trim() !== (data[key] ?? ""),
+  );
+  const invalid =
+    !!form.mobile.trim() && !/^[0-9 ()-]{5,20}$/.test(form.mobile.trim())
+      ? "Enter a valid phone number."
+      : !!form.countryCode.trim() &&
+          !/^\+?[0-9]{1,4}$/.test(form.countryCode.trim())
+        ? "Enter a valid country code, such as +91."
+        : "";
   const save = () => {
+    if (update.isPending || !changed || invalid) return;
     update.mutate(
-      {
-        mobile: mobile.trim() || null,
-        countryCode: countryCode.trim() || null,
-        displayLanguage: displayLanguage.trim() || null,
-        location: location.trim() || null,
-      },
-      { onSuccess: () => { setSaved(true); setTimeout(() => setSaved(false), 2000) } },
-    )
-  }
-
+      Object.fromEntries(
+        Object.entries(form).map(([key, value]) => [key, value.trim() || null]),
+      ),
+      { onSuccess: () => setSaved(true) },
+    );
+  };
   return (
-    <Box gap={5}>
-      <Box gap={2}>
-        <Text variant="label">Email Address</Text>
-        <TextField size={3} value={data.email ?? ''} editable={false} />
-        <Text variant="caption" color="textMuted">Your email can&apos;t be changed here.</Text>
-      </Box>
-
-      <Box flexDirection="row" gap={3}>
-        <Box style={{ width: 96 }} gap={2}>
-          <Text variant="label">Code</Text>
-          <TextField size={3} value={countryCode} maxLength={8} onChangeText={setCountryCode} placeholder="+91" />
-        </Box>
-        <Box flex={1} gap={2}>
-          <Text variant="label">Phone Number</Text>
-          <TextField size={3} value={mobile} maxLength={20} onChangeText={setMobile} />
-        </Box>
-      </Box>
-
-      <Box gap={2}>
-        <Text variant="label">Display Language</Text>
-        <TextField size={3} value={displayLanguage} maxLength={40} onChangeText={setDisplayLanguage} placeholder="English" />
-      </Box>
-
-      <Box gap={2}>
-        <Text variant="label">Location</Text>
-        <TextField size={3} value={location} maxLength={255} onChangeText={setLocation} />
-      </Box>
-
-      <Button size={4} disabled={update.isPending} onPress={save}>
-        {saved ? 'Saved!' : update.isPending ? 'Saving…' : 'Save Changes'}
-      </Button>
-    </Box>
-  )
+    <SettingsPage
+      title="Account"
+      onSave={save}
+      disabled={!changed || !!invalid}
+      busy={update.isPending}
+    >
+      <SettingsSection title="Email Address">
+        <SettingsField
+          accessibilityLabel="Email address"
+          value={data.email ?? ""}
+          editable={false}
+        />
+        <SettingsHint>Your email address cannot be changed here.</SettingsHint>
+      </SettingsSection>
+      <SettingsSection title="Mobile No">
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <View style={{ width: 90 }}>
+            <SettingsField
+              accessibilityLabel="Country code"
+              value={form.countryCode}
+              onChangeText={(v) => set("countryCode", v)}
+              placeholder="+91"
+              maxLength={8}
+              keyboardType="phone-pad"
+              editable={!update.isPending}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <SettingsField
+              accessibilityLabel="Phone number"
+              value={form.mobile}
+              onChangeText={(v) => set("mobile", v)}
+              maxLength={20}
+              keyboardType="phone-pad"
+              editable={!update.isPending}
+            />
+          </View>
+        </View>
+      </SettingsSection>
+      <SettingsSection title="Display Language">
+        <SettingsField
+          accessibilityLabel="Display language"
+          value={form.displayLanguage}
+          onChangeText={(v) => set("displayLanguage", v)}
+          placeholder="English"
+          maxLength={40}
+          editable={!update.isPending}
+        />
+      </SettingsSection>
+      <SettingsSection title="Location">
+        <SettingsField
+          accessibilityLabel="Location"
+          value={form.location}
+          onChangeText={(v) => set("location", v)}
+          maxLength={255}
+          editable={!update.isPending}
+        />
+      </SettingsSection>
+      {invalid ? <SettingsHint error>{invalid}</SettingsHint> : null}
+      {update.error ? (
+        <SettingsHint error>
+          {update.error instanceof Error
+            ? update.error.message
+            : "Could not save account settings. Try again."}
+        </SettingsHint>
+      ) : null}
+      {saved ? <SettingsHint>Account updated.</SettingsHint> : null}
+    </SettingsPage>
+  );
 }
-
-// Port of frontend/src/features/profile/AccountSettingsScreen.jsx.
 export default function AccountSettingsScreen() {
   return (
-    <Box flex={1} backgroundColor="bg">
-      <Box flexDirection="row" alignItems="center" gap={3} paddingHorizontal={5} paddingVertical={3}>
-        <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
-        <Text variant="heading">Account</Text>
-      </Box>
-
-      <Box paddingHorizontal={5} gap={5}>
-        <QueryBoundary>
-          <Form />
-        </QueryBoundary>
-
-        <Box height={1} backgroundColor="border" />
-
-        <Box gap={2}>
-          <Text variant="bodyStrong" color="dangerText">Delete account</Text>
-          <Text variant="caption" color="textMuted">Remove your profile, posts and connections after a 30-day grace period.</Text>
-          <Button size={3} color="error" variant="soft" onPress={() => router.push('/settings/data-legal')}>
-            Manage in Data & Legal
-          </Button>
-        </Box>
-      </Box>
-    </Box>
-  )
+    <SettingsBoundary title="Account">
+      <Form />
+    </SettingsBoundary>
+  );
 }

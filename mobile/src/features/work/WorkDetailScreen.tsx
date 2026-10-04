@@ -1,178 +1,459 @@
-import { Image, Linking, Pressable, ScrollView } from 'react-native'
-import { router } from 'expo-router'
-import { Box, Text, IconButton, Button, Tag, Badge, Icon } from '@hatch/ui'
-import { QueryBoundary, DefaultErrorState } from '../../components/QueryBoundary'
-import { useAuth } from '../../state/AuthProvider'
-import { useWork, useWorkVouches, useWorkActions } from '../../services/works.hooks'
-import { useVerification, useRequestVerification } from '../../services/verification.hooks'
-import { verificationStateLabel, isVerificationBusy } from '../../services/verification'
-
-function formatWorkCount(n: number) {
-  const v = Number(n) || 0
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1).replace(/\.0$/, '')}K`
-  return String(v)
+﻿import { useEffect, useState } from "react";
+import {
+  Image,
+  Platform,
+  Linking,
+  Pressable,
+  ScrollView,
+  Share,
+  View,
+} from "react-native";
+import { Text } from "@hatch/ui";
+import { router } from "expo-router";
+import { createURL } from "expo-linking";
+import { setStringAsync } from "expo-clipboard";
+import { useQuery } from "@tanstack/react-query";
+import WorkOwnerActions from "./WorkOwnerActions";
+import WorkComments from "./WorkComments";
+import { QueryBoundary } from "../../components/QueryBoundary";
+import { BottomSheet } from "../../components/BottomSheet";
+import { useAuth } from "../../state/AuthProvider";
+import {
+  useWork,
+  useWorkVouches,
+  useWorkActions,
+} from "../../services/works.hooks";
+import {
+  useVerification,
+  useRequestVerification,
+} from "../../services/verification.hooks";
+import {
+  verificationStateLabel,
+  isVerificationBusy,
+} from "../../services/verification";
+import {
+  C,
+  Header,
+  Label,
+  Copy,
+  Pill,
+  Field,
+  Notice,
+  WorkAuthor,
+  WorkCover,
+  WorkChips,
+  Skeleton,
+  Choice,
+} from "./workUi";
+function Vouches({ id }: { id: string }) {
+  const q = useWorkVouches(id);
+  return (
+    <View style={{ gap: 16 }}>
+      {q.data.vouches.length ? (
+        q.data.vouches.map((v: any, n: number) => (
+          <View
+            key={v.id || n}
+            style={{
+              paddingBottom: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: C.line,
+            }}
+          >
+            <Label>
+              {[v.voucher?.firstName, v.voucher?.lastName]
+                .filter(Boolean)
+                .join(" ") ||
+                v.voucher?.username ||
+                "Member"}
+            </Label>
+            <Copy muted>Vouched for {v.skill}</Copy>
+            {v.note ? <Copy>{v.note}</Copy> : null}
+          </View>
+        ))
+      ) : (
+        <Copy muted>No vouches yet. Back a skill this work demonstrates.</Copy>
+      )}
+      {q.hasNextPage ? (
+        <Pill
+          label="More vouches"
+          tone="soft"
+          disabled={q.isFetchingNextPage}
+          onPress={() => q.fetchNextPage()}
+        />
+      ) : null}
+    </View>
+  );
 }
-
-function VouchList({ id }: { id: string }) {
-  const { data } = useWorkVouches(id)
-  if (data.vouches.length === 0) {
-    return <Text variant="body" color="textMuted">No vouches yet — be the first to back a skill.</Text>
+export function WorkBlock({ block: b }: { block: any }) {
+  const cached = useQuery<string>({
+    queryKey: ["media", "url", b.mediaId || "none"],
+    queryFn: async () => "",
+    enabled: false,
+  });
+  const mediaUrl = b.url || cached.data;
+  if (b.kind === "divider")
+    return (
+      <View style={{ height: 1, backgroundColor: C.line, marginVertical: 8 }} />
+    );
+  if (b.kind === "heading") return <Label size={20}>{b.text}</Label>;
+  if (b.kind === "image" && mediaUrl)
+    return (
+      <Image
+        source={{ uri: mediaUrl }}
+        style={{ width: "100%", height: 220, borderRadius: 12 }}
+        resizeMode="contain"
+      />
+    );
+  if (b.kind === "image" || b.kind === "file")
+    return (
+      <View style={{ padding: 16, borderRadius: 12, backgroundColor: C.gray }}>
+        <Copy>{b.text || "Attached " + b.kind}</Copy>
+        {b.url ? (
+          <Pill
+            label="Open attachment"
+            onPress={() => Linking.openURL(b.url)}
+          />
+        ) : (
+          <Copy muted>Attachment preview unavailable</Copy>
+        )}
+      </View>
+    );
+  if (["link", "embed", "button"].includes(b.kind)) {
+    const url = b.url || b.text;
+    return (
+      <Pressable
+        onPress={() => /^https?:\/\//i.test(url) && Linking.openURL(url)}
+      >
+        <Text style={{ color: C.blueText, fontSize: 16, lineHeight: 24 }}>
+          {b.text || url}
+        </Text>
+      </Pressable>
+    );
   }
-  return (
-    <Box gap={3}>
-      {data.vouches.map((v: any, i: number) => {
-        const name = [v.voucher?.firstName, v.voucher?.lastName].filter(Boolean).join(' ').trim() || v.voucher?.username || 'Someone'
-        return (
-          <Box key={v.id ?? i} flexDirection="row" alignItems="flex-start" gap={2}>
-            <Box width={28} height={28} borderRadius="full" backgroundColor="surfaceHover" />
-            <Box flex={1}>
-              <Text variant="bodyStrong">{name}</Text>
-              {v.skill ? <Text variant="caption" color="textMuted"> vouched <Text variant="bodyStrong">{v.skill}</Text></Text> : null}
-              {v.note ? <Text variant="caption" color="textMuted">"{v.note}"</Text> : null}
-            </Box>
-          </Box>
-        )
-      })}
-    </Box>
-  )
-}
-
-function VerificationPanel({ id, isOwn }: { id: string; isOwn: boolean }) {
-  const { data: report } = useVerification(id, isOwn) as { data: any }
-  const request = useRequestVerification(id)
-  if (!isOwn) return null
-
-  const busy = isVerificationBusy(report)
-  const verified = !!report?.verified
-  return (
-    <Box gap={2} borderWidth={1} borderRadius={4} padding={4} style={{ borderColor: 'rgba(0,0,0,0.12)' }}>
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-        <Text variant="bodyStrong">Vinden verification</Text>
-        <Badge color={verified ? 'success' : busy ? 'warning' : 'neutral'}>{verificationStateLabel(report)}</Badge>
-      </Box>
-      {report?.confidence != null ? (
-        <Text variant="caption" color="textMuted">Confidence {report.confidence} · score {report.workScore ?? '—'}</Text>
-      ) : null}
-      {!verified ? (
-        <Button size={2} variant="soft" disabled={busy || request.isPending} onPress={() => request.mutate()}>
-          {request.isPending || busy ? 'Verifying…' : 'Request verification'}
-        </Button>
-      ) : null}
-    </Box>
-  )
-}
-
-function WorkView({ id }: { id: string }) {
-  const { user } = useAuth()
-  const { data: work } = useWork(id)
-  const { vouch, toggleSave } = useWorkActions(id)
-
-  const isOwn = work.authorId === user?.id
-
-  return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5} paddingVertical={3}>
-        <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
-        <IconButton name="bookmark" accessibilityLabel={work.isSaved ? 'Unsave' : 'Save'} variant="ghost" color={work.isSaved ? 'accent' : 'neutral'} onPress={() => toggleSave.mutate()} />
-      </Box>
-
-      <Box height={150} style={{ backgroundColor: work.coverColor }} />
-
-      <Box paddingHorizontal={5} paddingTop={4} gap={4}>
-        <Pressable disabled={!work.authorUsername} onPress={() => work.authorUsername && router.push(`/profile/${work.authorUsername}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {work.authorAvatarUrl ? (
-            <Image source={{ uri: work.authorAvatarUrl }} style={{ width: 36, height: 36, borderRadius: 18 }} />
-          ) : (
-            <Box width={36} height={36} borderRadius="full" backgroundColor="surfaceHover" />
-          )}
-          <Box>
-            <Text variant="bodyStrong">{work.authorName}</Text>
-            <Text variant="caption" color="textMuted">{work.typeLabel} · {work.dateLabel}</Text>
-          </Box>
-        </Pressable>
-
-        <Text variant="heading">{work.title}</Text>
-
-        <Box alignSelf="flex-start">
-          <Badge color="success">Verified work</Badge>
-        </Box>
-
-        {work.summary ? <Text variant="body" color="textMuted">{work.summary}</Text> : null}
-
-        {work.blocks.map((b: any) => (
-          <Text key={b.key} variant="body" color="textMuted">{b.text}</Text>
+  if (b.kind === "list")
+    return (
+      <View style={{ gap: 6 }}>
+        {b.text.split("\n").map((t: string, n: number) => (
+          <Copy key={n}>• {t}</Copy>
         ))}
-
-        {work.links.length > 0 ? (
-          <Box gap={2}>
-            <Text variant="title">Links</Text>
-            {work.links.map((l: any) => (
-              <Pressable key={l.url} onPress={() => Linking.openURL(l.url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name="link" size="sm" color="accent" />
-                <Text variant="body" color="accentText">{l.label}</Text>
-              </Pressable>
-            ))}
-          </Box>
-        ) : null}
-
-        {work.skills.length > 0 ? (
-          <Box gap={2}>
-            <Text variant="title">Skills</Text>
-            <Text variant="caption" color="textMuted">
-              {isOwn ? 'Skills listed for this work.' : 'Tap a skill to vouch for it.'}
-            </Text>
-            <Box flexDirection="row" flexWrap="wrap" gap={2}>
-              {work.skills.map((s: string) => (
-                <Tag
-                  key={s}
-                  selected={work.myVouchedSkills.includes(s.toLowerCase())}
-                  onPress={isOwn ? undefined : () => vouch.mutate({ skill: s.toLowerCase() })}
-                >
-                  {s}
-                </Tag>
-              ))}
-            </Box>
-          </Box>
-        ) : null}
-
-        <Box flexDirection="row" alignItems="center" gap={5}>
-          <Box flexDirection="row" alignItems="center" gap={1}><Icon name="check" size="sm" color="textMuted" /><Text variant="caption" color="textMuted">{formatWorkCount(work.vouchCount)} vouches</Text></Box>
-          <Pressable onPress={() => router.push(`/posts/${id}/comments`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icon name="comment" size="sm" color="textMuted" /><Text variant="caption" color="textMuted">{formatWorkCount(work.commentCount)}</Text>
-          </Pressable>
-          <Box flexDirection="row" alignItems="center" gap={1}><Icon name="eye" size="sm" color="textMuted" /><Text variant="caption" color="textMuted">{formatWorkCount(work.viewCount)}</Text></Box>
-        </Box>
-
-        <VerificationPanel id={id} isOwn={isOwn} />
-
-        <Box>
-          <Text variant="title" style={{ marginBottom: 8 }}>Vouches</Text>
-          <QueryBoundary key={`vouches-${id}`}>
-            <VouchList id={id} />
-          </QueryBoundary>
-        </Box>
-      </Box>
-    </ScrollView>
-  )
+      </View>
+    );
+  if (b.kind === "code")
+    return (
+      <View
+        style={{ padding: 16, borderRadius: 12, backgroundColor: "#f4f5f7" }}
+      >
+        <Text
+          selectable
+          style={{ fontFamily: "monospace", fontSize: 13, lineHeight: 20 }}
+        >
+          {b.text}
+        </Text>
+      </View>
+    );
+  return b.text ? <Copy>{b.text}</Copy> : null;
 }
-
-// Port of frontend/src/features/work/WorkDetailScreen.jsx — replaces the
-// VouchSheet skill-picker bottom sheet with tapping a skill Tag directly
-// (simpler, no multi-select-with-note flow).
+function WorkView({ id }: { id: string }) {
+  const { user, client } = useAuth(),
+    { data: w } = useWork(id),
+    { vouch, unvouch, toggleSave } = useWorkActions(id);
+  const { data: report } = useVerification(id),
+    request = useRequestVerification(id);
+  const own = w.authorId === user?.id;
+  useEffect(() => {
+    if (!own)
+      client
+        .post("/works/" + id + "/view", { source: "direct" })
+        .catch(() => {});
+  }, [client, id, own]);
+  const [sheet, setSheet] = useState(false),
+    [selected, setSelected] = useState<string[]>([]),
+    [note, setNote] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [done, setDone] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  async function submit() {
+    setBusy(true);
+    setError("");
+    let remaining = [...selected];
+    try {
+      for (const skill of selected) {
+        await vouch.mutateAsync({
+          skill: skill.toLowerCase(),
+          note: note.trim() || undefined,
+        });
+        remaining = remaining.filter((s) => s !== skill);
+        setSelected(remaining);
+      }
+      setDone(true);
+    } catch (e: any) {
+      setError(
+        e.status === 429
+          ? "You have reached the vouch limit. Try again later."
+          : e.message ||
+              "Could not submit your vouch. Your remaining choices are kept.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const share = async () => {
+    try {
+      const url = createURL("/work/" + id);
+      if (Platform.OS === "web") {
+        await setStringAsync(url);
+        setFeedback("Work link copied.");
+      } else await Share.share({ message: w.title + "\n" + url });
+    } catch (e: any) {
+      setError(e.message);
+    }
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: "white" }}>
+      <Header
+        title={w.typeLabel}
+        right={<Pill label="Share" tone="gray" onPress={share} />}
+      />
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        <View style={{ padding: 16, gap: 16 }}>
+          <WorkCover work={w} />
+          <Pressable
+            onPress={() =>
+              w.authorUsername &&
+              router.push(("/profile/" + w.authorUsername) as any)
+            }
+          >
+            <WorkAuthor work={w} />
+          </Pressable>
+          <Label size={22}>{w.title}</Label>
+          <Text
+            style={{
+              fontSize: 12,
+              color: report?.verified ? "#279d63" : C.muted,
+            }}
+          >
+            {verificationStateLabel(report)}
+          </Text>
+          <Copy muted>
+            {w.dateLabel} · {w.viewCount} views
+          </Copy>
+          <WorkChips
+            blue
+            items={w.intents
+              .filter((i: any) => i.status === "open")
+              .map((i: any) => i.label)}
+          />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {!own ? (
+              <Pill
+                label={
+                  w.myVouchedSkills.length ? "Vouch another skill" : "✓ Vouch"
+                }
+                disabled={!w.skills.length}
+                tone="soft"
+                onPress={() => {
+                  setSheet(true);
+                  setDone(false);
+                  setError("");
+                }}
+              />
+            ) : null}
+            <Pill
+              label={w.commentCount + " Comments"}
+              tone="gray"
+              onPress={() => router.push(("/posts/" + id + "/comments") as any)}
+            />
+            <Pill
+              label={w.isSaved ? "Saved" : "Save"}
+              tone="gray"
+              disabled={toggleSave.isPending}
+              onPress={() => {
+                setError("");
+                toggleSave.mutate(undefined, {
+                  onError: (e: any) => setError(e.message),
+                });
+              }}
+            />
+          </View>
+          <WorkChips items={w.skills} />
+          {w.summary ? <Copy>{w.summary}</Copy> : null}
+          {w.links.map((l: any) => (
+            <Pressable key={l.url} onPress={() => Linking.openURL(l.url)}>
+              <Text style={{ color: C.blueText, fontSize: 16, lineHeight: 24 }}>
+                {l.label} ↗
+              </Text>
+            </Pressable>
+          ))}
+          <Notice message={sheet ? "" : error} error />
+          <Notice message={feedback} />
+          {w.blocks.map((b: any) => (
+            <WorkBlock key={b.key} block={b} />
+          ))}
+          {own ? (
+            <View
+              style={{
+                padding: 16,
+                gap: 12,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: C.line,
+              }}
+            >
+              <Label>Work verification</Label>
+              <WorkOwnerActions work={w} />
+              <Copy muted>{verificationStateLabel(report)}</Copy>
+              {!report?.verified ? (
+                <Pill
+                  label={
+                    isVerificationBusy(report) || request.isPending
+                      ? "Verifying…"
+                      : "Request verification"
+                  }
+                  disabled={isVerificationBusy(report) || request.isPending}
+                  onPress={() =>
+                    request.mutate(undefined, {
+                      onError: (e: any) => setError(e.message),
+                    })
+                  }
+                />
+              ) : null}
+              <Pill
+                label="Creator Analytics"
+                tone="soft"
+                onPress={() => router.push("/work/analytics")}
+              />
+            </View>
+          ) : null}
+          {!own && w.myVouchedSkills.length ? (
+            <View style={{ gap: 8 }}>
+              <Label>Your vouches</Label>
+              {w.myVouchedSkills.map((s: string) => (
+                <Pill
+                  key={s}
+                  label={"Remove " + s + " vouch"}
+                  tone="gray"
+                  disabled={unvouch.isPending}
+                  onPress={() =>
+                    unvouch.mutate(s, {
+                      onError: (e: any) => setError(e.message),
+                    })
+                  }
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+        <View
+          style={{
+            borderTopWidth: 8,
+            borderTopColor: "#f5f5f7",
+            padding: 16,
+            gap: 16,
+          }}
+        >
+          <Label>Skill vouches · {w.vouchCount}</Label>
+          <QueryBoundary>
+            <Vouches id={id} />
+          </QueryBoundary>
+        </View>
+        <View
+          style={{ padding: 16, borderTopWidth: 8, borderTopColor: "#f5f5f7" }}
+        >
+          <QueryBoundary>
+            <WorkComments id={id} />
+          </QueryBoundary>
+        </View>
+      </ScrollView>
+      <BottomSheet visible={sheet} onClose={() => !busy && setSheet(false)}>
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+          {done ? (
+            <View
+              style={{ alignItems: "center", gap: 16, paddingVertical: 20 }}
+            >
+              <View
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 32,
+                  backgroundColor: "#e8f8ed",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ fontSize: 36, color: "#279d63" }}>✓</Text>
+              </View>
+              <Label size={20}>Thanks for vouching!</Label>
+              <Copy muted>
+                Your vouch helps this work get the recognition it deserves.
+              </Copy>
+              <Pill label="Done" onPress={() => setSheet(false)} />
+            </View>
+          ) : (
+            <>
+              <Label size={18}>What are you vouching for?</Label>
+              <Copy muted>Pick the skill(s) this work demonstrates.</Copy>
+              <View style={{ gap: 8 }}>
+                {w.skills
+                  .filter(
+                    (s: string) => !w.myVouchedSkills.includes(s.toLowerCase()),
+                  )
+                  .map((s: string) => (
+                    <Choice
+                      key={s}
+                      label={s}
+                      selected={selected.includes(s)}
+                      onPress={() =>
+                        !busy &&
+                        setSelected((old) =>
+                          old.includes(s)
+                            ? old.filter((v) => v !== s)
+                            : [...old, s],
+                        )
+                      }
+                    />
+                  ))}
+              </View>
+              <Field
+                accessibilityLabel="Vouch note"
+                placeholder="Add a note (optional)"
+                multiline
+                maxLength={140}
+                value={note}
+                editable={!busy}
+                onChangeText={setNote}
+              />
+              <Copy muted>{140 - note.length} characters remaining</Copy>
+              <Notice message={error} error />
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Pill
+                  label="Cancel"
+                  disabled={busy}
+                  tone="gray"
+                  onPress={() => setSheet(false)}
+                />
+                <Pill
+                  label={busy ? "Submitting…" : "Submit Vouch"}
+                  disabled={busy || !selected.length}
+                  onPress={submit}
+                />
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </BottomSheet>
+    </View>
+  );
+}
 export default function WorkDetailScreen({ id }: { id: string }) {
   return (
-    <Box flex={1} backgroundColor="bg">
-      <QueryBoundary
-        key={id}
-        fallback={(err, retry) => (
-          <Box flex={1} alignItems="center" justifyContent="center" gap={3}>
-            <DefaultErrorState error={err} onRetry={retry} />
-          </Box>
-        )}
-      >
-        <WorkView id={id} />
-      </QueryBoundary>
-    </Box>
-  )
+    <QueryBoundary key={id} pending={<Skeleton />}>
+      <WorkView id={id} />
+    </QueryBoundary>
+  );
 }

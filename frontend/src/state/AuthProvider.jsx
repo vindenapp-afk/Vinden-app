@@ -1,28 +1,38 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { API_URL, DEV_TOKEN } from '../utils/config.js'
-import { createApiClient } from '../services/client.js'
-import { ApiError } from '../services/ApiError.js'
-import { uploadMedia } from '../services/media.js'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { API_URL, DEV_TOKEN } from "../utils/config.js";
+import { useQueryClient } from "@tanstack/react-query";
+import { createApiClient, createSessionScope } from "../services/client.js";
+import { ApiError } from "../services/ApiError.js";
+import { uploadMedia } from "../services/media.js";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const httpsUrl = (v) => {
-  const s = String(v ?? '').trim()
-  if (!s) return undefined
-  return /^https?:\/\//i.test(s) ? s : `https://${s}`
-}
+  const s = String(v ?? "").trim();
+  if (!s) return undefined;
+  return /^https?:\/\//i.test(s) ? s : `https://${s}`;
+};
 const clean = (obj) => {
-  const out = {}
+  const out = {};
   for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined && v !== null && v !== '') out[k] = v
+    if (v !== undefined && v !== null && v !== "") out[k] = v;
   }
-  return out
-}
+  return out;
+};
 
 const numOrUndef = (v) => {
-  const n = Number(String(v ?? '').replace(/[^\d.]/g, ''))
-  return Number.isFinite(n) && n > 0 ? n : undefined
-}
+  const n = Number(String(v ?? "").replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
 
 /**
  * Build the `POST /onboarding/role` body from an OnboardingFlow role + its
@@ -32,64 +42,82 @@ const numOrUndef = (v) => {
  * not 422'd — role is enrichment, off the critical path).
  */
 function buildRolePayload(role, rd = {}) {
-  if (!role) return null
+  if (!role) return null;
 
-  if (role === 'student') {
-    if (!rd.eduLevel) return null
+  if (role === "student") {
+    if (!rd.eduLevel) return null;
     const body = clean({
-      role: 'student',
+      role: "student",
       eduLevel: rd.eduLevel,
       field: rd.field,
       year: rd.year,
       degree: rd.degree,
       collegeEmail: rd.collegeEmail,
-    })
+    });
     // The schema requires field/year/degree for the two college levels.
-    if (['Graduate', 'Undergraduate'].includes(rd.eduLevel) && !(body.field && body.year && body.degree)) {
-      return null
+    if (
+      ["Graduate", "Undergraduate"].includes(rd.eduLevel) &&
+      !(body.field && body.year && body.degree)
+    ) {
+      return null;
     }
-    return body
+    return body;
   }
 
-  if (role === 'founder') {
-    if (!rd.startupName || !rd.industry || !rd.stage || !rd.teamSize || !rd.fundingStage) return null
+  if (role === "founder") {
+    if (
+      !rd.startupName ||
+      !rd.industry ||
+      !rd.stage ||
+      !rd.teamSize ||
+      !rd.fundingStage
+    )
+      return null;
     return clean({
-      role: 'founder',
+      role: "founder",
       startupName: rd.startupName,
       industry: rd.industry,
       stage: rd.stage,
       teamSize: rd.teamSize,
       fundingStage: rd.fundingStage,
       website: httpsUrl(rd.website),
-    })
+    });
   }
 
-  if (role === 'professional') {
-    if (!rd.jobTitle || !rd.industry || !rd.experienceLevel || !rd.employmentType) return null
+  if (role === "professional") {
+    if (
+      !rd.jobTitle ||
+      !rd.industry ||
+      !rd.experienceLevel ||
+      !rd.employmentType
+    )
+      return null;
     return clean({
-      role: 'professional',
+      role: "professional",
       jobTitle: rd.jobTitle,
       industry: rd.industry,
       experienceLevel: rd.experienceLevel,
       employmentType: rd.employmentType,
-      careerGoals: Array.isArray(rd.careerGoals) ? rd.careerGoals.slice(0, 5) : [],
-    })
+      careerGoals: Array.isArray(rd.careerGoals)
+        ? rd.careerGoals.slice(0, 5)
+        : [],
+    });
   }
 
-  if (role === 'freelancer') {
-    if (!rd.primarySkill || !rd.category || !rd.freelanceType) return null
+  if (role === "freelancer") {
+    if (!rd.primarySkill || !rd.category || !rd.freelanceType) return null;
     return clean({
-      role: 'freelancer',
+      role: "freelancer",
       primarySkill: rd.primarySkill,
       category: rd.category,
       freelanceType: rd.freelanceType,
       minRate: numOrUndef(rd.minRate),
       maxRate: numOrUndef(rd.maxRate),
       portfolioUrl: httpsUrl(rd.portfolioUrl),
-    })
+    });
   }
 
-  return null
+  return null;
 }
 
 /**
@@ -105,88 +133,133 @@ function buildRolePayload(role, rd = {}) {
  *   route  : 'onboarding' | 'home' | null  (backend routing decision)
  */
 
-const TOKEN_KEY = 'hatch:auth-token'
-const AuthContext = createContext(null)
+const TOKEN_KEY = "hatch:auth-token";
+const AuthContext = createContext(null);
 
 export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within <AuthProvider>')
-  return ctx
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within <AuthProvider>");
+  return ctx;
 }
 
 function readStoredToken() {
   try {
-    return window.localStorage.getItem(TOKEN_KEY) || null
+    return window.localStorage.getItem(TOKEN_KEY) || null;
   } catch {
-    return null
+    return null;
   }
 }
 
 export function AuthProvider({ children }) {
-  const tokenRef = useRef(readStoredToken() || DEV_TOKEN || null)
-  const [status, setStatus] = useState(tokenRef.current ? 'loading' : 'anonymous')
-  const [user, setUser] = useState(null)
-  const [route, setRoute] = useState(null)
+  const queryClient = useQueryClient();
+  const sessionScope = useRef(createSessionScope());
+  const expireSession = useRef(() => {});
+  const [sessionError, setSessionError] = useState(null);
+  const tokenRef = useRef(readStoredToken() || DEV_TOKEN || null);
+  const [status, setStatus] = useState(
+    tokenRef.current ? "loading" : "anonymous",
+  );
+  const [user, setUser] = useState(null);
+  const [route, setRoute] = useState(null);
 
-  const getToken = useCallback(async () => tokenRef.current, [])
+  const getToken = useCallback(async () => tokenRef.current, []);
 
-  const client = useMemo(() => createApiClient({ baseUrl: API_URL, getToken }), [getToken])
+  const client = useMemo(
+    () =>
+      createApiClient({
+        baseUrl: API_URL,
+        getToken,
+        getSessionSignal: () => sessionScope.current.signal,
+        onUnauthorized: () => expireSession.current(),
+      }),
+    [getToken],
+  );
 
-  const persist = useCallback((token) => {
-    tokenRef.current = token || null
-    try {
-      if (token) window.localStorage.setItem(TOKEN_KEY, token)
-      else window.localStorage.removeItem(TOKEN_KEY)
-    } catch {
-      /* localStorage unavailable — token still lives in the ref for this tab */
-    }
-  }, [])
+  const persist = useCallback(
+    (token) => {
+      sessionScope.current.advance();
+      queryClient.clear();
+      setSessionError(null);
+      tokenRef.current = token || null;
+      try {
+        if (token) window.localStorage.setItem(TOKEN_KEY, token);
+        else window.localStorage.removeItem(TOKEN_KEY);
+      } catch {
+        /* localStorage unavailable — token still lives in the ref for this tab */
+      }
+    },
+    [queryClient],
+  );
 
   const refresh = useCallback(async () => {
+    const revision = sessionScope.current.version;
+    setSessionError(null);
     if (!tokenRef.current) {
-      setUser(null)
-      setRoute(null)
-      setStatus('anonymous')
-      return null
+      setUser(null);
+      setRoute(null);
+      setStatus("anonymous");
+      return null;
     }
-    setStatus('loading')
+    if (!user) setStatus("loading");
     try {
-      const res = await client.get('/auth/me')
-      setUser(res.user ?? null)
-      setRoute(res.route ?? null)
-      setStatus('authenticated')
-      return res
+      const res = await client.get("/auth/me");
+      if (revision !== sessionScope.current.version) return null;
+      setUser(res.user ?? null);
+      setRoute(res.route ?? null);
+      setStatus("authenticated");
+      return res;
     } catch (err) {
+      if (revision !== sessionScope.current.version) return null;
       if (err instanceof ApiError && err.isUnauthorized) {
-        persist(null)
-        setUser(null)
-        setRoute(null)
-        setStatus('anonymous')
-        return null
+        persist(null);
+        setUser(null);
+        setRoute(null);
+        setStatus("anonymous");
+        return null;
       }
-      setStatus('anonymous')
-      throw err
+      setSessionError(
+        err instanceof Error ? err.message : "Could not restore your session.",
+      );
+      setStatus(user ? "authenticated" : "unavailable");
+      throw err;
     }
-  }, [client, persist])
+  }, [client, persist, user]);
 
-  const applySession = useCallback((res) => {
-    persist(res.token)
-    setUser(res.user ?? null)
-    setRoute(res.route ?? null)
-    setStatus('authenticated')
-    return res
-  }, [persist])
+  const applySession = useCallback(
+    (res) => {
+      persist(res.token);
+      setUser(res.user ?? null);
+      setRoute(res.route ?? null);
+      setStatus("authenticated");
+      return res;
+    },
+    [persist],
+  );
+
+  const exchange = useCallback(
+    async (endpoint, body) => {
+      const revision = sessionScope.current.version;
+      const res = await client.post(endpoint, body);
+      if (revision !== sessionScope.current.version) {
+        const e = new Error("Request cancelled.");
+        e.name = "AbortError";
+        throw e;
+      }
+      return applySession(res);
+    },
+    [client, applySession],
+  );
 
   const signIn = useCallback(
-    async ({ email, password }) => applySession(await client.post('/auth/login', { email, password })),
-    [client, applySession],
-  )
+    async ({ email, password }) => exchange("/auth/login", { email, password }),
+    [exchange],
+  );
 
   /** Exchange a Google ID token (from Google Identity Services) for a session. */
   const signInWithGoogle = useCallback(
-    async (idToken) => applySession(await client.post('/auth/google', { idToken })),
-    [client, applySession],
-  )
+    async (idToken) => exchange("/auth/google", { idToken }),
+    [exchange],
+  );
 
   /**
    * Onboarding completion for a brand-new user. `profile-base` + `complete` are
@@ -196,72 +269,110 @@ export function AuthProvider({ children }) {
    */
   const finishOnboarding = useCallback(
     async (data = {}) => {
-      const { firstName, lastName, avatarFile, roles = [], roleDetails = {}, interests = [], communities = [] } = data
+      const {
+        firstName,
+        lastName,
+        avatarFile,
+        roles = [],
+        roleDetails = {},
+        interests = [],
+        communities = [],
+      } = data;
 
-      let avatarMediaId
+      let avatarMediaId;
       if (avatarFile) {
         try {
-          avatarMediaId = (await uploadMedia(client, avatarFile, 'avatar')).mediaId
+          avatarMediaId = (await uploadMedia(client, avatarFile, "avatar"))
+            .mediaId;
         } catch {
           /* non-fatal — finish without an avatar */
         }
       }
 
       if (firstName) {
-        await client.put('/onboarding/profile-base', {
+        await client.put("/onboarding/profile-base", {
           firstName,
           ...(lastName ? { lastName } : {}),
           ...(avatarMediaId ? { avatarMediaId } : {}),
-        })
+        });
       }
 
-      const rolePayload = buildRolePayload(roles[0], roleDetails[roles[0]])
+      const rolePayload = buildRolePayload(roles[0], roleDetails[roles[0]]);
       if (rolePayload) {
-        try { await client.post('/onboarding/role', rolePayload) } catch { /* best-effort */ }
+        try {
+          await client.post("/onboarding/role", rolePayload);
+        } catch {
+          /* best-effort */
+        }
       }
 
       try {
         await client.post(
-          '/onboarding/interests',
+          "/onboarding/interests",
           interests.length >= 3 ? { topics: interests } : { skipped: true },
-        )
-      } catch { /* best-effort */ }
-
-      const communityIds = communities.filter((id) => UUID_RE.test(String(id)))
-      if (communityIds.length) {
-        try { await client.post('/onboarding/communities', { communityIds }) } catch { /* best-effort */ }
+        );
+      } catch {
+        /* best-effort */
       }
 
-      await client.post('/onboarding/complete')
-      return refresh()
+      const communityIds = communities.filter((id) => UUID_RE.test(String(id)));
+      if (communityIds.length) {
+        try {
+          await client.post("/onboarding/communities", { communityIds });
+        } catch {
+          /* best-effort */
+        }
+      }
+
+      await client.post("/onboarding/complete");
+      return refresh();
     },
     [client, refresh],
-  )
+  );
 
   const setToken = useCallback(
     (token) => {
-      persist(token)
-      return refresh()
+      persist(token);
+      return refresh();
     },
     [persist, refresh],
-  )
+  );
 
   const clearToken = useCallback(() => {
-    persist(null)
-    setUser(null)
-    setRoute(null)
-    setStatus('anonymous')
-  }, [persist])
+    persist(null);
+    setUser(null);
+    setRoute(null);
+    setStatus("anonymous");
+  }, [persist]);
+
+  expireSession.current = clearToken;
 
   // Validate a persisted / env token on first mount.
   useEffect(() => {
-    if (tokenRef.current) void refresh()
+    if (tokenRef.current) void refresh().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, []);
 
   const value = useMemo(
     () => ({
       status,
+      sessionError,
+      user,
+      route,
+      getToken,
+      client,
+      signIn,
+      signInWithGoogle,
+      finishOnboarding,
+      refresh,
+      setToken,
+      clearToken,
+      signOut: clearToken,
+    }),
+    [
+      status,
+      sessionError,
+      client,
       user,
       route,
       getToken,
@@ -271,10 +382,8 @@ export function AuthProvider({ children }) {
       refresh,
       setToken,
       clearToken,
-      signOut: clearToken,
-    }),
-    [status, user, route, getToken, signIn, signInWithGoogle, finishOnboarding, refresh, setToken, clearToken],
-  )
+    ],
+  );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

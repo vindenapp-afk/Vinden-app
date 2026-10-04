@@ -17,8 +17,14 @@ services:
 
   redis-queue:
     image: redis:7-alpine
-    command: redis-server --maxmemory 256mb --maxmemory-policy noeviction
+    command: redis-server --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
     ports: ['6380:6379']
+    volumes: ['redisqueuedata:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   minio:
     image: minio/minio:latest
@@ -140,6 +146,7 @@ services:
 
 volumes:
   pgdata:
+  redisqueuedata:
   miniodata:
   promdata:
   tempodata:

@@ -57,6 +57,9 @@ export class ContentService {
     }
 
     const postId = generateId();
+    const publishedEvent = createDomainEvent('post.published', 'post', postId, userId, {
+      authorId: userId,
+    });
     await this.prisma.$transaction(async (tx) => {
       await tx.post.create({
         data: {
@@ -72,10 +75,12 @@ export class ContentService {
         },
       });
       await this.insertMediaAndTags(tx, postId, dto.mediaIds, dto.tags);
+      if (dto.status === 'published') await this.dispatcher.record(tx, publishedEvent);
     });
 
     if (dto.status === 'published') {
-      await this.emitPublished(userId, postId, dto.contentText);
+      await this.dispatcher.emit(publishedEvent);
+      await this.emitMentions(userId, dto.contentText, 'post', postId);
     } else if (dto.status === 'scheduled' && scheduledFor) {
       await this.delayedJobs.scheduleAt(
         SCHEDULED_POST_PUBLISH_JOB,

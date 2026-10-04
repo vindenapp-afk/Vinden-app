@@ -60,12 +60,36 @@ npm run dev
 ```
 
 The Vite dev server proxies `/api` and `/socket.io` to `http://localhost:3000`,
-so the browser stays same-origin. Authenticated endpoints return **401** until
-web auth is wired — paste a valid backend bearer token into `frontend/.env` as
-`VITE_DEV_TOKEN` to exercise them (see
-[`decisions/0004-defer-web-authentication.md`](../decisions/0004-defer-web-authentication.md)).
+so the browser stays same-origin. Sign in through the login screen. The earlier
+deferred-web-auth decision is historical; manually pasting a bearer token is
+not required for the implemented login flow.
 
-## 5. Design system (optional) — Expo
+## 5. Expo app — web or physical-device Expo Go
+
+Install workspace dependencies once with `npm install` from the repository root.
+For web, run `npm run web --workspace mobile`. For a physical device, run
+`npm run start --workspace mobile` and open its QR code in Expo Go.
+
+Set these public configuration values in `mobile/.env` using your computer's
+current LAN address; do not put credentials in Expo public variables:
+
+```env
+EXPO_PUBLIC_API_URL=http://<LAN_IP>:3000/api/v1
+EXPO_PUBLIC_WS_URL=http://<LAN_IP>:3000
+```
+
+The phone and computer must be able to reach each other. Presigned upload URLs
+must also use a storage endpoint reachable from the phone: configure the backend
+`S3_ENDPOINT` for that LAN address, rather than replacing URLs after signing.
+For Windows, use `ipconfig` to identify the address. Check `/api/v1/health` and
+`/api/v1/ready` before testing authenticated journeys. No emulator is needed.
+
+See the [capability inventory and baseline](../development/capability-inventory.md)
+for actual validation results and remaining reliability work. Use isolated
+Testcontainers for integration tests; do not reset or seed the working database
+to run destructive test scenarios.
+
+## 6. Design system (optional) — Expo
 
 ```bash
 cd design-system

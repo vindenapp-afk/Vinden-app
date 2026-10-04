@@ -1,17 +1,42 @@
-import { ApiError } from './ApiError'
+import { ApiError } from "./ApiError";
 
-export type GetToken = () => Promise<string | null | undefined>
+export type GetToken = () => Promise<string | null | undefined>;
+
+export type RequestOptions = Omit<RequestInit, "method" | "body">;
+
+export function createSessionScope() {
+  let controller = new AbortController();
+  let version = 0;
+  return {
+    get signal() {
+      return controller.signal;
+    },
+    get version() {
+      return version;
+    },
+    advance() {
+      version++;
+      controller.abort();
+      controller = new AbortController();
+    },
+  };
+}
 
 export type ApiClient = {
-  request: (endpoint: string, options?: RequestInit) => Promise<any>
-  get: (endpoint: string) => Promise<any>
-  post: (endpoint: string, body?: unknown) => Promise<any>
-  put: (endpoint: string, body?: unknown) => Promise<any>
-  patch: (endpoint: string, body?: unknown) => Promise<any>
-  del: (endpoint: string) => Promise<any>
-  getText: (endpoint: string) => Promise<string>
-  putBinary: (presignedUrl: string, file: Blob, contentType?: string) => Promise<void>
-}
+  request: (endpoint: string, options?: RequestInit) => Promise<any>;
+  get: (endpoint: string, options?: RequestOptions) => Promise<any>;
+  post: (endpoint: string, body?: unknown) => Promise<any>;
+  put: (endpoint: string, body?: unknown) => Promise<any>;
+  patch: (endpoint: string, body?: unknown) => Promise<any>;
+  del: (endpoint: string) => Promise<any>;
+  getText: (endpoint: string, options?: RequestOptions) => Promise<string>;
+  putBinary: (
+    presignedUrl: string,
+    file: Blob,
+    contentType?: string,
+    options?: RequestOptions,
+  ) => Promise<void>;
+};
 
 /**
  * Framework-neutral fetch client for the Hatch backend. Ported from
@@ -25,69 +50,236 @@ export type ApiClient = {
  *   await client.get('/feed/home')
  *   await client.post('/posts', { contentText: 'hi' })
  */
-export function createApiClient({ baseUrl, getToken }: { baseUrl: string; getToken?: GetToken }): ApiClient {
-  async function request(endpoint: string, options: RequestInit = {}) {
-    const token = getToken ? await getToken() : null
+export function createApiClient({
+  baseUrl,
+  getToken,
+  timeoutMs = 30_000,
+  uploadTimeoutMs = 120_000,
+  getSessionSignal,
+  onUnauthorized,
+}: {
+  baseUrl: string;
+  getToken?: GetToken;
+  timeoutMs?: number;
+  uploadTimeoutMs?: number;
+  getSessionSignal?: () => AbortSignal;
+  onUnauthorized?: () => void;
+}): ApiClient {
+  if (![timeoutMs, uploadTimeoutMs].every((n) => Number.isFinite(n) && n > 0)) {
+    throw new Error("API timeouts must be positive finite numbers.");
+  }
+  const pendingWrites = new Map<string, string>();
+  let writeScope: AbortSignal | undefined;
+  let sequence = 0;
+  function operationKey() {
+    return (
+      globalThis.crypto?.randomUUID?.() ||
+      `${Date.now().toString(36)}-${++sequence}-${Math.random().toString(36).slice(2)}`
+    );
+  }
 
-    const headers = new Headers(options.headers)
-    if (token) headers.set('Authorization', `Bearer ${token}`)
-    if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
-      headers.set('Content-Type', 'application/json')
-    }
-
-    let response: Response
+  // Cover token lookup and response-body consumption as well as fetch headers.
+  // Caller cancellation remains an AbortError; a deadline is a retryable network error.
+  async function bounded<T>(
+    options: RequestInit,
+    duration: number,
+    work: (signal: AbortSignal) => Promise<T>,
+    checkAuth = true,
+  ): Promise<T> {
+    const controller = new AbortController();
+    const aborted = () => {
+      const error = new Error("Request cancelled.");
+      error.name = "AbortError";
+      return error;
+    };
+    const sessionSignal = getSessionSignal?.();
+    const parents = [options.signal, sessionSignal].filter(
+      (s): s is AbortSignal => !!s,
+    );
+    if (parents.some((s) => s.aborted)) throw aborted();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel = () => {};
+    const interrupted = new Promise<never>((_, reject) => {
+      cancel = () => {
+        reject(aborted());
+        controller.abort();
+      };
+      for (const parent of parents)
+        parent.addEventListener("abort", cancel, { once: true });
+      timer = setTimeout(() => {
+        reject(
+          new ApiError("The request timed out. Please try again.", {
+            status: 0,
+            detail: "timeout",
+          }),
+        );
+        controller.abort();
+      }, duration);
+    });
     try {
-      response = await fetch(`${baseUrl}${endpoint}`, { ...options, headers })
-    } catch (cause) {
-      throw new ApiError('Network request failed — is the backend running?', { status: 0, body: cause })
-    }
-
-    if (!response.ok) {
-      const errorBody = await response.json().catch(() => null)
-      if (errorBody?.redirect) {
-        throw new ApiError('Redirect required', {
-          status: response.status,
-          body: errorBody,
-          isRedirect: true,
-        })
-      }
-      throw new ApiError(
-        errorBody?.detail || errorBody?.message || `API request failed (${response.status})`,
-        { status: response.status, detail: errorBody?.detail ?? null, body: errorBody },
+      return await Promise.race([work(controller.signal), interrupted]);
+    } catch (error) {
+      if (
+        checkAuth &&
+        error instanceof ApiError &&
+        error.isUnauthorized &&
+        !sessionSignal?.aborted
       )
-    }
-
-    // Empty success bodies are common (204, or any void handler returning
-    // 200/201 with a zero-length body). Read as text and only parse if there's content.
-    const text = await response.text()
-    if (!text) return {}
-    try {
-      return JSON.parse(text)
-    } catch {
-      throw new ApiError('The server returned a malformed response.', { status: response.status })
+        onUnauthorized?.();
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      for (const parent of parents) parent.removeEventListener("abort", cancel);
     }
   }
 
-  const body = (b: unknown) => (b instanceof FormData ? b : JSON.stringify(b))
+  async function request(endpoint: string, options: RequestInit = {}) {
+    return bounded(options, timeoutMs, async (signal) => {
+      const token = getToken ? await getToken() : null;
+      if (signal.aborted) {
+        const e = new Error("Request cancelled.");
+        e.name = "AbortError";
+        throw e;
+      }
+
+      const headers = new Headers(options.headers);
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const scope = getSessionSignal?.();
+      if (scope !== writeScope) {
+        pendingWrites.clear();
+        writeScope = scope;
+      }
+      const method = (options.method || "GET").toUpperCase();
+      let writeFingerprint: string | undefined;
+      if (
+        token &&
+        ["POST", "PUT", "PATCH", "DELETE"].includes(method) &&
+        !(options.body instanceof FormData) &&
+        !headers.has("Idempotency-Key")
+      ) {
+        writeFingerprint = JSON.stringify([
+          token,
+          endpoint,
+          method,
+          options.body ?? null,
+        ]);
+        const key = pendingWrites.get(writeFingerprint) || operationKey();
+        pendingWrites.set(writeFingerprint, key);
+        headers.set("Idempotency-Key", key);
+      }
+      if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
+        headers.set("Content-Type", "application/json");
+      }
+
+      let response: Response;
+      try {
+        response = await fetch(`${baseUrl}${endpoint}`, {
+          ...options,
+          headers,
+          signal,
+        });
+      } catch (cause) {
+        if (signal.aborted) throw cause;
+        throw new ApiError("Network request failed — is the backend running?", {
+          status: 0,
+          body: cause,
+        });
+      }
+
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => null);
+        if (errorBody?.redirect) {
+          throw new ApiError("Redirect required", {
+            status: response.status,
+            body: errorBody,
+            isRedirect: true,
+          });
+        }
+        throw new ApiError(
+          errorBody?.detail ||
+            errorBody?.message ||
+            `API request failed (${response.status})`,
+          {
+            status: response.status,
+            detail: errorBody?.detail ?? null,
+            body: errorBody,
+          },
+        );
+      }
+
+      // Empty success bodies are common (204, or any void handler returning
+      // 200/201 with a zero-length body). Read as text and only parse if there's content.
+      const text = await response.text();
+      const finishWrite = () => {
+        if (
+          writeFingerprint &&
+          pendingWrites.get(writeFingerprint) === headers.get("Idempotency-Key")
+        )
+          pendingWrites.delete(writeFingerprint);
+      };
+      if (!text) {
+        finishWrite();
+        return {};
+      }
+      try {
+        const parsed = JSON.parse(text);
+        finishWrite();
+        return parsed;
+      } catch {
+        throw new ApiError("The server returned a malformed response.", {
+          status: response.status,
+        });
+      }
+    });
+  }
+
+  const body = (b: unknown) => (b instanceof FormData ? b : JSON.stringify(b));
 
   return {
     request,
-    get: (endpoint) => request(endpoint, { method: 'GET' }),
-    post: (endpoint, b) => request(endpoint, { method: 'POST', body: b === undefined ? undefined : (body(b) as BodyInit) }),
-    put: (endpoint, b) => request(endpoint, { method: 'PUT', body: b === undefined ? undefined : (body(b) as BodyInit) }),
-    patch: (endpoint, b) => request(endpoint, { method: 'PATCH', body: b === undefined ? undefined : (body(b) as BodyInit) }),
-    del: (endpoint) => request(endpoint, { method: 'DELETE' }),
+    get: (endpoint, options) =>
+      request(endpoint, { ...options, method: "GET" }),
+    post: (endpoint, b) =>
+      request(endpoint, {
+        method: "POST",
+        body: b === undefined ? undefined : (body(b) as BodyInit),
+      }),
+    put: (endpoint, b) =>
+      request(endpoint, {
+        method: "PUT",
+        body: b === undefined ? undefined : (body(b) as BodyInit),
+      }),
+    patch: (endpoint, b) =>
+      request(endpoint, {
+        method: "PATCH",
+        body: b === undefined ? undefined : (body(b) as BodyInit),
+      }),
+    del: (endpoint) => request(endpoint, { method: "DELETE" }),
 
     /** Raw-text GET for non-JSON endpoints (e.g. the .ics calendar export). */
-    getText: async (endpoint: string) => {
-      const token = getToken ? await getToken() : null
-      const headers = new Headers()
-      if (token) headers.set('Authorization', `Bearer ${token}`)
-      const response = await fetch(`${baseUrl}${endpoint}`, { method: 'GET', headers })
-      const text = await response.text()
-      if (!response.ok) throw new ApiError(text || 'API request failed', { status: response.status })
-      return text
-    },
+    getText: async (endpoint: string, options: RequestOptions = {}) =>
+      bounded(options, timeoutMs, async (signal) => {
+        const token = getToken ? await getToken() : null;
+        if (signal.aborted) {
+          const e = new Error("Request cancelled.");
+          e.name = "AbortError";
+          throw e;
+        }
+        const headers = new Headers(options.headers);
+        if (token) headers.set("Authorization", `Bearer ${token}`);
+        const response = await fetch(`${baseUrl}${endpoint}`, {
+          ...options,
+          method: "GET",
+          headers,
+          signal,
+        });
+        const text = await response.text();
+        if (!response.ok)
+          throw new ApiError(text || "API request failed", {
+            status: response.status,
+          });
+        return text;
+      }),
 
     /**
      * Direct-to-S3 upload helper: PUT raw bytes at a presigned URL. Not routed
@@ -95,13 +287,28 @@ export function createApiClient({ baseUrl, getToken }: { baseUrl: string; getTok
      * signature IS the auth). `file` is a Blob (e.g. from
      * `await (await fetch(pickerAsset.uri)).blob()` for an expo-image-picker result).
      */
-    putBinary: async (presignedUrl: string, file: Blob, contentType?: string) => {
-      const response = await fetch(presignedUrl, {
-        method: 'PUT',
-        headers: contentType ? { 'Content-Type': contentType } : undefined,
-        body: file,
-      })
-      if (!response.ok) throw new ApiError(`Upload failed (${response.status})`, { status: response.status })
-    },
-  }
+    putBinary: async (
+      presignedUrl: string,
+      file: Blob,
+      contentType?: string,
+      options: RequestOptions = {},
+    ) =>
+      bounded(
+        options,
+        uploadTimeoutMs,
+        async (signal) => {
+          const response = await fetch(presignedUrl, {
+            method: "PUT",
+            headers: contentType ? { "Content-Type": contentType } : undefined,
+            body: file,
+            signal,
+          });
+          if (!response.ok)
+            throw new ApiError(`Upload failed (${response.status})`, {
+              status: response.status,
+            });
+        },
+        false,
+      ),
+  };
 }

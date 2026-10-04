@@ -15,6 +15,7 @@ function makeMocks() {
     hgetall: jest.fn().mockResolvedValue({}),
   };
   const prisma: any = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     message: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -27,7 +28,7 @@ function makeMocks() {
     mediaAsset: { findUnique: jest.fn() },
   };
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
-  const dispatcher = { emit: jest.fn() };
+  const dispatcher = { emit: jest.fn(), record: jest.fn().mockResolvedValue(undefined) };
   const emitter = { emitToUsers: jest.fn(), emitToUser: jest.fn(), isOnline: jest.fn() };
   const messaging: any = {
     resolveSendContext: jest.fn(),

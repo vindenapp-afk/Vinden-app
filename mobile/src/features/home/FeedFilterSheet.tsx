@@ -1,78 +1,147 @@
-import { Modal, Pressable } from 'react-native'
-import { useTheme } from '@shopify/restyle'
-import { Box, Text, Icon, type IconName } from '@hatch/ui'
-import type { Theme } from '@hatch/ui'
+import { Image, Pressable, View, useWindowDimensions } from "react-native";
+import { Text } from "@hatch/ui";
+import { BottomSheet } from "../../components/BottomSheet";
 
-export const FEED_FILTERS: { id: string; label: string; icon: IconName }[] = [
-  { id: 'post', label: 'Post', icon: 'edit' },
-  { id: 'short', label: 'Short', icon: 'video' },
-  { id: 'work', label: 'Work', icon: 'tag' },
-  { id: 'blog', label: 'Blog', icon: 'edit' },
-  { id: 'podcast', label: 'Podcast', icon: 'mic' },
-  { id: 'event', label: 'Event', icon: 'calendar' },
-  { id: 'product', label: 'Product', icon: 'tag' },
-]
+export const FEED_FILTERS: { id: string; label: string }[] = [
+  { id: "post", label: "Post" },
+  { id: "short", label: "Short" },
+  { id: "work", label: "Work" },
+  { id: "blog", label: "Blog" },
+  { id: "podcast", label: "Podcast" },
+  { id: "event", label: "Event" },
+  { id: "product", label: "Product" },
+];
 
 // Post types each filter id matches — mirrors frontend/src/features/home/HomeFeedScreen.jsx's
 // FILTER_POST_TYPES. GET /feed/home is cursor-only, not filterable server-side, so this
 // narrows the already-loaded page client-side, same as web.
 export const FILTER_POST_TYPES: Record<string, string[]> = {
-  post: ['text', 'media'],
-  work: ['work'],
-  blog: ['article'],
-  event: ['event'],
-  short: ['short_video'],
-  podcast: ['podcast'],
-  product: ['product'],
-}
+  post: ["text", "media"],
+  work: ["work"],
+  blog: ["article"],
+  event: ["event"],
+  short: ["short_video"],
+  podcast: ["podcast"],
+  product: ["product"],
+};
 
-function FilterChip({ label, icon, selected, onPress }: { label: string; icon?: IconName; selected: boolean; onPress: () => void }) {
-  const theme = useTheme<Theme>()
-  const c = selected ? theme.controlColors.accent.solid : theme.controlColors.neutral.soft
+/* eslint-disable @typescript-eslint/no-require-imports */
+const ART: Record<string, number> = {
+  all: require("../../../assets/home/flt-all.png"),
+  post: require("../../../assets/home/flt-post.png"),
+  short: require("../../../assets/home/flt-short.png"),
+  work: require("../../../assets/home/flt-work.png"),
+  blog: require("../../../assets/home/flt-blog.png"),
+  podcast: require("../../../assets/home/flt-podcast.png"),
+  event: require("../../../assets/home/flt-event.png"),
+  product: require("../../../assets/home/flt-product.png"),
+};
+
+function Chip({
+  id,
+  label,
+  selected,
+  compact,
+  onPress,
+}: {
+  id: string;
+  label: string;
+  selected: boolean;
+  compact: boolean;
+  onPress: () => void;
+}) {
   return (
-    <Pressable onPress={onPress}>
-      <Box flexDirection="row" alignItems="center" gap={2} borderRadius="full" paddingHorizontal={3} paddingVertical={2} style={{ backgroundColor: c.bg }}>
-        {icon ? <Icon name={icon} size="sm" tint={c.fg} /> : null}
-        <Text variant="bodyStrong" style={{ color: c.fg }}>{label}</Text>
-      </Box>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={{
+        minHeight: 44,
+        borderRadius: 22,
+        paddingHorizontal: compact ? 8 : 12,
+        paddingVertical: 8,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        backgroundColor: selected ? "#2979ff" : "#eeeff2",
+      }}
+    >
+      <Image
+        source={ART[id]}
+        style={{ width: 14, height: 14 }}
+        resizeMode="contain"
+      />
+      <Text
+        style={{
+          fontSize: 14,
+          lineHeight: 20,
+          fontFamily: "Graphik-Medium",
+          color: selected ? "#ffffff" : "#60646c",
+        }}
+      >
+        {label}
+      </Text>
     </Pressable>
-  )
+  );
 }
 
 /**
- * Port of the Figma "Filter Feeds" bottom sheet (Home/Home/Filter Feeds.png) —
- * frontend/src/components/FeedFilterBar.jsx's expand-in-place chip row,
- * adapted to a modal sheet since mobile has the real screen space for it.
+ * Figma: Home/Home/Filter Feeds.png — "All" on its own row, then the post
+ * kinds in centred rows of 4 and 3 (32pt pills, 12pt gaps).
  */
-export function FeedFilterSheet({ visible, active, onSelect, onClose }: {
-  visible: boolean
-  active: string | null
-  onSelect: (id: string | null) => void
-  onClose: () => void
+export function FeedFilterSheet({
+  visible,
+  active,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  active: string | null;
+  onSelect: (id: string | null) => void;
+  onClose: () => void;
 }) {
-  const theme = useTheme<Theme>()
+  const { width } = useWindowDimensions();
+  const compact = width < 390;
+  const pick = (id: string | null) => {
+    onSelect(id);
+    onClose();
+  };
+  const row = (ids: typeof FEED_FILTERS) => (
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        gap: compact ? 8 : 12,
+      }}
+    >
+      {ids.map((f) => (
+        <Chip
+          key={f.id}
+          id={f.id}
+          label={f.label}
+          compact={compact}
+          selected={active === f.id}
+          onPress={() => pick(f.id)}
+        />
+      ))}
+    </View>
+  );
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} />
-      <Box
-        style={{ backgroundColor: theme.colors.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
-        paddingHorizontal={5}
-        paddingTop={3}
-        paddingBottom={8}
-        gap={4}
-      >
-        <Box alignItems="center">
-          <Box width={40} height={4} borderRadius="full" backgroundColor="border" />
-        </Box>
-        <Box alignItems="center">
-          <FilterChip label="All" selected={!active} onPress={() => { onSelect(null); onClose() }} />
-        </Box>
-        <Box flexDirection="row" flexWrap="wrap" gap={2} justifyContent="center">
-          {FEED_FILTERS.map((f) => (
-            <FilterChip key={f.id} label={f.label} icon={f.icon} selected={active === f.id} onPress={() => { onSelect(f.id); onClose() }} />
-          ))}
-        </Box>
-      </Box>
-    </Modal>
-  )
+    <BottomSheet visible={visible} onClose={onClose} bottomPad={16}>
+      <View style={{ marginTop: 22, gap: 12, paddingHorizontal: 12 }}>
+        <View style={{ alignItems: "center" }}>
+          <Chip
+            id="all"
+            label="All"
+            compact={compact}
+            selected={!active}
+            onPress={() => pick(null)}
+          />
+        </View>
+        {row(FEED_FILTERS.slice(0, 4))}
+        {row(FEED_FILTERS.slice(4))}
+      </View>
+    </BottomSheet>
+  );
 }

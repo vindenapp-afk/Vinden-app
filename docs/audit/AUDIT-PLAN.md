@@ -1,0 +1,67 @@
+# Production-readiness audit — execution plan
+
+Started 11 Oct 2026. Rule: each step is *test → fix → re-test → record*. Status is updated as work lands; evidence goes in `docs/audit/<date>-*.md`. Nothing is claimed that was not run.
+
+Legend: `[x]` done, `[~]` in progress, `[ ]` pending, `[?]` needs a decision from the owner.
+
+
+## Result summary (11 Oct 2026)
+
+Reports: [security](2026-10-11-security-slice-1.md) · [design/a11y/responsive](2026-10-11-design-a11y-responsive.md) · [performance/cost](2026-10-11-performance-cost.md) · [reliability](2026-10-11-reliability.md)
+
+| # | Sev | Defect found → fixed | How verified |
+|---|---|---|---|
+| 1 | P1 | Any user could delete anyone's pending/accepted connection (`decline`/`withdraw` skipped the party check) | live exploit before/after; 5 unit tests |
+| 2 | P1 | Any user could react/comment/save/repost/report posts they could not read (connections-only, private community, blocked author) | live exploit before/after; 11 unit tests |
+| 3 | P1 | DB outage returned **401** → SPA clears the session → mass sign-out on a blip; now 503 | live drill before/after; 7 tests |
+| 4 | P1 | Cache-Redis outage hung **every** request > 15 s; limiter silently failed open and login brute-force protection was off without a signal | live drill before/after; 11 tests |
+| 5 | P1 | Worker death mid-handle lost export/match-index/push/verification events permanently | SIGKILL drill against real BullMQ/Redis; 8 tests |
+| 6 | P2 | Live sockets survived logout/revoke/account-deletion; removed members stayed in the typing room | live check; 7 tests |
+| 7 | P2 | DNS-rebinding window in link-preview SSRF guard | 50 tests + live blocked/allowed probes |
+| 8 | P2 | LLM completions had no `max_tokens` | AI-service suite 165/165 |
+| 9 | P3 | Blocked user could open the blocker's profile | live + 2 tests |
+| 10 | P2 (a11y) | 60 contrast failures (bottom nav), 8 pages without `<h1>`, 1 unnamed control | axe 60→0 across 24 routes × 2 widths |
+| 11 | P3 | Client never reconnected after a server-initiated socket close; heartbeat not restarted on reconnect (presence lapsed) | 4 new tests |
+
+**Open — owner decisions:** JWT lifetime 30 d (S1-03); `postsVisibility`/`communityVisibility`/`contactVisibility` settings enforced nowhere (S1-10); private-community name/description visible to all users (S1-04); tap targets < 44 px vs Figma fidelity; `/works/feed` ranking cache (P-1); verification result cache (P-3).
+**Open — engineering:** `work.submitted` crash window; WS handshake maps dependency errors to "invalid token"; backend integration suite not run in this pass; keyboard/focus/zoom/reduced-motion/screen-reader audit; native app (`mobile/`) not audited in a browser/device; cost model (needs measured tokens); AI timeout/MinIO/queue-Redis drills.
+**Hygiene:** ~280 files from before this audit remain uncommitted and unreviewed here.
+
+## Track A — Security (slice 1 follow-ups)
+- [x] A1 Authorization/IDOR sweep, JWT attacks, rate limits, headers (report 2026-10-11-security-slice-1)
+- [x] A2 Fix connection decline/withdraw IDOR
+- [x] A3 Close DNS-rebinding TOCTOU in link-preview (undici 7.30.0 connect-time lookup + literal-IP guard) — 50 tests
+- [x] A4 Websocket: sockets now carry sessionId; logout/revoke/account-deletion disconnect them; removed members leave typing room — live-verified
+- [ ] A5 Upload path: content sniffing vs declared type, size cap, key ownership (needs reachable S3 host; use localhost endpoint)
+- [~] A6 Remaining controllers: DONE engagement visibility (P1, fixed), block enforcement, privacy redaction; TODO notifications, works vouches/shares, reports/moderation actions, events attendee lists
+- [?] A6b Enforce `postsVisibility`/`communityVisibility`/`contactVisibility` (S1-10) — product semantics needed
+- [?] A7 JWT lifetime 30 d → shorter + refresh (product decision; propose 7 d)
+- [ ] A8 Dependency triage: frontend `source-map-js`; document Expo tooling highs as build-time only
+
+## Track B — Correctness and code health
+- [x] B1 Frontend lint: fixed ref-write-in-render in useSocketEvent; remaining oxlint items judged advisory (HostEventScreen `Date` is intentionally re-evaluated per render)
+- [ ] B2 Backend: jest "worker failed to exit" leak (`--detectOpenHandles`)
+- [ ] B3 Test speed: vitest jsdom per-file cost
+- [ ] B4 Dead code (`textToPortfolioBlocks`), stale comments (Clerk names) — only where trivially safe
+
+## Track C — Product/UX/design (browser, real viewports)
+- [x] C1 Playwright smoke 4/4 against live stack
+- [x] C2 24 routes × 8 viewports: no overflow; tap-target report (docs/audit/2026-10-11-design-a11y-responsive.md)
+- [ ] C3 State sweep: loading / empty / error / offline for each data screen
+- [~] C4 axe: 0 violations after fixes (contrast, h1, button-name); keyboard/focus/reduced-motion/zoom still TODO
+- [x] C5 Fixes applied and sweep re-run (before/after table in report)
+
+## Track D — Performance and cost
+- [x] D1 API latency baseline (docs/audit/2026-10-11-performance-cost.md); populated conversations/notifications/events NOT MEASURED
+- [~] D2 Index review for works feed done (no new index needed); EXPLAIN on search/conversations TODO
+- [x] D3 LLM inventory + max_tokens cap (fixed); token-level cost model NOT produced (no measured tokens)
+- [x] D4 Bundle baseline recorded (main 104 kB gzip); no regression from audit changes
+
+## Track E — Reliability (QUALITY.md blockers)
+- [x] E1 Redis pre-effect claims: 4 affected consumers fixed (lease + post-effect marker), SIGKILL drill recovered; follow-ups listed in reliability report
+- [x] E2 Drills: Redis down (3 stacked defects fixed), Postgres down (401→503 fixed), worker SIGKILL (E1). AI timeout, queue Redis, MinIO, WS gateway NOT drilled
+
+## Track F — Close-out
+- [x] F1 Final run: backend typecheck clean, lint 0 errors, **1004/1004** unit tests (79 suites); frontend **134/134**, build OK; mobile typecheck clean; AI service 165/165. Backend *integration* suite (Testcontainers) NOT run
+- [ ] F2 Group the ~280 uncommitted files into logical commits (no Claude attribution) — on owner's go-ahead
+- [ ] F3 Final report + scorecard + verdict

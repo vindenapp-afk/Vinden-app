@@ -4,7 +4,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Project Overview
 
-Hatch is a mobile-first professional networking platform. This directory is the **NestJS backend** (a modular monolith with pre-cut extraction seams for realtime messaging, notification fan-out, and search indexing). The web client lives at `../frontend/` (a Vite + React SPA); an older Expo app that used to sit at `./frontend/` has been removed (git history `84eb835`).
+Hatch is a professional networking platform. This directory is the **NestJS backend** (a modular monolith with extraction seams). The browser client is `../frontend/`; the current Expo client is `../mobile/`. The removed historical nested Expo app is not the current mobile app. Start with [the project entry point](../README.md) and [current architecture](../docs/ARCHITECTURE.md).
 
 ## Commands
 
@@ -49,7 +49,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Key patterns
 
-- **Auth**: local HS256 JWT (`src/lib/auth`, Web Crypto — edge-portable). `POST /auth/login` (email/password admin; Google later) mints it; `ClerkService.verifySessionToken` (legacy name, `src/lib/clerk`) verifies it — local JWT + the `loadtest:` dev bypass only; Clerk was removed (ADR 0008). `ClerkAuthGuard` runs globally; use `@Public()` to skip. `OnboardingGuard` blocks non-onboarded users; use `@SkipOnboarding()` to bypass.
+- **Auth**: local HS256 JWTs with SQL-backed sessions, email/password OTP signup/reset, and optional Google exchange. Legacy Clerk names do not imply Clerk SDK use. Global auth/onboarding guards protect routes; public/onboarding exceptions use the actual decorators. See [current authentication](../docs/ARCHITECTURE.md#authentication-and-authorization).
 - **Validation**: Zod schemas via `nestjs-zod`. One Zod schema per request/response — no class-validator DTOs.
 - **IDs**: UUIDv7 generated app-side via `uuidv7` package (`src/lib/db/id.helper.ts`).
 - **Event bus**: Domain events go through BullMQ with a dispatcher pattern (fan-out to consumer queues). Side effects (notifications, search indexing, activity log) happen async via events, never in the request path.
@@ -73,7 +73,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### CI
 
-PR pipeline (`.github/workflows/pr.yml`): lint → typecheck → unit tests → integration tests → prisma migrate deploy → docker build.
+Active CI is in `../.github/workflows/ci.yml`; package-local workflows do not execute from the repository root. See [testing and release workflow](../docs/DEVELOPMENT.md).
 
 ### Commit conventions
 
@@ -88,7 +88,7 @@ Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_D
 Infra lives at the **repo root** (`../infra/`), not in this package — it is platform-wide.
 
 - Local dev: `../infra/docker/docker-compose.yml` — Postgres, two Redis instances, MinIO (S3-compatible), Mailhog. Run `docker compose -f ../infra/docker/docker-compose.yml up -d` from `backend/` (or drop the `../` from the repo root).
-- Production: AWS ECS Fargate (Mumbai `ap-south-1`), Neon (managed Postgres), ElastiCache (Redis), S3 + CloudFront. Terraform in `../infra/terraform/`.
+- Planned production topology: AWS ECS Fargate, external Postgres, ElastiCache, S3 + CloudFront. Terraform in `../infra/terraform/` is source, not evidence of a deployed environment. Release blockers are in `../docs/QUALITY.md`.
 - Docker build: `../infra/docker/Dockerfile.api` (multi-stage Node 22 Alpine); build context is `backend/`.
 
 ### Frontend

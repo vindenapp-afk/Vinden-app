@@ -100,8 +100,9 @@ dark were corrected to real values. Visually confirmed rendering in the gallery.
 
 **Font:** Graphik family names (`Graphik-Regular`/`Graphik-Medium`) are wired into
 every text token. The licensed font FILES are not obtainable by this tooling
-(commercial font) — see `assets/fonts/README.md`. The app renders correctly today via
-RN's automatic fallback to the OS font; adding the real files needs zero code changes.
+(commercial font) — see `assets/fonts/README.md`. The current app explicitly uses
+Inter fallback aliases; standalone library consumers configure their own loader.
+Font aliases do not establish Graphik fidelity or whole-screen acceptance.
 
 **Token re-fetch:** ✅ done — Card, Radio, Dialog, Radio Group (854:31508), and
 Text Field (911:73249) all confirmed with real values; no longer pending.

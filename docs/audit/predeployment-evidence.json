@@ -1,0 +1,1350 @@
+{
+  "scope": "Static HTTP handler inventory and observed requests; observation is NOT proof of business correctness or complete endpoint testing.",
+  "generatedAt": "2026-10-04T15:50:10.588Z",
+  "endpointCount": 207,
+  "observedEndpointCount": 130,
+  "unobservedEndpointCount": 77,
+  "environmentNames": [
+    "ADMIN_EMAIL",
+    "ADMIN_PASSWORD_HASH",
+    "AI_SERVICE_TOKEN",
+    "AI_SERVICE_URL",
+    "CLOUDFRONT_DOMAIN",
+    "CORS_ORIGINS",
+    "DATABASE_URL",
+    "DIRECT_DATABASE_URL",
+    "EMBED_MODEL",
+    "FCM_SERVICE_ACCOUNT_JSON",
+    "GOOGLE_CLIENT_ID",
+    "JWT_SECRET",
+    "LINK_PREVIEW_ENABLED",
+    "LOAD_TEST_AUTH_BYPASS",
+    "MAIL_FROM",
+    "MATCH_POOL_SIZE",
+    "METRICS_PORT",
+    "NODE_ENV",
+    "OTEL_EXPORTER_OTLP_ENDPOINT",
+    "OTEL_SERVICE_NAME",
+    "PORT",
+    "PROCESS_ROLE",
+    "PUSH_DRIVER",
+    "REDIS_CACHE_URL",
+    "REDIS_QUEUE_URL",
+    "S3_ACCESS_KEY_ID",
+    "S3_BUCKET",
+    "S3_ENDPOINT",
+    "S3_REGION",
+    "S3_SECRET_ACCESS_KEY",
+    "SENTRY_DSN",
+    "SMTP_URL"
+  ],
+  "testResults": {
+    "backend-unit-session-deletion-final": {
+      "passed": 917,
+      "failed": 0,
+      "skipped": 0,
+      "passedSuites": 73,
+      "failedSuites": 0
+    },
+    "integration-session-deletion-final": {
+      "passed": 182,
+      "failed": 0,
+      "skipped": 2,
+      "passedSuites": 22,
+      "failedSuites": 0
+    },
+    "backend-unit-final-acceptance": {
+      "passed": 900,
+      "failed": 0,
+      "skipped": 0,
+      "passedSuites": 70,
+      "failedSuites": 0
+    },
+    "integration-acceptance": {
+      "passed": 159,
+      "failed": 21,
+      "skipped": 2,
+      "passedSuites": 18,
+      "failedSuites": 4
+    },
+    "integration-serial-acceptance": {
+      "passed": 176,
+      "failed": 4,
+      "skipped": 2,
+      "passedSuites": 20,
+      "failedSuites": 2
+    },
+    "integration-release-final": {
+      "passed": 180,
+      "failed": 0,
+      "skipped": 2,
+      "passedSuites": 22,
+      "failedSuites": 0
+    },
+    "integration-recovery-retry": {
+      "passed": 11,
+      "failed": 7,
+      "skipped": 2,
+      "passedSuites": 1,
+      "failedSuites": 1
+    },
+    "journey-teardown-final": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 2,
+      "passedSuites": 2,
+      "failedSuites": 0
+    },
+    "settings-security-final": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "passedSuites": 1,
+      "failedSuites": 0
+    }
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/canary",
+      "file": "backend/src/modules/canary/canary.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/communities/:id",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/communities/:id",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/communities/:id/guidelines",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/communities/:id/tags",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/communities/:id/roles",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/communities/:id/members/:userId/role",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/communities/:id/members/:userId",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/members/:userId/ban",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/members/:userId/unban",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/communities/:id/members/:userId",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id/join-requests",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/join-requests/:requestId/approve",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/join-requests/:requestId/decline",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id/invites",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/communities/:id/invites/:inviteId",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id/reports",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/reports/:reportId/action",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id/analytics",
+      "file": "backend/src/modules/communities/admin.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/recommended",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/mine",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/invites",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/invites/:inviteId/accept",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/invites/:inviteId/decline",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id/members",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id/feed",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/join",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/leave",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/invites",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/report",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/communities/:id/members/:userId/report",
+      "file": "backend/src/modules/communities/communities.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/mine",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/companies/:id",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/companies/:id",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies/:id/follow",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies/:id/report",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/people",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/overview",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/about",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/members",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies/:id/members",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/companies/:id/members/:userId",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/companies/:id/members/:userId",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/interviews",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies/:id/jobs",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/jobs/panel",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/jobs",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/jobs/:jobId/summary",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/companies/:id/jobs/:jobId/applicants",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/companies/:id/jobs/:jobId",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies/:id/jobs/:jobId/status",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/companies/:id/jobs/:jobId",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/companies/:id/jobs/:jobId/share",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/:id",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/applications/:id/status",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/applications/:id/interviews",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/applications/:id/interviews",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/interviews/:id",
+      "file": "backend/src/modules/company/company.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/connections",
+      "file": "backend/src/modules/connections/connections.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/connections/:id",
+      "file": "backend/src/modules/connections/connections.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/connections/:id",
+      "file": "backend/src/modules/connections/connections.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/connections",
+      "file": "backend/src/modules/connections/connections.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/:id/block",
+      "file": "backend/src/modules/connections/connections.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/:id/block",
+      "file": "backend/src/modules/connections/connections.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts",
+      "file": "backend/src/modules/content/content.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/posts/company/:companyId",
+      "file": "backend/src/modules/content/content.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/posts/:id",
+      "file": "backend/src/modules/content/content.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/posts/:id",
+      "file": "backend/src/modules/content/content.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/posts/:id",
+      "file": "backend/src/modules/content/content.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/blogs",
+      "file": "backend/src/modules/content/editor.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/blogs/:id",
+      "file": "backend/src/modules/content/editor.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/blogs/:id",
+      "file": "backend/src/modules/content/editor.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/portfolios",
+      "file": "backend/src/modules/content/editor.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/portfolios/:id",
+      "file": "backend/src/modules/content/editor.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/portfolios/:id",
+      "file": "backend/src/modules/content/editor.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/posts/saved",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts/:id/react",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/posts/:id/react",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts/:id/comments",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/posts/:id/comments",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/comments/:id",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/comments/:id/like",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/comments/:id/like",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts/:id/repost",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts/:id/save",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts/:id/share",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts/:id/report",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/comments/:id/report",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/posts/:id/mute-author",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/:id/mute",
+      "file": "backend/src/modules/content/engagement.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/sections",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/:id",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/:id/attendees",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/events/:id/calendar.ics",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events/:id/publish",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/events/:id",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events/:id/cancel",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events/:id/rsvp",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/events/:id/rsvp",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events/:id/save",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/events/:id/report",
+      "file": "backend/src/modules/events/events.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/feed/home",
+      "file": "backend/src/modules/feed/feed.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "file": "backend/src/modules/health/health.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ready",
+      "file": "backend/src/modules/health/health.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/google",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/verify-otp",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/resend-otp",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/forgot-password",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/reset-password",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sessions",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/auth/sessions/:sessionId",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "file": "backend/src/modules/identity/identity.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/jobs/preferences",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/jobs/preferences",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/jobs/resume",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/jobs/resume",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/jobs",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/jobs/saved",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/jobs/applied",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/jobs/:id",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/jobs/:id/apply",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/jobs/:id/save",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/jobs/:id/hide",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/jobs/:id/report",
+      "file": "backend/src/modules/jobs/jobs.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/media/presign",
+      "file": "backend/src/modules/media/media.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/media/:id/complete",
+      "file": "backend/src/modules/media/media.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/conversations",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/conversations",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/conversations/unread-counts",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/communities/:id/conversation",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/conversations/:id",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/conversations/:id/participants/me",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/conversations/:id/participants",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/conversations/:id/participants/:userId",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/conversations/:id/participants/:userId/role",
+      "file": "backend/src/modules/messaging/conversations.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/devices",
+      "file": "backend/src/modules/messaging/devices.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/devices/:pushToken",
+      "file": "backend/src/modules/messaging/devices.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/conversations/:id/messages",
+      "file": "backend/src/modules/messaging/messages.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/conversations/:id/messages",
+      "file": "backend/src/modules/messaging/messages.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/conversations/:id/messages/search",
+      "file": "backend/src/modules/messaging/messages.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/conversations/:id/read",
+      "file": "backend/src/modules/messaging/messages.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/messages/sync",
+      "file": "backend/src/modules/messaging/messages.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/messages/:id",
+      "file": "backend/src/modules/messaging/messages.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/messages/:id/forward",
+      "file": "backend/src/modules/messaging/messages.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "file": "backend/src/modules/notifications/notifications.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/unread-counts",
+      "file": "backend/src/modules/notifications/notifications.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/notifications/mark-read",
+      "file": "backend/src/modules/notifications/notifications.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/onboarding/profile-base",
+      "file": "backend/src/modules/onboarding/onboarding.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/onboarding/role",
+      "file": "backend/src/modules/onboarding/onboarding.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/onboarding/interests",
+      "file": "backend/src/modules/onboarding/onboarding.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/onboarding/communities",
+      "file": "backend/src/modules/onboarding/onboarding.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/onboarding/complete",
+      "file": "backend/src/modules/onboarding/onboarding.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/profiles/:username",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/profiles/:username/timeline-activities",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/profiles/:username/posts",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/profiles/me",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/profiles/me/experiences",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/profiles/me/experiences/:id",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/profiles/me/educations",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/profiles/me/educations/:id",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/profiles/me/skills",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/profiles/me/skills/:skill",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/profiles/me/social-links",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/profiles/me/social-links/:platform",
+      "file": "backend/src/modules/profile/profile.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/search",
+      "file": "backend/src/modules/search/search.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/search/recent",
+      "file": "backend/src/modules/search/search.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/search/recent",
+      "file": "backend/src/modules/search/search.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/notifications",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/notifications",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/interests",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/interests",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/journey",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/account",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/account",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/privacy",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/privacy",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/blocked",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/settings/interests/:topicName",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/account/export",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/account/delete",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/account/delete/cancel",
+      "file": "backend/src/modules/settings/settings.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/works/:postId/verification",
+      "file": "backend/src/modules/verification/verification.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/works/:postId/verification",
+      "file": "backend/src/modules/verification/verification.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/works/feed",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/work-analytics",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/:userId/vouches-received",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/works/:postId/vouches",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/works/:postId/vouches/:skill",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/works/:postId/vouches",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/works/:postId/skills",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/works/:postId/intents",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/works/:postId/intents/:intentId",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/works/:postId/share",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/works/:postId/share/:communityId",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/works/:postId/shares",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/works/:postId/view",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/works/:postId/link-click",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/works/:postId/analytics",
+      "file": "backend/src/modules/works/works.controller.ts",
+      "observedInIntegrationLog": true
+    }
+  ]
+}

@@ -233,7 +233,7 @@ async function smoke() {
     const r = await http('/api/v1/feed/home', { token });
     must(r.headers.get('x-ratelimit-limit'), 'missing X-RateLimit-Limit');
   });
-  await check('replicas: requests are spread across api containers', async () => {
+  if (!process.env.STACK_URL) await check('replicas: requests are spread across api containers', async () => {
     const n = containerIds('api').length;
     must(n >= 1, 'no api containers');
     return `${n} api replica(s), ${containerIds('worker').length} worker(s)`;

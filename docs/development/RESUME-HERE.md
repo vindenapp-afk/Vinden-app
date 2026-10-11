@@ -20,17 +20,19 @@ node scripts/stack/stack.mjs smoke                 # expect 13/13
 Login `admin@hatch.local` / `devpass123`. Stop any host-run API first (same queues). After `bypass on`, always `bypass off`.
 
 ## Verified (so you don't redo it)
-Backend unit 1 021+, integration 22/22 suites (needs a fresh Expo export in `.local/reliability/web`), frontend 134, AI service 168, smoke 13/13, chaos: api/worker kill, cache/queue Redis, MinIO, AI, Postgres, restore drill.
+Backend unit 1 030+, integration 22/22 suites (needs a fresh Expo export in `.local/reliability/web`), frontend 134, AI service 168, smoke 13/13, chaos: api/worker kill, cache/queue Redis, MinIO, AI, Postgres, restore drill.
 
-## Not ready for AWS — blockers, in order
-1. CD workflows live in `backend/.github/` (GitHub ignores them) → move to root `.github/`; build + push images to ECR by digest.
-2. No web hosting in Terraform → S3 + CloudFront for the SPA, route `/api/*` and `/socket.io/*` to the ALB.
-3. Terraform never planned/applied; no DNS (Route 53) or WAF.
-4. Queue Redis on ElastiCache has no AOF; `rediss://` + BullMQ untested → decide on durability story.
-5. No CloudWatch alarms; workers don't autoscale on queue depth (API CPU only).
-6. Media not malware-scanned (post-processing worker is a stub).
-7. No load/soak on production-like hardware (laptop p95 = 332 ms vs 300 ms target).
-Smaller: ECS `readonlyRootFilesystem`, pin MinIO/PgBouncer tags, delete stale `docker-db-1` container.
+## AWS readiness — status after the 12 Oct pass (details: `docs/deployment/aws.md`)
+| # | Blocker | Status |
+|---|---|---|
+| 1 | CD workflows in `backend/.github` | **Fixed** — all workflows in root `.github/` (actionlint clean); CD runs from `backend/` working dir |
+| 2 | No web hosting | **Fixed in code** — `modules/web` (S3 + CloudFront, `/api` + `/socket.io` → ALB) + `deploy-web` job; unapplied |
+| 3 | Terraform never validated | **Validated** (fmt + validate both envs in CI, tfsec HIGH+ clean, multi-platform lock files). Found & fixed: Neon module wrong for provider 0.6; stale/broken ECS secret list (Clerk keys, missing JWT_SECRET/SMTP). `plan`/`apply` still needs your credentials. DNS/WAF/ACM not in Terraform |
+| 4 | Queue Redis durability | **Decision needed** — ElastiCache has no AOF (now Multi-AZ + daily snapshot); MemoryDB recommended if effects are not re-derivable |
+| 5 | Alarms / worker autoscaling | **Done in code** — `modules/alarms`, worker scaling on backlog-per-task (EMF) + CPU, min 2 workers |
+| 6 | Media malware scanning | **Open** (stub worker) |
+| 7 | Prod-like load test | **Open** |
+Also fixed: all 15 queues are now in the depth gauge (verification/match-index were missing); ECS containers read-only/no-caps.
 
 ## Decisions waiting on you (`docs/audit/DECISIONS-NEEDED.md`)
 JWT lifetime (30 d → 7 d + renewal?) · privacy settings semantics (`postsVisibility` etc. are stored but unenforced) · private-community preview · tap-target size · feed/verification caching.

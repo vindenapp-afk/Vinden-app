@@ -219,7 +219,7 @@ export default function PortfolioComposerScreen() {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
-          <Heading size="4">Add Work</Heading>
+          <Heading as="h1" size="4">Add Work</Heading>
           <Flex gap="2">
             <Button size="2" variant="soft" disabled={!canSubmit} onClick={() => submit('draft')}>Draft</Button>
             <Button size="2" disabled={!canSubmit} onClick={() => submit('published')}>

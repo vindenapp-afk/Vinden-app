@@ -1,8 +1,9 @@
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Box } from '@radix-ui/themes'
+import { Flex, Text, Heading, IconButton, Box, Button } from '@radix-ui/themes'
 import { ArrowLeftIcon, ChevronRightIcon, Pencil1Icon } from '@radix-ui/react-icons'
 import { Building2, User, ShieldCheck, Bell, Lock, FileText } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
+import { useAuth } from '../../state/AuthProvider.jsx'
 
 // Only the settings screens that are actually wired to the API. The mock-only
 // ones (Integrations / Billing / Campus Rep / Communities-Feed / Advanced /
@@ -20,6 +21,7 @@ const SETTINGS_ITEMS = [
 
 export default function SettingsScreen() {
   const navigate = useNavigate()
+  const { signOut } = useAuth()
 
   return (
     <PhoneShell>
@@ -51,6 +53,7 @@ export default function SettingsScreen() {
           ))}
         </Flex>
         <Box height="8" />
+        <Box px="4"><Button variant="soft" color="red" radius="full" style={{ width: '100%' }} onClick={signOut}>Sign out</Button></Box>
       </Flex>
     </PhoneShell>
   )

@@ -6,8 +6,9 @@ const PASSWORD = process.env.E2E_PASSWORD || 'devpass123'
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Email', { exact: true }).fill(EMAIL)
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
-  await page.getByRole('button', { name: 'Log in' }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.getByRole('button', { name: /Add New/ })).toBeVisible({ timeout: 15_000 })
 })
 
@@ -28,6 +29,8 @@ const STATIC_ROUTES = [
 ]
 
 test('every static route renders without an error boundary', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 393, height: 852 })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
 
@@ -37,6 +40,7 @@ test('every static route renders without an error boundary', async ({ page }) =>
     await page.waitForLoadState('networkidle').catch(() => {})
     await page.waitForTimeout(150) // gentle pacing so we don't self-inflict 429s
     const bodyText = await page.locator('body').innerText().catch(() => '')
+    await page.screenshot({ path: `../.local/design-pass/web${route.replaceAll('/', '-')}.png`, fullPage: true })
     const hitBoundary =
       /Something went wrong|Failed to load this screen|Cannot read propert|is not a function|Minified React error/i.test(
         bodyText,

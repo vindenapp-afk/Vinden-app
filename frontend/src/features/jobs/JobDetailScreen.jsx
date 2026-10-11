@@ -38,7 +38,7 @@ function JobView({ id }) {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
-          <Heading size="4" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, textAlign: 'center' }}>
+          <Heading as="h2" size="4" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, textAlign: 'center' }}>
             {job.title}
           </Heading>
           <IconButton variant="ghost" color="gray" onClick={() => toggleSave.mutate()} aria-label={job.isSaved ? 'Unsave' : 'Save'}>
@@ -88,7 +88,7 @@ function JobView({ id }) {
 
           {job.skills.length > 0 && (
             <Flex direction="column" gap="3">
-              <Heading size="4">Skills</Heading>
+              <Heading as="h2" size="4">Skills</Heading>
               <Flex gap="2" wrap="wrap">
                 {job.skills.map((s) => (
                   <Chip
@@ -103,7 +103,7 @@ function JobView({ id }) {
 
           {job.hiringContact && (
             <Flex direction="column" gap="3">
-              <Heading size="4">Hiring Contact</Heading>
+              <Heading as="h2" size="4">Hiring Contact</Heading>
               <Flex align="center" justify="between">
                 <Flex align="center" gap="2" style={{ minWidth: 0 }}>
                   <Box style={{ width: 40, height: 40, borderRadius: '50%', background: job.hiringContact.avatarColor, flexShrink: 0 }} />
@@ -134,7 +134,7 @@ function JobView({ id }) {
 
           {job.description && (
             <Flex direction="column" gap="2">
-              <Heading size="4">About the job</Heading>
+              <Heading as="h2" size="4">About the job</Heading>
               <Text size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{job.description}</Text>
             </Flex>
           )}

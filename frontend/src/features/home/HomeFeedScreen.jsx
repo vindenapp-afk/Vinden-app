@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Button, IconButton, Heading, VisuallyHidden } from '@radix-ui/themes'
-import { MagnifyingGlassIcon, BellIcon, PersonIcon, PlusIcon, EnvelopeClosedIcon } from '@radix-ui/react-icons'
+import { PersonIcon, PlusIcon } from '@radix-ui/react-icons'
 import { FileEdit, Briefcase, PenSquare, Mic, CalendarPlus, Rocket } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
+import FIcon from '../../components/FIcon.jsx'
 import BottomNav from '../../components/BottomNav.jsx'
 import BottomSheet from '../../components/BottomSheet.jsx'
 import FeedFilterBar from '../../components/FeedFilterBar.jsx'
@@ -16,6 +17,7 @@ import {
   useReactMutation,
   useDeletePostMutation,
   useToggleSaveMutation,
+  useToggleRepostMutation,
   useSharePostMutation,
   useReportPostMutation,
   useMuteAuthorMutation,
@@ -23,6 +25,8 @@ import {
 import { useTotalUnreadMessages } from '../../services/messages.hooks.js'
 import { useNotificationCount } from '../../services/notifications.hooks.js'
 import { useSocketEvent } from '../../realtime/SocketProvider.jsx'
+import { useConnectionActions } from '../../services/connections.hooks.js'
+import { useToast } from '../../state/ToastProvider.jsx'
 
 const ADD_NEW_OPTIONS = [
   { key: 'post', label: 'New Post', icon: FileEdit, path: '/posts/new', color: 'var(--accent-9)', variant: 'solid' },
@@ -45,12 +49,15 @@ const FILTER_POST_TYPES = {
   product: ['product'],
 }
 
-function FeedList({ filter, displayName }) {
+function FeedList({ filter, viewerId }) {
   const navigate = useNavigate()
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useHomeFeed()
   const reactM = useReactMutation()
   const deleteM = useDeletePostMutation()
   const saveM = useToggleSaveMutation()
+  const repostM = useToggleRepostMutation()
+  const connections = useConnectionActions()
+  const toast = useToast()
   const shareM = useSharePostMutation()
   const reportM = useReportPostMutation()
   const muteM = useMuteAuthorMutation()
@@ -74,7 +81,10 @@ function FeedList({ filter, displayName }) {
         <PostCard
           key={post.id}
           post={post}
-          isOwn={post.name === displayName}
+          isOwn={post.authorId === viewerId}
+          onConnect={(authorId) => connections.connect.mutate(authorId, { onError: (err) => toast(err.message || 'Could not connect', { tone: 'error' }) })}
+          connecting={connections.connect.isPending}
+          onRepost={(postId) => repostM.mutate({ postId })}
           onOpen={(id) => navigate(`/posts/${id}`)}
           onOpenComments={(id) => navigate(`/posts/${id}/comments`)}
           onReact={(postId, key) => reactM.mutate({ postId, reactionType: key })}
@@ -147,8 +157,7 @@ export default function HomeFeedScreen({ profile }) {
   const unreadNotifications = useNotificationCount(useSocketEvent)
 
   const avatarBg = profile?.avatar?.type === 'preset' ? profile.avatar.color : 'var(--accent-9)'
-  const avatarImg = profile?.avatar?.type === 'upload' ? profile.avatar.src : null
-  const displayName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ').trim()
+  const avatarImg = profile?.avatarUrl || (profile?.avatar?.type === 'upload' ? profile.avatar.src : null)
 
   return (
     <PhoneShell footer={<BottomNav />}>
@@ -158,7 +167,7 @@ export default function HomeFeedScreen({ profile }) {
       <VisuallyHidden>
         <Heading>Home</Heading>
       </VisuallyHidden>
-      <Flex direction="column" px="5" pt="1" style={{ flex: 1 }}>
+      <Flex direction="column" px="4" pt="1" style={{ flex: 1 }}>
         <Flex align="center" justify="between" mb="4">
           <Flex align="center" gap="2" className="tap-target" onClick={() => navigate('/profile')}>
             <Flex
@@ -178,26 +187,26 @@ export default function HomeFeedScreen({ profile }) {
           </Flex>
           <Flex align="center" gap="3">
             <IconButton variant="ghost" color="gray" size="2" aria-label="Search" onClick={() => navigate('/search')}>
-              <MagnifyingGlassIcon width="18" height="18" />
+              <FIcon name="search" size={24} />
             </IconButton>
-            <NavBadge count={unreadMessages} aria-label="Messages" onClick={() => navigate('/messages')}>
-              <EnvelopeClosedIcon width="18" height="18" />
-            </NavBadge>
             <NavBadge count={unreadNotifications} aria-label="Notifications" onClick={() => navigate('/notifications')}>
-              <BellIcon width="18" height="18" />
+              <FIcon name="bell" size={24} />
+            </NavBadge>
+            <NavBadge count={unreadMessages} aria-label="Messages" onClick={() => navigate('/messages')}>
+              <FIcon name="chat" size={24} />
             </NavBadge>
           </Flex>
         </Flex>
 
         <Flex align="center" justify="between" mb="1">
           <FeedFilterBar active={filter} setActive={setFilter} />
-          <Button size="2" mb="3" onClick={() => setAddNewOpen(true)}>
+          <Button size="1" mb="3" radius="full" onClick={() => setAddNewOpen(true)}>
             <PlusIcon /> Add New
           </Button>
         </Flex>
 
         <QueryBoundary>
-          <FeedList filter={filter} displayName={displayName} />
+          <FeedList filter={filter} viewerId={profile?.id} />
         </QueryBoundary>
       </Flex>
 

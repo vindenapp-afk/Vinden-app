@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Button, Separator, Callout } from '@radix-ui/themes'
-import { ArrowLeftIcon, ChevronRightIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, Button, Separator, Callout } from '@radix-ui/themes'
+import { ChevronRightIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
+import SettingsHeader from '../../components/SettingsHeader.jsx'
 import { resetPersistedState } from '../../hooks/usePersistedState.js'
 import { useAccountLifecycle } from '../../services/settings.hooks.js'
 
@@ -50,14 +51,9 @@ export default function DataLegalSettingsScreen() {
   return (
     <PhoneShell>
       <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Heading size="5">Data & Legal</Heading>
-        </Flex>
+        <SettingsHeader title="Data & Legal" />
 
-        <Flex direction="column" px="5" gap="5">
+        <Flex direction="column" px="4" pt="5" gap="5">
           <Flex direction="column">
             {LEGAL_LINKS.map(({ label, path }) => (
               <Flex
@@ -76,17 +72,17 @@ export default function DataLegalSettingsScreen() {
           </Flex>
 
           <Flex direction="column" gap="3">
-            <Heading size="4">Your Data</Heading>
+            <Heading as="h2" size="4">Your Data</Heading>
             <Text size="2" color="gray">Download a copy of everything you&apos;ve posted and shared on Hatch.</Text>
             <Button size="3" variant="soft" disabled={exportData.isPending} onClick={requestExport}>
-              {exportRequested ? 'Export requested — check your email' : exportData.isPending ? 'Requesting…' : 'Request Data Export'}
+              {exportRequested ? 'Export requested — check Notifications when ready' : exportData.isPending ? 'Requesting…' : 'Request Data Export'}
             </Button>
           </Flex>
 
           <Separator size="4" my="1" />
 
           <Flex direction="column" gap="3">
-            <Heading size="4">Clear local data</Heading>
+            <Heading as="h2" size="4">Clear local data</Heading>
             <Text size="2" color="gray">
               Clears browser-only state (draft posts, filters, remembered tabs) and signs you out.
               Your account and server data are not affected.
@@ -110,7 +106,7 @@ export default function DataLegalSettingsScreen() {
           <Separator size="4" my="1" />
 
           <Flex direction="column" gap="3">
-            <Heading size="4" color="red">Delete Account</Heading>
+            <Heading as="h2" size="4" color="red">Delete Account</Heading>
             <Text size="2" color="gray">This permanently deletes your profile, posts, and connections after a 30-day grace period.</Text>
             {confirmingDelete && (
               <Callout.Root color="red" size="1">

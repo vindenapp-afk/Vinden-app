@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { API_URL, DEV_TOKEN } from "../utils/config.js";
+import { revokeCurrentSession } from "@hatch/api/identity";
 import { useQueryClient } from "@tanstack/react-query";
 import { createApiClient, createSessionScope } from "../services/client.js";
 import { ApiError } from "../services/ApiError.js";
@@ -261,6 +262,12 @@ export function AuthProvider({ children }) {
     [exchange],
   );
 
+  const register = useCallback((body) => client.post('/auth/register', body), [client]);
+  const verifyOtp = useCallback((body) => exchange('/auth/verify-otp', body), [exchange]);
+  const resendOtp = useCallback((body) => client.post('/auth/resend-otp', body), [client]);
+  const forgotPassword = useCallback((body) => client.post('/auth/forgot-password', body), [client]);
+  const resetPassword = useCallback((body) => client.post('/auth/reset-password', body), [client]);
+
   /**
    * Onboarding completion for a brand-new user. `profile-base` + `complete` are
    * the critical path (they assign the username the profile routes need and
@@ -347,6 +354,12 @@ export function AuthProvider({ children }) {
 
   expireSession.current = clearToken;
 
+  const signOut = useCallback(() => {
+    const token = tokenRef.current;
+    if (token) void revokeCurrentSession(API_URL, token).catch(() => {});
+    clearToken();
+  }, [clearToken]);
+
   // Validate a persisted / env token on first mount.
   useEffect(() => {
     if (tokenRef.current) void refresh().catch(() => {});
@@ -363,11 +376,12 @@ export function AuthProvider({ children }) {
       client,
       signIn,
       signInWithGoogle,
+      register, verifyOtp, resendOtp, forgotPassword, resetPassword,
       finishOnboarding,
       refresh,
       setToken,
       clearToken,
-      signOut: clearToken,
+      signOut,
     }),
     [
       status,
@@ -378,10 +392,12 @@ export function AuthProvider({ children }) {
       getToken,
       signIn,
       signInWithGoogle,
+      register, verifyOtp, resendOtp, forgotPassword, resetPassword,
       finishOnboarding,
       refresh,
       setToken,
       clearToken,
+      signOut,
     ],
   );
 

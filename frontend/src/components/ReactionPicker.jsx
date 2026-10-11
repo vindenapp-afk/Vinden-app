@@ -123,7 +123,7 @@ export default function ReactionPicker({ reaction, count, onChange, size = 16 })
       <Flex
         align="center"
         gap="1"
-        className="tap-target"
+        className="tap-target action-hit"
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerLeave}

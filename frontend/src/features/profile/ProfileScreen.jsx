@@ -19,6 +19,7 @@ import Chip from '../../components/Chip.jsx'
 import PostCard from '../../components/PostCard.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
+import { useToast } from '../../state/ToastProvider.jsx'
 import { useProfile, useProfilePosts, useTimeline } from '../../services/profile.hooks.js'
 import { fullName, compactCount, dateRange, activitySentence, entityRoute, EMPLOYMENT_LABELS } from '../../services/profile.js'
 import { useConnectionActions } from '../../services/connections.hooks.js'
@@ -50,10 +51,10 @@ function ExpandableText({ text, lines = 4 }) {
         {text}
       </Text>
       {!expanded && text.length > 180 && (
-        <Flex align="center" gap="1" mt="1" className="tap-target" onClick={() => setExpanded(true)}>
+        <button type="button" className="tap-target" onClick={() => setExpanded(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4, padding: 0, border: 0, background: 'none', color: 'inherit', cursor: 'pointer' }}>
           <Text size="2" weight="medium">Read more</Text>
           <ChevronDownIcon />
-        </Flex>
+        </button>
       )}
     </Box>
   )
@@ -69,13 +70,13 @@ function AboutTab({ user }) {
     <Flex direction="column" gap="5" pt="4" pb="4">
       {user.aboutMe && (
         <Flex direction="column" gap="2">
-          <Heading size="4">About Me</Heading>
+          <Heading as="h2" size="4">About Me</Heading>
           <ExpandableText text={user.aboutMe} />
         </Flex>
       )}
 
       <Flex direction="column" gap="3">
-        <Heading size="4">Experience</Heading>
+        <Heading as="h2" size="4">Experience</Heading>
         {exp.length === 0 && <Text size="2" color="gray">Nothing added yet.</Text>}
         {exp.map((e) => (
           <Flex key={e.id} gap="3">
@@ -96,7 +97,7 @@ function AboutTab({ user }) {
       </Flex>
 
       <Flex direction="column" gap="3">
-        <Heading size="4">Education</Heading>
+        <Heading as="h2" size="4">Education</Heading>
         {edu.length === 0 && <Text size="2" color="gray">Nothing added yet.</Text>}
         {edu.map((e) => (
           <Flex key={e.id} gap="3">
@@ -114,7 +115,7 @@ function AboutTab({ user }) {
       </Flex>
 
       <Flex direction="column" gap="3">
-        <Heading size="4">Skills</Heading>
+        <Heading as="h2" size="4">Skills</Heading>
         {skills.length === 0 ? (
           <Text size="2" color="gray">Nothing added yet.</Text>
         ) : (
@@ -126,7 +127,7 @@ function AboutTab({ user }) {
 
       {links.length > 0 && (
         <Flex direction="column" gap="3">
-          <Heading size="4">Social Links</Heading>
+          <Heading as="h2" size="4">Social Links</Heading>
           <Flex direction="column" gap="2">
             {links.map((l) => {
               const Icon = SOCIAL_ICON[String(l.platform).toLowerCase()] ?? LinkIcon
@@ -279,6 +280,7 @@ function ConnectButton({ username, connectionState, targetUserId }) {
 
 function ProfileView({ username }) {
   const navigate = useNavigate()
+  const toast = useToast()
   const { user: me } = useAuth()
   const { data } = useProfile(username)
   const user = data.user
@@ -288,6 +290,30 @@ function ProfileView({ username }) {
 
   const tabs = ['About', 'Posts', 'Work', 'Activities']
   const name = fullName(user)
+  const profileUrl = new URL(`/profile/${encodeURIComponent(username)}`, window.location.origin).href
+
+  const copyProfileLink = async () => {
+    try {
+      await navigator.clipboard.writeText(profileUrl)
+      toast('Profile link copied')
+    } catch {
+      toast('Could not copy the profile link. Try sharing from your browser.', { tone: 'error' })
+    }
+  }
+
+  const shareProfile = async () => {
+    if (!navigator.share) {
+      await copyProfileLink()
+      return
+    }
+    try {
+      await navigator.share({ title: `${name} on Hatch`, url: profileUrl })
+    } catch (error) {
+      if (error?.name !== 'AbortError') {
+        toast('Could not share this profile. Try copying the link.', { tone: 'error' })
+      }
+    }
+  }
 
   return (
     <Flex direction="column" pb="6">
@@ -313,10 +339,10 @@ function ProfileView({ username }) {
               <DropdownMenu.Item onClick={() => navigate('/messages')}>
                 <MessageCircle size={14} /> Message
               </DropdownMenu.Item>
-              <DropdownMenu.Item onClick={() => navigator.clipboard?.writeText(window.location.href)}>
+              <DropdownMenu.Item onClick={() => { void copyProfileLink() }}>
                 <LinkIcon size={14} /> Copy Link
               </DropdownMenu.Item>
-              <DropdownMenu.Item>
+              <DropdownMenu.Item onClick={() => { void shareProfile() }}>
                 <Share2 size={14} /> Share Profile
               </DropdownMenu.Item>
             </DropdownMenu.Content>

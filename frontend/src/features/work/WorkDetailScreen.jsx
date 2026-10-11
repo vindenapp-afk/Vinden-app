@@ -90,7 +90,9 @@ function WorkView({ id }) {
           </IconButton>
         </Flex>
 
-        <Box style={{ height: 150, background: work.cover, flexShrink: 0 }} />
+        <Box style={{ height: 200, background: work.cover, flexShrink: 0, overflow: 'hidden' }}>
+          {work.coverUrl && <img src={work.coverUrl} alt={work.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+        </Box>
 
         <Flex direction="column" px="5" pt="4" gap="4">
           <Flex align="center" gap="2">
@@ -127,7 +129,7 @@ function WorkView({ id }) {
 
           {work.links.length > 0 && (
             <Flex direction="column" gap="2">
-              <Heading size="4">Links</Heading>
+              <Heading as="h2" size="4">Links</Heading>
               {work.links.map((l) => (
                 <Flex key={l.url} align="center" gap="2" asChild>
                   <a href={l.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-11)' }}>
@@ -140,7 +142,7 @@ function WorkView({ id }) {
 
           {work.skills.length > 0 && (
             <Flex direction="column" gap="2">
-              <Heading size="4">Skills</Heading>
+              <Heading as="h2" size="4">Skills</Heading>
               <Flex gap="2" wrap="wrap">
                 {work.skills.map((s) => <Chip key={s} label={s} selected={false} />)}
               </Flex>
@@ -172,7 +174,7 @@ function WorkView({ id }) {
           <VerificationPanel id={id} isOwn={isOwn} />
 
           <Box>
-            <Heading size="4" mb="2">Vouches</Heading>
+            <Heading as="h2" size="4" mb="2">Vouches</Heading>
             <QueryBoundary key={`vouches-${id}`}>
               <VouchList id={id} />
             </QueryBoundary>

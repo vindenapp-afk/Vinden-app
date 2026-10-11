@@ -103,6 +103,10 @@ for (const [name, Provider, useAuth, key] of [
         await Promise.resolve();
       });
       expect(app.auth().user.id).toBe("b");
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/auth/logout'),
+        expect.objectContaining({ headers: { Authorization: 'Bearer token-a' } }),
+      );
       expect(app.client.getQueryData(["private"])).toBeUndefined();
       expect(localStorage.getItem(key)).toBe("token-b");
     });
@@ -158,6 +162,7 @@ it("serializes native secure-storage writes through a slow login, logout and sec
     vi
       .fn()
       .mockResolvedValueOnce(reply(session("a")))
+      .mockResolvedValueOnce({ ok: true })
       .mockResolvedValueOnce(reply(session("b"))),
   );
   let auth;
@@ -180,6 +185,10 @@ it("serializes native secure-storage writes through a slow login, logout and sec
     auth.signOut();
     await auth.signIn({ email: "b@example.test", password: "secret" });
   });
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/auth/logout'),
+    expect.objectContaining({ headers: { Authorization: 'Bearer token-a' } }),
+  );
   expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1);
   expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
   await act(async () => {

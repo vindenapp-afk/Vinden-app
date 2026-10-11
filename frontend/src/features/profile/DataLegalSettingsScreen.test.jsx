@@ -79,7 +79,7 @@ describe('DataLegalSettingsScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Request Data Export' }))
     expect(exportMutate).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Export requested — check your email' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export requested — check Notifications when ready' })).toBeInTheDocument()
 
     act(() => {
       vi.advanceTimersByTime(3000)

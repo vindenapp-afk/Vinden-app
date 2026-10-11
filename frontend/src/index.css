@@ -2,6 +2,13 @@
   box-sizing: border-box;
 }
 
+@font-face { font-family: 'Hatch Inter'; src: url('./assets/fonts/inter-regular.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Hatch Inter'; src: url('./assets/fonts/inter-medium.woff') format('woff'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Hatch Inter'; src: url('./assets/fonts/inter-semibold.woff') format('woff'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Hatch Inter'; src: url('./assets/fonts/inter-bold.woff') format('woff'); font-weight: 700; font-display: swap; }
+.radix-themes { --default-font-family: 'Hatch Inter', system-ui, sans-serif; --font-weight-regular: 400; --font-weight-medium: 500; --font-weight-bold: 700; }
+.auth-reference { font-family: 'Hatch Inter', system-ui, sans-serif; font-weight: 400; }
+
 html, body, #root {
   height: 100%;
   margin: 0;
@@ -12,8 +19,39 @@ body {
   background: var(--gray-2);
 }
 
-/* App is designed mobile-first; on wider viewports we frame it like a phone
-   so the experience still reads as "a mobile app" in a desktop browser. */
+/* Reference auth controls: 393-point frames, 16-point gutters, pill fields. */
+.auth-reference { position: relative; padding: 36px 16px 24px; flex: 1; background: #fff; color: #1c2024; }
+.auth-reference-header { text-align: center; margin-bottom: 40px; }
+.auth-reference-header h1 { font-size: 20px; line-height: 30px; font-weight: 600; margin: 2px 0 0; }
+.auth-reference-header p { font-size: 14px; line-height: 20px; color: #60646c; margin: 5px 0 0; overflow-wrap: anywhere; }
+.auth-reference-fields { display: flex; flex-direction: column; gap: 20px; }
+.auth-reference-fields label { display: flex; flex-direction: column; gap: 9px; font-size: 16px; line-height: 24px; font-weight: 400; }
+.auth-reference input { width: 100%; min-width: 0; height: 40px; border: 1px solid #d9d9e0; border-radius: 999px; padding: 0 15px; background: #fff; color: #1c2024; font: inherit; }
+.auth-reference input::placeholder { color: #8b8d98; }
+.auth-reference input:focus-visible { outline: 2px solid #3e63dd; outline-offset: 2px; }
+.auth-reference button { font: inherit; cursor: pointer; }
+.auth-reference button:disabled { cursor: default; }
+.auth-password { position: relative; }
+.auth-password input { padding-right: 48px; }
+.auth-password button { position: absolute; right: 8px; top: 0; width: 36px; height: 40px; border: 0; background: transparent; color: #80838d; display: grid; place-items: center; }
+.auth-continue { height: 40px; border: 0; border-radius: 999px; background: #3e63dd; color: white; font-weight: 500 !important; }
+.auth-continue:disabled { background: #f0f0f3; color: #b4b6c2; }
+.auth-link { border: 0; background: transparent; color: #80838d; font-size: 14px !important; line-height: 24px; padding: 0; }
+.auth-link strong { color: #3e63dd; font-weight: 500; }
+.auth-provider { height: 40px; border: 1px solid #d9d9e0; border-radius: 4px; background: #fff; color: #60646c; }
+.auth-or { text-align: center; margin: 4px 0; }
+.auth-error { color: #e5484d; font-size: 14px; margin: 0; }
+.auth-code { letter-spacing: 8px; text-align: center; }
+.auth-back { position: absolute; left: 16px; top: 4px; border: 0; background: transparent; padding: 8px; }
+.settings-reference-header { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px; align-items: center; min-height: 52px; padding: 0 16px; border-bottom: 1px solid #d9d9e0; gap: 4px; }
+.settings-reference-header h1 { font-size: 20px; font-weight: 500; line-height: 28px; text-align: center; margin: 0; }
+.settings-reference-header > button { border: 0; background: transparent; color: #1c2024; padding: 8px; cursor: pointer; display: grid; place-items: center; }
+.settings-reference-header > div { justify-self: end; }
+.settings-reference-fields .rt-TextFieldRoot, .settings-reference-fields .rt-SelectTrigger { border-radius: 999px; background: white; min-height: 40px; }
+.settings-reference-fields .rt-Text { font-size: 16px; }
+.settings-reference-fields .rt-r-size-1 { font-size: 12px; }
+
+/* Fluid browser layout with readable desktop content and no device frame. */
 .app-viewport {
   min-height: 100dvh;
   width: 100%;
@@ -25,7 +63,7 @@ body {
 
 .app-screen {
   width: 100%;
-  max-width: 430px;
+  max-width: 1200px;
   min-height: 100dvh;
   background: var(--color-background);
   display: flex;
@@ -34,21 +72,23 @@ body {
   overflow-x: hidden;
 }
 
-@media (min-width: 431px) {
+@media (min-width: 768px) {
   .app-viewport {
-    padding: 32px 16px;
+    padding: 0 24px;
   }
   .app-screen {
-    min-height: 852px;
-    height: 852px;
-    border-radius: 40px;
-    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.35), 0 0 0 10px #111319;
+    min-height: 100dvh;
+    height: 100dvh;
     overflow: hidden;
   }
   .app-screen-scroll {
     overflow-y: auto;
   }
+  .app-screen-scroll > *, .app-screen-body > * { width: 100%; max-width: 800px; margin-inline: auto; }
+  .app-screen > footer { width: 100%; max-width: 800px; margin-inline: auto; }
+  .app-screen-scroll > .auth-reference { max-width: 460px; }
 }
+.device-chrome { display: none !important; }
 
 .app-screen-body {
   flex: 1;
@@ -82,6 +122,17 @@ button {
 .tap-target {
   cursor: pointer;
   user-select: none;
+}
+
+/* Minimum comfortable hit area for inline icon+count actions (feed card
+   Like / Comment / Repost). WCAG 2.2 AA (2.5.8) requires >= 24x24 CSS px; 32
+   keeps thumb taps forgiving without changing the visual weight of the row. */
+.action-hit {
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Keyboard-only focus ring for the app's custom `.tap-target` controls

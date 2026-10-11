@@ -12,7 +12,7 @@ import { ApiProvider } from '../state/ApiProvider.jsx'
 // to repeat that boilerplate around every render() call.
 //
 // Pass `queryClient` to share one across a test, or override network calls
-// with MSW (see TESTING.md). With no token in storage the AuthProvider sits
+// with network fixtures (see docs/DEVELOPMENT.md). With no token in storage the AuthProvider sits
 // in its 'anonymous' state and makes no requests.
 export function renderWithProviders(ui, { route = '/', queryClient, ...options } = {}) {
   const client =

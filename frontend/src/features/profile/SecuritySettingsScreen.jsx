@@ -17,7 +17,7 @@ function Sessions() {
   const revoke = useRevokeSession()
 
   if (sessions.length === 0) {
-    return <Text size="2" color="gray">No other active sessions.</Text>
+    return <Text size="2" color="gray">No active sessions.</Text>
   }
   return (
     <>
@@ -30,7 +30,7 @@ function Sessions() {
                 {s.status || 'Session'}
               </Text>
               <Text size="1" color="gray">
-                {[s.lastActiveAt && `Last active ${fmt(s.lastActiveAt)}`, s.expireAt && `Expires ${fmt(s.expireAt)}`]
+                {[s.createdAt && `Signed in ${fmt(s.createdAt)}`, s.lastActiveAt && `Last active ${fmt(s.lastActiveAt)}`, s.expireAt && `Expires ${fmt(s.expireAt)}`]
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
@@ -66,14 +66,14 @@ export default function SecuritySettingsScreen() {
 
         <Flex direction="column" px="5" gap="6">
           <Flex direction="column" gap="3">
-            <Heading size="4">Password</Heading>
+            <Heading as="h2" size="4">Password</Heading>
             <Text size="2" color="gray">Password management isn&apos;t available yet.</Text>
           </Flex>
 
           <Separator size="4" my="1" />
 
           <Flex direction="column" gap="3">
-            <Heading size="4">Active Sessions</Heading>
+            <Heading as="h2" size="4">Active Sessions</Heading>
             <QueryBoundary
               fallback={() => <Text size="2" color="gray">Couldn&apos;t load sessions.</Text>}
             >

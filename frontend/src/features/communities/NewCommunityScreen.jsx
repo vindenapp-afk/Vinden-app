@@ -65,7 +65,7 @@ export default function NewCommunityScreen() {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
-          <Heading size="4">New Community</Heading>
+          <Heading as="h1" size="4">New Community</Heading>
           <Button size="2" disabled={!canCreate} onClick={handleCreate}>
             {create.isPending ? 'Creating…' : 'Create'}
           </Button>

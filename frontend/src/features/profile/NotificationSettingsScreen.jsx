@@ -1,8 +1,7 @@
-import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Switch, Box } from '@radix-ui/themes'
-import { ArrowLeftIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Switch, Box } from '@radix-ui/themes'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
+import SettingsHeader from '../../components/SettingsHeader.jsx'
 import { NOTIFICATION_TOGGLES } from '../../services/settings.js'
 import { useNotificationSettings } from '../../services/settings.hooks.js'
 
@@ -46,17 +45,11 @@ function Toggles() {
 }
 
 export default function NotificationSettingsScreen() {
-  const navigate = useNavigate()
   return (
     <PhoneShell>
       <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Heading size="5">Notifications</Heading>
-        </Flex>
-        <Box px="5">
+        <SettingsHeader title="Notifications" />
+        <Box px="4" pt="5" className="settings-reference-fields">
           <QueryBoundary>
             <Toggles />
           </QueryBoundary>

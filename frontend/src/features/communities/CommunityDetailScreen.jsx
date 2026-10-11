@@ -88,7 +88,7 @@ function AboutTab({ community, isAdmin, navigate }) {
   return (
     <Flex direction="column" gap="5" pt="2" pb="4">
       <Box>
-        <Heading size="3" mb="2">About</Heading>
+        <Heading as="h2" size="3" mb="2">About</Heading>
         <Text size="2" color="gray">{community.description || 'No description yet.'}</Text>
       </Box>
 
@@ -126,7 +126,7 @@ function AboutTab({ community, isAdmin, navigate }) {
 
       {community.guidelines.length > 0 && (
         <Box>
-          <Heading size="3" mb="2">Community Guidelines</Heading>
+          <Heading as="h2" size="3" mb="2">Community Guidelines</Heading>
           <Flex direction="column" gap="2" mt="1">
             {community.guidelines.map((g, i) => (
               <Flex key={i} gap="2" align="start">

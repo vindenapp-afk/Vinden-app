@@ -1,5 +1,5 @@
 import { QueryClient, QueryCache, MutationCache } from '@tanstack/react-query'
-import { ApiError } from '../services/ApiError.js'
+import { ApiError, shouldRetryQuery } from '../services/ApiError.js'
 import { emitGlobalToast } from './ToastProvider.jsx'
 
 /**
@@ -25,12 +25,8 @@ export function createQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 30_000,
-        retry: (failureCount, error) => {
-          // Never retry auth failures or rate limits; the backend rate-limits
-          // per user, so a retry storm just digs the hole deeper.
-          if (error instanceof ApiError && (error.isUnauthorized || error.isRateLimited)) return false
-          return failureCount < 2
-        },
+        // See shouldRetryQuery: definitive 4xx answers (and 401/429) are never retried.
+        retry: shouldRetryQuery,
       },
     },
   })

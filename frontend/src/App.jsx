@@ -8,7 +8,7 @@ import { useAuth } from './state/AuthProvider.jsx'
 // chunk that only downloads the first time a user navigates there, instead
 // of all screens shipping in one bundle up front. Login/Onboarding are the
 // only two loaded eagerly by nature of being the very first thing rendered.
-const LoginScreen = lazy(() => import('./features/auth/LoginScreen.jsx'))
+const LoginScreen = lazy(() => import('./features/auth/AuthFlow.jsx'))
 const OnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow.jsx'))
 const HomeFeedScreen = lazy(() => import('./features/home/HomeFeedScreen.jsx'))
 const SearchScreen = lazy(() => import('./features/home/SearchScreen.jsx'))

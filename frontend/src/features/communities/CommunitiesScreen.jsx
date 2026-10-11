@@ -134,7 +134,7 @@ function CommunitiesView() {
         {filtered.length === 0 && tab === 'joined' && !query.trim() && (
           <Flex direction="column" align="center" justify="center" gap="3" py="8">
             <Users size={36} color="var(--gray-7)" />
-            <Heading size="4" align="center">No communities yet</Heading>
+            <Heading as="h2" size="4" align="center">No communities yet</Heading>
             <Text size="2" color="gray" align="center">
               Join a community to see it here and get updates from people who share your interests.
             </Text>
@@ -166,7 +166,7 @@ function CommunitiesView() {
         {tab === 'joined' && !query.trim() && filtered.length > 0 && filtered.length < SUGGESTION_THRESHOLD && notJoined.length > 0 && (
           <Flex direction="column" gap="1" pb="6">
             <Flex align="center" justify="between" mb="1">
-              <Heading size="3">More to discover</Heading>
+              <Heading as="h2" size="3">More to discover</Heading>
               <Text size="2" color="accent" weight="medium" className="tap-target" onClick={() => setTab('discover')}>
                 See all
               </Text>

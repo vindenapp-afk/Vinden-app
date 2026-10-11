@@ -28,7 +28,7 @@ import {
 function MultiChips({ title, options, labels, selected, onToggle, note }) {
   return (
     <Flex direction="column" gap="2">
-      <Heading size="4">{title}</Heading>
+      <Heading as="h2" size="4">{title}</Heading>
       {note && <Text size="1" color="gray">{note}</Text>}
       <Flex gap="2" wrap="wrap">
         {options.map((o) => (
@@ -42,7 +42,7 @@ function MultiChips({ title, options, labels, selected, onToggle, note }) {
 function SingleChips({ title, options, labels, value, onChange }) {
   return (
     <Flex direction="column" gap="2">
-      <Heading size="4">{title}</Heading>
+      <Heading as="h2" size="4">{title}</Heading>
       <Flex gap="2" wrap="wrap">
         {options.map((o) => (
           <Chip key={o} label={labels[o] ?? o} selected={value === o} onClick={() => onChange(value === o ? null : o)} />
@@ -83,7 +83,7 @@ function ResumeField() {
 
   return (
     <Flex direction="column" gap="2">
-      <Heading size="4">Résumé</Heading>
+      <Heading as="h2" size="4">Résumé</Heading>
       <Flex align="center" justify="between" style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-3)', padding: 12 }}>
         <Flex align="center" gap="2" style={{ minWidth: 0 }}>
           <FileTextIcon width="18" height="18" style={{ color: 'var(--accent-9)', flexShrink: 0 }} />

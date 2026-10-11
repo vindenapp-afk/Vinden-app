@@ -83,7 +83,7 @@ function EventView({ id }) {
   return (
     <>
       <Flex direction="column" pb="6">
-        <Box style={{ position: 'relative', background: event.poster, padding: '16px 20px 20px', flexShrink: 0 }}>
+        <Box style={{ position: 'relative', background: event.posterUrl ? `linear-gradient(0deg, rgba(0,0,0,.6), rgba(0,0,0,.15)), center / cover url(${JSON.stringify(event.posterUrl)})` : event.poster, padding: '16px 20px 20px', flexShrink: 0 }}>
           <Flex align="center" justify="between">
             <IconButton variant="ghost" onClick={() => navigate(-1)} aria-label="Back">
               <ArrowLeftIcon width="20" height="20" style={{ color: 'white' }} />
@@ -168,7 +168,7 @@ function EventView({ id }) {
 
           {event.description && (
             <Box>
-              <Heading size="3" mb="2">About</Heading>
+              <Heading as="h2" size="3" mb="2">About</Heading>
               <Text size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{event.description}</Text>
             </Box>
           )}
@@ -187,7 +187,7 @@ function EventView({ id }) {
 
           {event.speakers.length > 0 && (
             <Box>
-              <Heading size="3" mb="2">Speakers</Heading>
+              <Heading as="h2" size="3" mb="2">Speakers</Heading>
               <Flex direction="column" gap="3">
                 {event.speakers.map((s, i) => (
                   <Flex key={i} align="center" gap="2">
@@ -210,7 +210,7 @@ function EventView({ id }) {
 
           {event.guidelines.length > 0 && (
             <Box>
-              <Heading size="3" mb="2">Event Guidelines</Heading>
+              <Heading as="h2" size="3" mb="2">Event Guidelines</Heading>
               <Flex direction="column" gap="2" mt="1">
                 {event.guidelines.map((g, i) => (
                   <Flex key={i} gap="2" align="start">

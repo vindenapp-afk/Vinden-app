@@ -55,7 +55,7 @@ export default function EventsViewAllScreen() {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
             <Cross2Icon width="18" height="18" />
           </IconButton>
-          <Heading size="4">{title}</Heading>
+          <Heading as="h2" size="4">{title}</Heading>
           <div style={{ width: 32 }} />
         </Flex>
 

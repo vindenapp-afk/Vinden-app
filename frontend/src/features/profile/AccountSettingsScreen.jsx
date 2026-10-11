@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField, Button, Separator, Box } from '@radix-ui/themes'
-import { ArrowLeftIcon } from '@radix-ui/react-icons'
+import { Flex, Text, TextField, Button, Separator, Box } from '@radix-ui/themes'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
+import SettingsHeader from '../../components/SettingsHeader.jsx'
 import { useAccountSettings } from '../../services/settings.hooks.js'
 
 function Form() {
@@ -13,6 +13,7 @@ function Form() {
   const [displayLanguage, setDisplayLanguage] = useState(data.displayLanguage ?? '')
   const [location, setLocation] = useState(data.location ?? '')
   const [saved, setSaved] = useState(false)
+  const dirty = mobile !== (data.mobile ?? '') || countryCode !== (data.countryCode ?? '') || displayLanguage !== (data.displayLanguage ?? '') || location !== (data.location ?? '')
 
   const save = () => {
     update.mutate(
@@ -32,7 +33,9 @@ function Form() {
   }
 
   return (
-    <Flex direction="column" gap="5">
+    <>
+    <SettingsHeader title="Account"><Button size="2" radius="full" disabled={!dirty || update.isPending} onClick={save}>{saved ? 'Saved!' : update.isPending ? 'Saving…' : 'Update'}</Button></SettingsHeader>
+    <Flex direction="column" gap="5" px="4" pt="5" className="settings-reference-fields">
       <Flex direction="column" gap="2">
         <Text size="2" weight="bold">Email Address</Text>
         <TextField.Root size="3" value={data.email ?? ''} readOnly aria-label="Email Address" style={{ opacity: 0.7 }} />
@@ -60,10 +63,8 @@ function Form() {
         <TextField.Root size="3" value={location} maxLength={255} onChange={(e) => setLocation(e.target.value)} aria-label="Location" />
       </Flex>
 
-      <Button size="3" mt="1" disabled={update.isPending} onClick={save}>
-        {saved ? 'Saved!' : update.isPending ? 'Saving…' : 'Save Changes'}
-      </Button>
     </Flex>
+    </>
   )
 }
 
@@ -72,18 +73,10 @@ export default function AccountSettingsScreen() {
   return (
     <PhoneShell>
       <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Heading size="5">Account</Heading>
-        </Flex>
-
-        <Box px="5">
           <QueryBoundary>
             <Form />
           </QueryBoundary>
-
+        <Box px="4">
           <Separator size="4" my="4" />
 
           <Flex direction="column" gap="2">

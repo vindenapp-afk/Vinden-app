@@ -39,6 +39,14 @@ beforeEach(() => {
 })
 
 describe('EventsScreen', () => {
+  it('groups discover events into separate reference rails', () => {
+    listResult.mockReturnValue({ events: [CARD('e1', 'Hatch talk'), { ...CARD('e2', 'Community meetup'), section: 'community' }], recommendations: [] })
+    renderWithProviders(<EventsScreen />, { route: '/events' })
+    expect(screen.getByRole('region', { name: 'Hatch Events' })).toHaveTextContent('Hatch talk')
+    expect(screen.getByRole('region', { name: 'Community Events' })).toHaveTextContent('Community meetup')
+    expect(screen.getByRole('button', { name: 'Discover' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: 'View All' })).toHaveLength(2)
+  })
   it('renders the discover list from the events hook', () => {
     renderWithProviders(<EventsScreen />, { route: '/events' })
     expect(screen.getAllByText('System Design 101').length).toBeGreaterThan(0)

@@ -1,8 +1,8 @@
-import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Select, Box, Button, Separator, Switch } from '@radix-ui/themes'
-import { ArrowLeftIcon, PersonIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, Select, Box, Button, Separator, Switch } from '@radix-ui/themes'
+import { PersonIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
+import SettingsHeader from '../../components/SettingsHeader.jsx'
 import {
   PROFILE_VISIBILITY_FIELDS,
   POSTS_VISIBILITY,
@@ -64,7 +64,7 @@ function Body() {
   return (
     <Flex direction="column" gap="5">
       <Flex direction="column" gap="3">
-        <Heading size="4">Show on profile</Heading>
+        <Heading as="h2" size="4">Show on profile</Heading>
         {PROFILE_VISIBILITY_FIELDS.map((f) => (
           <Flex key={f.key} align="center" justify="between">
             <Text size="2" weight="medium">{f.label}</Text>
@@ -84,7 +84,7 @@ function Body() {
       <Separator size="4" my="1" />
 
       <Flex direction="column" gap="3">
-        <Heading size="4">Blocked Accounts</Heading>
+        <Heading as="h2" size="4">Blocked Accounts</Heading>
         <QueryBoundary fallback={() => <Text size="2" color="gray">Couldn&apos;t load blocked accounts.</Text>}>
           <Blocked />
         </QueryBoundary>
@@ -94,17 +94,11 @@ function Body() {
 }
 
 export default function PrivacySettingsScreen() {
-  const navigate = useNavigate()
   return (
     <PhoneShell>
       <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Heading size="5">Privacy &amp; Visibility</Heading>
-        </Flex>
-        <Box px="5">
+        <SettingsHeader title="Privacy & Visibility" />
+        <Box px="4" pt="5" className="settings-reference-fields">
           <QueryBoundary>
             <Body />
           </QueryBoundary>

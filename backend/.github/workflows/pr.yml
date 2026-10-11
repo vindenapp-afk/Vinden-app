@@ -67,7 +67,7 @@ jobs:
       # the read paths. Catches order-of-magnitude regressions (a keyset that
       # became a full scan, an N+1 in a card hydrator) — it is NOT a capacity
       # test, and its threshold is looser than the production NFR because a
-      # shared runner is not the target hardware. See test/load/README.md.
+      # shared runner is not the target hardware. See docs/QUALITY.md.
       - name: Seed load fixture
         run: npm run seed:load -- --users 20 --posts 200
       - name: Start API for load smoke

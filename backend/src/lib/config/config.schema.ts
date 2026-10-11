@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+// Environment variables are strings: Boolean('false') is true. Accept only
+// explicit boolean values so misspelled security flags fail at startup.
+const environmentBoolean = z.preprocess(
+  (value) => (value === 'true' ? true : value === 'false' ? false : value),
+  z.boolean(),
+);
+
 export const configSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
@@ -65,7 +72,7 @@ export const configSchema = z
     // Push (Stage 4) — 'log' driver is a no-op logger for dev/CI; 'fcm' requires the JSON key
     PUSH_DRIVER: z.enum(['log', 'fcm']).default('log'),
     FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
-    LINK_PREVIEW_ENABLED: z.coerce.boolean().default(true),
+    LINK_PREVIEW_ENABLED: environmentBoolean.default(true),
 
     // AI service (unified resume + vinden sidecar). AI_SERVICE_TOKEN must match
     // the sidecar's SERVICE_TOKEN. The dev defaults below are refused in
@@ -90,7 +97,7 @@ export const configSchema = z
     // NODE_ENV=production + this flag a BOOT FAILURE, so the one image we ship
     // physically cannot start with it on — the guard is enforced by config, not
     // by remembering to unset an env var.
-    LOAD_TEST_AUTH_BYPASS: z.coerce.boolean().default(false),
+    LOAD_TEST_AUTH_BYPASS: environmentBoolean.default(false),
   })
   .superRefine((env, ctx) => {
     // MinIO (dev/CI) cannot use the AWS credential provider chain — static keys
@@ -133,16 +140,14 @@ export const configSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['JWT_SECRET'],
-          message:
-            'JWT_SECRET is still the dev default in production — set a strong random secret',
+          message: 'JWT_SECRET is still the dev default in production — set a strong random secret',
         });
       }
       if (env.AI_SERVICE_URL.includes('localhost')) {
         ctx.addIssue({
           code: 'custom',
           path: ['AI_SERVICE_URL'],
-          message:
-            'AI_SERVICE_URL points at localhost in production — set the Cloud Map DNS name',
+          message: 'AI_SERVICE_URL points at localhost in production — set the Cloud Map DNS name',
         });
       }
       if (env.SMTP_URL.includes('localhost')) {
@@ -160,7 +165,7 @@ export const configSchema = z
         });
       }
       // The production bucket is private (Block Public Access on) and readable
-      // only by CloudFront via OAC — see deployment_aws.md §8. Without a CDN
+      // only by CloudFront via OAC — see docs/ARCHITECTURE.md. Without a CDN
       // domain, getCdnUrl() falls back to a direct S3 URL that returns 403 for
       // every image, so a missing value is total media failure, not degraded
       // delivery. Fail at boot rather than serve a feed of broken images.

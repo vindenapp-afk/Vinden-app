@@ -66,6 +66,28 @@ describe('ProfileService', () => {
       expect(result.connectionState).toBe('accepted');
     });
 
+    describe('blocks', () => {
+      beforeEach(() => {
+        prisma.user.findUnique.mockResolvedValue({ id: 'owner-1', username: 'jane' });
+      });
+
+      it('hides the profile from a viewer the owner has blocked', async () => {
+        prisma.$queryRaw.mockResolvedValue([{ state: 'blocked', requested_by: 'owner-1' }]);
+
+        await expect(service.getProfileByUsername('jane', 'viewer-1')).rejects.toThrow(
+          NotFoundException,
+        );
+      });
+
+      it('lets the blocker still open the profile they blocked', async () => {
+        prisma.$queryRaw.mockResolvedValue([{ state: 'blocked', requested_by: 'viewer-1' }]);
+
+        const result = await service.getProfileByUsername('jane', 'viewer-1');
+
+        expect(result.connectionState).toBe('blocked');
+      });
+    });
+
     // Settings · Privacy & Visibility — the toggles must actually redact, not
     // just persist. Redaction happens post-query so one code path serves both
     // the owner and other viewers.
@@ -193,6 +215,18 @@ describe('ProfileService', () => {
   });
 
   describe('updateProfile', () => {
+    it('persists name changes to the authenticated user and emits the profile event', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.user.update.mockResolvedValue({ id: 'user-1', firstName: 'Ada', lastName: '' });
+      await service.updateProfile('user-1', { firstName: 'Ada', lastName: '' });
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'user-1' },
+          data: expect.objectContaining({ firstName: 'Ada', lastName: '' }),
+        }),
+      );
+      expect(dispatcher.emit.mock.calls[0][0].type).toBe('profile.updated');
+    });
     it('throws NotFoundException when the user does not exist', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 

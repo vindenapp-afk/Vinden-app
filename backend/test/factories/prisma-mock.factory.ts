@@ -30,6 +30,13 @@ export function createMockPrismaService() {
     identity: {
       deleteMany: jest.fn(),
     },
+    userSession: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      updateMany: jest.fn(),
+      deleteMany: jest.fn(),
+    },
     userDevice: {
       deleteMany: jest.fn(),
     },

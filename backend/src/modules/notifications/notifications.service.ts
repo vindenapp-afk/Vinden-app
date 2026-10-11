@@ -1,17 +1,13 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
-import { CACHE_REDIS } from '../../lib/redis/redis.provider';
-import Redis from 'ioredis';
+import { unreadCounts } from '../../lib/notifications/unread-counts';
 import { NotificationCategory } from '@prisma/client';
 
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(
-    private prisma: PrismaService,
-    @Inject(CACHE_REDIS) private redis: Redis,
-  ) {}
+  constructor(private prisma: PrismaService) {}
 
   /**
    * Fetch paginated notifications with optional category and date filtering.
@@ -61,61 +57,28 @@ export class NotificationsService {
   }
 
   /**
-   * Fetch per-category unread counts from Redis.
+   * Fetch authoritative per-category unread counts, including after cache loss.
    */
   async getUnreadCounts(userId: string) {
-    const counts = await this.redis.hgetall(`unread:${userId}`);
-    return {
-      all: parseInt(counts.all || '0', 10),
-      activities: parseInt(counts.activities || '0', 10),
-      connections: parseInt(counts.connections || '0', 10),
-      events: parseInt(counts.events || '0', 10),
-      mentions: parseInt(counts.mentions || '0', 10),
-    };
+    return unreadCounts(this.prisma, userId);
   }
 
   /**
-   * Mark specific notifications as read and decrement Redis counters.
+   * Atomically mark only the caller's unread rows. Concurrent retries are harmless.
    */
   async markRead(userId: string, notificationIds: string[]) {
     if (notificationIds.length === 0) return { success: true };
 
-    const notifications = await this.prisma.notification.findMany({
+    const result = await this.prisma.notification.updateMany({
       where: {
         id: { in: notificationIds },
         recipientId: userId,
         isRead: false,
       },
-      select: { id: true, category: true },
-    });
-
-    if (notifications.length === 0) return { success: true };
-
-    const idsToMark = notifications.map((n) => n.id);
-
-    // Update DB
-    await this.prisma.notification.updateMany({
-      where: { id: { in: idsToMark } },
       data: { isRead: true },
     });
 
-    // Update Redis counters
-    const pipeline = this.redis.pipeline();
-    let totalDecrement = 0;
-    const categoryDecrements: Record<string, number> = {};
-
-    for (const notif of notifications) {
-      totalDecrement++;
-      categoryDecrements[notif.category] = (categoryDecrements[notif.category] || 0) + 1;
-    }
-
-    pipeline.hincrby(`unread:${userId}`, 'all', -totalDecrement);
-    for (const [cat, count] of Object.entries(categoryDecrements)) {
-      pipeline.hincrby(`unread:${userId}`, cat, -count);
-    }
-    await pipeline.exec();
-
-    this.logger.debug(`Marked ${totalDecrement} notifications as read for user ${userId}`);
-    return { success: true, markedCount: totalDecrement };
+    this.logger.debug(`Marked ${result.count} notifications as read for user ${userId}`);
+    return { success: true, markedCount: result.count };
   }
 }

@@ -35,9 +35,14 @@ export class LocalAuthService {
   async login(body: { email: string; password: string }) {
     const email = body.email.trim().toLowerCase();
 
-    const user = await this.tryAdminLogin(email, body.password) ?? await this.tryEmailLogin(email, body.password);
+    const user =
+      (await this.tryAdminLogin(email, body.password)) ??
+      (await this.tryEmailLogin(email, body.password));
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+    if (user.accountStatus === 'suspended' || user.accountStatus === 'pending_deletion') {
+      throw new UnauthorizedException('Account is unavailable');
     }
 
     const token = await this.authTokenService.issue({
@@ -76,7 +81,12 @@ export class LocalAuthService {
 
   private async tryEmailLogin(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { clerkId: `email_${email}` } });
-    if (!user || !user.passwordHash || user.accountStatus === 'pending_verification') return null;
+    if (
+      !user ||
+      !user.passwordHash ||
+      !['active', 'pending_onboarding'].includes(user.accountStatus)
+    )
+      return null;
     if (!(await verifyPassword(password, user.passwordHash))) return null;
     return user;
   }

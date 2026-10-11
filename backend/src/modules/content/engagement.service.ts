@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Prisma, ReactionType } from '@prisma/client';
+import { postVisibilityPredicate } from '../../lib/content/visibility';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
@@ -204,6 +205,7 @@ export class EngagementService {
       where: { id: commentId, deletedAt: null },
     });
     if (!comment) throw new NotFoundException('Comment not found');
+    await this.requirePost(comment.postId, userId);
     try {
       await this.prisma.commentReaction.create({ data: { commentId, userId } });
     } catch (err) {
@@ -324,6 +326,7 @@ export class EngagementService {
       include: { post: { select: { communityId: true } } },
     });
     if (!comment) throw new NotFoundException('Comment not found');
+    await this.requirePost(comment.postId, userId);
     const { created } = await fileReport(this.prisma, {
       reporterId: userId,
       entityType: 'comment',
@@ -375,6 +378,20 @@ export class EngagementService {
     // waiting on verification (Vinden V1).
     if (post.status !== 'published' && viewerId !== undefined && post.authorId !== viewerId) {
       throw new NotFoundException('Post not found');
+    }
+    // ...and follows the same visibility rules as reading it (connections-only,
+    // community membership, blocks). Without this a viewer who is denied the
+    // read could still react to / comment on / save / repost it by id.
+    if (viewerId !== undefined && post.authorId !== viewerId) {
+      const [visible] = await this.prisma.$queryRaw<{ ok: boolean }[]>`
+        SELECT ${postVisibilityPredicate(
+          viewerId,
+          Prisma.raw('p.author_id'),
+          Prisma.raw('p.visibility'),
+          Prisma.raw('p.community_id'),
+        )} AS ok
+        FROM posts p WHERE p.id = ${postId}::uuid`;
+      if (!visible?.ok) throw new NotFoundException('Post not found');
     }
     return post;
   }

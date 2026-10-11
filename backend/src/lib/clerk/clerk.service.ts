@@ -20,7 +20,7 @@ export interface ClerkTokenPayload {
   sub: string;
   /** Email from the verified token, when present. */
   email?: string;
-  /** Opaque session id — `'loadtest'` or `'local'`. */
+  /** Opaque session id — `'loadtest'` or the durable local session UUID. */
   sessionId: string;
 }
 
@@ -55,7 +55,7 @@ export class ClerkService {
 
     const local = await this.authTokenService.verify(token);
     if (local) {
-      return { sub: local.sub, email: local.email, sessionId: 'local' };
+      return { sub: local.sub, email: local.email, sessionId: local.sessionId };
     }
 
     throw new Error('Token is not a valid local session token');

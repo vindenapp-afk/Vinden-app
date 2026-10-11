@@ -47,9 +47,9 @@ describe('LocalAuthService.login', () => {
 
   it('401s when no admin is configured and no email account matches', async () => {
     config.get.mockReturnValue(undefined);
-    await expect(service.login({ email: 'admin@hatch.local', password: 'devpass123' })).rejects.toThrow(
-      UnauthorizedException,
-    );
+    await expect(
+      service.login({ email: 'admin@hatch.local', password: 'devpass123' }),
+    ).rejects.toThrow(UnauthorizedException);
   });
 
   it('401s on a wrong password', async () => {
@@ -59,16 +59,34 @@ describe('LocalAuthService.login', () => {
   });
 
   it('401s on a wrong email', async () => {
-    await expect(service.login({ email: 'someone@else.com', password: 'devpass123' })).rejects.toThrow(
-      UnauthorizedException,
-    );
+    await expect(
+      service.login({ email: 'someone@else.com', password: 'devpass123' }),
+    ).rejects.toThrow(UnauthorizedException);
   });
+
+  it.each(['suspended', 'pending_deletion'])(
+    'does not issue a token for a %s account',
+    async (accountStatus) => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        clerkId: 'email_member@example.com',
+        primaryEmail: 'member@example.com',
+        passwordHash,
+        accountStatus,
+      });
+      await expect(
+        service.login({ email: 'member@example.com', password: 'devpass123' }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(authTokenService.issue).not.toHaveBeenCalled();
+    },
+  );
 
   it('upserts the admin user and returns { token, route, user } on valid creds', async () => {
     prisma.user.upsert.mockResolvedValue({
       id: 'user-1',
       clerkId: 'local_admin',
       primaryEmail: 'admin@hatch.local',
+      accountStatus: 'active',
     });
 
     const result = await service.login({ email: 'Admin@Hatch.local ', password: 'devpass123' });

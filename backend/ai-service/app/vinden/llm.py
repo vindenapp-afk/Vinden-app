@@ -52,6 +52,7 @@ def _chat_json(model: str, system: str, user: str, client: Groq | None = None) -
         completion = client.chat.completions.create(
             model=model,
             temperature=0,
+            max_tokens=settings.llm_max_output_tokens,
             response_format={"type": "json_object"},
             messages=messages,
         )

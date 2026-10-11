@@ -65,6 +65,32 @@ export class RealtimeEmitter implements OnModuleDestroy {
     channel.emit(event, payload);
   }
 
+  /**
+   * Disconnect a user's live sockets on every API node (Redis adapter). With a
+   * `sessionId` only sockets that authenticated with that session are dropped
+   * (logout / revoke one device); without it every socket goes (suspension,
+   * account deletion). Returns the number disconnected.
+   */
+  async disconnectUser(userId: string, sessionId?: string): Promise<number> {
+    if (!this.server) return 0;
+    const sockets = await this.server.in(`user:${userId}`).fetchSockets();
+    let dropped = 0;
+    for (const s of sockets) {
+      if (sessionId && (s.data as { sessionId?: string } | undefined)?.sessionId !== sessionId) {
+        continue;
+      }
+      s.disconnect(true);
+      dropped++;
+    }
+    return dropped;
+  }
+
+  /** Remove a user's sockets from a conversation room (membership ended). */
+  evictFromConversation(userId: string, conversationId: string) {
+    if (!this.server) return;
+    this.server.in(`user:${userId}`).socketsLeave(`conversation:${conversationId}`);
+  }
+
   /** presence:{userId} EXISTS — a user is online if any socket on any node holds presence. */
   async isOnline(userId: string): Promise<boolean> {
     const exists = await this.redis.exists(`presence:${userId}`);

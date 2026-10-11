@@ -1,5 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
+import { Job } from 'bullmq';
 import { QUEUES } from '../lib/queue/queues';
 import { DomainEvent } from '../lib/domain/events/event-envelope';
 import { PrismaService } from '../lib/db/prisma.service';
@@ -9,10 +10,10 @@ import { scoreApplication } from '../lib/ats/scoring';
 /**
  * Stage 7 (WS7.2) — deterministic ATS scorer. Consumes `application.submitted`
  * off the (finally-registered) ATS queue, loads the stored inputs, calls the
- * pure `scoreApplication` lib, and writes the three-column breakdown. Idempotent
- * twice over: the base dedupes on event_id, and the UPDATE is deterministic so a
- * forced re-run writes identical values. Reads applicant profile tables directly
- * (the documented worker read-model exception, §1).
+ * pure `scoreApplication` lib, and writes the score breakdown. The UPDATE is
+ * deterministic, so BullMQ may safely retry the whole calculation after a
+ * process failure. Reads applicant profile tables directly (the documented
+ * worker read-model exception, §1).
  */
 @Processor(QUEUES.ATS, { concurrency: 5 })
 export class AtsScoringWorker extends IdempotentEventHandler {
@@ -24,6 +25,12 @@ export class AtsScoringWorker extends IdempotentEventHandler {
 
   constructor(private prisma: PrismaService) {
     super();
+  }
+
+  // Do not use the base class's pre-effect Redis marker. A retry is safe and
+  // prevents a crash between that marker and the UPDATE from losing the score.
+  async process(job: Job<DomainEvent>): Promise<void> {
+    await this.handle(job.data);
   }
 
   async handle(event: DomainEvent): Promise<void> {

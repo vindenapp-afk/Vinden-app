@@ -23,6 +23,7 @@ describe('Upload completion recovery', () => {
     const prisma = { mediaAsset: { findUnique: jest.fn(async () => asset), update } };
     const storage = {
       headObject: jest.fn(async () => ({ contentType: 'image/png', contentLength: 4 })),
+      deleteObject: jest.fn(async (_key: string) => {}),
     };
     const dispatcher = { emit: jest.fn(async (_event: DomainEvent) => {}) };
     const service = new MediaService(
@@ -76,5 +77,35 @@ describe('Upload completion recovery', () => {
     await expect(oversized.service.completeUpload('owner', 'asset')).rejects.toThrow('size');
     expect(oversized.asset.status).toBe('failed');
     expect(oversized.dispatcher.emit).not.toHaveBeenCalled();
+  });
+  it('deletes the stored object when it is oversized or the wrong content type', async () => {
+    const oversized = setup();
+    oversized.storage.headObject.mockResolvedValue({
+      contentType: 'image/png',
+      contentLength: 50_000_001,
+    });
+    await expect(oversized.service.completeUpload('owner', 'asset')).rejects.toThrow('size');
+    expect(oversized.storage.deleteObject).toHaveBeenCalledWith('object');
+
+    const mistyped = setup();
+    mistyped.storage.headObject.mockResolvedValue({
+      contentType: 'text/html',
+      contentLength: 4,
+    });
+    await expect(mistyped.service.completeUpload('owner', 'asset')).rejects.toThrow('content type');
+    expect(mistyped.asset.status).toBe('failed');
+    expect(mistyped.storage.deleteObject).toHaveBeenCalledWith('object');
+  });
+  it('still reports the validation failure when object deletion itself fails', async () => {
+    const ctx = setup();
+    ctx.storage.headObject.mockResolvedValue({ contentType: 'image/png', contentLength: 0 });
+    ctx.storage.deleteObject.mockRejectedValue(new Error('s3 unavailable'));
+    await expect(ctx.service.completeUpload('owner', 'asset')).rejects.toThrow('size');
+    expect(ctx.asset.status).toBe('failed');
+  });
+  it('does not delete a valid upload', async () => {
+    const ctx = setup();
+    await ctx.service.completeUpload('owner', 'asset');
+    expect(ctx.storage.deleteObject).not.toHaveBeenCalled();
   });
 });

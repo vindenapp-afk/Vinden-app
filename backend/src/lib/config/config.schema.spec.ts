@@ -53,6 +53,26 @@ describe('configSchema production guards', () => {
     expect(result.data?.LOAD_TEST_AUTH_BYPASS).toBe(false);
   });
 
+  it.each(['development', 'staging', 'production'])(
+    'keeps the explicit false auth bypass disabled in %s',
+    (NODE_ENV) => {
+      const result = configSchema.safeParse({ ...base, NODE_ENV, LOAD_TEST_AUTH_BYPASS: 'false' });
+      expect(result.success).toBe(true);
+      expect(result.data?.LOAD_TEST_AUTH_BYPASS).toBe(false);
+    },
+  );
+
+  it.each(['false', false])('disables link previews with %s', (LINK_PREVIEW_ENABLED) => {
+    const result = production({ LINK_PREVIEW_ENABLED });
+    expect(result.success).toBe(true);
+    expect(result.data?.LINK_PREVIEW_ENABLED).toBe(false);
+  });
+
+  it.each(['0', 'off', 'FALSE', 'typo', ''])('rejects ambiguous boolean flag %j', (value) => {
+    expect(production({ LOAD_TEST_AUTH_BYPASS: value }).success).toBe(false);
+    expect(production({ LINK_PREVIEW_ENABLED: value }).success).toBe(false);
+  });
+
   it('rejects a wildcard CORS origin in production', () => {
     expect(production({ CORS_ORIGINS: 'https://hatch.co.in,*' }).success).toBe(false);
   });

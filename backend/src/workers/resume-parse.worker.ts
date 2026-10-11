@@ -39,6 +39,12 @@ export class ResumeParseWorker extends IdempotentEventHandler {
     super();
   }
 
+  async process(job: Job<DomainEvent>): Promise<void> {
+    // SQL state and the outbox commit together; a stale Redis claim must not
+    // suppress recovery after the process dies before that commit.
+    await this.handle(job.data);
+  }
+
   async handle(event: DomainEvent): Promise<void> {
     if (event.type !== 'resume.uploaded') return;
     const { userId, resumeMediaId } = (event.payload ?? {}) as {
@@ -53,6 +59,7 @@ export class ResumeParseWorker extends IdempotentEventHandler {
       this.logger.debug(`Résumé for ${userId} superseded; skipping parse`);
       return;
     }
+    if (resume.status !== 'processing') return;
 
     const media = await this.prisma.mediaAsset.findUnique({
       where: { id: resumeMediaId },
@@ -96,26 +103,29 @@ export class ResumeParseWorker extends IdempotentEventHandler {
     const keywords = this.normalizeKeywords((body?.keywords as unknown[]) ?? []);
     const suggestions = this.normalizeSuggestions(body?.profile);
 
-    const updated = await this.prisma.candidateResume.updateMany({
-      where: { userId, resumeMediaId },
-      data: {
-        keywords,
-        suggestions,
-        status: 'ready',
-        failureReason: null,
-        parsedAt: new Date(),
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.candidateResume.updateMany({
+        where: { userId, resumeMediaId, status: 'processing' },
+        data: {
+          keywords,
+          suggestions,
+          status: 'ready',
+          failureReason: null,
+          parsedAt: new Date(),
+        },
+      });
+      if (updated.count === 0) {
+        this.logger.debug(`Résumé for ${userId} superseded during parse; keywords dropped`);
+        return;
+      }
+      await this.dispatcher.record(
+        tx,
+        createDomainEvent('resume.parsed', 'user', userId, userId, {
+          userId,
+          keywordCount: keywords.length,
+        }),
+      );
     });
-    if (updated.count === 0) {
-      this.logger.debug(`Résumé for ${userId} superseded during parse; keywords dropped`);
-      return;
-    }
-    await this.dispatcher.emit(
-      createDomainEvent('resume.parsed', 'user', userId, userId, {
-        userId,
-        keywordCount: keywords.length,
-      }),
-    );
   }
 
   /**
@@ -138,14 +148,17 @@ export class ResumeParseWorker extends IdempotentEventHandler {
   }
 
   private async markFailed(userId: string, resumeMediaId: string, reason: string): Promise<void> {
-    const updated = await this.prisma.candidateResume.updateMany({
-      where: { userId, resumeMediaId, status: 'processing' },
-      data: { status: 'failed', failureReason: reason.slice(0, 200), keywords: [] },
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.candidateResume.updateMany({
+        where: { userId, resumeMediaId, status: 'processing' },
+        data: { status: 'failed', failureReason: reason.slice(0, 200), keywords: [] },
+      });
+      if (updated.count === 0) return;
+      await this.dispatcher.record(
+        tx,
+        createDomainEvent('resume.parse_failed', 'user', userId, userId, { userId, reason }),
+      );
     });
-    if (updated.count === 0) return;
-    await this.dispatcher.emit(
-      createDomainEvent('resume.parse_failed', 'user', userId, userId, { userId, reason }),
-    );
   }
 
   /**

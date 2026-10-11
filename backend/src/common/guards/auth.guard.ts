@@ -3,6 +3,7 @@ import {
   CanActivate,
   ExecutionContext,
   UnauthorizedException,
+  ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -10,6 +11,7 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ALLOW_PENDING_DELETION_KEY } from '../decorators/allow-pending-deletion.decorator';
 import { ClerkService } from '../../lib/clerk/clerk.service';
 import { PrismaService } from '../../lib/db/prisma.service';
+import { isInfrastructureError } from '../../lib/db/infrastructure-error';
 import { Request } from 'express';
 
 export interface Principal {
@@ -77,6 +79,12 @@ export class ClerkAuthGuard implements CanActivate {
         throw new UnauthorizedException('Account not found for this session');
       }
 
+      // Match realtime authorization: a suspended account must not retain
+      // access to HTTP writes through an otherwise valid session token.
+      if (user.accountStatus === 'suspended' || user.accountStatus === 'deleted') {
+        throw new UnauthorizedException('Account is unavailable');
+      }
+
       // 3. Check account lifecycle — block login for pending_deletion, except
       // on the route whose entire purpose is to reverse that status.
       const allowPendingDeletion = this.reflector.getAllAndOverride<boolean>(
@@ -99,11 +107,17 @@ export class ClerkAuthGuard implements CanActivate {
       return true;
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
-      // TEMP diagnostic (warn so it prints at the default pino `info` level): surface
-      // the real reason verifyToken rejected the token. Revert to .debug once resolved.
-      this.logger.warn(
-        `Token verification failed: ${(error as Error).name}: ${(error as Error).message}`,
-      );
+      // A dependency outage is not an authentication failure. Answering 401 here
+      // makes every client discard a valid session (the SPA clears its token on
+      // 401), so a database blip would sign everybody out. 503 is retryable.
+      if (isInfrastructureError(error)) {
+        this.logger.warn(`Auth dependency unavailable: ${(error as Error).name}`);
+        throw new ServiceUnavailableException('Service temporarily unavailable');
+      }
+      // Rejection detail stays at debug: invalid tokens are attacker-controlled
+      // input, so warn-level logging lets anyone flood the logs and the message
+      // text can echo token fragments.
+      this.logger.debug(`Token verification failed: ${(error as Error).name}`);
       throw new UnauthorizedException('Invalid or expired token');
     }
   }

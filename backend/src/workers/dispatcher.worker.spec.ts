@@ -54,6 +54,16 @@ describe('DispatcherWorker routing table', () => {
     expect(unresolved).toEqual([]);
   });
 
+  it('routes account deletion to search cleanup', async () => {
+    const { worker, queues } = build();
+    await worker.process({ data: {
+      event_id: 'deleted-user-event', type: 'user.deleted', entity_type: 'user',
+      entity_id: 'deleted-user', occurred_at: new Date().toISOString(), actor_id: null, payload: {},
+    } } as any);
+    expect(queues.get(QUEUES.SEARCH_INDEXER).add).toHaveBeenCalled();
+    expect(queues.get(QUEUES.NOTIFICATIONS).add).not.toHaveBeenCalled();
+  });
+
   it('fans a work-verification event out to the match index', async () => {
     const { worker, queues } = build();
     await worker.process({

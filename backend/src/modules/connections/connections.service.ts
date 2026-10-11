@@ -137,6 +137,11 @@ export class ConnectionsService {
   async updateConnection(userId: string, id: string, data: UpdateConnectionDto) {
     const conn = await this.prisma.userConnection.findUnique({ where: { id } });
     if (!conn) throw new NotFoundException('Connection not found');
+    // Only the two parties may act on a connection — never an arbitrary caller who
+    // learned its id (decline/withdraw previously skipped this check entirely).
+    if (conn.userId !== userId && conn.connectionId !== userId) {
+      throw new ForbiddenException('Not authorized');
+    }
 
     if (data.action === 'accept') {
       if (conn.state !== 'pending') {
@@ -170,6 +175,11 @@ export class ConnectionsService {
     }
 
     if (data.action === 'decline' || data.action === 'withdraw') {
+      // Accepted/blocked rows are removed via DELETE /connections/:id, which also
+      // maintains the denormalized connectionCount.
+      if (conn.state !== 'pending') {
+        throw new BadRequestException('Connection is not in pending state');
+      }
       if (data.action === 'withdraw' && conn.requestedBy !== userId) {
         throw new ForbiddenException('Only the requester can withdraw');
       }

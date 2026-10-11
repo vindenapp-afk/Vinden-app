@@ -141,17 +141,11 @@ export class MediaService {
         `got ${metadata.contentType} / ${metadata.contentLength}B`,
     );
     if (metadata.contentType !== asset.contentType) {
-      await this.prisma.mediaAsset.update({
-        where: { id: mediaId },
-        data: { status: MediaStatus.failed },
-      });
+      await this.rejectUploadedObject(mediaId, asset.storageKey);
       throw new BadRequestException('Uploaded object content type does not match presign request');
     }
     if (metadata.contentLength <= 0 || metadata.contentLength > MEDIA_CAPS[asset.kind].maxBytes) {
-      await this.prisma.mediaAsset.update({
-        where: { id: mediaId },
-        data: { status: MediaStatus.failed },
-      });
+      await this.rejectUploadedObject(mediaId, asset.storageKey);
       throw new BadRequestException('Uploaded object size is outside the allowed range');
     }
 
@@ -178,5 +172,23 @@ export class MediaService {
     });
 
     return { cdnUrl: asset.cdnUrl };
+  }
+
+  /**
+   * The presigned PUT cannot bind a size (mobile pickers report pre-compression
+   * sizes), so an oversized or mistyped object can land in the bucket. Mark the
+   * asset failed and delete the object so rejected bytes do not accrue storage
+   * cost. Deletion is best-effort: the failed row already blocks reuse.
+   */
+  private async rejectUploadedObject(mediaId: string, storageKey: string): Promise<void> {
+    await this.prisma.mediaAsset.update({
+      where: { id: mediaId },
+      data: { status: MediaStatus.failed },
+    });
+    try {
+      await this.storage.deleteObject(storageKey);
+    } catch (error) {
+      this.logger.warn(`Could not delete rejected upload ${mediaId}: ${(error as Error).message}`);
+    }
   }
 }

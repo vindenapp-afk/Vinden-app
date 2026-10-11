@@ -19,6 +19,7 @@ export interface JwtPayload {
   sub: string;
   uid: string;
   email?: string;
+  jti?: string;
   typ: 'local';
   iat: number;
   exp: number;
@@ -39,7 +40,7 @@ function hmacKey(secret: string): Promise<CryptoKey> {
 }
 
 export async function signJwt(
-  claims: { sub: string; uid: string; email?: string },
+  claims: { sub: string; uid: string; email?: string; jti?: string },
   secret: string,
   ttlSeconds: number,
 ): Promise<string> {
@@ -49,6 +50,7 @@ export async function signJwt(
     sub: claims.sub,
     uid: claims.uid,
     ...(claims.email ? { email: claims.email } : {}),
+    ...(claims.jti ? { jti: claims.jti } : {}),
     typ: 'local',
     iat: now,
     exp: now + ttlSeconds,
@@ -91,6 +93,7 @@ export async function verifyJwt(token: string, secret: string): Promise<JwtPaylo
   if (payload.typ !== 'local') return null;
   if (typeof payload.exp !== 'number' || payload.exp < Math.floor(Date.now() / 1000)) return null;
   if (typeof payload.sub !== 'string' || typeof payload.uid !== 'string') return null;
+  if (payload.jti !== undefined && typeof payload.jti !== 'string') return null;
 
   return payload;
 }

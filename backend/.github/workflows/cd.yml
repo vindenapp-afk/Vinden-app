@@ -10,7 +10,7 @@
 #
 # GATED: every AWS step requires the repository variable AWS_DEPLOY_ENABLED to
 # be 'true', so this workflow merges and stays runnable-later until the AWS
-# account/Terraform stack exists (see deployment_aws.md §13 for the variables
+# account/Terraform stack exists (see docs/DEVELOPMENT.md for the workflow
 # to configure). Until then a manual dispatch simply skips the deploy job.
 name: CD (AWS)
 

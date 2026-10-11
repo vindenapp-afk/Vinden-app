@@ -24,6 +24,7 @@ describe('AnalyticsRollupWorker', () => {
       post: { findUnique: jest.fn() },
       $executeRaw: jest.fn().mockResolvedValue(1),
     };
+    prisma.$transaction = jest.fn(async (run: (tx: any) => Promise<void>) => run(prisma));
     worker = new AnalyticsRollupWorker(prisma);
   });
 
@@ -31,7 +32,7 @@ describe('AnalyticsRollupWorker', () => {
     await worker.handle(
       makeEvent({ type: 'community.joined', payload: { communityId: 'community-1' } }),
     );
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
   });
 
   it('resolves community from the backing post for post.liked and no-ops for non-community posts', async () => {
@@ -48,7 +49,7 @@ describe('AnalyticsRollupWorker', () => {
     await worker.handle(
       makeEvent({ type: 'post.liked', entity_type: 'post', entity_id: 'post-9', payload: {} }),
     );
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
   });
 
   it('ignores event types that do not map to a metric', async () => {
@@ -60,6 +61,12 @@ describe('AnalyticsRollupWorker', () => {
     await worker.handle(
       makeEvent({ type: 'community.created', payload: { communityId: 'community-1' } }),
     );
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not increment when a receipt already exists', async () => {
+    prisma.$executeRaw.mockResolvedValueOnce(0);
+    await worker.handle(makeEvent({ payload: { communityId: 'community-1' } }));
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
   });
 });

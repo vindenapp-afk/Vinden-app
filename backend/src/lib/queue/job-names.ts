@@ -40,3 +40,4 @@ export const WORK_ANALYTICS_ROLLUP_JOB = 'work-analytics.rollup';
  * cancel that raced the job fire is a safe no-op.
  */
 export const ACCOUNT_PURGE_JOB = 'account.purge';
+export const ACCOUNT_PURGE_RECONCILE_JOB = 'account.purge_reconcile';

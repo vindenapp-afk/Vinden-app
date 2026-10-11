@@ -170,10 +170,18 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
     // Two DISTINCT jobIds carrying the SAME event_id. This is the real
     // redelivery shape: BullMQ's own jobId dedupe only covers the window before
     // `removeOnComplete` clears the first job, so past that window the bus can
-    // and does hand a consumer the same event again. The Redis event-id dedupe
-    // in IdempotentEventHandler is what has to hold here.
-    await notificationsQueue.add(event.type, event, { jobId: `${event.event_id}-chaos-1` });
-    await notificationsQueue.add(event.type, event, { jobId: `${event.event_id}-chaos-2` });
+    // and does hand a consumer the same event again. The SQL receipt must hold.
+    const first = await notificationsQueue.add(event.type, event, {
+      jobId: `${event.event_id}-chaos-1`,
+    });
+    const second = await notificationsQueue.add(event.type, event, {
+      jobId: `${event.event_id}-chaos-2`,
+    });
+    const states = await waitFor(
+      () => Promise.all([first.getState(), second.getState()]),
+      (values) => values.every((value) => value === 'completed'),
+    );
+    expect(states).toEqual(['completed', 'completed']);
 
     const rows = await waitFor(
       () =>
@@ -186,10 +194,11 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].aggregateCount).toBe(1);
 
-    // And the dedupe key is what did it — keyed per consumer, so a different
-    // consumer of the same event is unaffected.
-    const key = `event:processed:notification-fan-out-worker:${event.event_id}`;
-    expect(await redis.get(key)).toBe('1');
+    expect(
+      await prisma.eventConsumerReceipt.count({
+        where: { consumer: fanOut.consumerName, eventId: event.event_id + ':' + userId },
+      }),
+    ).toBe(1);
   });
 
   it('(a2) two different consumers both process the same event_id', async () => {
@@ -210,9 +219,14 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
       SELECT count(*) AS count FROM event_consumer_receipts
       WHERE consumer = ${counters.consumerName} AND event_id = ${event.event_id}`;
     expect(receipts[0].count).toBe(1n);
-    expect(await redis.get(`event:processed:notification-fan-out-worker:${event.event_id}`)).toBe(
-      '1',
+    const delivered = await waitFor(
+      () =>
+        prisma.eventConsumerReceipt.count({
+          where: { consumer: fanOut.consumerName, eventId: event.event_id + ':' + userId },
+        }),
+      (count) => count === 1,
     );
+    expect(delivered).toBe(1);
   });
 
   // ---- (b) out-of-order delivery ------------------------------------------
@@ -286,7 +300,10 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
       targetUserId: userId,
       skill: 'typescript',
     });
-    await countersQueue.add(event.type, event, { jobId: `${event.event_id}-poison`, ...FAST_RETRY });
+    await countersQueue.add(event.type, event, {
+      jobId: `${event.event_id}-poison`,
+      ...FAST_RETRY,
+    });
 
     const rows = await waitFor(
       () => prisma.deadLetterJob.findMany({ where: { queue: QUEUES.POST_COUNTERS } }),
@@ -351,14 +368,17 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
 
   it('rolls back interrupted counters and deduplicates concurrent replay after cache loss', async () => {
     const event = createDomainEvent('work.vouched', 'post', workPostId, generateId(), {
-      targetUserId: userId, skill: 'typescript',
+      targetUserId: userId,
+      skill: 'typescript',
     });
     const worker = counters as any;
     const original = worker.apply.bind(worker);
-    const interrupted = jest.spyOn(worker, 'apply').mockImplementationOnce(async (...args: any[]) => {
-      await original(...args);
-      throw new Error('interrupted before transaction commit');
-    });
+    const interrupted = jest
+      .spyOn(worker, 'apply')
+      .mockImplementationOnce(async (...args: any[]) => {
+        await original(...args);
+        throw new Error('interrupted before transaction commit');
+      });
     await expect(counters.handle(event)).rejects.toThrow('interrupted');
     interrupted.mockRestore();
     expect(await vouchCount()).toBe(0);
@@ -376,15 +396,18 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
 
   it('recovers when PostgreSQL terminates the worker transaction after its counter write', async () => {
     const event = createDomainEvent('work.vouched', 'post', workPostId, generateId(), {
-      targetUserId: userId, skill: 'typescript',
+      targetUserId: userId,
+      skill: 'typescript',
     });
     const worker = counters as any;
     const original = worker.apply.bind(worker);
-    const disconnected = jest.spyOn(worker, 'apply').mockImplementationOnce(async (...args: any[]) => {
-      await original(...args);
-      const [{ pid }] = await args[1].$queryRaw`SELECT pg_backend_pid() AS pid`;
-      await prisma.$queryRaw`SELECT pg_terminate_backend(${pid}::integer)`;
-    });
+    const disconnected = jest
+      .spyOn(worker, 'apply')
+      .mockImplementationOnce(async (...args: any[]) => {
+        await original(...args);
+        const [{ pid }] = await args[1].$queryRaw`SELECT pg_backend_pid() AS pid`;
+        await prisma.$queryRaw`SELECT pg_terminate_backend(${pid}::integer)`;
+      });
     await expect(counters.handle(event)).rejects.toThrow();
     disconnected.mockRestore();
     expect(await vouchCount()).toBe(0);
@@ -398,10 +421,12 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
     const event = createDomainEvent('profile.updated', 'user', userId, userId, {});
     const worker = activity as any;
     const original = worker.apply.bind(worker);
-    const interrupted = jest.spyOn(worker, 'apply').mockImplementationOnce(async (...args: any[]) => {
-      await original(...args);
-      throw new Error('activity interrupted before commit');
-    });
+    const interrupted = jest
+      .spyOn(worker, 'apply')
+      .mockImplementationOnce(async (...args: any[]) => {
+        await original(...args);
+        throw new Error('activity interrupted before commit');
+      });
     const logs = () => prisma.activityLog.count({ where: { userId, activityType: event.type } });
     const before = await logs();
     await expect(activity.handle(event)).rejects.toThrow('activity interrupted');
@@ -417,24 +442,35 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
     const engagement = app.get(EngagementService);
     const dispatcher = app.get(EventDispatcher);
     const postId = generateId();
-    await prisma.post.create({ data: {
-      id: postId, authorId: userId, postType: 'text', status: 'published', contentText: 'journal fixture',
-    } });
+    await prisma.post.create({
+      data: {
+        id: postId,
+        authorId: userId,
+        postType: 'text',
+        status: 'published',
+        contentText: 'journal fixture',
+      },
+    });
     const original = dispatcher.record.bind(dispatcher);
     const unavailable = jest.spyOn(dispatcher, 'record').mockImplementation(async (tx, event) => {
       if (event.entity_id === postId) throw new Error('journal unavailable');
       return original(tx, event);
     });
     try {
-      await expect(engagement.react(userId, postId, { reactionType: 'like' })).rejects.toThrow('journal unavailable');
+      await expect(engagement.react(userId, postId, { reactionType: 'like' })).rejects.toThrow(
+        'journal unavailable',
+      );
       expect(await prisma.reaction.count({ where: { postId } })).toBe(0);
-      await expect(engagement.addComment(userId, postId, { contentText: 'rollback me' })).rejects.toThrow('journal unavailable');
+      await expect(
+        engagement.addComment(userId, postId, { contentText: 'rollback me' }),
+      ).rejects.toThrow('journal unavailable');
       expect(await prisma.comment.count({ where: { postId } })).toBe(0);
       unavailable.mockRestore();
       await engagement.react(userId, postId, { reactionType: 'like' });
       expect(await prisma.reaction.count({ where: { postId } })).toBe(1);
       const failDelete = jest.spyOn(dispatcher, 'record').mockImplementation(async (tx, event) => {
-        if (event.entity_id === postId && event.type === 'post.unliked') throw new Error('journal unavailable');
+        if (event.entity_id === postId && event.type === 'post.unliked')
+          throw new Error('journal unavailable');
         return original(tx, event);
       });
       await expect(engagement.unreact(userId, postId)).rejects.toThrow('journal unavailable');
@@ -448,11 +484,18 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
     }
   });
 
-  it.each(['before', 'after'])('retries a counter event after the actual Node consumer is killed %s commit', async (phase) => {
-    const event = createDomainEvent('work.vouched', 'post', workPostId, generateId(), {
-      targetUserId: userId, skill: 'typescript',
-    });
-    const child = spawn(process.execPath, ['-e', `
+  it.each(['before', 'after'])(
+    'retries a counter event after the actual Node consumer is killed %s commit',
+    async (phase) => {
+      const event = createDomainEvent('work.vouched', 'post', workPostId, generateId(), {
+        targetUserId: userId,
+        skill: 'typescript',
+      });
+      const child = spawn(
+        process.execPath,
+        [
+          '-e',
+          `
       require('ts-node/register/transpile-only');
       const { PrismaClient } = require('@prisma/client');
       const { PostCountersWorker } = require('./src/workers/post-counters.worker');
@@ -470,37 +513,50 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
         process.send('effect-written');
         setInterval(() => {}, 1000);
       }).catch(() => process.exit(1));
-    `], {
-      cwd: process.cwd(), windowsHide: true,
-      env: { ...process.env, CONSUMER_RECOVERY_EVENT: JSON.stringify(event), CONSUMER_RECOVERY_PHASE: phase },
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    });
-    const exited = new Promise<void>((resolve) => {
-      child.once('exit', () => resolve());
-      child.once('error', () => resolve());
-    });
-    let deadline: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        deadline = setTimeout(() => reject(new Error('Child consumer did not write within deadline')), 15000);
-        child.once('error', reject);
-        child.once('exit', () => reject(new Error('Child consumer exited before its write')));
-        child.once('message', (message) => message === 'effect-written' && resolve());
+    `,
+        ],
+        {
+          cwd: process.cwd(),
+          windowsHide: true,
+          env: {
+            ...process.env,
+            CONSUMER_RECOVERY_EVENT: JSON.stringify(event),
+            CONSUMER_RECOVERY_PHASE: phase,
+          },
+          stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+        },
+      );
+      const exited = new Promise<void>((resolve) => {
+        child.once('exit', () => resolve());
+        child.once('error', () => resolve());
       });
-      clearTimeout(deadline);
-      child.kill('SIGKILL');
-      await exited;
-      const expected = phase === 'before' ? 0 : 1;
-      expect(await waitFor(vouchCount, (n) => n === expected)).toBe(expected);
-      await counters.handle(event);
-      await counters.handle(event);
-      expect(await vouchCount()).toBe(1);
-    } finally {
-      clearTimeout(deadline);
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-      await exited;
-    }
-  }, 30000);
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          deadline = setTimeout(
+            () => reject(new Error('Child consumer did not write within deadline')),
+            15000,
+          );
+          child.once('error', reject);
+          child.once('exit', () => reject(new Error('Child consumer exited before its write')));
+          child.once('message', (message) => message === 'effect-written' && resolve());
+        });
+        clearTimeout(deadline);
+        child.kill('SIGKILL');
+        await exited;
+        const expected = phase === 'before' ? 0 : 1;
+        expect(await waitFor(vouchCount, (n) => n === expected)).toBe(expected);
+        await counters.handle(event);
+        await counters.handle(event);
+        expect(await vouchCount()).toBe(1);
+      } finally {
+        clearTimeout(deadline);
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        await exited;
+      }
+    },
+    30000,
+  );
 
   // ---- dispatcher fan-out under retry -------------------------------------
 

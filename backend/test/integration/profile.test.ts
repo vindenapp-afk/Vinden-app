@@ -75,6 +75,20 @@ describe('Profile (Integration)', () => {
     expect(res.body.connectionState).toBe('none');
   });
 
+  it('persists trimmed name edits across profile and authentication reads, rejecting blanks', async () => {
+    const auth = { Authorization: 'Bearer mock-clerk-token' };
+    await request(app.getHttpServer()).patch('/api/v1/profiles/me').set(auth)
+      .send({ firstName: '  Ada  ', lastName: ' Lovelace ' }).expect(200);
+    const profile = await request(app.getHttpServer()).get('/api/v1/profiles/testprofile').set(auth).expect(200);
+    expect(profile.body.user).toMatchObject({ firstName: 'Ada', lastName: 'Lovelace' });
+    const me = await request(app.getHttpServer()).get('/api/v1/auth/me').set(auth).expect(200);
+    expect(me.body.user).toMatchObject({ firstName: 'Ada', lastName: 'Lovelace' });
+    await request(app.getHttpServer()).patch('/api/v1/profiles/me').set(auth).send({ firstName: '   ' }).expect(422);
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toMatchObject({ firstName: 'Ada', lastName: 'Lovelace' });
+    await request(app.getHttpServer()).patch('/api/v1/profiles/me').set(auth).send({ lastName: '' }).expect(200);
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toMatchObject({ firstName: 'Ada', lastName: '' });
+  });
+
   it("returns the user's own published, non-community posts newest-first, excluding community-scoped and deleted posts", async () => {
     const token = 'mock-clerk-token';
 

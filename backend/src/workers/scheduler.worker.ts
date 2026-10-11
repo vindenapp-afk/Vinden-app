@@ -11,6 +11,7 @@ import {
   EVENT_REMINDER_JOB,
   WORK_ANALYTICS_ROLLUP_JOB,
   ACCOUNT_PURGE_JOB,
+  ACCOUNT_PURGE_RECONCILE_JOB,
 } from '../lib/queue/job-names';
 import { PrismaService } from '../lib/db/prisma.service';
 import { MetricsService } from '../lib/metrics/metrics.service';
@@ -69,6 +70,17 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
         removeOnFail: 100,
       },
     );
+    // Recover requests whose delayed job was not enqueued or was lost.
+    await this.scheduler.add(
+      ACCOUNT_PURGE_RECONCILE_JOB,
+      {},
+      {
+        repeat: { pattern: '0 * * * *' },
+        jobId: ACCOUNT_PURGE_RECONCILE_JOB,
+        removeOnComplete: true,
+        removeOnFail: 100,
+      },
+    );
   }
 
   async process(job: Job): Promise<void> {
@@ -104,8 +116,41 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
       case ACCOUNT_PURGE_JOB:
         await this.identity.purgeAccount(job.data.userId);
         return;
+      case ACCOUNT_PURGE_RECONCILE_JOB:
+        await this.reconcileOverdueAccountDeletions();
+        return;
       default:
         this.logger.debug(`SchedulerWorker ignoring job: ${job.name}`);
+    }
+  }
+
+  /** Recover due deletions from SQL even if the Redis delayed job was lost. */
+  async reconcileOverdueAccountDeletions(): Promise<void> {
+    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const due = await this.prisma.user.findMany({
+        where: {
+          accountStatus: 'pending_deletion',
+          deletedAt: { lte: cutoff },
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: 100,
+      });
+      if (due.length === 0) return;
+      for (const user of due) {
+        try {
+          await this.identity.purgeAccount(user.id);
+        } catch (error) {
+          this.logger.error(
+            `Overdue purge failed for ${user.id}: ${error instanceof Error ? error.name : 'UnknownError'}`,
+          );
+        }
+      }
+      cursor = due[due.length - 1].id;
+      if (due.length < 100) return;
     }
   }
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { UserPrivacySettings } from '@prisma/client';
 import Redis from 'ioredis';
 import { PrismaService } from '../../lib/db/prisma.service';
@@ -14,6 +14,7 @@ import { DelayedJobHelper } from '../../lib/queue/delayed-job.helper';
 import { ACCOUNT_PURGE_JOB } from '../../lib/queue/job-names';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
+import { RealtimeEmitter } from '../realtime/realtime-emitter.service';
 
 /** 30-day grace window before the purge job fires (dev plan §C5). */
 export const ACCOUNT_PURGE_DELAY_MS = 30 * 24 * 60 * 60 * 1000;
@@ -47,23 +48,24 @@ export type PrivacyDto = {
 
 @Injectable()
 export class SettingsService {
+  private readonly logger = new Logger(SettingsService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly dispatcher: EventDispatcher,
     private readonly delayedJobs: DelayedJobHelper,
     @Inject(CACHE_REDIS) private readonly redis: Redis,
+    private readonly emitter: RealtimeEmitter,
   ) {}
 
   async getNotificationSettings(userId: string) {
-    let settings = await this.prisma.userNotificationSettings.findUnique({
+    // One database upsert avoids two first readers racing to insert the same
+    // unique userId. A nonempty update lets Prisma use PostgreSQL's native
+    // ON CONFLICT path; writing the same key preserves saved preferences.
+    return this.prisma.userNotificationSettings.upsert({
       where: { userId },
+      create: { userId },
+      update: { userId },
     });
-    if (!settings) {
-      settings = await this.prisma.userNotificationSettings.create({
-        data: { userId },
-      });
-    }
-    return settings;
   }
 
   async updateNotificationSettings(userId: string, data: UpdateNotificationSettingsDto) {
@@ -272,24 +274,46 @@ export class SettingsService {
       },
     });
 
-    await this.delayedJobs.scheduleAt(
-      ACCOUNT_PURGE_JOB,
-      { userId },
-      new Date(Date.now() + ACCOUNT_PURGE_DELAY_MS),
-      purgeJobId(userId),
-    );
+    try {
+      await this.delayedJobs.scheduleAt(
+        ACCOUNT_PURGE_JOB,
+        { userId },
+        new Date(Date.now() + ACCOUNT_PURGE_DELAY_MS),
+        purgeJobId(userId),
+      );
+    } catch (error) {
+      // The SQL deletion request is durable; the hourly worker scans overdue
+      // rows if the one-shot Redis enqueue fails.
+      this.logger.warn(
+        `Deletion enqueue deferred: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+    }
+    // A pending-deletion account is rejected at handshake; drop sockets that are
+    // already connected so it stops receiving live events immediately.
+    await this.emitter.disconnectUser(userId).catch(() => 0);
     return { success: true, message: 'Account scheduled for deletion in 30 days.' };
   }
 
   async cancelAccountDeletion(userId: string) {
-    await this.delayedJobs.cancel(purgeJobId(userId));
-    await this.prisma.user.update({
-      where: { id: userId },
+    const updated = await this.prisma.user.updateMany({
+      where: { id: userId, accountStatus: 'pending_deletion' },
       data: {
         accountStatus: 'active',
         deletedAt: null,
       },
     });
+    if (updated.count !== 1) {
+      throw new ConflictException('Account deletion can no longer be cancelled.');
+    }
+    // A fired job is harmless now: purge claims only pending_deletion rows.
+    try {
+      await this.delayedJobs.cancel(purgeJobId(userId));
+    } catch (error) {
+      // An uncancelled job cannot purge a row that is active again.
+      this.logger.warn(
+        `Deletion job cleanup deferred: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+    }
     return { success: true, message: 'Account deletion cancelled.' };
   }
 }

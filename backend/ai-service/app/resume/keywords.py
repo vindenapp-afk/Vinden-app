@@ -128,6 +128,7 @@ def extract_resume(
         completion = client.chat.completions.create(
             model=settings.groq_model,
             temperature=0,
+            max_tokens=settings.resume_max_output_tokens,
             response_format={"type": "json_object"},
             messages=messages,
         )

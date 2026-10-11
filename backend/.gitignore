@@ -20,5 +20,5 @@ __pycache__/
 .pytest_cache/
 
 # (Terraform ignores moved to the repo-root .gitignore when infra/ was hoisted
-# out of backend/ — see docs/decisions/0007-hoist-infra-to-repo-root.md.)
+# out of backend/ — see ../docs/DECISIONS.md.)
 ai_chat.txt

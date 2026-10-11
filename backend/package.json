@@ -2,6 +2,15 @@
   "name": "hatch-backend",
   "version": "0.0.1",
   "private": true,
+  "overrides": {
+    "@opentelemetry/propagator-jaeger": "2.9.0",
+    "@nestjs/swagger": {
+      "js-yaml": "5.4.2"
+    },
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.0"
+    }
+  },
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch",
@@ -97,6 +106,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "socket.io": "^4.8.3",
+    "undici": "7.30.0",
     "uuidv7": "^1.2.1",
     "zod": "^4.4.3"
   }

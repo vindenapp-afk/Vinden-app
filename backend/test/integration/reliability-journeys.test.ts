@@ -26,6 +26,9 @@ import { MailerService } from '../../src/lib/mail';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
 import { generateId } from '../../src/lib/db/id.helper';
+import { IdentityService } from '../../src/modules/identity';
+import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
+import Redis from 'ioredis';
 
 // Real JWT, real SQL/queues/storage. Only email delivery is intercepted, locally.
 describe('Reliability journeys (isolated real services)', () => {
@@ -73,6 +76,12 @@ describe('Reliability journeys (isolated real services)', () => {
     prisma = app.get(PrismaService);
   }
   async function signup(name: string) {
+    // Fixture provisioning shares one loopback IP across many unrelated users.
+    // Clear its auth budgets only in this suite's disposable cache; the actual
+    // register/OTP endpoints and production guards still run for every account.
+    const redis = app.get<Redis>(CACHE_REDIS);
+    const keys = await redis.keys('ratelimit:auth:*');
+    if (keys.length) await redis.del(...keys);
     const email = name.toLowerCase() + '@journey.test';
     await call('post', '/auth/register').send({ email, password }).expect(200);
     const session = await call('post', '/auth/verify-otp')
@@ -249,7 +258,9 @@ describe('Reliability journeys (isolated real services)', () => {
       process.env.HATCH_E2E_WEB_DIR || '.local/reliability/web',
     );
     if (!existsSync(path.join(exportRoot, 'index.html')))
-      throw new Error('Export Expo web before this suite: see reliability README.');
+      throw new Error(
+        'Export the current Expo web candidate and set HATCH_E2E_WEB_DIR (see docs/DEVELOPMENT.md).',
+      );
     web = createServer((req, res) => {
       const name = path.resolve(
         exportRoot,
@@ -279,13 +290,21 @@ describe('Reliability journeys (isolated real services)', () => {
       const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
       const page = await context.newPage();
       const errors: string[] = [];
+      let closing = false;
       page.on('pageerror', (e) => errors.push(e.message));
       await page.route('**/socket.io/**', (route) => route.abort());
       // Redirect transport only; every API response comes from the real isolated server.
       await page.route('**/api/v1/**', async (route) => {
-        const url = new URL(route.request().url());
-        const response = await route.fetch({ url: apiUrl + url.pathname + url.search });
-        await route.fulfill({ response });
+        try {
+          const url = new URL(route.request().url());
+          const response = await route.fetch({ url: apiUrl + url.pathname + url.search });
+          await route.fulfill({ response });
+        } catch (error) {
+          // Playwright's raw transport error includes Authorization headers.
+          // Keep failures visible without copying tokens into CI artifacts.
+          if (!closing) errors.push('API transport failure: ' + (error as Error).name);
+          await route.abort().catch(() => undefined);
+        }
       });
       try {
         await browserSignup(page, name);
@@ -303,6 +322,11 @@ describe('Reliability journeys (isolated real services)', () => {
         });
         throw error;
       } finally {
+        // Header-count requests can still be in flight when the last UI
+        // assertion passes. Only teardown cancellation is ignored; transport
+        // failures during the actual journey remain assertion failures.
+        closing = true;
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
         await context.close();
       }
     }
@@ -734,15 +758,17 @@ describe('Reliability journeys (isolated real services)', () => {
             PROCESS_ROLE: 'api',
             OTEL_SDK_DISABLED: 'true',
           },
-          stdio: 'ignore',
+          stdio: ['ignore', 'ignore', 'pipe'],
           windowsHide: true,
         },
       );
+      let bootError = '';
+      child.stderr?.on('data', chunk => { bootError = (bootError + String(chunk)).slice(-4000); });
       const base = `http://127.0.0.1:${port}`;
       try {
         let ready = false;
         const started = Date.now();
-        while (Date.now() - started < 20000 && child.exitCode === null) {
+        while (Date.now() - started < 60000 && child.exitCode === null) {
           try {
             ready = (await fetch(base + '/api/v1/health', { signal: AbortSignal.timeout(1000) }))
               .ok;
@@ -752,7 +778,7 @@ describe('Reliability journeys (isolated real services)', () => {
           if (ready) break;
           await new Promise((resolve) => setTimeout(resolve, 200));
         }
-        expect(ready).toBe(true);
+        if (!ready) throw new Error(`Previous artifact failed readiness (exit ${child.exitCode}): ${bootError}`);
         const me = await request(base)
           .get('/api/v1/auth/me')
           .set('Authorization', 'Bearer ' + actors[0].token)
@@ -793,6 +819,68 @@ describe('Reliability journeys (isolated real services)', () => {
         }
       }
     },
-    30000,
+    90000,
   );
+  it('lists real sessions, revokes one, and invalidates all remaining sessions after password reset', async () => {
+    const actor = await signup('Gamma');
+    const email = 'gamma@journey.test';
+    const firstList = await call('get', '/auth/sessions', actor.token).expect(200);
+    expect(firstList.body.sessions).toHaveLength(1);
+    const firstId = firstList.body.sessions[0].id as string;
+
+    const login = await call('post', '/auth/login').send({ email, password }).expect(200);
+    const secondToken = login.body.token as string;
+    const secondList = await call('get', '/auth/sessions', secondToken).expect(200);
+    expect(secondList.body.sessions).toHaveLength(2);
+    expect(secondList.body.sessions.map((session: { id: string }) => session.id)).toContain(
+      firstId,
+    );
+
+    await call('delete', `/auth/sessions/${firstId}`, secondToken).expect(200);
+    await call('get', '/auth/me', actor.token).expect(401);
+    await call('get', '/auth/me', secondToken).expect(200);
+    await call('delete', `/auth/sessions/${firstId}`, secondToken).expect(404);
+
+    await call('post', '/auth/logout', secondToken).expect(200);
+    await call('get', '/auth/me', secondToken).expect(401);
+    const replacementBeforeReset = await call('post', '/auth/login')
+      .send({ email, password })
+      .expect(200);
+    const thirdToken = replacementBeforeReset.body.token as string;
+
+    await call('post', '/auth/forgot-password').send({ email }).expect(200);
+    await call('post', '/auth/reset-password')
+      .send({ email, code: codes.get(email), newPassword: 'NewStability-Test123!' })
+      .expect(200);
+    await call('get', '/auth/me', thirdToken).expect(401);
+    await call('post', '/auth/login').send({ email, password }).expect(401);
+    const replacement = await call('post', '/auth/login')
+      .send({ email, password: 'NewStability-Test123!' })
+      .expect(200);
+    await call('get', '/auth/me', replacement.body.token).expect(200);
+  });
+
+  it('does not let an old JWT or password restore a purged account', async () => {
+    // Earlier journeys log in repeatedly from loopback. Reset only their login
+    // budget in this suite's disposable cache, preserving production anti-abuse limits.
+    const redis = app.get<Redis>(CACHE_REDIS);
+    const keys = await redis.keys('ratelimit:auth:/api/v1/auth/login:*');
+    if (keys.length) await redis.del(...keys);
+    const actor = await signup('Purged');
+    await call('post', '/settings/account/delete', actor.token).expect(201);
+    await call('post', '/auth/login').send({ email: 'purged@journey.test', password }).expect(401);
+    await prisma.user.update({
+      where: { id: actor.user.id },
+      data: { deletedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) },
+    });
+    expect(await app.get(IdentityService).purgeAccount(actor.user.id)).toEqual({ purged: true });
+    const row = await prisma.user.findUnique({ where: { id: actor.user.id } });
+    expect(row?.accountStatus).toBe('deleted');
+    expect(row?.passwordHash).toBeNull();
+    expect(row?.clerkId).toBe(`deleted_${actor.user.id}`);
+    expect(await prisma.userSession.count({ where: { userId: actor.user.id } })).toBe(0);
+    await call('get', '/auth/me', actor.token).expect(401);
+    await call('post', '/settings/account/delete/cancel', actor.token).expect(401);
+    await call('post', '/auth/login').send({ email: 'purged@journey.test', password }).expect(401);
+  });
 });

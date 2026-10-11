@@ -30,6 +30,8 @@ import { RealtimeEmitter } from './realtime-emitter.service';
 export interface RealtimeSocketData {
   userId: string;
   clerkUserId: string;
+  /** Session the handshake token belongs to — lets logout/revoke drop this socket. */
+  sessionId?: string;
 }
 
 type AuthedSocket = Socket<any, any, any, RealtimeSocketData>;
@@ -112,7 +114,7 @@ export class RealtimeGateway
       }
 
       // 1. Verify the Clerk session token.
-      const { sub: clerkUserId } = await this.clerkService.verifySessionToken(token);
+      const { sub: clerkUserId, sessionId } = await this.clerkService.verifySessionToken(token);
 
       // 2. Resolve to the internal user and apply the gated-surface rules.
       const user = await this.prisma.user.findUnique({
@@ -125,7 +127,7 @@ export class RealtimeGateway
         client.disconnect(true);
         return;
       }
-      if (user.accountStatus === 'pending_deletion' || user.accountStatus === 'suspended') {
+      if (['pending_deletion', 'suspended', 'deleted'].includes(user.accountStatus)) {
         this.logger.warn(`Connection rejected: account status ${user.accountStatus}`);
         client.disconnect(true);
         return;
@@ -139,6 +141,7 @@ export class RealtimeGateway
       // 3. Store typed identity, join the per-user room, register presence.
       client.data.userId = user.id;
       client.data.clerkUserId = clerkUserId;
+      client.data.sessionId = sessionId;
       client.join(`user:${user.id}`);
       await this.redis.set(`presence:${user.id}`, 'online', 'EX', PRESENCE_TTL_SECONDS);
       // Stage 10: authed-connection gauge (decremented in handleDisconnect,

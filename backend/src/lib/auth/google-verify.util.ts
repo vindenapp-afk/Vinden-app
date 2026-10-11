@@ -36,14 +36,30 @@ interface Jwk {
 // Google rotates its signing keys a few times a day; cache the JWKS briefly.
 let jwksCache: { keys: Jwk[]; fetchedAt: number } | null = null;
 const JWKS_TTL_MS = 60 * 60 * 1000;
+const JWKS_TIMEOUT_MS = 5000;
+let jwksRequest: Promise<Jwk[]> | null = null;
 
 async function getJwks(): Promise<Jwk[]> {
   if (jwksCache && Date.now() - jwksCache.fetchedAt < JWKS_TTL_MS) return jwksCache.keys;
-  const res = await fetch(GOOGLE_JWKS_URL);
-  if (!res.ok) throw new Error(`Google JWKS fetch failed (${res.status})`);
-  const body = (await res.json()) as { keys: Jwk[] };
-  jwksCache = { keys: body.keys ?? [], fetchedAt: Date.now() };
-  return jwksCache.keys;
+  if (jwksRequest) return jwksRequest;
+  jwksRequest = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), JWKS_TIMEOUT_MS);
+    try {
+      const res = await fetch(GOOGLE_JWKS_URL, { signal: controller.signal });
+      if (!res.ok) throw new Error(`Google JWKS fetch failed (${res.status})`);
+      const body = (await res.json()) as { keys: Jwk[] };
+      jwksCache = { keys: body.keys ?? [], fetchedAt: Date.now() };
+      return jwksCache.keys;
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
+  try {
+    return await jwksRequest;
+  } finally {
+    jwksRequest = null;
+  }
 }
 
 function importRsaKey(jwk: Jwk): Promise<CryptoKey> {

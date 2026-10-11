@@ -66,12 +66,18 @@ export class ProfileService {
 
     // Determine connection state
     const connectionQuery = await this.prisma.$queryRaw<any[]>`
-      SELECT state FROM user_connections
+      SELECT state, requested_by FROM user_connections
       WHERE (user_id = ${viewerUserId}::uuid AND connection_id = ${user.id}::uuid)
          OR (user_id = ${user.id}::uuid AND connection_id = ${viewerUserId}::uuid)
       LIMIT 1;
     `;
     const connectionState = connectionQuery.length > 0 ? connectionQuery[0].state : 'none';
+    // A user who has been blocked must not be able to open the blocker's profile
+    // (the blocker keeps access, e.g. to review or lift the block). The post
+    // read path already refuses blocked viewers; this makes the profile agree.
+    if (connectionState === 'blocked' && connectionQuery[0].requested_by !== viewerUserId) {
+      throw new NotFoundException('Profile not found');
+    }
 
     // Stage 9 — the recruiter-facing trust line: top per-skill micro-references.
     const vouchedSkills = await this.vouches.vouchSummaryForUser(
@@ -94,7 +100,12 @@ export class ProfileService {
    * are never selected here at all, so their toggles need no enforcement.
    */
   private async applyProfileVisibility<
-    T extends { id: string; location: string | null; experiences: unknown[]; educations: unknown[] },
+    T extends {
+      id: string;
+      location: string | null;
+      experiences: unknown[];
+      educations: unknown[];
+    },
   >(user: T, viewerUserId: string): Promise<T> {
     if (user.id === viewerUserId) return user;
 
@@ -245,6 +256,8 @@ export class ProfileService {
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
+        firstName: data.firstName,
+        lastName: data.lastName,
         headline: data.headline,
         pronouns: data.pronouns,
         location: data.location,

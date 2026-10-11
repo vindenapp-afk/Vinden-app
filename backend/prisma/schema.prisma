@@ -20,6 +20,7 @@ enum AccountStatus {
   active
   suspended
   pending_deletion
+  deleted
 
   @@map("account_status")
 }
@@ -591,6 +592,7 @@ model User {
 
   // Relations
   identities               Identity[]
+  sessions                 UserSession[]
   mediaAssets              MediaAsset[]
   notifications            Notification[]
   notificationSettings     UserNotificationSettings?
@@ -649,6 +651,19 @@ model Identity {
 
   @@unique([provider, providerSub])
   @@map("identities")
+}
+
+model UserSession {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz()
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@map("user_sessions")
 }
 
 // ---- Media ----

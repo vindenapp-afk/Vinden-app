@@ -21,7 +21,13 @@ function makeWorker() {
   };
   const emitter = { isOnline: jest.fn().mockResolvedValue(false) };
   const driver = { send: jest.fn().mockResolvedValue({ invalidTokens: [] }) };
-  const redis: any = { set: jest.fn().mockResolvedValue('OK'), del: jest.fn() };
+  const redis: any = {
+    set: jest.fn().mockResolvedValue('OK'),
+    del: jest.fn(),
+    exists: jest.fn().mockResolvedValue(0),
+    pttl: jest.fn().mockResolvedValue(-2),
+    eval: jest.fn().mockResolvedValue(1),
+  };
   const worker = new PushWorker(prisma as any, emitter as any, driver as any);
   (worker as any).redis = redis;
   return { worker, prisma, emitter, driver, redis };
@@ -122,16 +128,29 @@ describe('PushWorker.process (idempotent redelivery)', () => {
   it('does not re-run handle when the event was already processed', async () => {
     const { worker, redis } = makeWorker();
     const spy = jest.spyOn(worker, 'handle').mockResolvedValue();
-    redis.set.mockResolvedValue(null); // dedupe key already present
+    redis.exists.mockResolvedValue(1); // completion marker present
     await worker.process({ data: messageSent() } as any);
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('runs handle for a first-seen event', async () => {
+  it('runs handle for a first-seen event and marks it done afterwards', async () => {
     const { worker, redis } = makeWorker();
     const spy = jest.spyOn(worker, 'handle').mockResolvedValue();
-    redis.set.mockResolvedValue('OK'); // first delivery
     await worker.process({ data: messageSent() } as any);
     expect(spy).toHaveBeenCalled();
+    const doneWrite = redis.set.mock.calls.find((c: unknown[]) =>
+      String(c[0]).startsWith('event:processed:'),
+    );
+    expect(doneWrite).toBeDefined();
+  });
+
+  it('does not mark the event done when handle throws, so redelivery retries it', async () => {
+    const { worker, redis } = makeWorker();
+    jest.spyOn(worker, 'handle').mockRejectedValue(new Error('fcm down'));
+    await expect(worker.process({ data: messageSent() } as any)).rejects.toThrow('fcm down');
+    const doneWrite = redis.set.mock.calls.find((c: unknown[]) =>
+      String(c[0]).startsWith('event:processed:'),
+    );
+    expect(doneWrite).toBeUndefined();
   });
 });

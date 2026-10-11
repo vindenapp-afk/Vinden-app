@@ -46,6 +46,10 @@ export class GoogleAuthService {
     }
 
     const clerkId = `google_${claims.sub}`;
+    const existing = await this.prisma.user.findUnique({ where: { clerkId } });
+    if (existing && !['active', 'pending_onboarding'].includes(existing.accountStatus)) {
+      throw new UnauthorizedException('Account is unavailable');
+    }
     const email = claims.email.trim().toLowerCase();
     const [firstName, ...rest] = (claims.name ?? '').trim().split(/\s+/);
 
@@ -70,6 +74,9 @@ export class GoogleAuthService {
         ...(claims.picture ? { avatarUrl: claims.picture } : {}),
       },
     });
+    if (!['active', 'pending_onboarding'].includes(user.accountStatus)) {
+      throw new UnauthorizedException('Account is unavailable');
+    }
 
     const token = await this.authTokenService.issue({
       sub: user.clerkId,

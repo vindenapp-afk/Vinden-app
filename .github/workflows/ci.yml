@@ -150,3 +150,39 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
         working-directory: design-system
+
+  stack-e2e:
+    name: Full stack (compose) — smoke + replica-kill drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Presigned upload URLs are signed for one host that both the api
+      # container and this runner must reach; on Linux that is the runner IP.
+      - name: Resolve the host address used in presigned URLs
+        run: echo "S3_PUBLIC_HOST=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
+      # Same Dockerfiles, same topology as `npm run stack -- up` locally:
+      # migrate → api ×2 → worker ×2 → edge, behind PgBouncer.
+      - run: node scripts/stack/stack.mjs up
+      - run: node scripts/stack/stack.mjs smoke
+      - run: npx prisma generate
+        working-directory: backend
+      - name: Seed identities for the drill (local-only auth bypass)
+        run: node scripts/stack/stack.mjs bypass on
+      - name: Kill one api replica under load
+        run: node scripts/stack/stack.mjs chaos api-kill --bypass
+      - name: Kill one worker replica under load
+        run: node scripts/stack/stack.mjs chaos worker-kill --bypass
+      - name: Backup and restore drill
+        run: node scripts/stack/stack.mjs restore-drill
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose -f infra/docker/docker-compose.yml --profile app logs --tail 200
+      - name: Tear down
+        if: always()
+        run: node scripts/stack/stack.mjs down --volumes

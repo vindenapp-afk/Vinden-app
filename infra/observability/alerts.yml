@@ -2,7 +2,7 @@
 #
 # Every rule links its runbook in `annotations.runbook`, so the pager message
 # carries the fix procedure rather than just the symptom. Thresholds come from
-# docs/slo.md — change them there first, then here, so the two never drift.
+# docs/QUALITY.md — review targets and actual alert rules together.
 #
 # `for:` durations matter as much as the thresholds: without them a single slow
 # scrape pages someone. Each is set to the shortest window where the condition
@@ -25,7 +25,7 @@ groups:
         annotations:
           summary: 'API 5xx rate above 1% for 5 minutes'
           description: '{{ $value | humanizePercentage }} of requests are failing.'
-          runbook: docs/runbooks/bad-deploy-rollback.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: ApiLatencyBreach
         # p95 across read routes vs the 300ms NFR. Aggregated over all routes:
@@ -41,7 +41,7 @@ groups:
         annotations:
           summary: 'API p95 above the 300ms NFR for 15 minutes'
           description: 'p95 is {{ $value }}s. Check the RED dashboard for the offending route.'
-          runbook: docs/runbooks/counter-drift.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: ApiDown
         expr: up{job="hatch-api"} == 0
@@ -49,7 +49,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: 'API metrics endpoint unreachable'
-          runbook: docs/runbooks/bad-deploy-rollback.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
   # ---- Queues & the event bus --------------------------------------------
   - name: hatch-queues
@@ -61,7 +61,7 @@ groups:
         annotations:
           summary: 'Queue {{ $labels.queue }} has over 1000 waiting jobs'
           description: 'Depth {{ $value }}. Workers are not keeping up with producers.'
-          runbook: docs/runbooks/queue-backlog.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: QueueBacklogCritical
         expr: queue_jobs{state="waiting"} > 10000
@@ -70,7 +70,7 @@ groups:
         annotations:
           summary: 'Queue {{ $labels.queue }} backlog is runaway ({{ $value }} waiting)'
           description: 'Queue Redis is `noeviction` — at the memory ceiling, writes start FAILING.'
-          runbook: docs/runbooks/queue-backlog.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: QueueFailedJobsRising
         expr: increase(queue_jobs{state="failed"}[15m]) > 50
@@ -78,7 +78,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: 'Queue {{ $labels.queue }} is accumulating failed jobs'
-          runbook: docs/runbooks/dlq-replay.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: DeadLetterInserts
         # ANY dead letter is a job that exhausted every retry — always worth a
@@ -89,7 +89,7 @@ groups:
         annotations:
           summary: 'Jobs are dead-lettering on {{ $labels.queue }}'
           description: 'Inspect with `npx ts-node scripts/replay-dlq.ts --list`.'
-          runbook: docs/runbooks/dlq-replay.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: WorkerDown
         # Producers are on the API, consumers on the worker. If the worker dies
@@ -100,7 +100,7 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: 'Worker role is not being scraped — queues may be unconsumed'
-          runbook: docs/runbooks/queue-backlog.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
   # ---- Realtime ------------------------------------------------------------
   - name: hatch-realtime
@@ -116,7 +116,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: 'WebSocket connections dropped more than 20% in a minute'
-          runbook: docs/runbooks/ws-storm.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: WebSocketConnectionCeiling
         # 5k per task is the load-tested ceiling (test/load/ws-storm.js).
@@ -125,7 +125,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: 'A node is near the 5k WebSocket ceiling ({{ $value }})'
-          runbook: docs/runbooks/ws-storm.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
   # ---- Data integrity ------------------------------------------------------
   - name: hatch-data
@@ -140,7 +140,7 @@ groups:
         annotations:
           summary: 'Nightly reconcile corrected {{ $value }} rows on {{ $labels.counter }}'
           description: 'Counters are drifting — the event bus is losing or duplicating messages.'
-          runbook: docs/runbooks/counter-drift.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: ReconcileNotRunning
         # If the gauge goes absent the nightly job stopped, which means drift is
@@ -150,7 +150,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: 'No counter reconciliation has reported in over 26 hours'
-          runbook: docs/runbooks/counter-drift.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
   # ---- Process health ------------------------------------------------------
   - name: hatch-process
@@ -163,7 +163,7 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: '{{ $labels.job }} event loop p99 lag above 200ms'
-          runbook: docs/runbooks/bad-deploy-rollback.md
+          runbook: docs/DEVELOPMENT.md#incident-response
 
       - alert: HeapNearLimit
         expr: |
@@ -172,4 +172,4 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: '{{ $labels.job }} heap above 90% of allocated'
-          runbook: docs/runbooks/redis-memory.md
+          runbook: docs/DEVELOPMENT.md#incident-response

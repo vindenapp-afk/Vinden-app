@@ -45,6 +45,26 @@ variable "ecr_ai_url" {
   type = string
 }
 
+variable "api_image_digest" {
+  description = "Published API image digest used by API, worker, and migration tasks"
+  type        = string
+
+  validation {
+    condition     = can(regex("^sha256:[0-9a-f]{64}$", var.api_image_digest))
+    error_message = "api_image_digest must be a sha256 image digest."
+  }
+}
+
+variable "ai_image_digest" {
+  description = "Published AI image digest"
+  type        = string
+
+  validation {
+    condition     = can(regex("^sha256:[0-9a-f]{64}$", var.ai_image_digest))
+    error_message = "ai_image_digest must be a sha256 image digest."
+  }
+}
+
 variable "service_discovery_namespace" {
   description = "Private DNS namespace for internal service-to-service calls (AI_SERVICE_URL resolves here)"
   type        = string

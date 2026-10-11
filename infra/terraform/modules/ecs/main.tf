@@ -87,7 +87,7 @@ resource "aws_ecs_task_definition" "api" {
 
   container_definitions = jsonencode([{
     name      = "api"
-    image     = "${var.ecr_api_url}:latest"
+    image     = "${var.ecr_api_url}@${var.api_image_digest}"
     essential = true
 
     portMappings = [{
@@ -144,7 +144,7 @@ resource "aws_ecs_task_definition" "worker" {
 
   container_definitions = jsonencode([{
     name      = "api"
-    image     = "${var.ecr_api_url}:latest"
+    image     = "${var.ecr_api_url}@${var.api_image_digest}"
     essential = true
 
     portMappings = [{
@@ -201,7 +201,7 @@ resource "aws_ecs_task_definition" "migrate" {
 
   container_definitions = jsonencode([{
     name      = "api"
-    image     = "${var.ecr_api_url}:latest"
+    image     = "${var.ecr_api_url}@${var.api_image_digest}"
     essential = true
 
     command = ["npx", "prisma", "migrate", "deploy"]
@@ -271,7 +271,7 @@ resource "aws_ecs_task_definition" "ai" {
 
   container_definitions = jsonencode([{
     name      = "ai"
-    image     = "${var.ecr_ai_url}:latest"
+    image     = "${var.ecr_ai_url}@${var.ai_image_digest}"
     essential = true
 
     portMappings = [{
@@ -348,7 +348,7 @@ resource "aws_lb" "main" {
 
   # Socket.IO pings every 25 s and connections are long-lived. The ALB default
   # is 60 s, which silently drops idle WebSockets about a minute in — the exact
-  # symptom documented in deployment_aws.md Appendix E.
+  # investigate this startup symptom using docs/DEVELOPMENT.md incident response.
   idle_timeout = 120
 
   tags = {

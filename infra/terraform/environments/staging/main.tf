@@ -49,6 +49,16 @@ variable "acm_certificate_arn" {
   type        = string
 }
 
+variable "api_image_digest" {
+  description = "Digest of the published staging API image (sha256:...)"
+  type        = string
+}
+
+variable "ai_image_digest" {
+  description = "Digest of the published staging AI image (sha256:...)"
+  type        = string
+}
+
 module "vpc" {
   source      = "../../modules/vpc"
   environment = "staging"
@@ -93,6 +103,8 @@ module "ecs" {
   alb_security_group_id = module.vpc.alb_security_group_id
   ecr_api_url           = module.ecr.api_repository_url
   ecr_ai_url            = module.ecr.ai_repository_url
+  api_image_digest      = var.api_image_digest
+  ai_image_digest       = var.ai_image_digest
   secrets_arn           = module.secrets.secret_arn
   s3_bucket_arn         = module.s3.bucket_arn
   acm_certificate_arn   = var.acm_certificate_arn

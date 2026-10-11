@@ -48,3 +48,11 @@ Concurrency 10 (same box): feed 117 rps, p50 83 ms / p95 130 ms; profile 160 rps
 
 ## Scalability reading (inferred, not load-tested)
 First bottleneck for a read-heavy product at this shape is Node CPU on the ranked feeds (`/works/feed`, then `/feed/home`) — scale API replicas horizontally; Postgres comes next via the visibility predicate's per-row `EXISTS` on `user_connections`. Redis is only the rate limiter, cache and queues. No architectural change is justified by the data collected.
+
+---
+
+# LLM usage telemetry (follow-up)
+
+A cost model needs measured tokens and none could be measured without spending provider credits, so the service now **logs usage for every completion** (`hatch.llm.usage`): `operation`, `model`, `attempt`, `prompt_tokens`, `completion_tokens`, `total_tokens`, `latency_ms`, `finish_reason`. No prompt or document text is logged. `finish_reason=length` marks a completion cut by the new `max_tokens` cap, so a cap that is too low shows up immediately. 3 tests; AI-service suite 168/168.
+
+**To get the cost model:** run a day of real verifications, then aggregate `llm_usage` lines by `operation` → mean/p95 tokens per call × calls per verification (3, ≤ 6 with corrective retries) × the provider's current per-token price. That arithmetic is deliberately left out until the tokens are real.

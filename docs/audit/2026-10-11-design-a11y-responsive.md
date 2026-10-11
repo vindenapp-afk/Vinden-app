@@ -29,3 +29,22 @@ Axe totals after the changes: **0 violations** on all 24 routes at both widths.
 - **Not exercised:** keyboard-only traversal order, focus return after dialogs, screen-reader output, `prefers-reduced-motion`, large-text/zoom 200 %, and the loading/empty/error/offline state of every screen. Axe finds roughly a third of WCAG problems; this is not a certification.
 - **Native app (`mobile/`):** not covered by this browser audit.
 - **`/search` and `/events` hidden `<h1>`:** titles are for assistive tech only; visible hierarchy unchanged.
+
+---
+
+# Keyboard, focus, motion and reflow (follow-up)
+
+Tool: `frontend/e2e/audit-keyboard.spec.js` (opt-in). 16 routes, real Chromium, Tab traversal up to 70 stops per route.
+
+| Check | Result |
+|---|---|
+| Controls that look clickable but cannot take keyboard focus | **0** on all 16 routes (the `.tap-target` runtime retrofit covers them) |
+| Keyboard traps | none (a "stuck" flag on `/notifications` was identical "More" labels; on `/host-event` it was the native 6-segment date-time control) |
+| Visible focus indicator | present on switches, buttons, links (Radix draws the ring on a pseudo-element, confirmed by screenshot); text fields indicate focus on their wrapper |
+| Escape closes the overflow menu and returns focus to its trigger | pass |
+| `prefers-reduced-motion: reduce` | the only transitions left are the 150 ms switch-thumb move; nothing animates otherwise |
+| Reflow at 640 px (200 % zoom of 1280) and 320 px (400 %) | no horizontal overflow on any of the 16 routes |
+
+**Fixed:** repeated icon buttons shared one accessible name ("More" ×N on Notifications, feed and events). They now read "More options for …" with the post author, notification text or event title.
+
+**Still not done:** screen-reader output (NVDA/VoiceOver) and a physical-device pass — both need a human with the device; the automated checks above are a floor, not a certification.

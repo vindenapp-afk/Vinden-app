@@ -23,7 +23,9 @@ Reports: [security](2026-10-11-security-slice-1.md) · [design/a11y/responsive](
 | 10 | P2 (a11y) | 60 contrast failures (bottom nav), 8 pages without `<h1>`, 1 unnamed control | axe 60→0 across 24 routes × 2 widths |
 | 11 | P3 | Client never reconnected after a server-initiated socket close; heartbeat not restarted on reconnect (presence lapsed) | 4 new tests |
 
-**Open — owner decisions:** JWT lifetime 30 d (S1-03); `postsVisibility`/`communityVisibility`/`contactVisibility` settings enforced nowhere (S1-10); private-community name/description visible to all users (S1-04); tap targets < 44 px vs Figma fidelity; `/works/feed` ranking cache (P-1); verification result cache (P-3).
+**Follow-ups closed 11 Oct (second pass):** `work.submitted` crash window (row + outbox in one transaction); WS handshake classifies dependency errors; `/ready` probe deadlines (queue-Redis down no longer hangs it); storage failures → 503 in ~6 s instead of a 63 s misleading 400; LLM token-usage telemetry; "More options for …" accessible names; keyboard/motion/reflow audit; Testcontainers integration suite green (22/22 suites after re-exporting the Expo bundle); three self-overriding consumers reviewed (replay-safe).
+
+**Open — owner decisions (details + recommendations: [DECISIONS-NEEDED.md](DECISIONS-NEEDED.md)):** JWT lifetime 30 d (S1-03); `postsVisibility`/`communityVisibility`/`contactVisibility` settings enforced nowhere (S1-10); private-community name/description visible to all users (S1-04); tap targets < 44 px vs Figma fidelity; `/works/feed` ranking cache (P-1); verification result cache (P-3).
 **Open — engineering:** `work.submitted` crash window; WS handshake maps dependency errors to "invalid token"; backend integration suite not run in this pass; keyboard/focus/zoom/reduced-motion/screen-reader audit; native app (`mobile/`) not audited in a browser/device; cost model (needs measured tokens); AI timeout/MinIO/queue-Redis drills.
 **Hygiene:** ~280 files from before this audit remain uncommitted and unreviewed here.
 
@@ -32,15 +34,15 @@ Reports: [security](2026-10-11-security-slice-1.md) · [design/a11y/responsive](
 - [x] A2 Fix connection decline/withdraw IDOR
 - [x] A3 Close DNS-rebinding TOCTOU in link-preview (undici 7.30.0 connect-time lookup + literal-IP guard) — 50 tests
 - [x] A4 Websocket: sockets now carry sessionId; logout/revoke/account-deletion disconnect them; removed members leave typing room — live-verified
-- [ ] A5 Upload path: content sniffing vs declared type, size cap, key ownership (needs reachable S3 host; use localhost endpoint)
-- [~] A6 Remaining controllers: DONE engagement visibility (P1, fixed), block enforcement, privacy redaction; TODO notifications, works vouches/shares, reports/moderation actions, events attendee lists
+- [~] A5 Upload path: ownership + type/size re-validation on `complete` verified by unit tests; live PUT blocked by stale LAN presign host (NOT VERIFIED live)
+- [~] A6 Remaining controllers (still TODO: notifications/works-vouches/moderation actions/event attendee lists): DONE engagement visibility (P1, fixed), block enforcement, privacy redaction; TODO notifications, works vouches/shares, reports/moderation actions, events attendee lists
 - [?] A6b Enforce `postsVisibility`/`communityVisibility`/`contactVisibility` (S1-10) — product semantics needed
-- [?] A7 JWT lifetime 30 d → shorter + refresh (product decision; propose 7 d)
-- [ ] A8 Dependency triage: frontend `source-map-js`; document Expo tooling highs as build-time only
+- [?] A7 JWT lifetime 30 d → proposal in DECISIONS-NEEDED.md (#1)
+- [x] A8 Dependency triage: all 20 highs are Expo/Metro build tooling or frontend `source-map-js` (build-time DoS); backend runtime has none; root overrides pinned
 
 ## Track B — Correctness and code health
 - [x] B1 Frontend lint: fixed ref-write-in-render in useSocketEvent; remaining oxlint items judged advisory (HostEventScreen `Date` is intentionally re-evaluated per render)
-- [ ] B2 Backend: jest "worker failed to exit" leak (`--detectOpenHandles`)
+- [ ] B2 Backend: jest "worker failed to exit" leak (`--detectOpenHandles`) — not investigated
 - [ ] B3 Test speed: vitest jsdom per-file cost
 - [ ] B4 Dead code (`textToPortfolioBlocks`), stale comments (Clerk names) — only where trivially safe
 
@@ -48,12 +50,12 @@ Reports: [security](2026-10-11-security-slice-1.md) · [design/a11y/responsive](
 - [x] C1 Playwright smoke 4/4 against live stack
 - [x] C2 24 routes × 8 viewports: no overflow; tap-target report (docs/audit/2026-10-11-design-a11y-responsive.md)
 - [ ] C3 State sweep: loading / empty / error / offline for each data screen
-- [~] C4 axe: 0 violations after fixes (contrast, h1, button-name); keyboard/focus/reduced-motion/zoom still TODO
+- [x] C4 axe 0 violations; keyboard/focus/motion/reflow audited (no defects beyond repeated "More" names, fixed); screen-reader NOT VERIFIED
 - [x] C5 Fixes applied and sweep re-run (before/after table in report)
 
 ## Track D — Performance and cost
 - [x] D1 API latency baseline (docs/audit/2026-10-11-performance-cost.md); populated conversations/notifications/events NOT MEASURED
-- [~] D2 Index review for works feed done (no new index needed); EXPLAIN on search/conversations TODO
+- [~] D2 Index review for works feed done (no new index needed); EXPLAIN on search/conversations TODO (needs populated fixture)
 - [x] D3 LLM inventory + max_tokens cap (fixed); token-level cost model NOT produced (no measured tokens)
 - [x] D4 Bundle baseline recorded (main 104 kB gzip); no regression from audit changes
 

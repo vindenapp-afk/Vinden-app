@@ -73,3 +73,38 @@ Tests: `rate-limiter.spec.ts` (4, includes the regression), `rate-limit.intercep
 - Queue Redis down, MinIO down, AI service down/slow, SMTP down, worker death during DB outage: **NOT VERIFIED**.
 - `Idempotency-Key` store and the cache helper's stampede lock were not exercised under Redis loss (the idempotency store no longer uses cache Redis per its source).
 - Fail-open on the limiter is a policy choice: during a Redis outage non-auth abuse limits are not enforced.
+
+---
+
+# Follow-ups closed after the first pass
+
+## `work.submitted` crash window — fixed
+- **Defect:** `autoRequest` (and the manual `POST /works/:id/verification`) wrote the `processing` row, *then* emitted `work.verification.requested`. A crash between the two left a row in `processing` with no event behind it, and the handler's own "already processing → return" guard then skipped every redelivery: the work stayed unverified permanently.
+- **Fix:** the row and `dispatcher.record(tx, event)` now commit in **one transaction**; `emit` (delivery) happens after commit and is idempotent. A crash before commit leaves nothing (replay creates it); a crash after commit leaves the durable outbox record, which the relay delivers. `startVerificationRun` accepts a transaction client.
+- **Tests:** ordering (`tx:begin → upsert → record → tx:commit → emit`) and rollback-on-record-failure in `verification.worker.spec.ts`; 172 verification-related tests pass.
+
+## WebSocket handshake — fixed
+- **Defect:** any error during the handshake (including an unreachable database) was logged as "invalid token" and the socket closed with no explanation.
+- **Fix:** infrastructure errors emit `ERROR {code:'service_unavailable'}` and are logged as a dependency failure; combined with the client's new bounded retry after a server-initiated disconnect, a database blip no longer leaves the browser permanently without realtime. Session id is also pinned on `client.data` (tested).
+
+## Consumers with their own `process()` — reviewed, no change needed
+| Consumer | Why replay is safe |
+|---|---|
+| `search-indexer` | Every case re-reads current state and upserts/deletes a projection row; no counters, no external effect |
+| `resume-parse` | Supersession guard (`resumeMediaId` still current) and `status === 'processing'` guard; writes are `updateMany … WHERE status='processing'` |
+| `ats-scoring` | Deterministic function of current rows → one idempotent `update`; a deleted application is skipped |
+
+## Remaining dependency drills — executed
+
+## Queue Redis, storage and AI-service outages (E2, second pass)
+
+| Dependency down | Before | After |
+|---|---|---|
+| **Queue Redis** | `/ready` hung > 15 s (no probe deadline); writes 201 in ~3 s; event delivered after recovery | **`/ready` 503 in 2.0 s** (probes have a 2 s deadline for DB and both Redis); writes unchanged — 201 in ~3 s, **outbox delivered the event after recovery** (notification arrived) |
+| **Object storage unreachable** | `POST /media/:id/complete` took **63 s**, then answered **400 "Object not found"** (client would re-upload a good file) | **6 s → 503** "Storage is temporarily unavailable. Your upload was kept — try again"; asset stays `pending`; a truly missing object is still 400 |
+| **AI service** | — | verification ends in ~8 s as `failed` / `sidecar_unavailable` (visible, retryable); not stuck in `processing` |
+
+Fixes: probe deadlines in `health.controller.ts`; S3 client `connectionTimeout 3 s / requestTimeout 15 s / maxAttempts 2`; `headObject` returns `null` only for a missing object and throws otherwise; `MediaService.completeUpload` maps a storage failure to 503. Tests: `health.controller.spec.ts` (5), `storage.service.spec.ts` (+4), `media.service.spec.ts` (+2).
+
+## Integration suite (Testcontainers) — run
+First run 12/22 suites (10 failures): caused by editing `verification.worker.ts` while ts-jest was compiling, not by the code. Clean re-run with no edits: **21/22 suites, 191/194 tests (2 skipped)**; the one failing suite (`reliability-journeys`) was serving a stale Expo web export from 30 September (`.local/reliability/web`, no `/posts/:id/edit` route). After re-exporting, that suite passes: **9 passed, 2 skipped**, including both full browser signup → onboarding → profile → posting journeys. The export directory is gitignored and not rebuilt automatically — rebuild it before running that suite (`expo export --platform web --output-dir .local/reliability/web`).

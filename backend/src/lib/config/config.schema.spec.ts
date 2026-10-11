@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { configSchema } from './config.schema';
 
 /**
@@ -89,5 +91,91 @@ describe('configSchema production guards', () => {
 
   it('requires CLOUDFRONT_DOMAIN in production', () => {
     expect(production({ CLOUDFRONT_DOMAIN: undefined }).success).toBe(false);
+  });
+});
+
+/**
+ * The ECS task definitions inject exactly the keys listed in
+ * infra/terraform/modules/ecs/variables.tf (`secret_keys`). That list once
+ * drifted: it kept the removed Clerk keys and omitted JWT_SECRET / SMTP_URL, so
+ * production tasks could not have started. These tests tie the Terraform list to
+ * the config contract so drift fails CI instead of a deploy.
+ */
+describe('ECS secret key list matches the production config contract', () => {
+  const variablesTf = readFileSync(
+    join(__dirname, '../../../../infra/terraform/modules/ecs/variables.tf'),
+    'utf8',
+  );
+  const block = variablesTf.slice(
+    variablesTf.indexOf('variable "secret_keys"'),
+    variablesTf.indexOf('variable "ai_secret_keys"') > 0
+      ? variablesTf.indexOf('# hatch-ai reads its own env names')
+      : undefined,
+  );
+  const keys = [...block.matchAll(/^\s{4}([A-Z][A-Z0-9_]+)\s*=\s*""/gm)].map((m) => m[1]);
+
+  it('parses a non-trivial key list', () => {
+    expect(keys.length).toBeGreaterThan(10);
+  });
+
+  it('names no key the application does not read (e.g. removed Clerk keys)', () => {
+    // zod v3 wraps the object in a ZodEffects (superRefine); v4 keeps ZodObject.
+    const anySchema = configSchema as any;
+    const shape =
+      anySchema.shape ?? anySchema._def?.schema?.shape ?? anySchema._zod?.def?.shape ?? {};
+    const known = new Set(Object.keys(shape));
+    expect(known.size).toBeGreaterThan(20);
+    const unknown = keys.filter((k) => !known.has(k));
+    expect(unknown).toEqual([]);
+  });
+
+  it('includes every secret the production guard refuses to default', () => {
+    for (const required of [
+      'DATABASE_URL',
+      'DIRECT_DATABASE_URL',
+      'REDIS_CACHE_URL',
+      'REDIS_QUEUE_URL',
+      'S3_BUCKET',
+      'CLOUDFRONT_DOMAIN',
+      'JWT_SECRET',
+      'AI_SERVICE_URL',
+      'AI_SERVICE_TOKEN',
+      'SMTP_URL',
+    ]) {
+      expect(keys).toContain(required);
+    }
+  });
+
+  it('boots a production config from the injected keys plus the task-definition env', () => {
+    const injected: Record<string, string> = {
+      DATABASE_URL: 'postgres://u:p@h.pooler.neon.tech/db?sslmode=require&pgbouncer=true',
+      DIRECT_DATABASE_URL: 'postgres://u:p@h.neon.tech/db?sslmode=require',
+      REDIS_CACHE_URL: 'rediss://cache.example:6379',
+      REDIS_QUEUE_URL: 'rediss://queue.example:6379',
+      S3_BUCKET: 'hatch-production-uploads',
+      S3_REGION: 'ap-south-1',
+      CLOUDFRONT_DOMAIN: 'cdn.hatch.co.in',
+      JWT_SECRET: 'x'.repeat(48),
+      AI_SERVICE_URL: 'http://hatch-ai.hatch.local:8000',
+      AI_SERVICE_TOKEN: 'y'.repeat(40),
+      SMTP_URL: 'smtps://user:pass@email-smtp.ap-south-1.amazonaws.com:465',
+      MAIL_FROM: 'Hatch <no-reply@hatch.co.in>',
+      PUSH_DRIVER: 'fcm',
+      FCM_SERVICE_ACCOUNT_JSON: '{"type":"service_account"}',
+      // optional values are present but EMPTY (ECS requires the key to exist)
+      CORS_ORIGINS: '',
+      GOOGLE_CLIENT_ID: '',
+    };
+    expect(keys.filter((k) => !(k in injected))).toEqual([]);
+
+    const result = configSchema.safeParse({
+      ...injected,
+      // set directly by the task definition
+      NODE_ENV: 'production',
+      PROCESS_ROLE: 'api',
+      PORT: '3000',
+      METRICS_EMF: 'true',
+    });
+    expect(result.success).toBe(true);
   });
 });

@@ -68,6 +68,9 @@ export const configSchema = z
     // Stage 10: Prometheus /metrics listens on its OWN port so the ALB/public
     // API surface never exposes it (scraped over the private network only).
     METRICS_PORT: z.coerce.number().default(9464),
+    // ECS: also emit queue depth as CloudWatch Embedded Metric Format log lines
+    // (namespace Hatch/Queues) so worker autoscaling can follow backlog.
+    METRICS_EMF: environmentBoolean.default(false),
 
     // Push (Stage 4) — 'log' driver is a no-op logger for dev/CI; 'fcm' requires the JSON key
     PUSH_DRIVER: z.enum(['log', 'fcm']).default('log'),

@@ -20,7 +20,8 @@ export function isMediumUrl(url: string | null | undefined): boolean {
   const trimmed = url.trim();
   if (!MEDIUM_URL_RE.test(trimmed)) return false;
   // `medium.com/<reserved>/<x>` is a feed/tag/system path, not an article.
-  const reserved = /^https?:\/\/(?:www\.)?medium\.com\/(feed|tag|tags|m|me|search|about|topics|_)\//;
+  const reserved =
+    /^https?:\/\/(?:www\.)?medium\.com\/(feed|tag|tags|m|me|search|about|topics|_)\//;
   return !reserved.test(trimmed);
 }
 
@@ -29,7 +30,8 @@ export function isMediumUrl(url: string | null | undefined): boolean {
  * `dribbble_adapter._SHOT_URL_RE`. The numeric id identifies the shot; the
  * title slug after it is optional.
  */
-const DRIBBBLE_SHOT_RE = /^https?:\/\/(?:www\.)?dribbble\.com\/shots\/\d+(?:-[^/?#]*)?\/?(?:[?#].*)?$/;
+const DRIBBBLE_SHOT_RE =
+  /^https?:\/\/(?:www\.)?dribbble\.com\/shots\/\d+(?:-[^/?#]*)?\/?(?:[?#].*)?$/;
 
 /** Dribbble profile URLs — `dribbble.com/{username}`, optionally `/about`. */
 const DRIBBBLE_PROFILE_RE =
@@ -37,11 +39,36 @@ const DRIBBBLE_PROFILE_RE =
 
 /** First path segments Dribbble reserves for system routes, not usernames. */
 const DRIBBBLE_RESERVED = new Set([
-  'shots', 'search', 'tags', 'jobs', 'designers', 'teams', 'stories', 'blog',
-  'about', 'pro', 'resources', 'learn', 'hiring', 'signup', 'session',
-  'sessions', 'account', 'settings', 'following', 'followers', 'goods',
-  'marketplace', 'playbooks', 'courses', 'talent', 'advertise', 'colors',
-  'uploads', 'messages', 'sitemap',
+  'shots',
+  'search',
+  'tags',
+  'jobs',
+  'designers',
+  'teams',
+  'stories',
+  'blog',
+  'about',
+  'pro',
+  'resources',
+  'learn',
+  'hiring',
+  'signup',
+  'session',
+  'sessions',
+  'account',
+  'settings',
+  'following',
+  'followers',
+  'goods',
+  'marketplace',
+  'playbooks',
+  'courses',
+  'talent',
+  'advertise',
+  'colors',
+  'uploads',
+  'messages',
+  'sitemap',
 ]);
 
 export function isDribbbleShotUrl(url: string | null | undefined): boolean {
@@ -144,7 +171,10 @@ export async function selectVerificationSource(
  * manual trigger and the auto-verify-on-publish path.
  */
 export async function startVerificationRun(
-  prisma: PrismaService,
+  // A client or a transaction: callers that also record the follow-up event do
+  // both in ONE transaction so a crash cannot leave a `processing` row with no
+  // `work.verification.requested` event behind it.
+  prisma: Pick<Prisma.TransactionClient, 'workVerification'>,
   postId: string,
   source: VerificationSource,
 ) {

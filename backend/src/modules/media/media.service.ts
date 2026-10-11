@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { StorageService } from '../../lib/storage/storage.service';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
@@ -128,7 +133,18 @@ export class MediaService {
     }
 
     // 2. Server re-validation via headObject
-    const metadata = await this.storage.headObject(asset.storageKey);
+    let metadata: Awaited<ReturnType<StorageService['headObject']>>;
+    try {
+      metadata = await this.storage.headObject(asset.storageKey);
+    } catch (err) {
+      // Storage could not be checked (unreachable / timed out). The asset stays
+      // `pending`, so the client can simply retry — say so, instead of claiming
+      // the object is missing.
+      this.logger.warn(`completeUpload ${mediaId}: storage unavailable (${(err as Error).name})`);
+      throw new ServiceUnavailableException(
+        'Storage is temporarily unavailable. Your upload was kept — try again in a moment.',
+      );
+    }
     if (!metadata) {
       throw new BadRequestException('Object not found in storage bucket');
     }

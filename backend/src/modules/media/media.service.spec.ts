@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { MediaService } from './media.service';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { StorageService } from '../../lib/storage/storage.service';
@@ -36,7 +37,9 @@ describe('Upload completion recovery', () => {
   it('retains pending state when durable dispatch fails and retries with a stable event ID', async () => {
     const ctx = setup();
     ctx.dispatcher.emit.mockRejectedValueOnce(new Error('journal unavailable'));
-    await expect(ctx.service.completeUpload('owner', 'asset')).rejects.toThrow('journal unavailable');
+    await expect(ctx.service.completeUpload('owner', 'asset')).rejects.toThrow(
+      'journal unavailable',
+    );
     expect(ctx.asset.status).toBe('pending');
     await expect(ctx.service.completeUpload('owner', 'asset')).resolves.toEqual({
       cdnUrl: ctx.asset.cdnUrl,
@@ -62,6 +65,25 @@ describe('Upload completion recovery', () => {
     release();
     await completion;
     expect(ctx.asset.status).toBe('ready');
+  });
+  it('REGRESSION: unreachable storage is a retryable 503, not "object not found"; the asset stays pending', async () => {
+    const ctx = setup();
+    ctx.storage.headObject.mockRejectedValue(
+      Object.assign(new Error('connect ETIMEDOUT'), { name: 'TimeoutError' }),
+    );
+
+    await expect(ctx.service.completeUpload('owner', 'asset')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(ctx.asset.status).toBe('pending');
+    expect(ctx.storage.deleteObject).not.toHaveBeenCalled();
+    expect(ctx.dispatcher.emit).not.toHaveBeenCalled();
+  });
+  it('a genuinely missing object is still reported as not found (400)', async () => {
+    const ctx = setup();
+    ctx.storage.headObject.mockResolvedValue(null as never);
+
+    await expect(ctx.service.completeUpload('owner', 'asset')).rejects.toThrow('not found');
   });
   it('rejects failed assets and marks an oversized stored object failed', async () => {
     const failed = setup('failed');

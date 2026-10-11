@@ -93,14 +93,17 @@ export class VerificationService {
       );
     }
 
-    const row = await startVerificationRun(this.prisma, postId, source);
-
-    await this.dispatcher.emit(
-      createDomainEvent('work.verification.requested', 'post', postId, userId, {
-        postId,
-        authorId: post.authorId,
-      }),
-    );
+    // Row + outbox record in one transaction (see VerificationWorker.autoRequest).
+    const requested = createDomainEvent('work.verification.requested', 'post', postId, userId, {
+      postId,
+      authorId: post.authorId,
+    });
+    const row = await this.prisma.$transaction(async (tx) => {
+      const started = await startVerificationRun(tx, postId, source);
+      await this.dispatcher.record(tx, requested);
+      return started;
+    });
+    await this.dispatcher.emit(requested);
 
     return {
       postId: row.postId,
@@ -142,8 +145,7 @@ export class VerificationService {
     }
 
     const isOwner = viewerId === authorId;
-    const verified =
-      row.status === 'completed' && (row.confidence ?? 0) >= VERIFIED_THRESHOLD;
+    const verified = row.status === 'completed' && (row.confidence ?? 0) >= VERIFIED_THRESHOLD;
 
     // Stale: the work's CURRENT source differs from the one snapshotted at
     // verify time (githubUrl/docsUrl edited, PDF/PPTX replaced — Appendix B).

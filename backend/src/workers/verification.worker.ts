@@ -29,10 +29,7 @@ import {
   normalizeSkill,
   SkillScoreEntry,
 } from '../lib/verification/skills';
-import {
-  selectVerificationSource,
-  startVerificationRun,
-} from '../lib/verification/source';
+import { selectVerificationSource, startVerificationRun } from '../lib/verification/source';
 import { VERIFIED_THRESHOLD } from '../lib/verification/constants';
 import { MAX_WORK_SKILLS } from '../lib/work/work.constants';
 
@@ -133,8 +130,7 @@ export class VerificationWorker extends IdempotentEventHandler {
     }
 
     const user = {
-      name:
-        [post.author.firstName, post.author.lastName].filter(Boolean).join(' ') || null,
+      name: [post.author.firstName, post.author.lastName].filter(Boolean).join(' ') || null,
       email: post.author.primaryEmail,
     };
 
@@ -163,12 +159,7 @@ export class VerificationWorker extends IdempotentEventHandler {
       // the portfolio and is read back here (see selectVerificationSource).
       const profileUrl = await this.dribbbleProfileUrl(postId);
       if (!profileUrl) {
-        await this.markTerminal(
-          postId,
-          'unverifiable',
-          'dribbble_profile_missing',
-          post.authorId,
-        );
+        await this.markTerminal(postId, 'unverifiable', 'dribbble_profile_missing', post.authorId);
         return;
       }
       res = await this.callSidecar('/v1/verify/dribbble', {
@@ -462,13 +453,19 @@ export class VerificationWorker extends IdempotentEventHandler {
       return;
     }
 
-    await startVerificationRun(this.prisma, postId, source);
-    await this.dispatcher.emit(
-      createDomainEvent('work.verification.requested', 'post', postId, null, {
-        postId,
-        authorId: post.authorId,
-      }),
-    );
+    // One transaction: the `processing` row and the durable outbox record of the
+    // request commit together. Previously a crash between the two left a row in
+    // `processing` with nothing behind it, and the "already processing" guard
+    // above then skipped every redelivery — the work stayed unverified forever.
+    const requested = createDomainEvent('work.verification.requested', 'post', postId, null, {
+      postId,
+      authorId: post.authorId,
+    });
+    await this.prisma.$transaction(async (tx) => {
+      await startVerificationRun(tx, postId, source);
+      await this.dispatcher.record(tx, requested);
+    });
+    await this.dispatcher.emit(requested);
   }
 
   /**
@@ -491,9 +488,7 @@ export class VerificationWorker extends IdempotentEventHandler {
       select: { githubUrl: true, figmaUrl: true, youtubeUrl: true, docsUrl: true },
     });
     if (!pf) return [];
-    return [pf.githubUrl, pf.figmaUrl, pf.youtubeUrl, pf.docsUrl].filter(
-      (u): u is string => !!u,
-    );
+    return [pf.githubUrl, pf.figmaUrl, pf.youtubeUrl, pf.docsUrl].filter((u): u is string => !!u);
   }
 
   /**

@@ -14,6 +14,7 @@ import { Logger, Inject, OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
 import { ClerkService } from '../../lib/clerk/clerk.service';
 import { PrismaService } from '../../lib/db/prisma.service';
+import { isInfrastructureError } from '../../lib/db/infrastructure-error';
 import { HatchConfigService } from '../../lib/config/config.service';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
 import { MetricsService } from '../../lib/metrics/metrics.service';
@@ -150,6 +151,15 @@ export class RealtimeGateway
 
       this.logger.log(`Client connected: ${client.id} (user: ${user.id})`);
     } catch (error) {
+      if (isInfrastructureError(error)) {
+        // Not the client's fault — a dependency (database) is unreachable. Say so,
+        // so the client retries with backoff instead of treating its session as
+        // invalid, and so the log does not blame the token.
+        this.logger.warn(`Connection rejected: dependency unavailable (${(error as Error).name})`);
+        client.emit('ERROR', { code: 'service_unavailable' });
+        client.disconnect(true);
+        return;
+      }
       this.logger.warn(`Connection rejected: invalid token (${(error as Error).message})`);
       client.disconnect(true);
     }

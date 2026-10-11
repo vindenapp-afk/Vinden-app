@@ -16,10 +16,7 @@ export class MediaController {
    */
   @Post('presign')
   @SkipOnboardingCheck()
-  async requestPresignedUrl(
-    @Body() body: PresignRequestDto,
-    @CurrentUser() user: Principal,
-  ) {
+  async requestPresignedUrl(@Body() body: PresignRequestDto, @CurrentUser() user: Principal) {
     return this.mediaService.generatePresignedUrl(
       user.userId,
       body.kind as MediaKind,
@@ -35,10 +32,7 @@ export class MediaController {
   @Post(':id/complete')
   @HttpCode(200)
   @SkipOnboardingCheck()
-  async completeUpload(
-    @Param('id') mediaId: string,
-    @CurrentUser() user: Principal,
-  ) {
+  async completeUpload(@Param('id') mediaId: string, @CurrentUser() user: Principal) {
     return this.mediaService.completeUpload(user.userId, mediaId);
   }
 }

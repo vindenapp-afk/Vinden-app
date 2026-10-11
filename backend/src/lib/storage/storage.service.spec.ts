@@ -143,3 +143,45 @@ describe('configSchema production media guards', () => {
     expect(r.success).toBe(true);
   });
 });
+
+describe('StorageService.headObject', () => {
+  const build = (send: jest.Mock) => {
+    const svc = new StorageService({
+      get: (k: string) => ({ S3_BUCKET: 'b', S3_REGION: 'r' })[k as 'S3_BUCKET'],
+    } as unknown as HatchConfigService);
+    (svc as unknown as { s3: { send: jest.Mock } }).s3 = { send };
+    return svc;
+  };
+
+  it('returns metadata for an existing object', async () => {
+    const svc = build(jest.fn().mockResolvedValue({ ContentType: 'image/png', ContentLength: 12 }));
+    await expect(svc.headObject('k')).resolves.toEqual({
+      contentType: 'image/png',
+      contentLength: 12,
+    });
+  });
+
+  it.each([
+    ['NotFound', {}],
+    ['NoSuchKey', {}],
+    ['Whatever', { $metadata: { httpStatusCode: 404 } }],
+  ])('returns null when the object does not exist (%s)', async (name, extra) => {
+    const svc = build(jest.fn().mockRejectedValue(Object.assign(new Error('nf'), { name }, extra)));
+    await expect(svc.headObject('k')).resolves.toBeNull();
+  });
+
+  it('REGRESSION: rethrows when storage cannot be reached — "could not check" is not "not found"', async () => {
+    const svc = build(
+      jest.fn().mockRejectedValue(Object.assign(new Error('x'), { name: 'TimeoutError' })),
+    );
+    await expect(svc.headObject('k')).rejects.toThrow('x');
+  });
+
+  it('rethrows access-denied rather than reporting a missing object', async () => {
+    const err = Object.assign(new Error('denied'), {
+      name: 'AccessDenied',
+      $metadata: { httpStatusCode: 403 },
+    });
+    await expect(build(jest.fn().mockRejectedValue(err)).headObject('k')).rejects.toThrow('denied');
+  });
+});

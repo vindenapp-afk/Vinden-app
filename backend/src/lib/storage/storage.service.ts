@@ -25,6 +25,11 @@ export class StorageService {
       endpoint: config.get('S3_ENDPOINT'),
       credentials: accessKeyId && secretAccessKey ? { accessKeyId, secretAccessKey } : undefined,
       forcePathStyle: !!config.get('S3_ENDPOINT'), // required for MinIO
+      // Without deadlines an unreachable endpoint cost ~63 s per call (SDK
+      // defaults: no connect timeout, 3 attempts) and pinned the request's
+      // connection the whole time. Fail in seconds instead.
+      requestHandler: { connectionTimeout: 3_000, requestTimeout: 15_000 },
+      maxAttempts: 2,
     });
     this.logMediaOrigin();
   }
@@ -106,6 +111,12 @@ export class StorageService {
     await this.s3.send(command);
   }
 
+  /**
+   * Object metadata, or `null` when the object does not exist. Any other failure
+   * (unreachable endpoint, timeout, auth) THROWS: "not there" and "could not
+   * check" are different answers and callers must not report the latter as the
+   * former — a client told "not found" re-uploads a file that was fine.
+   */
   async headObject(key: string): Promise<{ contentType: string; contentLength: number } | null> {
     try {
       const command = new HeadObjectCommand({
@@ -117,8 +128,16 @@ export class StorageService {
         contentType: response.ContentType || 'application/octet-stream',
         contentLength: response.ContentLength || 0,
       };
-    } catch (_e) {
-      return null;
+    } catch (e) {
+      const err = e as { name?: string; $metadata?: { httpStatusCode?: number } };
+      if (
+        err.name === 'NotFound' ||
+        err.name === 'NoSuchKey' ||
+        err.$metadata?.httpStatusCode === 404
+      ) {
+        return null;
+      }
+      throw e;
     }
   }
 

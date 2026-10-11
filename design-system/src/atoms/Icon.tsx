@@ -86,6 +86,7 @@ export function Icon({ name, size = 'md', color = 'text', tint, accessibilityLab
     <Svg
       width={px}
       height={px}
+      style={{ flexShrink: 0 }}
       viewBox="0 0 24 24"
       fill="none"
       stroke={stroke}
@@ -95,7 +96,14 @@ export function Icon({ name, size = 'md', color = 'text', tint, accessibilityLab
       accessibilityRole={accessibilityLabel ? 'image' : 'none'}
       accessibilityLabel={accessibilityLabel}
     >
-      <Path d={ICONS[name]} />
+      <Path
+        d={ICONS[name]}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }

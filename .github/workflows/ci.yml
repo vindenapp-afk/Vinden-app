@@ -178,6 +178,11 @@ jobs:
         run: node scripts/stack/stack.mjs chaos api-kill --bypass
       - name: Kill one worker replica under load
         run: node scripts/stack/stack.mjs chaos worker-kill --bypass
+      # Regression gate (not a capacity test): 10 VUs × 1 min through the edge.
+      # k6 checks require a JSON content type, so hitting the SPA fallback by
+      # mistake fails loudly instead of "passing".
+      - name: Load smoke (k6 through the edge)
+        run: node scripts/stack/stack.mjs load smoke
       - name: Backup and restore drill
         run: node scripts/stack/stack.mjs restore-drill
       - name: Dump logs on failure
@@ -186,3 +191,32 @@ jobs:
       - name: Tear down
         if: always()
         run: node scripts/stack/stack.mjs down --volumes
+
+  terraform:
+    name: Terraform (fmt, validate, security scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive
+        working-directory: infra/terraform
+      # `-backend=false`: validation needs no AWS credentials or state.
+      - name: Validate production
+        working-directory: infra/terraform/environments/production
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Validate staging
+        working-directory: infra/terraform/environments/staging
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: tfsec (HIGH and above fail; accepted findings in .tfsec/config.yml)
+        uses: aquasecurity/tfsec-action@v1.0.3
+        with:
+          working_directory: infra/terraform
+          soft_fail: false
+          additional_args: --minimum-severity HIGH

@@ -49,6 +49,14 @@ resource "aws_elasticache_replication_group" "queue" {
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
   automatic_failover_enabled = var.queue_num_nodes > 1
+  multi_az_enabled           = var.queue_num_nodes > 1
+
+  # ElastiCache does not offer AOF. A daily snapshot is the only restore point;
+  # BullMQ jobs enqueued after the last snapshot (or in flight at a failover)
+  # can be lost. The SQL outbox covers events not yet delivered; see
+  # docs/deployment/aws.md "Queue durability" for the decision this implies.
+  snapshot_retention_limit = 1
+  snapshot_window          = "20:00-21:00"
 
   tags = {
     Environment = var.environment

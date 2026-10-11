@@ -27,3 +27,13 @@ output "alb_dns_name" {
 output "alb_zone_id" {
   value = aws_lb.main.zone_id
 }
+
+# CloudWatch dimensions for the alarms module (ALB metrics are keyed by the
+# arn *suffix*, not the full ARN).
+output "alb_arn_suffix" {
+  value = aws_lb.main.arn_suffix
+}
+
+output "api_target_group_arn_suffix" {
+  value = aws_lb_target_group.api.arn_suffix
+}

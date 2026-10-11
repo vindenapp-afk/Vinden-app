@@ -84,21 +84,32 @@ variable "acm_certificate_arn" {
 }
 
 variable "secret_keys" {
-  description = "Map of secret key names that exist in the Secrets Manager JSON"
+  description = "Keys that must exist in the Secrets Manager JSON; each is injected as an env var into api/worker/migrate. ECS fails the task at start if a key is missing, so optional values are present with an empty string."
   type        = map(string)
   default = {
-    DATABASE_URL          = ""
-    DIRECT_DATABASE_URL   = ""
-    REDIS_CACHE_URL       = ""
-    REDIS_QUEUE_URL       = ""
-    S3_BUCKET             = ""
-    S3_REGION             = ""
-    CLOUDFRONT_DOMAIN     = ""
-    CLERK_SECRET_KEY      = ""
-    CLERK_PUBLISHABLE_KEY = ""
-    CLERK_WEBHOOK_SECRET  = ""
-    AI_SERVICE_URL        = ""
-    AI_SERVICE_TOKEN      = ""
+    # data plane
+    DATABASE_URL        = ""
+    DIRECT_DATABASE_URL = ""
+    REDIS_CACHE_URL     = ""
+    REDIS_QUEUE_URL     = ""
+    # storage / CDN
+    S3_BUCKET         = ""
+    S3_REGION         = ""
+    CLOUDFRONT_DOMAIN = ""
+    # auth: >= 32 random chars; the production config guard refuses the dev default
+    JWT_SECRET = ""
+    # private AI sidecar
+    AI_SERVICE_URL   = ""
+    AI_SERVICE_TOKEN = ""
+    # mail (OTP / reset): production refuses a localhost SMTP_URL
+    SMTP_URL  = ""
+    MAIL_FROM = ""
+    # push: PUSH_DRIVER=log is a silent no-op; set fcm + the service account JSON
+    PUSH_DRIVER              = ""
+    FCM_SERVICE_ACCOUNT_JSON = ""
+    # optional (empty is valid): browser CORS allowlist, Google Sign-In audience
+    CORS_ORIGINS     = ""
+    GOOGLE_CLIENT_ID = ""
   }
 }
 
@@ -163,6 +174,18 @@ variable "api_max_count" {
 }
 
 variable "worker_desired_count" {
+  description = "Minimum worker tasks. 2 keeps queue consumption alive through a task replacement."
+  type        = number
+  default     = 2
+}
+
+variable "worker_max_count" {
   type    = number
-  default = 1
+  default = 6
+}
+
+variable "worker_backlog_per_task" {
+  description = "Target waiting jobs per worker task before scaling out"
+  type        = number
+  default     = 100
 }

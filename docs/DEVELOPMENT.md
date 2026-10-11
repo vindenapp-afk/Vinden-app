@@ -40,6 +40,8 @@ Copy examples to local `.env` files only if absent; do not replace existing cred
 
 ## Start the stack
 
+> **Whole system in one command:** `node scripts/stack/stack.mjs up` runs the production topology (edge, 2× api, 2× worker, PgBouncer, Postgres, both Redis, MinIO, AI, web) and `… smoke` verifies it end to end. See [dev-stack runbook](deployment/dev-stack.md). The commands below run only the data services and expect you to start the API and web on the host.
+
 From the root:
 
 ```sh

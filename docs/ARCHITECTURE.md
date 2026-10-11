@@ -1,5 +1,7 @@
 # System architecture
 
+Deeper design documents: [HLD](architecture/HLD.md) (topology, scalability, reliability, security, deployment) · [LLD](architecture/LLD.md) (request pipeline, events, consumers, realtime, data conventions) · [dev stack runbook](deployment/dev-stack.md) (run the whole system locally, fault drills).
+
 This describes the current working implementation, not a deployed production topology. Product context: [PROJECT](PROJECT.md); commands: [DEVELOPMENT](DEVELOPMENT.md); unresolved risks: [QUALITY](QUALITY.md).
 
 ## System map

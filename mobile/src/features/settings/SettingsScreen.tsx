@@ -30,8 +30,7 @@ const items: {
   {
     label: "Security & Access",
     icon: "lock",
-    path: "/dev/settings?section=security",
-    preview: true,
+    path: "/settings/security",
   },
   {
     label: "Campus Representative",

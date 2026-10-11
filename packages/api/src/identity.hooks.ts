@@ -4,7 +4,7 @@ import { getSessions, revokeSession } from './identity'
 
 export const sessionKeys = { all: ['auth', 'sessions'] }
 
-/** Active sessions (suspense). Local (non-Clerk) auth returns an empty list. */
+/** Active sessions (suspense). Lists durable local sessions. */
 export function useSessions() {
   const client = useApi()
   return useSuspenseQuery({

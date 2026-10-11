@@ -18,6 +18,7 @@ import {
 } from "../services/client";
 import { ApiError } from "../services/ApiError";
 import { API_URL, DEV_TOKEN } from "../utils/config";
+import { revokeCurrentSession } from "@hatch/api/identity";
 
 const TOKEN_KEY = "hatch-auth-token";
 
@@ -442,6 +443,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   expireSession.current = clearToken;
 
+  const signOut = useCallback(() => {
+    const token = tokenRef.current;
+    if (token) void revokeCurrentSession(API_URL, token).catch(() => {});
+    clearToken();
+  }, [clearToken]);
+
   // Load any persisted token once at startup (SecureStore is async, unlike
   // web's synchronous localStorage read), then validate it against /auth/me.
   useEffect(() => {
@@ -489,7 +496,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       setToken,
       clearToken,
-      signOut: clearToken,
+      signOut,
     }),
     [
       bootstrapped,
@@ -510,6 +517,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       setToken,
       clearToken,
+      signOut,
     ],
   );
 

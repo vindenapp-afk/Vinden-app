@@ -5,7 +5,7 @@ import { useAuth } from "../../state/AuthProvider";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";
 import { useProfile, useProfileMutations } from "../../services/profile.hooks";
-import { fullName, dateRange, EMPLOYMENT_LABELS } from "../../services/profile";
+import { dateRange, EMPLOYMENT_LABELS } from "../../services/profile";
 import { useMediaUpload } from "../../services/media.hooks";
 import { pickImage } from "../../utils/pickImage";
 import {
@@ -50,6 +50,8 @@ function Editor({ username }: { username: string }) {
       label: string;
     } | null>(null);
   const lock = useRef(false);
+  const [firstName, setFirstName] = useState(user.firstName ?? "");
+  const [lastName, setLastName] = useState(user.lastName ?? "");
   const blocked = busy || photoBusy;
   const skills = (user.skills ?? [])
       .map((s: any) => (typeof s === "string" ? s : s.skill))
@@ -64,11 +66,14 @@ function Editor({ username }: { username: string }) {
   }
   async function save() {
     if (lock.current || blocked) return;
+    if (!firstName.trim()) { setError("Enter your first name."); return; }
     lock.current = true;
     setBusy(true);
     setError("");
     try {
       await m.update.mutateAsync({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         headline: headline.trim(),
         pronouns: pronouns.trim(),
         location: location.trim(),
@@ -241,11 +246,13 @@ function Editor({ username }: { username: string }) {
             />
           ) : null}
           <FormField
-            label="Name"
-            value={fullName(user)}
-            editable={false}
-            hint="Name updates are not available yet."
+            label="First name"
+            value={firstName}
+            onChange={setFirstName}
+            maxLength={100}
+            editable={!blocked}
           />
+          <FormField label="Last name" value={lastName} onChange={setLastName} maxLength={100} editable={!blocked} />
           <FormField
             label="Bio"
             value={headline}

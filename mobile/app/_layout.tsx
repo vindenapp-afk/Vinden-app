@@ -10,7 +10,7 @@ import { HatchProvider } from "@hatch/ui";
 import { AuthProvider, useAuth } from "../src/state/AuthProvider";
 import { ApiProvider } from "../src/state/ApiProvider";
 import { SocketProvider } from "../src/realtime/SocketProvider";
-import { ApiError } from "../src/services/ApiError";
+import { shouldRetryQuery } from "../src/services/ApiError";
 import { AuthGate } from "../src/components/AuthGate";
 import { SessionRecovery } from "../src/components/SessionRecovery";
 import { PushRegistration } from "../src/state/PushRegistration";
@@ -25,14 +25,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: (failureCount, error) => {
-        if (
-          error instanceof ApiError &&
-          (error.isUnauthorized || error.isRateLimited)
-        )
-          return false;
-        return failureCount < 2;
-      },
+      // Shared policy: definitive 4xx answers (and 401/429) are never retried.
+      retry: shouldRetryQuery,
     },
   },
 });
@@ -79,7 +73,7 @@ export default function RootLayout() {
   }, [ready]);
 
   return (
-    <HatchProvider>
+    <HatchProvider mode="light">
       <View
         style={{
           flex: 1,

@@ -24,6 +24,7 @@ export const FIcon = memo(function FIcon({
     <Svg
       width={size}
       height={size}
+      style={{ flexShrink: 0 }}
       viewBox={FIGMA_ICON_VIEWBOXES[name]}
       fill="none"
     >

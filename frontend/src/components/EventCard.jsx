@@ -123,7 +123,7 @@ export default function EventCard({ event, variant = 'compact', onOpen }) {
               </Button>
             )}
             {!isCompact && (
-              <IconButton variant="ghost" color="gray" size="1" aria-label="More" onClick={(e) => e.stopPropagation()}>
+              <IconButton variant="ghost" color="gray" size="1" aria-label={`More options for ${event.title}`} onClick={(e) => e.stopPropagation()}>
                 <DotsHorizontalIcon />
               </IconButton>
             )}

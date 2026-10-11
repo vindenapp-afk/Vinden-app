@@ -75,6 +75,7 @@ export default function PostCard({
             </IconButton>
           )}
           <PostOptionsMenu
+            contextLabel={post.name ? `post by ${post.name}` : undefined}
             isOwn={isOwn}
             saved={post.isSaved}
             onEdit={() => navigate('/posts/edit-unavailable')}

@@ -166,7 +166,7 @@ export default function NotificationCard({ notification, onMarkAsRead, onDelete 
         </Flex>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
-            <IconButton variant="ghost" color="gray" size="1" aria-label="More" style={{ flexShrink: 0 }}>
+            <IconButton variant="ghost" color="gray" size="1" aria-label={`More options for: ${segments.map((s) => s.text).join('').trim().slice(0, 60) || 'notification'}`} style={{ flexShrink: 0 }}>
               <DotsHorizontalIcon />
             </IconButton>
           </DropdownMenu.Trigger>

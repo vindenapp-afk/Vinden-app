@@ -123,6 +123,9 @@ A worker that dies leaves only a lease that expires by itself; the redelivered j
 ### 6.4 Schedules (`SchedulerWorker`)
 `counter.reconcile` 03:00 · `work-analytics.rollup` 03:30 · `outbox.retention` 04:00 · `account.purge_reconcile` hourly · delayed: scheduled posts, event lifecycle/reminders, 30-day account purge. Repeatables are registered with fixed `jobId`s, so N worker replicas register once.
 
+### 6.4a Recovering from a queue-Redis loss
+`scripts/replay-outbox.ts --since <t> --apply` (library: `lib/queue/outbox-replay.ts`) resets `delivered_at` for rows delivered in the window; the relay re-adds them under their original ids. Safe because job ids are deterministic and consumers are replay-safe (§6.1–6.2). Dry run by default.
+
 ### 6.5 Outbox retention
 `DELETE … WHERE id IN (SELECT id … WHERE delivered_at IS NOT NULL AND delivered_at < now() - 7d ORDER BY delivered_at LIMIT 5000)` looped ≤ 40 batches; plan verified as an index scan on `(delivered_at, created_at)`; undelivered rows are never deleted. 7 days ≫ BullMQ's 1 h `removeOnComplete`, so a swept id cannot collide with a remembered job.
 

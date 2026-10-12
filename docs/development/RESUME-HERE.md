@@ -28,14 +28,15 @@ Backend unit 1 030+, integration 22/22 suites (needs a fresh Expo export in `.lo
 | 1 | CD workflows in `backend/.github` | **Fixed** — all workflows in root `.github/` (actionlint clean); CD runs from `backend/` working dir |
 | 2 | No web hosting | **Fixed in code** — `modules/web` (S3 + CloudFront, `/api` + `/socket.io` → ALB) + `deploy-web` job; unapplied |
 | 3 | Terraform never validated | **Validated** (fmt + validate both envs in CI, tfsec HIGH+ clean, multi-platform lock files). Found & fixed: Neon module wrong for provider 0.6; stale/broken ECS secret list (Clerk keys, missing JWT_SECRET/SMTP). `plan`/`apply` still needs your credentials. DNS/WAF/ACM not in Terraform |
-| 4 | Queue Redis durability | **Decision needed** — ElastiCache has no AOF (now Multi-AZ + daily snapshot); MemoryDB recommended if effects are not re-derivable |
+| 4 | Queue Redis durability | **Decided: option A** — ElastiCache + failover notifications + `scripts/replay-outbox.ts` (verified end to end); MemoryDB only if needed (needs cluster-mode BullMQ changes) |
 | 5 | Alarms / worker autoscaling | **Done in code** — `modules/alarms`, worker scaling on backlog-per-task (EMF) + CPU, min 2 workers |
 | 6 | Media malware scanning | **Open** (stub worker) |
 | 7 | Prod-like load test | **Open** |
 Also fixed: all 15 queues are now in the depth gauge (verification/match-index were missing); ECS containers read-only/no-caps.
 
-## Decisions waiting on you (`docs/audit/DECISIONS-NEEDED.md`)
-JWT lifetime (30 d → 7 d + renewal?) · privacy settings semantics (`postsVisibility` etc. are stored but unenforced) · private-community preview · tap-target size · feed/verification caching.
+## Decisions (`docs/audit/DECISIONS-NEEDED.md`)
+Done 12 Oct: privacy audiences enforced (profile, timeline, search), 7-day sliding sessions, queue durability option A.
+Still open: private-community preview · tap-target size · feed/verification caching (all low priority).
 
 ## Suggested order when you come back
 1. Push + open a PR so CI runs `stack-e2e` on Linux (first Linux run is unproven).

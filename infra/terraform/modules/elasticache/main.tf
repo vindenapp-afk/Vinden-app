@@ -17,6 +17,7 @@ resource "aws_elasticache_replication_group" "cache" {
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
   automatic_failover_enabled = var.cache_num_nodes > 1
+  notification_topic_arn     = var.notification_topic_arn != "" ? var.notification_topic_arn : null
 
   tags = {
     Environment = var.environment
@@ -50,6 +51,7 @@ resource "aws_elasticache_replication_group" "queue" {
   transit_encryption_enabled = true
   automatic_failover_enabled = var.queue_num_nodes > 1
   multi_az_enabled           = var.queue_num_nodes > 1
+  notification_topic_arn     = var.notification_topic_arn != "" ? var.notification_topic_arn : null
 
   # ElastiCache does not offer AOF. A daily snapshot is the only restore point;
   # BullMQ jobs enqueued after the last snapshot (or in flight at a failover)

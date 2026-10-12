@@ -131,6 +131,9 @@ module "elasticache" {
   cache_num_nodes         = 2
   queue_node_type         = "cache.t4g.small"
   queue_num_nodes         = 2
+
+  # Failover / node-replacement events land on the alarm topic (see aws.md "Queue durability").
+  notification_topic_arn = module.alarms.topic_arn
 }
 
 module "s3" {

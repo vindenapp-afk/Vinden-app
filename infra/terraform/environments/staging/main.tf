@@ -115,6 +115,9 @@ module "elasticache" {
   environment             = "staging"
   private_subnet_ids      = module.vpc.private_subnet_ids
   redis_security_group_id = module.vpc.redis_security_group_id
+
+  # Failover / node-replacement events land on the alarm topic (see aws.md "Queue durability").
+  notification_topic_arn = module.alarms.topic_arn
 }
 
 module "s3" {

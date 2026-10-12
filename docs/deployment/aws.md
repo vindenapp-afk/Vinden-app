@@ -41,6 +41,7 @@ Alarms: CloudWatch ─▶ SNS                                              [modu
 | Worker scaling | fixed count (default **1**) | min 2; scales on **backlog per task** (EMF metric) and CPU; max 6 |
 | Alarms | none | ALB 5xx / latency / unhealthy hosts, ECS CPU/memory/no-tasks, queue backlog and failures, Redis memory/CPU |
 | Queue metrics | 13 of 15 queues | all 15 (adds `verification`, `match-index`) |
+| Queue-loss recovery | none | outbox replay tool + failover notifications (below) |
 | Autoscaling vs apply | `apply` would reset `desired_count` | `desired_count` ignored (autoscaler owns it) |
 
 ## First deployment — in order
@@ -56,16 +57,22 @@ Alarms: CloudWatch ─▶ SNS                                              [modu
 
 Rollback: API/worker — redeploy the previous sha (task definition revisions are kept; the circuit breaker already rolls back failed health checks). Web — S3 versioning is on; restore the previous `index.html` version and invalidate. Database — forward-only migrations with expand/contract; restore from Neon branch/PITR for data incidents.
 
-## Queue durability (decision required)
-ElastiCache has no AOF. The queue replication group now runs Multi-AZ with a daily snapshot, but **a failover or node loss can drop BullMQ jobs that were already enqueued** — the SQL outbox only protects events that have not yet been marked delivered.
+## Queue durability — decision taken: option A (ElastiCache now, MemoryDB if it proves necessary)
+ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that were already handed to Redis. The SQL outbox keeps the record of every event, which makes the loss **recoverable**:
 
-| Option | Durability | Cost / effort |
-|---|---|---|
-| Accept + reconcile | jobs lost on failover; mitigations: idempotent re-drive of derived state (search/match index, counters reconcile nightly already exist) | none |
-| **MemoryDB for the queue** | multi-AZ transaction log, no loss on failover | ~2× ElastiCache; same Redis API, small Terraform change |
-| Outbox-driven re-delivery | keep `delivered_at` null until the consumer acks (large behavioural change) | high |
+| Piece | What it does |
+|---|---|
+| Failover signal | ElastiCache events (failover, node replacement) publish to the alarm SNS topic (`notification_topic_arn`) — you are told *when* a loss window opened |
+| Recovery tool | `backend/scripts/replay-outbox.ts --since <failover time − 5 min> [--apply]` re-delivers outbox rows delivered in that window. Dry run by default; paced by the relay (~25 rows/s/process); `src/lib/queue/outbox-replay.ts` |
+| Why it is safe | relay and dispatcher use deterministic job ids (`event_id`, `event_id-queue`) so still-present jobs are no-ops; consumers are replay-safe (SQL receipts, guarded writes, 7-day completion markers). **Verified end to end:** workers stopped → 3 posts → `FLUSHALL` on the queue → activity rows 0 (lost) → replay → 3 → second replay → still 3 |
+| Residual risk | work that was never recorded in the outbox (none by design); a replay window that is too narrow; push/export duplicates only if their 7-day markers were also lost (cache Redis flush) |
 
-Recommendation: ship staging on ElastiCache, measure how often failover matters, move production to MemoryDB if any consumer's effect is not re-derivable (push, exports, verification results are not).
+**Runbook after a queue failover notification:**
+1. Note the event time `T` from the SNS message.
+2. `npx ts-node scripts/replay-outbox.ts --since <T − 5 min>` (dry run; check the counts by event type).
+3. Re-run with `--apply`; watch the *Queues* dashboard / `Hatch/Queues` backlog drain.
+
+**Move production to MemoryDB when** failovers happen more than rarely, or a consumer is added whose effect cannot be re-derived or de-duplicated. **Prerequisite that is code, not just Terraform:** MemoryDB is always cluster-mode, so BullMQ needs an ioredis `Cluster` connection and a hash-tagged prefix (e.g. `{hatch}`) so each queue's keys share a slot; `QUEUE_REDIS` health pings and `QueueMetricsService` need the same. Test that against a local 1-shard cluster before changing Terraform.
 
 ## Not done / unproven
 | Gap | Notes |

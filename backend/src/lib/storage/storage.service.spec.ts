@@ -105,7 +105,7 @@ describe('configSchema production media guards', () => {
     return r.success ? [] : r.error.issues.map((i) => String(i.path[0]));
   };
 
-  it('accepts the documented production storage config (docs/ARCHITECTURE.md)', () => {
+  it('accepts the documented production storage config (docs/deployment/aws.md)', () => {
     expect(issues({})).toEqual([]);
   });
 

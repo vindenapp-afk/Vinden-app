@@ -6,7 +6,7 @@
 #   --profile loadtest         + k6 runner
 #
 # Preferred entry point (handles ordering, scaling, smoke and chaos checks):
-#   node scripts/stack/stack.mjs up        # see docs/deployment/dev-stack.md
+#   node scripts/stack/stack.mjs up        # see docs/DEVELOPMENT.md (Full local stack)
 #
 # Topology mirrors production (infra/terraform): one image, `api` and `worker`
 # services scaled independently, a one-shot `migrate` task ahead of both, a

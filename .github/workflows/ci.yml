@@ -188,7 +188,7 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: frontend
       - name: User journeys (browser)
-        run: npx playwright test e2e/smoke.spec.js e2e/routes.spec.js
+        run: npx playwright test e2e/smoke.spec.js e2e/routes.spec.js --workers=1
         working-directory: frontend
         env:
           E2E_BASE_URL: http://localhost:8080

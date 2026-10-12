@@ -12,6 +12,12 @@ variable "api_origin_domain" {
   type        = string
 }
 
+variable "api_origin_https" {
+  description = "true: CloudFront reaches the ALB over HTTPS (needs api_origin_domain covered by its certificate). false: HTTP, for an ALB without a certificate (staging only)"
+  type        = bool
+  default     = true
+}
+
 variable "web_domain" {
   description = "Custom domain for the web app (e.g. app.hatch.co.in). Empty = default *.cloudfront.net"
   type        = string

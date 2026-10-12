@@ -124,7 +124,7 @@ resource "aws_cloudfront_distribution" "web" {
     custom_origin_config {
       http_port                = 80
       https_port               = 443
-      origin_protocol_policy   = "https-only"
+      origin_protocol_policy   = var.api_origin_https ? "https-only" : "http-only"
       origin_ssl_protocols     = ["TLSv1.2"]
       origin_read_timeout      = 60 # WebSocket heartbeats are 30 s; stays well inside
       origin_keepalive_timeout = 60

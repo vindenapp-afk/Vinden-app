@@ -20,6 +20,11 @@ output "ai_service_url" {
   value = "http://${aws_service_discovery_service.ai.name}.${aws_service_discovery_private_dns_namespace.main.name}:8000"
 }
 
+output "https_enabled" {
+  description = "Whether the ALB terminates HTTPS (a certificate was supplied)"
+  value       = var.acm_certificate_arn != ""
+}
+
 output "alb_dns_name" {
   value = aws_lb.main.dns_name
 }

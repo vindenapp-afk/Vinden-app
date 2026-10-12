@@ -12,8 +12,10 @@ terraform {
     }
   }
 
+  # bucket and lock table are supplied at init time (-backend-config), because
+  # S3 bucket names are global and backend blocks cannot use variables:
+  #   node scripts/aws/tf.mjs init <env>
   backend "s3" {
-    bucket = "hatch-terraform-state"
     key    = "staging/terraform.tfstate"
     region = "ap-south-1"
   }
@@ -60,8 +62,9 @@ variable "ai_image_digest" {
 }
 
 variable "api_origin_domain" {
-  description = "DNS name of the API ALB covered by its ACM certificate (e.g. api.hatch.co.in); CloudFront uses it as the API origin"
+  description = "DNS name of the API ALB covered by its ACM certificate (e.g. api.hatch.co.in). Empty = use the ALB DNS name (only valid without a certificate, i.e. HTTP-only staging)"
   type        = string
+  default     = ""
 }
 
 variable "web_domain" {
@@ -171,7 +174,8 @@ output "cloudfront_domain" {
 module "web" {
   source              = "../../modules/web"
   environment         = "staging"
-  api_origin_domain   = var.api_origin_domain
+  api_origin_domain   = var.api_origin_domain != "" ? var.api_origin_domain : module.ecs.alb_dns_name
+  api_origin_https    = module.ecs.https_enabled
   web_domain          = var.web_domain
   web_certificate_arn = var.web_certificate_arn
 }

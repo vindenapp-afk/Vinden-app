@@ -46,9 +46,24 @@ Alarms: CloudWatch ─▶ SNS                                              [modu
 
 ## First deployment — in order
 
-1. **Account prerequisites** (not in Terraform): S3 state bucket `hatch-terraform-state` (+ DynamoDB lock table is recommended), Route 53 hosted zone, ACM certificates — *ap-south-1* for the ALB (`acm_certificate_arn`), *us-east-1* for CloudFront (`web_certificate_arn`, `cdn_certificate_arn`), Neon API key.
-2. **GitHub → AWS OIDC role** with permission for ECR push, `ecs:*` on the cluster, `s3:*` on the web bucket and `cloudfront:CreateInvalidation`; set repository variables `AWS_DEPLOY_ENABLED=true`, `AWS_DEPLOY_ROLE_ARN`, `PRIVATE_SUBNET_IDS`, `APP_SECURITY_GROUP_ID`, `API_BASE_URL`; create the `production` environment with required reviewers.
-3. **Staging first.** In `infra/terraform/environments/staging`: `terraform init`, `terraform plan -var-file=…`, **read the plan**, `apply`. Needs variables: `neon_api_key`, `acm_certificate_arn`, `api_image_digest`/`ai_image_digest` (bootstrap with a pushed image), `api_origin_domain`.
+You run steps 1-3 from your own machine with your own credentials; nothing here is stored in the repository. The wrapper `scripts/aws/tf.mjs` runs Terraform in Docker (no local install) and passes only `AWS_*` / `TF_VAR_*` variables into the container.
+
+**Constraint:** cluster, ECR repositories and service names are fixed (`hatch`, `hatch-api`, …), so **one environment per AWS account and region**. Use `staging` first; production needs a second account (or renamed resources).
+
+1. **Credentials.** `aws configure sso` (or `aws configure`), then `export AWS_PROFILE=<profile>` (PowerShell: `$env:AWS_PROFILE`). Confirm the account: `node scripts/aws/tf.mjs whoami`. Create a Neon API key in the Neon console and export it as `TF_VAR_neon_api_key` (never commit it, never paste it into chat or tickets).
+2. **Bootstrap once per account** (state bucket `hatch-tfstate-<account-id>`, lock table, GitHub OIDC provider and least-privilege deploy role, monthly budget alerts):
+   ```sh
+   node scripts/aws/tf.mjs bootstrap plan  --var budget_email=you@example.com
+   node scripts/aws/tf.mjs bootstrap apply --var budget_email=you@example.com   # reads the plan first
+   ```
+   Output `deploy_role_arn` becomes the `AWS_DEPLOY_ROLE_ARN` repository variable. If the account already has a GitHub OIDC provider, add `--var create_github_oidc_provider=false`. Keep `infra/terraform/bootstrap/terraform.tfstate` (git-ignored, no secrets).
+3. **Staging environment.**
+   ```sh
+   node scripts/aws/tf.mjs init staging
+   node scripts/aws/tf.mjs plan staging -var alarm_email=you@example.com -out=tfplan
+   node scripts/aws/tf.mjs apply staging tfplan                      # after reading the plan
+   ```
+   Without a domain, leave `acm_certificate_arn` / `api_origin_domain` empty: the ALB serves HTTP, CloudFront terminates HTTPS for users and reaches the ALB over HTTP inside AWS (`https_enabled` output = false). That is acceptable for staging only; production refuses an empty certificate. Image digests (`api_image_digest`, `ai_image_digest`) need a pushed image first: apply once with the ECR module (`-target=module.ecr`), push, then apply the rest.
 4. **Secrets Manager JSON** — keys are listed in `modules/ecs/variables.tf: secret_keys` (the list was stale: it still named the removed Clerk keys and omitted `JWT_SECRET`, `SMTP_URL`, `MAIL_FROM`, so tasks would not have started). Every key must exist (ECS fails the task at start otherwise); optional ones hold an empty string. Required values: `DATABASE_URL` (= `module.neon.pooled_url`), `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`/`REDIS_QUEUE_URL` (`rediss://…`), `S3_BUCKET`, `S3_REGION`, `CLOUDFRONT_DOMAIN` (bare host), `JWT_SECRET` (≥ 32 random chars), `AI_SERVICE_URL` (module output), `AI_SERVICE_TOKEN` **and** `SERVICE_TOKEN` (same value), `SMTP_URL` (not localhost), `MAIL_FROM`, `PUSH_DRIVER` (`fcm` + `FCM_SERVICE_ACCOUNT_JSON` for real push; `log` silently drops pushes), plus `GROQ_API_KEY`, `PINECONE_API_KEY`, `GOOGLE_API_KEY` for the AI sidecar. Optional/empty: `CORS_ORIGINS`, `GOOGLE_CLIENT_ID`. The production config guard refuses dev defaults, localhost URLs and a custom S3 endpoint — a misconfigured secret fails at boot, not at runtime.
 5. **DNS**: `api.<domain>` → ALB; `app.<domain>` → CloudFront (`web_domain_name` output).
 6. **Deploy**: run the CD workflow (`workflow_dispatch`). Order is fixed: build/push → register task definitions (sha-tagged) → run migration task → roll api+worker+ai (circuit breaker) → smoke-check `/health` version == sha. Web is a separate job.
@@ -78,7 +93,8 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 | Gap | Notes |
 |---|---|
 | `terraform plan/apply` never executed | needs your AWS and Neon credentials; first plan will surface account-specific issues |
-| TLS from CloudFront to ALB | requires `api_origin_domain` with a matching ACM certificate; raw ALB DNS name fails |
+| TLS from CloudFront to ALB | HTTPS mode needs `api_origin_domain` with a matching ACM certificate; without a certificate staging runs HTTP between CloudFront and the ALB (unencrypted inside AWS) — production enforces a certificate |
+| Staging and production in one account | not possible: cluster/ECR/service names are fixed per account+region |
 | WAF | module accepts `web_acl_arn`; the ACL (rate rules, managed rule sets) is not defined |
 | Route 53 records, ACM certificates | not in Terraform |
 | VPC flow logs, S3/CloudFront access logs | tfsec MEDIUM; add before an audit |
@@ -88,3 +104,9 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 | Load / soak on Fargate sizes | laptop numbers are not capacity (p95 332 ms vs 300 ms target) |
 | Backup/restore drill on Neon | local dump drill exists; Neon PITR not rehearsed |
 | Cost estimate | not produced (no usage data) |
+
+## Cost — assumptions, NOT VERIFIED
+
+No AWS price was queried and nothing has been applied, so there is no measured bill. The monthly cost is dominated by always-on items regardless of traffic: NAT gateway (hourly + per-GB processed), the ALB, Fargate tasks (api ×2, worker ×2 minimum, ai ×1, scaling up on load), two ElastiCache nodes (cache, queue Multi-AZ), CloudWatch logs/metrics and CloudFront/S3 (small at low traffic). Neon is billed separately by Neon, not by AWS credits. Expect a low-traffic staging stack in the low hundreds of USD per month; confirm with the AWS Pricing Calculator using the sizes in `environments/staging/main.tf` before applying. The bootstrap budget (`budget_limit_usd`, default 300) emails at 50/80/100 % actual and 100 % forecast; AWS credits are applied automatically and some services (e.g. marketplace, some support plans) are not credit-eligible — check the credit terms in Billing.
+
+Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tfplan`, read it, then `apply destroy.tfplan`. The bootstrap state bucket has `prevent_destroy` and is not part of the environment. Check afterwards that nothing (NAT gateway, ALB, ElastiCache, Neon project) is still running.

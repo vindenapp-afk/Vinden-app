@@ -12,8 +12,10 @@ terraform {
     }
   }
 
+  # bucket and lock table are supplied at init time (-backend-config), because
+  # S3 bucket names are global and backend blocks cannot use variables:
+  #   node scripts/aws/tf.mjs init <env>
   backend "s3" {
-    bucket = "hatch-terraform-state"
     key    = "production/terraform.tfstate"
     region = "ap-south-1"
   }
@@ -45,8 +47,13 @@ variable "neon_api_key" {
 }
 
 variable "acm_certificate_arn" {
-  description = "ACM certificate ARN for the API ALB (ap-south-1)"
+  description = "ACM certificate ARN for the API ALB (ap-south-1). Required in production"
   type        = string
+
+  validation {
+    condition     = length(var.acm_certificate_arn) > 0
+    error_message = "Production must terminate HTTPS at the ALB: set acm_certificate_arn."
+  }
 }
 
 variable "api_image_digest" {
@@ -72,8 +79,9 @@ variable "cdn_certificate_arn" {
 }
 
 variable "api_origin_domain" {
-  description = "DNS name of the API ALB covered by its ACM certificate (e.g. api.hatch.co.in); CloudFront uses it as the API origin"
+  description = "DNS name of the API ALB covered by its ACM certificate (e.g. api.hatch.co.in). Empty = use the ALB DNS name (only valid without a certificate, i.e. HTTP-only staging)"
   type        = string
+  default     = ""
 }
 
 variable "web_domain" {
@@ -195,7 +203,8 @@ output "neon_database_host" {
 module "web" {
   source              = "../../modules/web"
   environment         = "production"
-  api_origin_domain   = var.api_origin_domain
+  api_origin_domain   = var.api_origin_domain != "" ? var.api_origin_domain : module.ecs.alb_dns_name
+  api_origin_https    = module.ecs.https_enabled
   web_domain          = var.web_domain
   web_certificate_arn = var.web_certificate_arn
 }

@@ -80,7 +80,9 @@ variable "s3_bucket_arn" {
 }
 
 variable "acm_certificate_arn" {
-  type = string
+  description = "ACM certificate (same region) for the ALB HTTPS listener. Empty = HTTP-only ALB (staging without a domain: CloudFront still terminates HTTPS for users and reaches the ALB over HTTP inside AWS). Production environments require it."
+  type        = string
+  default     = ""
 }
 
 variable "secret_keys" {

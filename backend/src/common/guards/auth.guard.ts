@@ -12,7 +12,7 @@ import { ALLOW_PENDING_DELETION_KEY } from '../decorators/allow-pending-deletion
 import { ClerkService } from '../../lib/clerk/clerk.service';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { isInfrastructureError } from '../../lib/db/infrastructure-error';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 
 export interface Principal {
   /** Our internal UUID (from users table) */
@@ -60,7 +60,8 @@ export class ClerkAuthGuard implements CanActivate {
         sub: clerkUserId,
         email,
         sessionId,
-      } = await this.clerkService.verifySessionToken(token);
+        renewedToken,
+      } = await this.clerkService.verifySessionToken(token, { renew: true });
 
       // 2. Look up our internal user by clerk_id. The row is created up front by
       //    the auth path that mints the token (LocalAuthService.login now; the
@@ -104,6 +105,10 @@ export class ClerkAuthGuard implements CanActivate {
         sessionId,
       };
       (request as any).user = principal;
+      if (renewedToken) {
+        // Sliding session: the client swaps its stored token for this one.
+        context.switchToHttp().getResponse<Response>().setHeader('X-Session-Token', renewedToken);
+      }
       return true;
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;

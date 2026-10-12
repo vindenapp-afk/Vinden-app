@@ -47,6 +47,12 @@ export const configSchema = z
     // set in test/setup/test-containers.ts. The superRefine below refuses the
     // dev default in production (mirrors AI_SERVICE_TOKEN).
     JWT_SECRET: z.string().min(32).default('dev-insecure-jwt-secret-change-me-0000000'),
+    // Session lifetime. Sessions slide: an authenticated HTTP request in the last
+    // quarter of the lifetime returns a fresh token (X-Session-Token) and extends
+    // the server-side session, so an active user never re-logs-in while an
+    // abandoned or stolen token expires within this window. Revocation
+    // (logout / session list) is independent of this value.
+    SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     ADMIN_EMAIL: z.string().email().optional(),
     ADMIN_PASSWORD_HASH: z.string().optional(),
     // Google Sign-In (optional): the OAuth client id the frontend renders the

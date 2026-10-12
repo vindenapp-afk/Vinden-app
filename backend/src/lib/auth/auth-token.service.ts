@@ -4,8 +4,8 @@ import { PrismaService } from '../db/prisma.service';
 import { generateId } from '../db/id.helper';
 import { signJwt, verifyJwt } from './token.util';
 
-/** 30 days. Every issued JWT has a matching durable server-side session. */
-const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+/** Renew when less than this fraction of the lifetime remains. */
+const RENEW_BELOW_FRACTION = 0.25;
 
 export interface LocalTokenClaims {
   /** the user's `clerk_id` — matches how the guard + gateway resolve users */
@@ -17,6 +17,8 @@ export interface LocalTokenClaims {
 
 export interface VerifiedLocalTokenClaims extends LocalTokenClaims {
   sessionId: string;
+  /** Server-side expiry of the session this token belongs to. */
+  expiresAt: Date;
 }
 
 /**
@@ -34,21 +36,57 @@ export class AuthTokenService {
     return this.config.get('JWT_SECRET');
   }
 
+  /** Session lifetime (SESSION_TTL_DAYS) in seconds. */
+  private get ttlSeconds(): number {
+    return this.config.get('SESSION_TTL_DAYS') * 24 * 60 * 60;
+  }
+
   async issue(claims: LocalTokenClaims): Promise<string> {
     const sessionId = generateId();
     const token = await signJwt(
       { sub: claims.sub, uid: claims.uid, email: claims.email, jti: sessionId },
       this.secret,
-      TOKEN_TTL_SECONDS,
+      this.ttlSeconds,
     );
     await this.prisma.userSession.create({
       data: {
         id: sessionId,
         userId: claims.uid,
-        expiresAt: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000),
+        expiresAt: new Date(Date.now() + this.ttlSeconds * 1000),
       },
     });
     return token;
+  }
+
+  /**
+   * Sliding renewal. When the session has under a quarter of its lifetime left,
+   * extend the server-side session and mint a fresh JWT for the SAME session id
+   * (so revocation, the session list and socket eviction keep working). Returns
+   * null when no renewal is due or the session was revoked/extended meanwhile.
+   *
+   * Only call this where the caller can hand the new token back to the client
+   * (an HTTP response): extending the server session without delivering the new
+   * JWT would change nothing, because the old JWT carries its own `exp`.
+   */
+  async renewIfDue(claims: VerifiedLocalTokenClaims): Promise<string | null> {
+    const ttlMs = this.ttlSeconds * 1000;
+    const now = Date.now();
+    if (claims.expiresAt.getTime() - now >= ttlMs * RENEW_BELOW_FRACTION) return null;
+
+    const newExpiry = new Date(now + ttlMs);
+    // Guarded: never shorten, never resurrect a revoked session, and let only
+    // one of several concurrent requests perform the extension.
+    const updated = await this.prisma.userSession.updateMany({
+      where: { id: claims.sessionId, revokedAt: null, expiresAt: { lt: newExpiry } },
+      data: { expiresAt: newExpiry },
+    });
+    if (updated.count !== 1) return null;
+
+    return signJwt(
+      { sub: claims.sub, uid: claims.uid, email: claims.email, jti: claims.sessionId },
+      this.secret,
+      this.ttlSeconds,
+    );
   }
 
   async verify(token: string): Promise<VerifiedLocalTokenClaims | null> {
@@ -66,6 +104,12 @@ export class AuthTokenService {
     ) {
       return null;
     }
-    return { sub: payload.sub, uid: payload.uid, email: payload.email, sessionId: payload.jti };
+    return {
+      sub: payload.sub,
+      uid: payload.uid,
+      email: payload.email,
+      sessionId: payload.jti,
+      expiresAt: session.expiresAt,
+    };
   }
 }

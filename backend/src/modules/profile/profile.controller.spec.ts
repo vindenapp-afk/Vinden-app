@@ -32,15 +32,15 @@ describe('ProfileController', () => {
   });
 
   it('delegates getTimelineActivities with username and cursor', async () => {
-    await controller.getTimelineActivities('jane', 'cursor-1');
+    await controller.getTimelineActivities('jane', user, 'cursor-1');
 
-    expect(service.getTimelineActivities).toHaveBeenCalledWith('jane', 'cursor-1');
+    expect(service.getTimelineActivities).toHaveBeenCalledWith('jane', 'user-1', 'cursor-1');
   });
 
   it('delegates getTimelineActivities with an undefined cursor when omitted', async () => {
-    await controller.getTimelineActivities('jane', undefined);
+    await controller.getTimelineActivities('jane', user, undefined);
 
-    expect(service.getTimelineActivities).toHaveBeenCalledWith('jane', undefined);
+    expect(service.getTimelineActivities).toHaveBeenCalledWith('jane', 'user-1', undefined);
   });
 
   it('delegates getUserPosts with username, viewer userId, and query', async () => {

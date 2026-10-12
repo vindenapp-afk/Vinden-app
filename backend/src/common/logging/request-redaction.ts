@@ -5,6 +5,7 @@ export const requestRedaction = {
     'req.headers.cookie',
     'req.headers["x-service-token"]',
     'res.headers["set-cookie"]',
+    'res.headers["x-session-token"]',
   ],
   censor: '[REDACTED]',
 };

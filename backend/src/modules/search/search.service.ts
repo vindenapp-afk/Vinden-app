@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { generateId } from '../../lib/db/id.helper';
 import { postVisibilityPredicate } from '../../lib/content/visibility';
+import { postsAudiencePredicate } from '../../lib/privacy/audience';
 import { eventVisibilityPredicate } from '../../lib/events/visibility';
 import { mapEventCardEntity, EventCardEntity } from '../../lib/events/event-card.helper';
 import { SearchQueryDto } from './schemas/search.schema';
@@ -99,6 +100,7 @@ export class SearchService {
         AND p.deleted_at IS NULL AND p.status = 'published'
         AND sd.tsv @@ websearch_to_tsquery('english', ${q})
         AND ${visibility}
+        AND ${postsAudiencePredicate(viewerId, Prisma.raw('p.author_id'))}
       ORDER BY ts_rank(sd.tsv, websearch_to_tsquery('english', ${q})) DESC, sd.entity_id DESC
       LIMIT ${limit} OFFSET ${offset}`;
   }

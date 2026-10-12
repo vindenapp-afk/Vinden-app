@@ -44,10 +44,17 @@ async function bootstrap() {
   const corsOrigins = process.env.CORS_ORIGINS?.split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+  // Cross-origin browsers can only read headers that are explicitly exposed.
+  const exposedHeaders = [
+    'X-Session-Token',
+    'X-Request-Id',
+    'Retry-After',
+    'X-RateLimit-Remaining',
+  ];
   if (corsOrigins?.length) {
-    app.enableCors({ origin: corsOrigins });
+    app.enableCors({ origin: corsOrigins, exposedHeaders });
   } else if (process.env.NODE_ENV !== 'production') {
-    app.enableCors();
+    app.enableCors({ exposedHeaders });
   }
 
   // Rolling deploys send SIGTERM (ECS stopTimeout: 30). Without this, Nest

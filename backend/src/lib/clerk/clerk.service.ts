@@ -22,6 +22,12 @@ export interface ClerkTokenPayload {
   email?: string;
   /** Opaque session id — `'loadtest'` or the durable local session UUID. */
   sessionId: string;
+  /**
+   * A fresh token for this session when it was due for sliding renewal. Only
+   * populated when the caller passes `{ renew: true }` (the HTTP guard), because
+   * only an HTTP response can hand the new token back to the client.
+   */
+  renewedToken?: string;
 }
 
 @Injectable()
@@ -43,7 +49,10 @@ export class ClerkService {
   }
 
   /** Verify an `Authorization: Bearer` token (HTTP header or WS handshake). */
-  async verifySessionToken(token: string): Promise<ClerkTokenPayload> {
+  async verifySessionToken(
+    token: string,
+    opts: { renew?: boolean } = {},
+  ): Promise<ClerkTokenPayload> {
     // Load-test escape hatch — shared by the REST guard and the WS gateway so
     // there is one code path and one kill switch. A production boot with it on
     // fails config validation.
@@ -55,7 +64,13 @@ export class ClerkService {
 
     const local = await this.authTokenService.verify(token);
     if (local) {
-      return { sub: local.sub, email: local.email, sessionId: local.sessionId };
+      let renewedToken: string | undefined;
+      if (opts.renew) {
+        // Best effort: a failed renewal must never fail the request it rode on.
+        renewedToken =
+          (await this.authTokenService.renewIfDue(local).catch(() => null)) ?? undefined;
+      }
+      return { sub: local.sub, email: local.email, sessionId: local.sessionId, renewedToken };
     }
 
     throw new Error('Token is not a valid local session token');

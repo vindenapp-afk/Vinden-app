@@ -5,6 +5,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
+import { viewerWithinAudience } from '../../lib/privacy/audience';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { generateId } from '../../lib/db/id.helper';
@@ -207,16 +208,50 @@ export class ProfileService {
     return this.feed.userProfileFeed(viewerUserId, user.id, query);
   }
 
-  async getTimelineActivities(username: string, cursor?: string) {
+  async getTimelineActivities(username: string, viewerUserId: string, cursor?: string) {
     const user = await this.prisma.user.findUnique({
       where: { username, deletedAt: null },
       select: { id: true },
     });
     if (!user) throw new NotFoundException('Profile not found');
 
+    // The timeline discloses what the owner published, joined and connected to,
+    // so it follows the same rules as the profile itself: a blocked viewer gets
+    // 404, and the owner's privacy settings decide who sees what.
+    let hideCommunityActivity = false;
+    if (user.id !== viewerUserId) {
+      const blocked = await this.prisma.$queryRaw<{ requested_by: string }[]>`
+        SELECT requested_by FROM user_connections
+        WHERE state = 'blocked'
+          AND ((user_id = ${viewerUserId}::uuid AND connection_id = ${user.id}::uuid)
+            OR (user_id = ${user.id}::uuid AND connection_id = ${viewerUserId}::uuid))
+        LIMIT 1`;
+      if (blocked.length > 0 && blocked[0].requested_by !== viewerUserId) {
+        throw new NotFoundException('Profile not found');
+      }
+
+      const privacy = await this.prisma.userPrivacySettings.findUnique({
+        where: { userId: user.id },
+        select: { postsVisibility: true, communityVisibility: true },
+      });
+      if (privacy) {
+        const [seesPosts, seesCommunities] = await Promise.all([
+          viewerWithinAudience(this.prisma, user.id, viewerUserId, privacy.postsVisibility),
+          viewerWithinAudience(this.prisma, user.id, viewerUserId, privacy.communityVisibility),
+        ]);
+        // Restricted: answer with an empty page, not an error, so the response
+        // does not reveal which setting applied.
+        if (!seesPosts) return { activities_log: [], nextCursor: undefined };
+        hideCommunityActivity = !seesCommunities;
+      }
+    }
+
     const take = 20;
     const activities = await this.prisma.activityLog.findMany({
-      where: { userId: user.id },
+      where: {
+        userId: user.id,
+        ...(hideCommunityActivity ? { NOT: { activityType: { startsWith: 'community.' } } } : {}),
+      },
       take: take + 1,
       cursor: cursor ? { id: cursor } : undefined,
       orderBy: { createdAt: 'desc' },

@@ -6,11 +6,17 @@ import {
 import { Prisma } from '@prisma/client';
 import { ClerkAuthGuard } from './auth.guard';
 
-const ctx = (authorization?: string) =>
+const ctx = (
+  authorization?: string,
+  response: { setHeader: jest.Mock } = { setHeader: jest.fn() },
+) =>
   ({
     getHandler: () => 'h',
     getClass: () => 'c',
-    switchToHttp: () => ({ getRequest: () => ({ headers: { authorization } }) }),
+    switchToHttp: () => ({
+      getRequest: () => ({ headers: { authorization } }),
+      getResponse: () => response,
+    }),
   }) as unknown as ExecutionContext;
 
 const make = (opts: { verify?: jest.Mock; findUnique?: jest.Mock; isPublic?: boolean }) => {
@@ -86,6 +92,31 @@ describe('ClerkAuthGuard — failure classification', () => {
       await expect(guard.canActivate(ctx('Bearer t'))).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
+    });
+  });
+
+  describe('sliding session renewal', () => {
+    it('hands a renewed token back in X-Session-Token', async () => {
+      const verify = jest
+        .fn()
+        .mockResolvedValue({
+          sub: 'c1',
+          email: 'a@b.c',
+          sessionId: 's1',
+          renewedToken: 'fresh.jwt',
+        });
+      const response = { setHeader: jest.fn() };
+
+      await expect(make({ verify }).canActivate(ctx('Bearer t', response))).resolves.toBe(true);
+
+      expect(verify).toHaveBeenCalledWith('t', { renew: true });
+      expect(response.setHeader).toHaveBeenCalledWith('X-Session-Token', 'fresh.jwt');
+    });
+
+    it('sets no header when no renewal is due', async () => {
+      const response = { setHeader: jest.fn() };
+      await make({}).canActivate(ctx('Bearer t', response));
+      expect(response.setHeader).not.toHaveBeenCalled();
     });
   });
 });

@@ -12,11 +12,13 @@ export type PickedImage = {
  * null if the user cancelled or denied access. Native counterpart of the web
  * app's hidden `<input type="file" accept="image/*">`.
  */
-export async function pickImage(options: { aspect?: [number, number] } = {}): Promise<PickedImage | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
-  if (!permission.granted) throw new Error('Allow photo access in Settings to choose a picture.')
+export async function pickImage(options: { aspect?: [number, number]; source?: 'library' | 'camera' } = {}): Promise<PickedImage | null> {
+  const camera = options.source === 'camera'
+  const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync()
+  if (!permission.granted) throw new Error(camera ? 'Allow camera access in Settings to take a picture.' : 'Allow photo access in Settings to choose a picture.')
 
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const launch = camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync
+  const result = await launch({
     mediaTypes: ['images'],
     allowsEditing: !!options.aspect,
     aspect: options.aspect,
@@ -28,5 +30,5 @@ export async function pickImage(options: { aspect?: [number, number] } = {}): Pr
   const blob = await (await fetch(asset.uri)).blob()
   // Some pickers hand back an empty/octet-stream type; the presign needs a real one.
   const type = blob.type && blob.type !== 'application/octet-stream' ? blob.type : (asset.mimeType ?? 'image/jpeg')
-  return { uri: asset.uri, blob: Object.assign(blob.slice(0, blob.size, type), { type, size: blob.size }) }
+  return { uri: asset.uri, blob: blob.slice(0, blob.size, type) }
 }

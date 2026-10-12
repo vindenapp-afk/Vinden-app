@@ -1,53 +1,43 @@
 import { router } from 'expo-router'
-import { useTheme } from '@shopify/restyle'
-import { Box, Text, Button, Icon, HatchProvider } from '@hatch/ui'
-import type { Theme } from '@hatch/ui'
+import { Box } from '@hatch/ui'
+import Svg, { Circle, Path, Rect } from 'react-native-svg'
+import { AuthScreen, PillButton } from '../src/features/auth/authUi'
 
 /**
- * Port of the Figma "Account Verified" success frame. By the time this
- * screen is reached, verify-otp.tsx has already called AuthProvider's
+ * Figma: Authentication/Sign Up Verify OTP/Account Verified.png. By the time
+ * this screen is reached, verify-otp.tsx has already called AuthProvider's
  * verifyOtp (which mints the session) — this screen is a deliberate pause
- * before the app actually moves on, not a router redirect target itself.
- * "Let's Get Started" hands off to app/index.tsx's existing status/route
- * redirect, which sends a fresh signup to /onboarding.
+ * before the app moves on, not a router redirect target itself. "Let's Get
+ * Started" hands off to app/index.tsx's status/route redirect, which sends a
+ * fresh signup to /onboarding.
+ *
+ * The illustration (green check over a password box) is drawn from the
+ * frame's measurements — 148×171pt, centred.
  */
-function AccountVerifiedBody() {
-  const theme = useTheme<Theme>()
+function Illustration() {
   return (
-    <Box flex={1} backgroundColor="bg" alignItems="center" paddingHorizontal={6} paddingTop={10}>
-      <Text variant="heading" style={{ textAlign: 'center' }}>Account Successfully Created</Text>
-      <Text variant="body" color="textMuted" style={{ textAlign: 'center', marginTop: 8 }}>
-        Your account has been created successfully.{'\n'}Welcome to Hatch.
-      </Text>
-
-      <Box
-        width={140}
-        height={140}
-        borderRadius="full"
-        alignItems="center"
-        justifyContent="center"
-        style={{ backgroundColor: theme.controlColors.success.soft.bg }}
-        marginTop={9}
-        marginBottom={9}
-      >
-        <Icon name="check" size="lg" color="successText" />
-      </Box>
-
-      <Box flex={1} />
-
-      <Box width="100%" marginBottom={9}>
-        <Button size={4} color="success" onPress={() => router.replace('/')}>
-          Let&apos;s Get Started
-        </Button>
-      </Box>
-    </Box>
+    <Svg width={148} height={171} viewBox="0 0 148 171">
+      <Circle cx={73.5} cy={60.5} r={61} fill="#5bce82" />
+      <Path d="M40.5 60 L64 79 L104 35" fill="none" stroke="#0f1115" strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" />
+      <Rect x={1.5} y={129.5} width={145} height={40.5} rx={9} fill="#ffffff" stroke="#0f1115" strokeWidth={3} />
+      {[27.5, 50.5, 73.5, 96.5, 119.5].map((cx) => (
+        <Circle key={cx} cx={cx} cy={150} r={5.5} fill="#2878f0" />
+      ))}
+    </Svg>
   )
 }
 
 export default function AccountVerifiedScreen() {
   return (
-    <HatchProvider mode="light">
-      <AccountVerifiedBody />
-    </HatchProvider>
+    <AuthScreen
+      title="Account Successfully Created"
+      compactSubtitle
+      subtitle={'Your account has been created successfully.\nWelcome to Hatch'}
+      footer={<PillButton label="Let’s Get Started" tone="success" onPress={() => router.replace('/')} />}
+    >
+      <Box alignItems="center" style={{ marginTop: 44 }}>
+        <Illustration />
+      </Box>
+    </AuthScreen>
   )
 }

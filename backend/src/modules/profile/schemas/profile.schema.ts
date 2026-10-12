@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 
 export const updateProfileSchema = z.object({
+  firstName: z.string().trim().min(1).max(100).optional(),
+  lastName: z.string().trim().max(100).optional(),
   headline: z.string().max(100).optional(),
   pronouns: z.string().max(50).optional(),
   location: z.string().max(100).optional(),

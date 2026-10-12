@@ -8,7 +8,7 @@ import { useAuth } from './state/AuthProvider.jsx'
 // chunk that only downloads the first time a user navigates there, instead
 // of all screens shipping in one bundle up front. Login/Onboarding are the
 // only two loaded eagerly by nature of being the very first thing rendered.
-const LoginScreen = lazy(() => import('./features/auth/LoginScreen.jsx'))
+const LoginScreen = lazy(() => import('./features/auth/AuthFlow.jsx'))
 const OnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow.jsx'))
 const HomeFeedScreen = lazy(() => import('./features/home/HomeFeedScreen.jsx'))
 const SearchScreen = lazy(() => import('./features/home/SearchScreen.jsx'))
@@ -70,17 +70,22 @@ export default function App() {
   // Auth + routing come from the backend (GET /auth/me via <AuthProvider>).
   // The remaining usePersistedState below still seeds screens that have not
   // yet been migrated off mock data — removed domain-by-domain (plan M2+).
-  const { status, route, user, finishOnboarding } = useAuth()
+  const { status, route, user, finishOnboarding, sessionError, refresh, signOut } = useAuth()
   const [profile, setProfile] = usePersistedState('profile', null)
 
   // Keep the mock `profile` loosely in sync with the signed-in user so
   // already-migrated header/avatar bits show the right name in the meantime.
   useEffect(() => {
-    if (user) setProfile((p) => ({ ...p, ...user, firstName: user.firstName || p?.firstName }))
-  }, [user, setProfile])
+    if (user) setProfile(user)
+    else if (status === 'anonymous') setProfile(null)
+  }, [user, status, setProfile])
 
   if (status === 'loading') {
     return <RouteFallback />
+  }
+
+  if (status === 'unavailable') {
+    return <main style={{padding: 24}}><h1>Could not connect</h1><p>{sessionError || 'Your saved session is kept. Check your connection.'}</p><button onClick={() => { void refresh().catch(() => {}); }}>Try again</button><button onClick={signOut}>Sign out</button></main>
   }
 
   if (status === 'anonymous') {

@@ -45,7 +45,9 @@ export function WorkCard({ work, onOpen }) {
         </Text>
       )}
 
-      <Box mt="3" onClick={onOpen} className="tap-target" aria-label={`Open ${work.title}`} style={{ height: 150, borderRadius: 'var(--radius-3)', background: work.cover }} />
+      <Box mt="3" onClick={onOpen} className="tap-target" aria-label={`Open ${work.title}`} style={{ height: 150, borderRadius: 'var(--radius-3)', background: work.cover, overflow: 'hidden' }}>
+        {work.coverUrl && <img src={work.coverUrl} alt={work.title} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+      </Box>
 
       {(work.skills.length > 0 || work.intents.some((i) => i.active)) && (
         <Flex align="center" gap="2" mt="3" wrap="wrap">
@@ -72,7 +74,7 @@ function WorkFeed({ scope, sort }) {
   if (data.isEmpty || data.works.length === 0) {
     return (
       <Flex direction="column" align="center" justify="center" gap="3" py="9" px="5">
-        <Heading size="4" align="center">
+        <Heading as="h2" size="4" align="center">
           {scope === 'following' ? "You're not following anyone yet" : scope === 'communities' ? 'No community work yet' : 'No work to show'}
         </Heading>
         <Text size="2" color="gray" align="center">
@@ -128,7 +130,10 @@ export default function WorkScreen() {
               </Text>
             ))}
           </Flex>
-          <Button size="2" variant="soft" onClick={() => navigate('/work/analytics')}>Analytics</Button>
+          <Flex gap="2">
+            <Button size="1" variant="soft" onClick={() => navigate('/work/analytics')}>Analytics</Button>
+            <Button size="1" radius="full" onClick={() => navigate('/work/new')}>+ Add Work</Button>
+          </Flex>
         </Flex>
 
         <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">

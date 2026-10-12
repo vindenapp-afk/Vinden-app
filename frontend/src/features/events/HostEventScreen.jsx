@@ -102,7 +102,7 @@ export default function HostEventScreen() {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
-          <Heading size="4">Host Event</Heading>
+          <Heading as="h1" size="4">Host Event</Heading>
           <Button size="2" disabled={!canSubmit} onClick={submit}>
             {create.isPending ? 'Creating…' : 'Create'}
           </Button>

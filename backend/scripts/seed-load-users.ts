@@ -3,7 +3,7 @@
  *
  * Creates N onboarded users whose clerk ids are `loadtest_0 … loadtest_N-1`, so
  * a k6 VU can authenticate as `Bearer loadtest:loadtest_<n>` (requires
- * LOAD_TEST_AUTH_BYPASS=true on the target API — see test/load/README.md).
+ * LOAD_TEST_AUTH_BYPASS=true on the isolated target API — see docs/DEVELOPMENT.md).
  * Also builds the objects the read scenarios need: a connection mesh, a pool of
  * published posts and works, and a group conversation every user is in.
  *

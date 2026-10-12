@@ -1,4 +1,5 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { requestRedaction } from './common/logging/request-redaction';
 import { ConfigModule } from './lib/config/config.module';
 import { HealthModule } from './modules/health/health.module';
 import { DbModule } from './lib/db/db.module';
@@ -43,6 +44,7 @@ import { MetricsModule } from './lib/metrics';
     ConfigModule,
     LoggerModule.forRoot({
       pinoHttp: {
+        redact: requestRedaction,
         genReqId: (req) => req['id'] || 'unknown',
         customProps: () => {
           const store = requestContext.getStore();

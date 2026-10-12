@@ -1,10 +1,24 @@
-import { useMemo, useState } from 'react'
-import { Alert, FlatList, Pressable, RefreshControl } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { router } from 'expo-router'
-import { Box, Text, IconButton, Avatar, Icon } from '@hatch/ui'
-import { QueryBoundary } from '../../components/QueryBoundary'
-import { useAuth } from '../../state/AuthProvider'
+import { Platform } from "react-native";
+import { createURL } from "expo-linking";
+import { BottomSheet } from "../../components/BottomSheet";
+import { Label, Pill, Notice } from "../communities/communityUi";
+import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useApi } from "../../state/ApiProvider";
+import { listConnections, removeConnection } from "../../services/connections";
+import { SendPostSheet } from "./SendPostSheet";
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  Share,
+  View,
+} from "react-native";
+import { router } from "expo-router";
+import * as Clipboard from "expo-clipboard";
+import { Text } from "@hatch/ui";
+import { QueryBoundary } from "../../components/QueryBoundary";
+import { useAuth } from "../../state/AuthProvider";
 import {
   useHomeFeed,
   useReactMutation,
@@ -14,176 +28,520 @@ import {
   useSharePostMutation,
   useReportPostMutation,
   useMuteAuthorMutation,
-} from '../../services/feed.hooks'
-import { useConnectionActions } from '../../services/connections.hooks'
-import type { FeedCard } from '../../services/feed'
-import { useTotalUnreadMessages } from '../../services/messages.hooks'
-import { useNotificationCount } from '../../services/notifications.hooks'
-import { useSocketEvent } from '../../realtime/SocketProvider'
-import { FeedPostCard } from './FeedPostCard'
-import { FeedFilterSheet, FEED_FILTERS, FILTER_POST_TYPES } from './FeedFilterSheet'
+} from "../../services/feed.hooks";
+import { useConnectionActions } from "../../services/connections.hooks";
+import type { FeedCard } from "../../services/feed";
+import { useTotalUnreadMessages } from "../../services/messages.hooks";
+import { useNotificationCount } from "../../services/notifications.hooks";
+import { useSocketEvent } from "../../realtime/SocketProvider";
+import { FeedPostCard } from "./FeedPostCard";
+import { FeedFilterSheet, FILTER_POST_TYPES } from "./FeedFilterSheet";
+import { AddNewSheet, type AddNewChoice } from "./AddNewSheet";
+import { PostOptionsSheet, type PostOption } from "./PostOptionsSheet";
+import { HomeHeader, FilterBar } from "./HomeChrome";
+import { HOME } from "./homeUi";
+import {
+  FeedButton,
+  FeedEmptyState,
+  FeedSkeleton,
+  FeedUnavailable,
+} from "./HomeFeedStates";
 
-const REPORT_REASONS = ['Spam', 'Harassment', 'False information', 'Inappropriate content', 'Something else']
-
-function NavBadge({ count, ...props }: { count: number; name: any; accessibilityLabel: string; onPress: () => void }) {
-  return (
-    <Box>
-      <IconButton variant="ghost" color="neutral" {...props} />
-      {count > 0 ? (
-        <Box
-          style={{ position: 'absolute', top: 0, right: 0 }}
-          minWidth={15}
-          height={15}
-          paddingHorizontal={1}
-          borderRadius="full"
-          backgroundColor="danger"
-          alignItems="center"
-          justifyContent="center"
-        >
-          <Text style={{ color: 'white', fontSize: 9, fontWeight: '700' }}>{count > 9 ? '9+' : count}</Text>
-        </Box>
-      ) : null}
-    </Box>
-  )
-}
+const REPORT_REASONS = [
+  "Spam",
+  "Harassment",
+  "False information",
+  "Inappropriate content",
+  "Something else",
+];
+const SOON: Record<string, string> = {
+  blog: "Writing a blog",
+  podcast: "Adding a podcast",
+  event: "Hosting an event",
+  product: "Launching a product",
+};
 
 /**
- * Port of frontend/src/features/home/HomeFeedScreen.jsx, restyled against the
- * real Figma export (Home/Home/*.png, Home/Reaction, Home/Connection,
- * Home/Post Options) — the previous version was a simplified M1 pass (no
- * filter bar, unread badges, or full reaction/connect/more-options support).
- * "Add New" still only offers the one composer that exists on mobile
- * (work/blog/podcast/event/product composers are later milestones).
+ * Figma: Home/Pefect Home + the sheets in Home/{Filter Feeds, + Add New,
+ * Post Options, Reaction, Connection}. Header (avatar + "Hi, name", search /
+ * bell / chat), filter bar ("All ⌄" tab + "Add New" pill), then the feed.
  */
-function FeedList({ userId }: { userId?: string }) {
-  const { data, hasNextPage, fetchNextPage, isFetchingNextPage, refetch, isRefetching } = useHomeFeed()
-  const reactMutation = useReactMutation()
-  const deleteMutation = useDeletePostMutation()
-  const saveMutation = useToggleSaveMutation()
-  const repostMutation = useToggleRepostMutation()
-  const shareMutation = useSharePostMutation()
-  const reportMutation = useReportPostMutation()
-  const muteMutation = useMuteAuthorMutation()
-  const { connect } = useConnectionActions()
-  const [filter, setFilter] = useState<string | null>(null)
-  const [filterOpen, setFilterOpen] = useState(false)
+function FeedList({
+  userId,
+  filter,
+  onClearFilter,
+}: {
+  userId?: string;
+  filter: string | null;
+  onClearFilter: () => void;
+}) {
+  const {
+    data,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isRefetchError,
+    refetch,
+    isRefetching,
+  } = useHomeFeed();
+  const reactMutation = useReactMutation();
+  const deleteMutation = useDeletePostMutation();
+  const saveMutation = useToggleSaveMutation();
+  const repostMutation = useToggleRepostMutation();
+  const shareMutation = useSharePostMutation();
+  const reportMutation = useReportPostMutation();
+  const muteMutation = useMuteAuthorMutation();
+  const { connect } = useConnectionActions();
+  const api = useApi();
+  const qc = useQueryClient();
+  const disconnect = useMutation({
+    mutationFn: async (authorId: string) => {
+      let cursor: string | undefined;
+      do {
+        const page = await listConnections(api, { state: "accepted", cursor });
+        const connection = page.connections?.find(
+          (row: { user?: { id: string } }) => row.user?.id === authorId,
+        );
+        if (connection) return removeConnection(api, connection.id);
+        cursor = page.nextCursor || undefined;
+      } while (cursor);
+      throw new Error(
+        "This connection is no longer available. Refresh your feed.",
+      );
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["connections"] }),
+        qc.invalidateQueries({ queryKey: ["feed"] }),
+        qc.invalidateQueries({ queryKey: ["profile"] }),
+      ]);
+      setDialog(null);
+      setNotice("Connection removed.");
+    },
+  });
+  const [sendPostId, setSendPostId] = useState<string | null>(null);
+  const [optionsFor, setOptionsFor] = useState<FeedCard | null>(null);
+  const [dialog, setDialog] = useState<{
+    type: "info" | "report" | "delete" | "disconnect";
+    title: string;
+    postId?: string;
+    authorId?: string;
+  } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
 
-  const allowed = filter ? FILTER_POST_TYPES[filter] : null
+  const actionError =
+    connect.error ||
+    reactMutation.error ||
+    deleteMutation.error ||
+    saveMutation.error ||
+    repostMutation.error ||
+    shareMutation.error ||
+    reportMutation.error ||
+    muteMutation.error ||
+    disconnect.error;
+  const actionErrorMessage =
+    actionError instanceof Error
+      ? actionError.message
+      : "Could not complete the action. Please try again.";
+  const allowed = filter ? FILTER_POST_TYPES[filter] : null;
   const cards = useMemo(
-    () => (allowed ? data.cards.filter((c: FeedCard) => allowed.includes(c.postType)) : data.cards),
-    [data.cards, allowed],
-  )
+    () =>
+      data.cards.filter(
+        (c: FeedCard) =>
+          !hidden.has(c.id) && (!allowed || allowed.includes(c.postType)),
+      ),
+    [data.cards, allowed, hidden],
+  );
 
-  const openMoreMenu = (item: FeedCard) => {
-    const options: { text: string; style?: 'destructive' | 'cancel'; onPress?: () => void }[] = [
-      { text: 'Share', onPress: () => shareMutation.mutate({ postId: item.id }) },
-      { text: item.isSaved ? 'Unsave' : 'Save', onPress: () => saveMutation.mutate({ postId: item.id }) },
-    ]
-    if (item.authorId && item.authorId !== userId) {
-      options.push({ text: 'Mute', onPress: () => muteMutation.mutate({ postId: item.id }) })
-      options.push({
-        text: 'Report',
-        style: 'destructive',
-        onPress: () => {
-          Alert.alert(
-            'Report post',
-            undefined,
-            REPORT_REASONS.map((reason) => ({ text: reason, onPress: () => reportMutation.mutate({ postId: item.id, reason }) })),
-          )
-        },
-      })
+  const onOption = (card: FeedCard, option: PostOption) => {
+    const link = createURL("/posts/" + card.id);
+    setNotice("");
+    switch (option) {
+      case "send":
+        setSendPostId(card.id);
+        break;
+      case "share":
+        shareMutation.mutate({ postId: card.id });
+        if (Platform.OS === "web")
+          Clipboard.setStringAsync(link)
+            .then(() => setNotice("Post link copied."))
+            .catch(() => setNotice("Could not copy the link."));
+        else
+          Share.share({ message: link }).catch(() =>
+            setNotice("Could not share the post."),
+          );
+        break;
+      case "save":
+        saveMutation.mutate({ postId: card.id });
+        break;
+      case "link":
+        Clipboard.setStringAsync(link)
+          .then(() => setNotice("Post link copied."))
+          .catch(() => setNotice("Could not copy the link."));
+        break;
+      case "mute":
+        muteMutation.mutate({ postId: card.id });
+        break;
+      case "seeless":
+        setHidden((h) => new Set(h).add(card.id));
+        break;
+      case "report":
+        setDialog({ type: "report", title: "Report post", postId: card.id });
+        break;
+      case "disconnect":
+        if (card.authorId)
+          setDialog({
+            type: "disconnect",
+            title: "Disconnect from " + card.name + "?",
+            authorId: card.authorId,
+          });
+        break;
+      case "edit":
+        if (card.postType === "work")
+          router.push(("/work/" + card.id + "/edit") as any);
+        else if (
+          card.event &&
+          typeof card.event === "object" &&
+          "eventId" in card.event
+        )
+          router.push(("/events/" + card.event.eventId + "/edit") as any);
+        else if (card.postType === "article")
+          router.push(("/blogs/" + card.id + "/edit") as any);
+        else router.push(("/posts/" + card.id + "/edit") as any);
+        break;
+      case "delete":
+        setDialog({ type: "delete", title: "Delete post?", postId: card.id });
+        break;
     }
-    if (item.authorId === userId) {
-      options.push({ text: 'Delete', style: 'destructive', onPress: () => deleteMutation.mutate({ postId: item.id }) })
-    }
-    options.push({ text: 'Cancel', style: 'cancel' })
-    Alert.alert(item.name, undefined, options)
-  }
+  };
 
   return (
     <>
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5} marginBottom={3}>
-        <Pressable onPress={() => setFilterOpen(true)}>
-          <Box flexDirection="row" alignItems="center" gap={1}>
-            <Text variant="bodyStrong" color="accentText">{filter ? FEED_FILTERS.find((f) => f.id === filter)?.label : 'All'}</Text>
-            <Icon name="chevronDown" size="sm" color="accent" />
-          </Box>
-        </Pressable>
-        <Pressable onPress={() => router.push('/posts/new')}>
-          <Box flexDirection="row" alignItems="center" gap={1} borderRadius="full" paddingHorizontal={4} paddingVertical={2} backgroundColor="accent">
-            <Icon name="plus" size="sm" tint="white" />
-            <Text variant="bodyStrong" style={{ color: 'white' }}>Add New</Text>
-          </Box>
-        </Pressable>
-      </Box>
-
-      <FeedFilterSheet visible={filterOpen} active={filter} onSelect={setFilter} onClose={() => setFilterOpen(false)} />
-
-      {data.isEmpty ? (
-        <Box flex={1} alignItems="center" justifyContent="center" gap={2} paddingVertical={9}>
-          <Text variant="body" color="textMuted">No posts yet.</Text>
-          <Text variant="caption" color="textMuted">Follow people or join communities to see posts.</Text>
-        </Box>
-      ) : cards.length === 0 ? (
-        <Box alignItems="center" paddingVertical={9}>
-          <Text variant="body" color="textMuted">Nothing in this filter yet.</Text>
-        </Box>
-      ) : (
-        <FlatList<FeedCard>
-          data={cards}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} />}
-          onEndReachedThreshold={0.4}
-          onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) fetchNextPage()
+      {actionError ? (
+        <Text
+          accessibilityRole="alert"
+          style={{
+            marginHorizontal: HOME.side,
+            marginTop: 8,
+            fontSize: 13,
+            color: "#ce2c31",
           }}
-          renderItem={({ item }) => (
-            <FeedPostCard
-              card={item}
-              currentUserId={userId}
-              onReact={(reactionType) => reactMutation.mutate({ postId: item.id, reactionType })}
-              onComment={() => router.push(`/posts/${item.id}/comments`)}
-              onRepost={() => repostMutation.mutate({ postId: item.id })}
-              onConnect={() => item.authorId && connect.mutate(item.authorId)}
-              onMore={() => openMoreMenu(item)}
-            />
-          )}
-        />
-      )}
+        >
+          {actionErrorMessage}
+        </Text>
+      ) : null}
+      <Notice message={notice} />
+      <BottomSheet visible={!!dialog} onClose={() => setDialog(null)}>
+        <View style={{ padding: 20, gap: 16 }}>
+          <Label size={20}>{dialog?.title}</Label>
+          {dialog?.type === "report" ? (
+            REPORT_REASONS.map((reason) => (
+              <Pill
+                key={reason}
+                label={reason}
+                tone="gray"
+                disabled={reportMutation.isPending}
+                onPress={() =>
+                  reportMutation.mutate(
+                    { postId: dialog.postId!, reason },
+                    {
+                      onSuccess: () => {
+                        setDialog(null);
+                        setNotice("Post reported.");
+                      },
+                    },
+                  )
+                }
+              />
+            ))
+          ) : dialog?.type === "disconnect" ? (
+            <>
+              <Text style={{ fontSize: 14, color: HOME.muted }}>
+                You can send a new connection request later.
+              </Text>
+              <Pill
+                label="Disconnect"
+                tone="red"
+                disabled={disconnect.isPending}
+                onPress={() => {
+                  if (dialog.authorId && !disconnect.isPending)
+                    disconnect.mutate(dialog.authorId);
+                }}
+              />
+            </>
+          ) : dialog?.type === "delete" ? (
+            <>
+              <Text style={{ fontSize: 14, color: HOME.muted }}>
+                This can’t be undone.
+              </Text>
+              <Pill
+                label="Delete post"
+                tone="red"
+                disabled={deleteMutation.isPending}
+                onPress={() =>
+                  deleteMutation.mutate(
+                    { postId: dialog.postId! },
+                    { onSuccess: () => setDialog(null) },
+                  )
+                }
+              />
+            </>
+          ) : null}
+          <Notice
+            message={actionError instanceof Error ? actionError.message : ""}
+            error
+          />
+          <Pill label="Close" tone="gray" onPress={() => setDialog(null)} />
+        </View>
+      </BottomSheet>
+      <SendPostSheet
+        postId={sendPostId}
+        onClose={() => setSendPostId(null)}
+        onSent={() => {
+          setSendPostId(null);
+          setNotice("Post sent.");
+        }}
+      />
+      <PostOptionsSheet
+        visible={!!optionsFor}
+        own={!!optionsFor && optionsFor.authorId === userId}
+        saved={optionsFor?.isSaved}
+        connected={optionsFor?.connectionState === "accepted"}
+        onClose={() => setOptionsFor(null)}
+        onChoose={(o) => optionsFor && onOption(optionsFor, o)}
+      />
+
+      <FlatList<FeedCard>
+        data={cards}
+        keyExtractor={(item) => item.id}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        removeClippedSubviews={false}
+        initialNumToRender={4}
+        windowSize={7}
+        ListHeaderComponent={
+          isRefetchError ? (
+            <View
+              accessibilityRole="alert"
+              style={{ padding: HOME.side, backgroundColor: "#fff8e8", gap: 8 }}
+            >
+              <Text style={{ fontSize: 13, lineHeight: 20, color: HOME.dark }}>
+                Could not refresh your feed. Your loaded posts are still here.
+              </Text>
+              <FeedButton
+                label="Refresh again"
+                secondary
+                onPress={() => {
+                  void refetch();
+                }}
+              />
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          <FeedEmptyState
+            filtered={!!filter}
+            hiddenAll={!filter && data.cards.length > 0}
+            onRestore={() => setHidden(new Set())}
+            moreAvailable={!!hasNextPage}
+            onClear={onClearFilter}
+            onCreate={() => router.push("/posts/new")}
+            onExplore={() => router.push("/(tabs)/community")}
+          />
+        }
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <View
+              accessibilityLabel="Loading more posts"
+              style={{ paddingVertical: 24 }}
+            >
+              <ActivityIndicator color={HOME.blue} />
+            </View>
+          ) : hasNextPage ? (
+            <View
+              style={{
+                paddingHorizontal: HOME.side,
+                paddingVertical: 20,
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              {isFetchNextPageError ? (
+                <Text
+                  accessibilityRole="alert"
+                  style={{ color: HOME.muted, fontSize: 13 }}
+                >
+                  More posts could not load. Try again.
+                </Text>
+              ) : null}
+              <FeedButton
+                label={
+                  isFetchNextPageError
+                    ? "Retry loading posts"
+                    : "Load more posts"
+                }
+                secondary
+                onPress={() => {
+                  void fetchNextPage();
+                }}
+              />
+            </View>
+          ) : cards.length > 0 ? (
+            <View style={{ paddingVertical: 24, alignItems: "center", gap: 6 }}>
+              <Text
+                style={{
+                  color: HOME.dark,
+                  fontSize: 14,
+                  fontFamily: "Graphik-Medium",
+                }}
+              >
+                You are all caught up
+              </Text>
+              <Text style={{ color: HOME.muted, fontSize: 13 }}>
+                Pull down to refresh your feed.
+              </Text>
+              <FeedButton
+                label={isRefetching ? "Refreshing..." : "Refresh feed"}
+                secondary
+                disabled={isRefetching}
+                onPress={() => {
+                  void refetch();
+                }}
+              />
+            </View>
+          ) : (
+            <View style={{ paddingVertical: 16, alignItems: "center" }}>
+              <FeedButton
+                label={isRefetching ? "Refreshing..." : "Refresh feed"}
+                secondary
+                disabled={isRefetching}
+                onPress={() => {
+                  void refetch();
+                }}
+              />
+            </View>
+          )
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching && !isFetchingNextPage}
+            tintColor={HOME.blue}
+            colors={[HOME.blue]}
+            onRefresh={() => refetch()}
+          />
+        }
+        onEndReachedThreshold={0.4}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError)
+            void fetchNextPage();
+        }}
+        renderItem={({ item }) => (
+          <FeedPostCard
+            card={item}
+            currentUserId={userId}
+            connectionBusy={
+              connect.isPending && connect.variables === item.authorId
+            }
+            repostBusy={repostMutation.isPending}
+            reactionBusy={
+              reactMutation.isPending &&
+              reactMutation.variables?.postId === item.id
+            }
+            onReact={(reactionType) => {
+              if (!reactMutation.isPending)
+                reactMutation.mutate({ postId: item.id, reactionType });
+            }}
+            onComment={() => router.push(`/posts/${item.id}/comments`)}
+            onRepost={() => {
+              if (!repostMutation.isPending)
+                repostMutation.mutate({ postId: item.id });
+            }}
+            onConnect={() => {
+              if (item.authorId && !connect.isPending)
+                connect.mutate(item.authorId);
+            }}
+            onMore={() => setOptionsFor(item)}
+          />
+        )}
+      />
     </>
-  )
+  );
 }
 
 export default function HomeFeedScreen() {
-  const { user } = useAuth()
-  const unreadMessages = useTotalUnreadMessages(useSocketEvent)
-  const unreadNotifications = useNotificationCount(useSocketEvent)
-  const insets = useSafeAreaInsets()
+  const { user } = useAuth();
+  const [filter, setFilter] = useState<string | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [unavailableChoice, setUnavailableChoice] = useState("");
+  const onAddChoose = (choice: AddNewChoice) => {
+    if (choice === "post") router.push("/posts/new");
+    else if (choice === "work") router.push("/work/new");
+    else if (choice === "blog") router.push("/blogs/new" as any);
+    else if (choice === "event") router.push("/events/new");
+    else setUnavailableChoice(SOON[choice] + " is not available yet");
+  };
+  const unreadMessages = useTotalUnreadMessages(useSocketEvent);
+  const unreadNotifications = useNotificationCount(useSocketEvent);
 
   return (
-    <Box flex={1} backgroundColor="bg" style={{ paddingTop: insets.top + 8 }}>
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5} marginBottom={4}>
-        <Pressable onPress={() => router.push('/profile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Avatar uri={user?.avatarUrl ?? undefined} name={user?.firstName} size="sm" />
-          <Text variant="heading">Hi, {user?.firstName || 'there'}</Text>
-        </Pressable>
-        <Box flexDirection="row" gap={2}>
-          <IconButton
-            name="search"
-            accessibilityLabel="Search"
-            variant="ghost"
-            color="neutral"
-            onPress={() => router.push('/search' as any)}
-          />
-          <NavBadge name="bell" accessibilityLabel="Notifications" count={unreadNotifications} onPress={() => router.push('/notifications')} />
-          <NavBadge name="comment" accessibilityLabel="Messages" count={unreadMessages} onPress={() => router.push('/messages')} />
-        </Box>
-      </Box>
+    <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
+      <HomeHeader
+        firstName={user?.firstName}
+        lastName={user?.lastName}
+        avatarUrl={user?.avatarUrl}
+        unreadNotifications={unreadNotifications}
+        unreadMessages={unreadMessages}
+        onProfile={() => router.push("/profile")}
+        onSearch={() => router.push("/search" as any)}
+        onNotifications={() => router.push("/notifications")}
+        onMessages={() => router.push("/messages")}
+      />
 
-      <QueryBoundary>
-        <FeedList userId={user?.id} />
+      <FilterBar
+        filter={filter}
+        onOpenFilter={() => setFilterOpen(true)}
+        onOpenAdd={() => setAddOpen(true)}
+      />
+      <QueryBoundary
+        key={user?.id}
+        pending={<FeedSkeleton />}
+        fallback={(_error, reset) => <FeedUnavailable onRetry={reset} />}
+      >
+        <FeedList
+          userId={user?.id}
+          filter={filter}
+          onClearFilter={() => setFilter(null)}
+        />
       </QueryBoundary>
-    </Box>
-  )
+      <FeedFilterSheet
+        visible={filterOpen}
+        active={filter}
+        onSelect={setFilter}
+        onClose={() => setFilterOpen(false)}
+      />
+      <AddNewSheet
+        visible={addOpen}
+        onClose={() => setAddOpen(false)}
+        onChoose={onAddChoose}
+      />
+      <BottomSheet
+        visible={!!unavailableChoice}
+        onClose={() => setUnavailableChoice("")}
+      >
+        <View style={{ padding: 20, gap: 16 }}>
+          <Label size={20}>{unavailableChoice}</Label>
+          <Pill
+            label="Close"
+            tone="gray"
+            onPress={() => setUnavailableChoice("")}
+          />
+        </View>
+      </BottomSheet>
+    </View>
+  );
 }

@@ -6,6 +6,8 @@ import { createMockClerkService, createMockClerkUserId } from '../factories/toke
 import { generateId } from '../../src/lib/db/id.helper';
 import { ClerkService } from '../../src/lib/clerk/clerk.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
+import { Prisma } from '@prisma/client';
+import { postsAudiencePredicate } from '../../src/lib/privacy/audience';
 
 import { ZodValidationPipe } from 'nestjs-zod';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
@@ -73,6 +75,40 @@ describe('Profile (Integration)', () => {
 
     expect(res.body.user.username).toBe('testprofile');
     expect(res.body.connectionState).toBe('none');
+  });
+
+  it('persists trimmed name edits across profile and authentication reads, rejecting blanks', async () => {
+    const auth = { Authorization: 'Bearer mock-clerk-token' };
+    await request(app.getHttpServer())
+      .patch('/api/v1/profiles/me')
+      .set(auth)
+      .send({ firstName: '  Ada  ', lastName: ' Lovelace ' })
+      .expect(200);
+    const profile = await request(app.getHttpServer())
+      .get('/api/v1/profiles/testprofile')
+      .set(auth)
+      .expect(200);
+    expect(profile.body.user).toMatchObject({ firstName: 'Ada', lastName: 'Lovelace' });
+    const me = await request(app.getHttpServer()).get('/api/v1/auth/me').set(auth).expect(200);
+    expect(me.body.user).toMatchObject({ firstName: 'Ada', lastName: 'Lovelace' });
+    await request(app.getHttpServer())
+      .patch('/api/v1/profiles/me')
+      .set(auth)
+      .send({ firstName: '   ' })
+      .expect(422);
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toMatchObject({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+    });
+    await request(app.getHttpServer())
+      .patch('/api/v1/profiles/me')
+      .set(auth)
+      .send({ lastName: '' })
+      .expect(200);
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toMatchObject({
+      firstName: 'Ada',
+      lastName: '',
+    });
   });
 
   it("returns the user's own published, non-community posts newest-first, excluding community-scoped and deleted posts", async () => {
@@ -153,5 +189,164 @@ describe('Profile (Integration)', () => {
 
     const deletedExp = await prisma.userExperience.findUnique({ where: { id: expId } });
     expect(deletedExp).toBeNull();
+  });
+
+  // ---- Privacy audiences (Settings -> Privacy & Visibility) -----------------
+  describe('postsVisibility / communityVisibility enforcement', () => {
+    const auth = { Authorization: 'Bearer mock-clerk-token' };
+    let ownerId: string;
+    let ownerUsername: string;
+
+    const mkOwner = async () => {
+      ownerId = generateId();
+      ownerUsername = `owner${ownerId.slice(-8)}`;
+      await prisma.user.create({
+        data: {
+          id: ownerId,
+          clerkId: `clerk_${ownerId}`,
+          primaryEmail: `${ownerId}@hatch.app`,
+          username: ownerUsername,
+          accountStatus: 'active',
+          isOnboardingComplete: true,
+        },
+      });
+      await prisma.post.create({
+        data: {
+          id: generateId(),
+          authorId: ownerId,
+          postType: 'text',
+          contentText: 'owner post',
+          visibility: 'everyone',
+          status: 'published',
+        },
+      });
+      await prisma.activityLog.createMany({
+        data: [
+          {
+            id: generateId(),
+            userId: ownerId,
+            activityType: 'post.published',
+            entityType: 'post',
+            entityId: generateId(),
+            displayString: 'Published a post',
+          },
+          {
+            id: generateId(),
+            userId: ownerId,
+            activityType: 'community.joined',
+            entityType: 'community',
+            entityId: generateId(),
+            displayString: 'Joined a community',
+          },
+        ],
+      });
+    };
+    const setPrivacy = (data: Record<string, string>) =>
+      prisma.userPrivacySettings.upsert({
+        where: { userId: ownerId },
+        create: { userId: ownerId, ...data },
+        update: data,
+      });
+    const connect = (state: 'accepted' | 'pending' = 'accepted') =>
+      prisma.userConnection.create({
+        data: {
+          id: generateId(),
+          userId: userId,
+          connectionId: ownerId,
+          state,
+          requestedBy: userId,
+        },
+      });
+    const posts = async () =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/v1/profiles/${ownerUsername}/posts`)
+          .set(auth)
+          .expect(200)
+      ).body.items as unknown[];
+    const activities = async () =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/v1/profiles/${ownerUsername}/timeline-activities`)
+          .set(auth)
+          .expect(200)
+      ).body.activities_log as Array<{ activityType: string }>;
+
+    beforeEach(mkOwner);
+    afterEach(async () => {
+      await prisma.user.deleteMany({ where: { id: ownerId } });
+    });
+
+    it('shows posts and activity to everyone by default (no settings row)', async () => {
+      expect(await posts()).toHaveLength(1);
+      expect((await activities()).map((a) => a.activityType).sort()).toEqual([
+        'community.joined',
+        'post.published',
+      ]);
+    });
+
+    it('connections: hides posts and activity from a stranger, shows them to a connection', async () => {
+      await setPrivacy({ postsVisibility: 'connections' });
+      expect(await posts()).toHaveLength(0);
+      expect(await activities()).toHaveLength(0);
+
+      await connect('pending');
+      expect(await posts()).toHaveLength(0); // a pending request is not a connection
+
+      await prisma.userConnection.deleteMany({ where: { userId } });
+      await connect('accepted');
+      expect(await posts()).toHaveLength(1);
+      expect(await activities()).toHaveLength(2);
+    });
+
+    it('communities: a shared ACTIVE community counts, a banned member does not', async () => {
+      await setPrivacy({ postsVisibility: 'communities' });
+      expect(await posts()).toHaveLength(0);
+
+      const communityId = generateId();
+      await prisma.community.create({ data: { id: communityId, name: 'Shared' } });
+      await prisma.communityMember.createMany({
+        data: [
+          { communityId, userId, status: 'active' },
+          { communityId, userId: ownerId, status: 'active' },
+        ],
+      });
+      expect(await posts()).toHaveLength(1);
+
+      await prisma.communityMember.updateMany({
+        where: { communityId, userId: ownerId },
+        data: { status: 'banned' },
+      });
+      expect(await posts()).toHaveLength(0);
+    });
+
+    it('communityVisibility=no_one hides community activity but not the rest', async () => {
+      await setPrivacy({ postsVisibility: 'everyone', communityVisibility: 'no_one' });
+      expect((await activities()).map((a) => a.activityType)).toEqual(['post.published']);
+    });
+
+    it('the owner always sees everything on their own profile', async () => {
+      await setPrivacy({ postsVisibility: 'connections', communityVisibility: 'no_one' });
+      const own = await request(app.getHttpServer())
+        .get('/api/v1/profiles/testprofile/timeline-activities')
+        .set(auth)
+        .expect(200);
+      expect(Array.isArray(own.body.activities_log)).toBe(true);
+    });
+
+    it('the SQL predicate used by profile posts and search agrees with the endpoints', async () => {
+      const count = async () => {
+        const rows = await prisma.$queryRaw<{ n: bigint }[]>`
+          SELECT count(*)::bigint AS n FROM posts p
+          WHERE p.author_id = ${ownerId}::uuid
+            AND ${postsAudiencePredicate(userId, Prisma.raw('p.author_id'))}`;
+        return Number(rows[0].n);
+      };
+      expect(await count()).toBe(1); // no settings row
+      await setPrivacy({ postsVisibility: 'connections' });
+      expect(await count()).toBe(0);
+      await connect('accepted');
+      expect(await count()).toBe(1);
+    });
   });
 });

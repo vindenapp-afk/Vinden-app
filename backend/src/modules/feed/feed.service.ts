@@ -3,10 +3,8 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { ContentService } from '../content';
 import { StorageService } from '../../lib/storage/storage.service';
-import {
-  ownVisibleStatusPredicate,
-  postVisibilityPredicate,
-} from '../../lib/content/visibility';
+import { ownVisibleStatusPredicate, postVisibilityPredicate } from '../../lib/content/visibility';
+import { postsAudiencePredicate } from '../../lib/privacy/audience';
 import { EVENT_CARD_SELECT, mapEventCard, EventCardRow } from '../../lib/events/event-card.helper';
 import { buildWorkMeta, loadWorkMetaParts } from '../../lib/work-card/work-card.helper';
 import {
@@ -163,6 +161,8 @@ export class FeedService {
         AND p.author_id = ${authorId}::uuid
         AND p.community_id IS NULL
         AND ${visibility}
+        -- the author's own "who can see my posts" setting (profile surface)
+        AND ${postsAudiencePredicate(viewerId, Prisma.raw('p.author_id'))}
         ${keyset}
       ORDER BY p.created_at DESC, p.id DESC
       LIMIT ${limit + 1}`;

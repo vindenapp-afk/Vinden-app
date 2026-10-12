@@ -8,6 +8,13 @@ import {
 
 describe('profile.schema', () => {
   describe('updateProfileSchema', () => {
+    it('trims names, supports a single name, and rejects blank or oversized first names', () => {
+      expect(updateProfileSchema.parse({ firstName: '  Ada  ', lastName: '' })).toEqual({ firstName: 'Ada', lastName: '' });
+      expect(updateProfileSchema.safeParse({ firstName: '   ' }).success).toBe(false);
+      expect(updateProfileSchema.safeParse({ firstName: 'a'.repeat(101) }).success).toBe(false);
+      expect(updateProfileSchema.safeParse({ lastName: 'a'.repeat(101) }).success).toBe(false);
+      expect(updateProfileSchema.parse({ firstName: '李', lastName: '王' }).firstName).toBe('李');
+    });
     it('accepts an empty object (all fields optional)', () => {
       expect(updateProfileSchema.safeParse({}).success).toBe(true);
     });

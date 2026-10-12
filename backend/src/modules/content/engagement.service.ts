@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Prisma, ReactionType } from '@prisma/client';
+import { postVisibilityPredicate } from '../../lib/content/visibility';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
@@ -42,14 +43,22 @@ export class EngagementService {
     });
 
     if (!existing) {
+      const event = createDomainEvent('post.liked', 'post', postId, userId, {
+        targetUserId: post.authorId,
+        reactionType: dto.reactionType,
+        isNewReaction: true,
+      });
       try {
-        await this.prisma.reaction.create({
-          data: {
-            id: generateId(),
-            postId,
-            userId,
-            reactionType: dto.reactionType as ReactionType,
-          },
+        await this.prisma.$transaction(async (tx) => {
+          await tx.reaction.create({
+            data: {
+              id: generateId(),
+              postId,
+              userId,
+              reactionType: dto.reactionType as ReactionType,
+            },
+          });
+          await this.dispatcher.record(tx, event);
         });
       } catch (err) {
         // Concurrent insert — fall through as a type change, no re-count.
@@ -61,13 +70,7 @@ export class EngagementService {
         return { reacted: true, reactionType: dto.reactionType };
       }
       // Genuinely new reaction: increment counter + notify (isNewReaction gates both).
-      await this.dispatcher.emit(
-        createDomainEvent('post.liked', 'post', postId, userId, {
-          targetUserId: post.authorId,
-          reactionType: dto.reactionType,
-          isNewReaction: true,
-        }),
-      );
+      await this.dispatcher.emit(event);
       return { reacted: true, reactionType: dto.reactionType };
     }
 
@@ -82,10 +85,13 @@ export class EngagementService {
   }
 
   async unreact(userId: string, postId: string) {
-    const deleted = await this.prisma.reaction.deleteMany({ where: { postId, userId } });
-    if (deleted.count > 0) {
-      await this.dispatcher.emit(createDomainEvent('post.unliked', 'post', postId, userId, {}));
-    }
+    const event = createDomainEvent('post.unliked', 'post', postId, userId, {});
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.reaction.deleteMany({ where: { postId, userId } });
+      if (result.count > 0) await this.dispatcher.record(tx, event);
+      return result;
+    });
+    if (deleted.count > 0) await this.dispatcher.emit(event);
     return { reacted: false };
   }
 
@@ -109,23 +115,25 @@ export class EngagementService {
     }
 
     const commentId = generateId();
-    await this.prisma.comment.create({
-      data: {
-        id: commentId,
-        postId,
-        authorId: userId,
-        parentCommentId: dto.parentCommentId ?? null,
-        contentText: dto.contentText,
-        depth,
-      },
+    const event = createDomainEvent('comment.added', 'post', postId, userId, {
+      targetUserId: recipientId,
+      commentId,
+    });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.comment.create({
+        data: {
+          id: commentId,
+          postId,
+          authorId: userId,
+          parentCommentId: dto.parentCommentId ?? null,
+          contentText: dto.contentText,
+          depth,
+        },
+      });
+      await this.dispatcher.record(tx, event);
     });
 
-    await this.dispatcher.emit(
-      createDomainEvent('comment.added', 'post', postId, userId, {
-        targetUserId: recipientId,
-        commentId,
-      }),
-    );
+    await this.dispatcher.emit(event);
     await this.content.emitMentions(userId, dto.contentText, 'comment', commentId);
 
     return this.presentComment(commentId, userId);
@@ -197,6 +205,7 @@ export class EngagementService {
       where: { id: commentId, deletedAt: null },
     });
     if (!comment) throw new NotFoundException('Comment not found');
+    await this.requirePost(comment.postId, userId);
     try {
       await this.prisma.commentReaction.create({ data: { commentId, userId } });
     } catch (err) {
@@ -317,6 +326,7 @@ export class EngagementService {
       include: { post: { select: { communityId: true } } },
     });
     if (!comment) throw new NotFoundException('Comment not found');
+    await this.requirePost(comment.postId, userId);
     const { created } = await fileReport(this.prisma, {
       reporterId: userId,
       entityType: 'comment',
@@ -368,6 +378,20 @@ export class EngagementService {
     // waiting on verification (Vinden V1).
     if (post.status !== 'published' && viewerId !== undefined && post.authorId !== viewerId) {
       throw new NotFoundException('Post not found');
+    }
+    // ...and follows the same visibility rules as reading it (connections-only,
+    // community membership, blocks). Without this a viewer who is denied the
+    // read could still react to / comment on / save / repost it by id.
+    if (viewerId !== undefined && post.authorId !== viewerId) {
+      const [visible] = await this.prisma.$queryRaw<{ ok: boolean }[]>`
+        SELECT ${postVisibilityPredicate(
+          viewerId,
+          Prisma.raw('p.author_id'),
+          Prisma.raw('p.visibility'),
+          Prisma.raw('p.community_id'),
+        )} AS ok
+        FROM posts p WHERE p.id = ${postId}::uuid`;
+      if (!visible?.ok) throw new NotFoundException('Post not found');
     }
     return post;
   }

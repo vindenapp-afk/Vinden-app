@@ -1,0 +1,31 @@
+name: Design system
+
+on:
+  push:
+    branches: [main]
+    paths: ['design-system/**', 'package-lock.json']
+  pull_request:
+    paths: ['design-system/**', 'package-lock.json']
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: design-system
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      # Design-system gates — a red gate blocks merge.
+      - name: verify (tokens, index, types, token-lint, spec contract, contrast)
+        run: npm run verify
+      - name: eslint
+        run: npm run lint
+      # gen:index / build:tokens must be committed — fail if regenerating changes anything.
+      - name: no uncommitted generated drift
+        run: git diff --exit-code -- src/theme/tokens.ts INDEX.md

@@ -56,6 +56,18 @@ describe('AtsScoringWorker', () => {
     );
   });
 
+  it('retries the deterministic update after a failed processing attempt', async () => {
+    seedInputs();
+    prisma.jobApplication.update
+      .mockRejectedValueOnce(new Error('database unavailable'))
+      .mockResolvedValueOnce({});
+    const job = { data: buildEvent() } as any;
+
+    await expect(worker.process(job)).rejects.toThrow('database unavailable');
+    await expect(worker.process(job)).resolves.toBeUndefined();
+    expect(prisma.jobApplication.update).toHaveBeenCalledTimes(2);
+  });
+
   it('no-ops when the application is gone', async () => {
     prisma.jobApplication.findUnique.mockResolvedValue(null);
     await worker.handle(buildEvent());

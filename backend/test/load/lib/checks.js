@@ -22,7 +22,17 @@ export function checkOk(res, name = 'request ok') {
     rateLimited.add(1);
     return true;
   }
-  return check(res, { [name]: (r) => r.status >= 200 && r.status < 300 });
+  // A 2xx that is not JSON is almost always the wrong target (a CDN/SPA
+  // fallback answering 200 with index.html because BASE_URL lacks /api/v1).
+  // That once produced a "perfect" run measuring a static file server.
+  return check(res, {
+    [name]: (r) => r.status >= 200 && r.status < 300 && isJson(r),
+  });
+}
+
+function isJson(r) {
+  const ct = String((r.headers && (r.headers['Content-Type'] || r.headers['content-type'])) || '');
+  return r.status === 204 || ct.indexOf('application/json') !== -1;
 }
 
 /** Same, for endpoints that must also return a JSON array under `field`. */
@@ -32,7 +42,7 @@ export function checkList(res, name, field) {
     return true;
   }
   return check(res, {
-    [name]: (r) => r.status === 200,
+    [name]: (r) => r.status === 200 && isJson(r),
     [`${name} has ${field}[]`]: (r) => {
       try {
         return Array.isArray(r.json(field));

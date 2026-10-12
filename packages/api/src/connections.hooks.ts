@@ -1,5 +1,6 @@
 import { useSuspenseInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './ApiProvider'
+import { feedKeys } from './feed.hooks'
 import { connect, listConnections, respondToConnection, removeConnection, blockUser, unblockUser } from './connections'
 
 // Ported from frontend/src/services/connections.hooks.js.
@@ -24,6 +25,7 @@ export function useConnectionActions(profileUsername?: string) {
   const qc = useQueryClient()
   const onSuccess = () => {
     qc.invalidateQueries({ queryKey: connectionKeys.all })
+    qc.invalidateQueries({ queryKey: feedKeys.all })
     if (profileUsername) qc.invalidateQueries({ queryKey: ['profile', profileUsername] })
   }
 

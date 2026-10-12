@@ -28,7 +28,7 @@ export default function BillingSettingsScreen() {
 
         <Flex direction="column" px="5" gap="6">
           <Flex direction="column" gap="3">
-            <Heading size="4">Payment Method</Heading>
+            <Heading as="h2" size="4">Payment Method</Heading>
             <Flex align="center" justify="between" style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-3)', padding: 14 }}>
               <Flex align="center" gap="3">
                 <CreditCard size={20} style={{ color: 'var(--gray-11)' }} />
@@ -45,7 +45,7 @@ export default function BillingSettingsScreen() {
 
           <Flex direction="column" gap="3">
             <Flex align="center" justify="between">
-              <Heading size="4">Subscription</Heading>
+              <Heading as="h2" size="4">Subscription</Heading>
               {isPro && <Badge color="indigo" variant="soft">Hatch Pro</Badge>}
             </Flex>
             <Text size="2" color="gray">
@@ -59,7 +59,7 @@ export default function BillingSettingsScreen() {
           <Separator size="4" my="1" />
 
           <Flex direction="column" gap="3">
-            <Heading size="4">Invoices</Heading>
+            <Heading as="h2" size="4">Invoices</Heading>
             {INVOICES.length === 0 ? (
               <Text size="2" color="gray">No invoices yet.</Text>
             ) : (

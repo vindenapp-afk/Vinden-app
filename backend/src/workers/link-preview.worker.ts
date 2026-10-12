@@ -4,7 +4,7 @@ import { Job } from 'bullmq';
 import { QUEUES } from '../lib/queue/queues';
 import { PrismaService } from '../lib/db/prisma.service';
 import { RealtimeEmitter } from '../modules/realtime/realtime-emitter.service';
-import { assertPublicHttpUrl } from '../lib/link-preview/ssrf';
+import { assertPublicHttpUrl, guardedFetch } from '../lib/link-preview/ssrf';
 
 interface LinkPreviewJob {
   messageId: string;
@@ -85,7 +85,7 @@ export class LinkPreviewWorker extends WorkerHost {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
-        const res = await fetch(url, {
+        const res = await guardedFetch(url, {
           redirect: 'manual',
           signal: controller.signal,
           headers: { 'user-agent': 'HatchBot/1.0 (+link-preview)' },

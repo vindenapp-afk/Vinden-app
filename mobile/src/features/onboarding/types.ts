@@ -1,6 +1,6 @@
 import type { RoleId } from '../../data/onboardingData'
 
-export type OnboardingAvatar = { type: 'upload'; uri: string } | { type: 'preset'; color: string } | null
+export type OnboardingAvatar = { type: 'upload'; uri: string } | { type: 'preset'; color: string; id?: string } | null
 
 export type OnboardingData = {
   firstName: string

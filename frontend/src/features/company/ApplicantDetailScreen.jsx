@@ -57,7 +57,7 @@ function Body({ companyId, jobId, applicationId }) {
 
       {(data.interviews ?? []).length > 0 && (
         <Box>
-          <Heading size="4" mb="2">Interviews</Heading>
+          <Heading as="h2" size="4" mb="2">Interviews</Heading>
           <Flex direction="column" gap="2">
             {data.interviews.map((iv) => (
               <Flex key={iv.id} align="center" justify="between" py="2" style={{ borderBottom: '1px solid var(--gray-4)' }}>
@@ -72,19 +72,19 @@ function Body({ companyId, jobId, applicationId }) {
       )}
 
       {p.about && (
-        <Box><Heading size="4" mb="2">About</Heading><Text size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{p.about}</Text></Box>
+        <Box><Heading as="h2" size="4" mb="2">About</Heading><Text size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{p.about}</Text></Box>
       )}
 
       {(p.skills ?? []).length > 0 && (
         <Box>
-          <Heading size="4" mb="2">Skills</Heading>
+          <Heading as="h2" size="4" mb="2">Skills</Heading>
           <Flex gap="2" wrap="wrap">{p.skills.map((s) => <Chip key={s} label={s} selected={false} />)}</Flex>
         </Box>
       )}
 
       {(p.experiences ?? []).length > 0 && (
         <Box>
-          <Heading size="4" mb="2">Experience</Heading>
+          <Heading as="h2" size="4" mb="2">Experience</Heading>
           <Flex direction="column" gap="3">
             {p.experiences.map((e, i) => (
               <Box key={i}>
@@ -98,7 +98,7 @@ function Body({ companyId, jobId, applicationId }) {
 
       {(p.educations ?? []).length > 0 && (
         <Box>
-          <Heading size="4" mb="2">Education</Heading>
+          <Heading as="h2" size="4" mb="2">Education</Heading>
           <Flex direction="column" gap="3">
             {p.educations.map((e, i) => (
               <Box key={i}>
@@ -112,7 +112,7 @@ function Body({ companyId, jobId, applicationId }) {
 
       {(p.portfolios ?? []).length > 0 && (
         <Box>
-          <Heading size="4" mb="2">Work</Heading>
+          <Heading as="h2" size="4" mb="2">Work</Heading>
           <Flex direction="column" gap="2">
             {p.portfolios.map((w) => (
               <Text key={w.postId} size="2" className="tap-target" style={{ color: 'var(--accent-11)' }} onClick={() => navigate(`/work/${w.postId}`)}>

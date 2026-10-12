@@ -1,49 +1,86 @@
-import { router } from 'expo-router'
-import { Box, Text, IconButton, Switch } from '@hatch/ui'
-import { QueryBoundary } from '../../components/QueryBoundary'
-import { NOTIFICATION_TOGGLES } from '../../services/settings'
-import { useNotificationSettings } from '../../services/settings.hooks'
-
-function Row({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+import { useState } from "react";
+import { QueryBoundary } from "../../components/QueryBoundary";
+import { NOTIFICATION_TOGGLES } from "../../services/settings";
+import { useNotificationSettings } from "../../services/settings.hooks";
+import {
+  SettingsBoundary,
+  SettingsPage,
+  SettingsSection,
+  SettingsToggle,
+  SettingsHint,
+} from "./settingsUi";
+function Form() {
+  const { data, update } = useNotificationSettings();
+  const [draft, setDraft] = useState<Record<string, boolean>>({
+    allEnabled: data.allEnabled !== false,
+    ...Object.fromEntries(
+      NOTIFICATION_TOGGLES.map((t) => [t.key, !!data[t.key]]),
+    ),
+  });
+  const [saved, setSaved] = useState(false);
+  const changed = Object.entries(draft).some(
+    ([key, value]) =>
+      value !== (key === "allEnabled" ? data[key] !== false : !!data[key]),
+  );
+  const set = (key: string, value: boolean) => {
+    setSaved(false);
+    setDraft((old) => ({ ...old, [key]: value }));
+  };
   return (
-    <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap={3}>
-      <Box flex={1}>
-        <Text variant="bodyStrong">{label}</Text>
-        {hint ? <Text variant="caption" color="textMuted">{hint}</Text> : null}
-      </Box>
-      <Switch checked={checked} disabled={disabled} onValueChange={onChange} accessibilityLabel={label} />
-    </Box>
-  )
+    <SettingsPage
+      title="Notifications"
+      onSave={() => {
+        if (changed && !update.isPending)
+          update.mutate(draft, { onSuccess: () => setSaved(true) });
+      }}
+      disabled={!changed}
+      busy={update.isPending}
+    >
+      <SettingsSection title="General">
+        <SettingsToggle
+          label="All notifications"
+          checked={draft.allEnabled}
+          disabled={update.isPending}
+          onChange={(v) => set("allEnabled", v)}
+        />
+        {NOTIFICATION_TOGGLES.filter((t) => t.key !== "events").map((t) => (
+          <SettingsToggle
+            key={t.key}
+            label={t.key === "newConnections" ? "New connections" : t.label}
+            checked={draft[t.key]}
+            disabled={!draft.allEnabled || update.isPending}
+            onChange={(v) => set(t.key, v)}
+          />
+        ))}
+      </SettingsSection>
+      <SettingsSection title="Events">
+        <SettingsToggle
+          label="Event reminders and updates"
+          checked={draft.events}
+          disabled={!draft.allEnabled || update.isPending}
+          onChange={(v) => set("events", v)}
+        />
+      </SettingsSection>
+      <SettingsHint>
+        Turning notifications off preserves your individual preferences.
+      </SettingsHint>
+      {update.error ? (
+        <SettingsHint error>
+          {update.error instanceof Error
+            ? update.error.message
+            : "Could not save notification preferences. Try again."}
+        </SettingsHint>
+      ) : null}
+      {saved ? (
+        <SettingsHint>Notification preferences updated.</SettingsHint>
+      ) : null}
+    </SettingsPage>
+  );
 }
-
-function Toggles() {
-  const { data, update } = useNotificationSettings()
-  const set = (patch: Record<string, unknown>) => update.mutate(patch)
-  const allOff = data.allEnabled === false
-
-  return (
-    <Box gap={5}>
-      <Row label="All notifications" hint="Master switch" checked={data.allEnabled !== false} onChange={(v) => set({ allEnabled: v })} />
-      {NOTIFICATION_TOGGLES.map((t) => (
-        <Row key={t.key} label={t.label} hint={t.hint} checked={!allOff && !!data[t.key]} disabled={allOff} onChange={(v) => set({ [t.key]: v })} />
-      ))}
-    </Box>
-  )
-}
-
-// Port of frontend/src/features/profile/NotificationSettingsScreen.jsx.
 export default function NotificationSettingsScreen() {
   return (
-    <Box flex={1} backgroundColor="bg">
-      <Box flexDirection="row" alignItems="center" gap={3} paddingHorizontal={5} paddingVertical={3}>
-        <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
-        <Text variant="heading">Notifications</Text>
-      </Box>
-      <Box paddingHorizontal={5}>
-        <QueryBoundary>
-          <Toggles />
-        </QueryBoundary>
-      </Box>
-    </Box>
-  )
+    <SettingsBoundary title="Notifications">
+      <Form />
+    </SettingsBoundary>
+  );
 }

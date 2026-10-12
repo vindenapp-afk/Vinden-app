@@ -1,136 +1,54 @@
-# Vinden-app
+# Vinden-app · Hatch
 
-Monorepo for **Hatch** — a mobile-first professional networking platform: a
-feed and profiles built around *demonstrated work* (portfolios + peer "vouches"
-+ AI verification), scoped by communities and events, with a jobs marketplace
-and a built-in lightweight ATS.
+Hatch is a professional networking app built around demonstrated work: share projects, receive peer vouches, connect through communities and events, and apply for jobs. **Vinden** is its proof-of-work verification subsystem; `Vinden-app` is the repository name. These are not three separate products.
 
-> Repo name is `Vinden-app`; the product is **Hatch**; "Vinden" is the AI
-> proof-of-work verification subsystem inside it.
+The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, events, portfolios, jobs and company recruiting. The application is **not approved for production release**: see [QUALITY](docs/QUALITY.md#release-blockers) for the open gates and [AWS runbook](docs/deployment/aws.md) for deployment status (infrastructure is written and validated, never applied).
 
-## Where things are
+| Part | Location | Stack / responsibility |
+|---|---|---|
+| Browser | `frontend/` | React 19, Vite, Radix Themes, React Router |
+| Mobile | `mobile/` | Expo SDK 57, React Native, Expo Router |
+| Shared clients/UI | `packages/api/`, `design-system/` | TanStack Query/fetch hooks; token-based native UI |
+| API and workers | `backend/` | NestJS, Prisma, PostgreSQL/pgvector, Redis ×2, BullMQ, Socket.IO |
+| AI sidecar | `backend/ai-service/` | FastAPI; résumé extraction, embeddings, work verification |
+| Infrastructure | `infra/` | Docker (local stack), Terraform (AWS), observability, edge config |
+| Tooling | `scripts/` | `stack/` (run, smoke, chaos, load, restore), `qa/`, `reliability/`, `docs/` |
 
-| Directory | What it is | Stack |
-|-----------|-----------|-------|
-| [`backend/`](backend/) | **Hatch API** — the server (+ `ai-service/` FastAPI sidecar) | NestJS 11 · Prisma · PostgreSQL · Redis ×2 · BullMQ · S3 · local-JWT auth |
-| [`frontend/`](frontend/) | **Web SPA** — a full end-to-end client of the API | Vite · React 19 · Radix Themes · React Router · TanStack Query · Socket.IO |
-| [`design-system/`](design-system/) | **`@hatch/ui`** — token-first design system | Expo · React Native · `@shopify/restyle` |
-| [`infra/`](infra/) | Platform infrastructure — local docker-compose, the API Dockerfile, Terraform (AWS), observability | Docker · Terraform · Grafana/Prometheus |
-| [`docs/`](docs/) | Project-level docs — **[PRD](docs/PRD/hatch-prd.md)**, architecture, API guides, deployment, ADRs | — |
+## Run the whole system
 
-```
-Vinden-app/
-├── README.md                 ← you are here
-├── backend/                  NestJS API  (src/{modules,lib,common,workers}, prisma/, test/, ai-service/, scripts/)
-├── frontend/                 Vite web SPA  (src/{components,features,hooks,services,state,utils,data,test})
-├── design-system/            @hatch/ui  (src/{theme,atoms,components}, tokens/, specs/)
-├── infra/                    docker/ (compose + Dockerfile.api) · terraform/ · observability/
-└── docs/                     PRD/ · architecture/ · api/ · product/ · setup/ · deployment/ · development/ · decisions/
+Node 22 and Docker Desktop/Engine. From the repository root:
+
+```sh
+npm ci
+node scripts/stack/stack.mjs up --obs     # edge, 2× api, 2× worker, PgBouncer, Postgres, 2× Redis, MinIO, AI, web, Grafana
+node scripts/stack/stack.mjs smoke        # 13 end-to-end checks
 ```
 
-Each package has its own `package.json`, lockfile, and lint/test config. See
-[`docs/decisions/`](docs/decisions/) for the architecture decisions behind this
-layout (why the backend keeps the NestJS module structure, why the web client is
-the SPA, why web auth is deferred, …).
+Open **http://localhost:8080** (login `admin@hatch.local` / `devpass123`, dev only). Grafana **:3001**, mail catcher **:8025**, MinIO console **:9001**. Stop with `node scripts/stack/stack.mjs down`. Details, the CLI and fault drills: [DEVELOPMENT](docs/DEVELOPMENT.md#full-local-stack).
 
-## Run it locally
+### Develop with hot reload
 
-Prerequisites: **Node 22**, **Docker** (Desktop or Engine), Python 3.11+ only if
-you want the AI sidecar. No Clerk / no third-party auth account needed — the API
-uses a self-contained local-JWT auth (ADR
-[`0008`](docs/decisions/0008-replace-clerk-with-local-jwt-auth.md)).
+Run only the data services in Docker and the apps on the host:
 
-### 1. Infra — Postgres, Redis ×2, MinIO, Mailhog
-
-```bash
-# from the repo root
-docker compose -f infra/docker/docker-compose.yml up -d \
-  postgres redis-cache redis-queue minio createbuckets mailhog
+```sh
+docker compose -f infra/docker/docker-compose.yml up -d
+cd backend && npx prisma generate && npx prisma migrate deploy && npm run prisma:seed && npm run dev
+npm run dev --workspace frontend        # http://localhost:5173
 ```
 
-`createbuckets` is a one-shot that provisions the `hatch-uploads` MinIO bucket
-the media-upload flow writes to (presign → PUT → complete). MinIO console:
-http://localhost:9001 (`minioadmin` / `minioadmin`). Mailhog UI: http://localhost:8025.
+API: **http://localhost:3000/api/v1** (reference: `/api/docs`). For a physical phone use `mobile/.env.example` and `npx expo start --go --lan --port 8082` from `mobile/`; the phone must reach the API and the storage host. Setup and troubleshooting: [DEVELOPMENT](docs/DEVELOPMENT.md).
 
-### 2. Backend API → **:3000** (Swagger at `/api/docs`)
+## Documentation
 
-```bash
-cd backend
-npm install
-cp .env.example .env                 # the defaults already point at the compose services
-npx prisma generate
-npx prisma migrate deploy
-npx prisma db seed                   # demo users (ada / grace / linus), communities, jobs, a seeded DM …
-npm run dev
-```
+| Document | Contents |
+|---|---|
+| [PROJECT](docs/PROJECT.md) | product, users, journeys, implemented vs planned |
+| [HLD](docs/architecture/HLD.md) | topology, scalability, reliability, security, deployment |
+| [LLD](docs/architecture/LLD.md) | clients/modules, request pipeline, events and consumers, realtime, data |
+| [DEVELOPMENT](docs/DEVELOPMENT.md) | setup, full local stack, commands, conventions, debugging, incidents |
+| [QUALITY](docs/QUALITY.md) | evidence, release blockers, regression and release checklists |
+| [AUDIT-2026-10](docs/audit/AUDIT-2026-10.md) | the October audit: defects found/fixed, drills, what is unverified |
+| [DECISIONS](docs/DECISIONS.md) | significant choices, superseded decisions, open decisions |
+| [AWS runbook](docs/deployment/aws.md) | topology, first-deployment order, secrets contract, unproven items |
 
-**Auth — pick one:**
-
-- **Single admin (default).** `.env.example` ships `ADMIN_EMAIL=admin@hatch.local`
-  and the hash for the password `devpass123`. Log in at the SPA, or:
-  ```bash
-  curl -s localhost:3000/api/v1/auth/login \
-    -H 'content-type: application/json' \
-    -d '{"email":"admin@hatch.local","password":"devpass123"}'
-  ```
-  A different password: `npx ts-node scripts/hash-password.ts '<your-pw>'` → paste
-  the `pbkdf2$…` string into `ADMIN_PASSWORD_HASH`.
-- **Any seeded user (dev only).** Set `LOAD_TEST_AUTH_BYPASS=true` in `.env`, then
-  `Authorization: Bearer loadtest:demo_ada` (or `demo_grace`, `demo_linus`)
-  authenticates as that user with no password. The same string works as the
-  Socket.IO handshake `auth.token`. A production boot with this flag on fails
-  config validation.
-
-### 3. AI sidecar (optional) → **:8000**
-
-```bash
-cd backend/ai-service && pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-### 4. Web SPA → **:5173**
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Vite proxies `/api` **and** `/socket.io` to `:3000`, so the browser stays
-same-origin — no CORS config, and realtime "just works". Open http://localhost:5173
-and sign in with `admin@hatch.local` / `devpass123`.
-
-### Smoke tests
-
-```bash
-# backend unit                  cd backend  && npm test           (~875 tests)
-# frontend unit + build         cd frontend && npm test && npm run build
-# frontend e2e (Playwright — needs the stack up + seeded; starts Vite itself)
-cd frontend && npx playwright install chromium && npm run e2e
-# two-user realtime (needs the stack up, seeded, and LOAD_TEST_AUTH_BYPASS=true)
-node frontend/scripts/realtime-smoke.mjs
-```
-
-**Optional — Google Sign-In:** create an OAuth 2.0 **Web** client at
-https://console.cloud.google.com/apis/credentials (authorized JS origin
-`http://localhost:5173`), then set the same id as `GOOGLE_CLIENT_ID` in
-`backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`. The "Continue
-with Google" button on the login screen appears only when it's configured.
-
-## Status
-
-- **Backend:** feature-complete for MVP, ~875 unit tests. Clerk removed — auth is
-  local JWT (`src/lib/auth`, HS256 + PBKDF2 via Web Crypto, Cloudflare-portable).
-- **Web SPA:** a real end-to-end client — every domain wired to the live API
-  (feed, engagement, profiles, connections, settings, communities, events, jobs,
-  work + vouches, company + recruiting/ATS, messaging + realtime, notifications,
-  search, verification, media upload). The remaining `src/data/*` files hold only
-  constant enums and a few placeholder-screen fixtures. Integration history +
-  what's next: [`docs/development/integration-plan.md`](docs/development/integration-plan.md).
-- **Design system:** built; not yet consumed by the web SPA (Radix Themes vs RN).
-
-## Per-package docs
-
-- Backend: [`backend/README.md`](backend/README.md) · agent notes [`backend/CLAUDE.md`](backend/CLAUDE.md)
-- Frontend: [`frontend/README.md`](frontend/README.md) · testing [`frontend/TESTING.md`](frontend/TESTING.md) · full screen spec [`docs/product/frontend-screens.md`](docs/product/frontend-screens.md)
-- Design system: [`design-system/README.md`](design-system/README.md) · component registry [`design-system/INDEX.md`](design-system/INDEX.md)
+Component contracts for UI tooling are indexed at [design-system/INDEX.md](design-system/INDEX.md). Earlier plans and the pre-consolidation documents are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`).

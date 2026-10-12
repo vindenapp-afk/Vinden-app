@@ -94,10 +94,7 @@ describe('VerificationWorker', () => {
     });
     prisma.post.updateMany.mockResolvedValue({ count: 1 });
     prisma.workVerification.updateMany.mockResolvedValue({ count: 1 });
-    prisma.workSkill.findMany.mockResolvedValue([
-      { skill: 'React.js' },
-      { skill: 'copywriting' },
-    ]);
+    prisma.workSkill.findMany.mockResolvedValue([{ skill: 'React.js' }, { skill: 'copywriting' }]);
     prisma.workVouch.findMany.mockResolvedValue([]);
   });
 
@@ -631,12 +628,13 @@ describe('VerificationWorker', () => {
     });
     prisma.mediaAsset.findUnique.mockResolvedValue({
       storageKey: 'k2',
-      contentType:
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     });
     global.fetch = jest
       .fn()
-      .mockResolvedValue(res(200, { ...pdfishBody, meta: { ...pdfishBody.meta, author: 'Harsh Jha' } }));
+      .mockResolvedValue(
+        res(200, { ...pdfishBody, meta: { ...pdfishBody.meta, author: 'Harsh Jha' } }),
+      );
     await worker.handle(event());
 
     expect(storage.generatePresignedGetUrl).toHaveBeenCalledWith('k2', 300);
@@ -714,9 +712,7 @@ describe('VerificationWorker', () => {
     prisma.workVouch.findMany.mockResolvedValue([{ skill: 'react.js' }]);
     global.fetch = jest.fn().mockResolvedValue(res(200, githubSidecarBody));
     await worker.handle(event());
-    const created = prisma.workSkill.createMany.mock.calls[0][0].data.map(
-      (d: any) => d.skill,
-    );
+    const created = prisma.workSkill.createMany.mock.calls[0][0].data.map((d: any) => d.skill);
     expect(created[0]).toBe('react.js');
     expect(created).not.toContain('react');
     expect(created).not.toContain('copywriting');
@@ -760,8 +756,7 @@ describe('VerificationWorker', () => {
   });
 
   describe('auto-verify on work.submitted', () => {
-    const publishedEvent = () =>
-      event({ type: 'work.submitted', payload: { authorId: 'u1' } });
+    const publishedEvent = () => event({ type: 'work.submitted', payload: { authorId: 'u1' } });
 
     beforeEach(() => {
       prisma.post.findFirst.mockResolvedValue({
@@ -789,6 +784,44 @@ describe('VerificationWorker', () => {
       expect(emitted.payload).toEqual({ postId: 'p1', authorId: 'u1' });
       // The pipeline itself runs on the re-emitted event, not inline.
       expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    // Crash-window regression: the `processing` row and the durable record of
+    // `work.verification.requested` must commit together, otherwise a worker
+    // that dies between them leaves a row the "already processing" guard then
+    // protects forever.
+    it('writes the processing row and records the requested event in ONE transaction', async () => {
+      const order: string[] = [];
+      prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+        order.push('tx:begin');
+        const result = await fn(prisma);
+        order.push('tx:commit');
+        return result;
+      });
+      prisma.workVerification.upsert.mockImplementation(async () => {
+        order.push('upsert');
+        return { postId: 'p1' };
+      });
+      dispatcher.record.mockImplementation(async () => {
+        order.push('record');
+      });
+      dispatcher.emit.mockImplementation(async () => {
+        order.push('emit');
+      });
+
+      await worker.handle(publishedEvent());
+
+      expect(order).toEqual(['tx:begin', 'upsert', 'record', 'tx:commit', 'emit']);
+      const recorded = dispatcher.record.mock.calls[0][1];
+      expect(recorded.type).toBe('work.verification.requested');
+    });
+
+    it('a failure while recording the event rolls the row back (nothing is left processing)', async () => {
+      prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
+      dispatcher.record.mockRejectedValue(new Error('outbox down'));
+
+      await expect(worker.handle(publishedEvent())).rejects.toThrow('outbox down');
+      expect(dispatcher.emit).not.toHaveBeenCalled();
     });
 
     // With the publish gate in place a sourceless work would sit invisible

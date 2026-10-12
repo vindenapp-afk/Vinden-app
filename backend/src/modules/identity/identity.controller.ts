@@ -7,6 +7,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Principal } from '../../common/guards/auth.guard';
 import { SkipOnboardingCheck } from '../../common/decorators/skip-onboarding.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { RateLimit } from '../../common/decorators/rate-limit.decorator';
+import { AllowPendingDeletion } from '../../common/decorators/allow-pending-deletion.decorator';
 import {
   LoginDto,
   GoogleLoginDto,
@@ -42,6 +44,7 @@ export class IdentityController {
   @Public()
   @SkipOnboardingCheck()
   @Post('login')
+  @RateLimit('auth')
   @HttpCode(HttpStatus.OK)
   async login(@Body() body: LoginDto) {
     return this.localAuthService.login(body);
@@ -58,6 +61,7 @@ export class IdentityController {
   @Public()
   @SkipOnboardingCheck()
   @Post('google')
+  @RateLimit('auth')
   @HttpCode(HttpStatus.OK)
   async google(@Body() body: GoogleLoginDto) {
     return this.googleAuthService.login(body);
@@ -73,6 +77,7 @@ export class IdentityController {
   @Public()
   @SkipOnboardingCheck()
   @Post('register')
+  @RateLimit('auth')
   @HttpCode(HttpStatus.OK)
   async register(@Body() body: RegisterDto) {
     return this.emailAuthService.register(body);
@@ -87,6 +92,7 @@ export class IdentityController {
   @Public()
   @SkipOnboardingCheck()
   @Post('verify-otp')
+  @RateLimit('auth')
   @HttpCode(HttpStatus.OK)
   async verifyOtp(@Body() body: VerifyOtpDto) {
     return this.emailAuthService.verifyOtp(body);
@@ -101,6 +107,7 @@ export class IdentityController {
   @Public()
   @SkipOnboardingCheck()
   @Post('resend-otp')
+  @RateLimit('auth')
   @HttpCode(HttpStatus.OK)
   async resendOtp(@Body() body: ResendOtpDto) {
     return this.emailAuthService.resendOtp(body);
@@ -115,6 +122,7 @@ export class IdentityController {
   @Public()
   @SkipOnboardingCheck()
   @Post('forgot-password')
+  @RateLimit('auth')
   @HttpCode(HttpStatus.OK)
   async forgotPassword(@Body() body: ForgotPasswordDto) {
     return this.emailAuthService.forgotPassword(body);
@@ -130,6 +138,7 @@ export class IdentityController {
   @Public()
   @SkipOnboardingCheck()
   @Post('reset-password')
+  @RateLimit('auth')
   @HttpCode(HttpStatus.OK)
   async resetPassword(@Body() body: ResetPasswordDto) {
     return this.emailAuthService.resetPassword(body);
@@ -156,7 +165,7 @@ export class IdentityController {
    * GET /api/v1/auth/sessions
    *
    * Lists active sessions for the current user.
-   * Data comes from Clerk's session API.
+   * Data comes from local durable sessions.
    * Powers Settings → Security → Active Sessions.
    */
   @Get('sessions')
@@ -167,14 +176,19 @@ export class IdentityController {
   /**
    * DELETE /api/v1/auth/sessions/:sessionId
    *
-   * Revoke a specific session via Clerk.
+   * Revoke a specific local session.
    * Powers Settings → Security → Revoke Device.
    */
   @Delete('sessions/:sessionId')
-  async revokeSession(
-    @Param('sessionId') sessionId: string,
-    @CurrentUser() user: Principal,
-  ) {
+  async revokeSession(@Param('sessionId') sessionId: string, @CurrentUser() user: Principal) {
     return this.identityService.revokeSession(sessionId, user.clerkUserId);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @SkipOnboardingCheck()
+  @AllowPendingDeletion()
+  async logout(@CurrentUser() user: Principal) {
+    return this.identityService.revokeSession(user.sessionId, user.clerkUserId);
   }
 }

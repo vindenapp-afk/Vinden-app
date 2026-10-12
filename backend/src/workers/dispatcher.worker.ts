@@ -18,6 +18,7 @@ export class DispatcherWorker extends WorkerHost {
   private registry = new Map<string, string[]>([
     // Identity events
     ['user.created', [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG, QUEUES.SEARCH_INDEXER]],
+    ['user.deleted', [QUEUES.SEARCH_INDEXER]],
     ['user.updated', [QUEUES.ACTIVITY_LOG]],
 
     // Media events

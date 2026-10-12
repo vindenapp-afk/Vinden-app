@@ -1,27 +1,127 @@
+# Hatch — local infrastructure and the full application stack.
+#
+#   (default)                  data services only — for running api/web on the host
+#   --profile app              + migrate job, api ×N, worker ×N, AI sidecar, web, edge, PgBouncer
+#   --profile observability    + Prometheus, Alertmanager, Tempo, Grafana, exporters
+#   --profile loadtest         + k6 runner
+#
+# Preferred entry point (handles ordering, scaling, smoke and chaos checks):
+#   node scripts/stack/stack.mjs up        # see docs/DEVELOPMENT.md (Full local stack)
+#
+# Topology mirrors production (infra/terraform): one image, `api` and `worker`
+# services scaled independently, a one-shot `migrate` task ahead of both, a
+# pooled DB endpoint for the apps and a direct one for migrations, separate
+# cache and queue Redis, S3-compatible storage, a private AI sidecar.
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '10m', max-file: '3' }
+
+# Hardening shared by the stateless app containers.
+x-app-hardening: &app-hardening
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 35s # ECS stopTimeout is 30 s; BullMQ drains within it
+  read_only: true
+  tmpfs: ['/tmp']
+  cap_drop: ['ALL']
+  security_opt: ['no-new-privileges:true']
+  logging: *logging
+
+x-app-env: &app-env
+  # NODE_ENV=staging: production-like (docs on, bypass flags off by default) but
+  # allows the MinIO endpoint that `production` deliberately refuses.
+  NODE_ENV: staging
+  PORT: '3000'
+  METRICS_PORT: '9464'
+  # Apps connect through PgBouncer (transaction pooling), exactly as they use
+  # Neon's pooled endpoint in production; migrations use the direct URL.
+  DATABASE_URL: postgresql://hatch:hatch_dev@pgbouncer:6432/hatch?pgbouncer=true&connection_limit=10&pool_timeout=5&connect_timeout=5
+  DIRECT_DATABASE_URL: postgresql://hatch:hatch_dev@postgres:5432/hatch
+  REDIS_CACHE_URL: redis://redis-cache:6379
+  REDIS_QUEUE_URL: redis://redis-queue:6379
+  S3_BUCKET: hatch-uploads
+  S3_REGION: us-east-1
+  # Presigned URLs are signed for this host, so it must resolve to MinIO from
+  # BOTH the api container and the browser. host.docker.internal does on Docker
+  # Desktop (Windows/macOS); on Linux set S3_PUBLIC_HOST to the machine's IP.
+  S3_ENDPOINT: http://${S3_PUBLIC_HOST:-host.docker.internal}:9000
+  S3_ACCESS_KEY_ID: minioadmin
+  S3_SECRET_ACCESS_KEY: minioadmin
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+  SMTP_URL: smtp://mailhog:1025
+  AI_SERVICE_URL: http://ai-service:8000
+  AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-dev-ai-service-token}
+  JWT_SECRET: ${JWT_SECRET:-dev-stack-jwt-secret-0123456789abcdef0123456789}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hatch.local}
+  ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+  LOAD_TEST_AUTH_BYPASS: ${LOAD_TEST_AUTH_BYPASS:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_SERVICE_NAME: hatch-api
+
+x-app-image: &app-image
+  image: hatch-api:dev
+  build:
+    context: ../../backend
+    dockerfile: ../infra/docker/Dockerfile.api
+
 services:
+  # ======================= data plane (always on) ===========================
   postgres:
-    # pgvector image (not plain postgres:16-alpine) — job matching stores
-    # vector(1024) columns; `CREATE EXTENSION vector` fails without it.
+    # pgvector image — job matching stores vector(1024) columns.
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: hatch
       POSTGRES_PASSWORD: hatch_dev
       POSTGRES_DB: hatch
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - idle_in_transaction_session_timeout=60000
     ports: ['5433:5432']
     volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U hatch -d hatch']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
 
   redis-cache:
     image: redis:7-alpine
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
     ports: ['6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
 
   redis-queue:
     image: redis:7-alpine
-    command: redis-server --maxmemory 256mb --maxmemory-policy noeviction
+    command: redis-server --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec
     ports: ['6380:6379']
+    volumes: ['redisqueuedata:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
 
   minio:
-    image: minio/minio:latest
+    # Docker Hub's minio/* images were withdrawn; this community build of the
+    # last upstream release ships both `minio` and `mc` and is pinned.
+    image: ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -33,12 +133,12 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    logging: *logging
 
-  # One-shot: provision the media bucket the API's presign flow writes to.
-  # Without this the first `POST /media/presign` succeeds but the direct PUT
-  # 404s (no bucket). Exits 0 once done; `depends_on` waits for it.
+  # One-shot: provision the media bucket the API's presign flow writes to, plus
+  # a bucket for database backups. Exits 0 once done.
   createbuckets:
-    image: minio/mc:latest
+    image: ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z # carries `mc`
     depends_on:
       minio:
         condition: service_healthy
@@ -47,19 +147,26 @@ services:
       mc alias set local http://minio:9000 minioadmin minioadmin &&
       mc mb --ignore-existing local/hatch-uploads &&
       mc anonymous set download local/hatch-uploads &&
-      echo 'hatch-uploads ready'
+      mc mb --ignore-existing local/hatch-backups &&
+      echo 'buckets ready'
       "
 
   mailhog:
     image: mailhog/mailhog
     ports: ['1025:1025', '8025:8025']
+    logging: *logging
 
-  # Unified AI sidecar (resume + vinden). FastAPI + Groq. Needs git for
-  # anonymous shallow clones (vinden verification).
+  # Unified AI sidecar (resume + vinden). Private: no host port in the app
+  # profile's network path other than 8000 for debugging.
   ai-service:
     build: ../../backend/ai-service
+    image: hatch-ai:dev
     ports: ['8000:8000']
-    env_file: ../../backend/ai-service/.env
+    environment:
+      SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-dev-ai-service-token}
+    env_file:
+      - path: ../../backend/ai-service/.env # provider keys (optional)
+        required: false
     healthcheck:
       test:
         [
@@ -71,33 +178,168 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
+    logging: *logging
 
-  # ---- Observability stack (Stage 10 WS2.4) --------------------------------
-  # Opt-in: `docker compose --profile observability up -d`. Kept behind a
-  # profile so the default dev loop does not pay for four extra containers.
-  #
-  # Point the API at Tempo to get traces:
-  #   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 npm run dev
-  #
-  # Grafana: http://localhost:3001 (admin/admin) — datasources and all four
-  # dashboards are provisioned from infra/observability/, so it comes up wired.
+  # ============================ app profile =================================
+  # Connection pooler: transaction mode, like Neon's pooled endpoint.
+  pgbouncer:
+    profiles: ['app']
+    image: edoburu/pgbouncer:latest
+    environment:
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_USER: hatch
+      DB_PASSWORD: hatch_dev
+      DB_NAME: hatch
+      LISTEN_PORT: '6432'
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: '500'
+      DEFAULT_POOL_SIZE: '25'
+      MIN_POOL_SIZE: '5'
+      RESERVE_POOL_SIZE: '5'
+      SERVER_IDLE_TIMEOUT: '60'
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits
+      # Bounded waits. PgBouncer's defaults (query_wait_timeout=120 s) turn a
+      # database outage into requests that hang for minutes instead of failing
+      # fast, which the app maps to a retryable 503. Found by `chaos postgres`.
+      QUERY_WAIT_TIMEOUT: '3'
+      SERVER_CONNECT_TIMEOUT: '3'
+      SERVER_LOGIN_RETRY: '1'
+      QUERY_TIMEOUT: '30'
+      SERVER_LIFETIME: '1800'
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -p 6432 -U hatch']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
 
+  # One-shot schema migration (the ECS `migrate` task family). Must finish
+  # before any api/worker replica starts; uses the DIRECT connection.
+  migrate:
+    profiles: ['app']
+    <<: *app-image
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql://hatch:hatch_dev@postgres:5432/hatch
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: 'no'
+    logging: *logging
+
+  api:
+    profiles: ['app']
+    <<: [*app-image, *app-hardening]
+    command: ['node', 'dist/main.js']
+    environment:
+      <<: *app-env
+      PROCESS_ROLE: api
+    expose: ['3000', '9464']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      pgbouncer: { condition: service_healthy }
+      redis-cache: { condition: service_healthy }
+      redis-queue: { condition: service_healthy }
+      createbuckets: { condition: service_completed_successfully }
+    healthcheck:
+      # Liveness only (/health). Readiness (/ready) reflects dependencies and is
+      # what the edge/ALB use to decide whether to send traffic.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 25s
+    deploy:
+      replicas: 2
+      resources:
+        limits: { cpus: '1.0', memory: 768M }
+
+  worker:
+    profiles: ['app']
+    <<: [*app-image, *app-hardening]
+    command: ['node', 'dist/main.js']
+    environment:
+      <<: *app-env
+      PROCESS_ROLE: worker
+      OTEL_SERVICE_NAME: hatch-worker
+    expose: ['3000', '9464']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      pgbouncer: { condition: service_healthy }
+      redis-cache: { condition: service_healthy }
+      redis-queue: { condition: service_healthy }
+      createbuckets: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 25s
+    deploy:
+      replicas: 2
+      resources:
+        limits: { cpus: '1.0', memory: 768M }
+
+  web:
+    profiles: ['app']
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.web
+    image: hatch-web:dev
+    expose: ['80']
+    read_only: true
+    tmpfs: ['/tmp', '/var/cache/nginx', '/var/run']
+    restart: unless-stopped
+    logging: *logging
+
+  edge:
+    profiles: ['app']
+    image: nginx:1.27-alpine
+    ports: ['${EDGE_PORT:-8080}:8080']
+    volumes:
+      - ../edge/edge.nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_started }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/healthz >/dev/null']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+  # ========================== observability =================================
+  # Opt-in: `--profile observability`. Grafana: http://localhost:3001
   prometheus:
     profiles: ['observability']
     image: prom/prometheus:v2.54.1
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.retention.time=15d'
-      # Needed for the alerts to link back to a queryable UI.
       - '--web.enable-lifecycle'
     ports: ['9090:9090']
     volumes:
-      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # PROM_CONFIG=prometheus.stack.yml scrapes the compose api/worker replicas
+      # via DNS service discovery; the default scrapes an API run on the host.
+      - ../observability/${PROM_CONFIG:-prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - ../observability/alerts.yml:/etc/prometheus/alerts.yml:ro
       - promdata:/prometheus
     extra_hosts:
-      # Lets the container scrape an API running on the host (npm run dev).
-      # Docker Desktop provides this automatically; Linux needs it declared.
       - 'host.docker.internal:host-gateway'
 
   alertmanager:
@@ -112,10 +354,7 @@ services:
     profiles: ['observability']
     image: grafana/tempo:2.6.0
     command: ['-config.file=/etc/tempo.yml']
-    ports:
-      - '3200:3200' # query API (Grafana datasource)
-      - '4318:4318' # OTLP/HTTP — what src/tracing.ts exports to
-      - '4317:4317' # OTLP/gRPC — for an ADOT sidecar
+    ports: ['3200:3200', '4318:4318', '4317:4317']
     volumes:
       - ../observability/tempo.yml:/etc/tempo.yml:ro
       - tempodata:/var/tempo
@@ -123,14 +362,12 @@ services:
   grafana:
     profiles: ['observability']
     image: grafana/grafana:11.2.0
-    # 3001 on the host: 3000 is the API's port.
     ports: ['3001:3000']
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      # Local-only convenience: skips the change-password prompt on first load.
       GF_USERS_DEFAULT_THEME: dark
     volumes:
       - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -138,8 +375,48 @@ services:
       - grafanadata:/var/lib/grafana
     depends_on: [prometheus, tempo]
 
+  postgres-exporter:
+    profiles: ['observability']
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    environment:
+      DATA_SOURCE_NAME: postgresql://hatch:hatch_dev@postgres:5432/hatch?sslmode=disable
+    expose: ['9187']
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  redis-exporter-cache:
+    profiles: ['observability']
+    image: oliver006/redis_exporter:v1.62.0
+    environment:
+      REDIS_ADDR: redis://redis-cache:6379
+    expose: ['9121']
+
+  redis-exporter-queue:
+    profiles: ['observability']
+    image: oliver006/redis_exporter:v1.62.0
+    environment:
+      REDIS_ADDR: redis://redis-queue:6379
+    expose: ['9121']
+
+  # ============================ load test ===================================
+  # `docker compose --profile loadtest run --rm k6 run /scripts/smoke.js`
+  # The api must be started with LOAD_TEST_AUTH_BYPASS=true (never in prod).
+  k6:
+    profiles: ['loadtest']
+    image: grafana/k6:latest
+    environment:
+      # BASE_URL must include the API prefix (backend/test/load/lib/config.js).
+      BASE_URL: http://edge:8080/api/v1
+      WS_URL: ws://edge:8080
+      LOAD_USERS: ${LOAD_USERS:-50}
+      LOAD_CONVERSATION_ID: ${LOAD_CONVERSATION_ID:-}
+      PROFILE: ${PROFILE:-smoke}
+    volumes:
+      - ../../backend/test/load:/scripts:ro
+
 volumes:
   pgdata:
+  redisqueuedata:
   miniodata:
   promdata:
   tempodata:

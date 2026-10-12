@@ -8,14 +8,14 @@ export default function CommunityCard({ community, joined, onToggleJoin, onOpen,
   return (
     <Box
       style={{
-        borderRadius: 'var(--radius-4)',
+        borderRadius: 20,
         border: '1px solid var(--gray-5)',
         overflow: 'hidden',
         background: 'var(--color-surface)',
         flexShrink: 0,
       }}
     >
-      <Box className="tap-target" onClick={onOpen} aria-label={`Open ${c.name}`} style={{ position: 'relative', height: 120, background: c.cover }}>
+      <Box className="tap-target" onClick={onOpen} aria-label={`Open ${c.name}`} style={{ position: 'relative', height: 100, background: c.cover }}>
         {featured && (
           <Flex
             align="center"

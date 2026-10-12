@@ -5,14 +5,15 @@ import { DomainEvent } from '../lib/domain/events/event-envelope';
 import { PrismaService } from '../lib/db/prisma.service';
 import { generateId } from '../lib/db/id.helper';
 import { NotificationCategory } from '@prisma/client';
+import { Job } from 'bullmq';
+import { unreadCounts } from '../lib/notifications/unread-counts';
 import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
 import { RealtimeEmitter } from '../modules/realtime/realtime-emitter.service';
 
 /**
  * Worker that processes domain events and fans them out into notifications.
- * Handles time-windowed aggregation and Redis counter updates. Dedupes on
- * event_id (via IdempotentEventHandler) so a BullMQ redelivery of the same
- * event can't double-increment aggregateCount.
+ * Commits a per-recipient SQL receipt with each notification effect. A partial
+ * fan-out can resume after worker death without losing or duplicating recipients.
  */
 @Processor(QUEUES.NOTIFICATIONS, {
   concurrency: 5,
@@ -121,6 +122,10 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
     await this.deliverNotification(event, recipientId, aggregateCountOverride);
   }
 
+  async process(job: Job<DomainEvent>): Promise<void> {
+    await this.handle(job.data);
+  }
+
   /**
    * The per-recipient delivery path: settings filter → aggregate-or-create →
    * Redis counters → live badge. Shared by the single-recipient switch above
@@ -131,6 +136,8 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
     event: DomainEvent,
     recipientId: string,
     aggregateCountOverride?: number,
+    displayText?: string,
+    aggregate = true,
   ): Promise<void> {
     const category = this.mapCategory(event.type);
 
@@ -154,58 +161,63 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
     const oneHourAgo = new Date();
     oneHourAgo.setHours(oneHourAgo.getHours() - 1);
 
-    const existingNotif = await this.prisma.notification.findFirst({
-      where: {
-        recipientId,
-        notifType: event.type,
-        entityType: event.entity_type,
-        entityId: event.entity_id,
-        isRead: false,
-        createdAt: { gte: oneHourAgo },
-      },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      // Serialize aggregation for the same recipient/type/entity, including distinct events.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify([recipientId, event.type, event.entity_type, event.entity_id])}, 0))`;
+      const inserted = await tx.$executeRaw`
+      INSERT INTO event_consumer_receipts (consumer, event_id)
+      VALUES (${this.consumerName}, ${event.event_id + ':' + recipientId})
+      ON CONFLICT (consumer, event_id) DO NOTHING`;
+      if (!inserted) return;
+      const existingNotif = aggregate
+        ? await tx.notification.findFirst({
+            where: {
+              recipientId,
+              notifType: event.type,
+              entityType: event.entity_type,
+              entityId: event.entity_id,
+              isRead: false,
+              createdAt: { gte: oneHourAgo },
+            },
+          })
+        : null;
 
-    if (existingNotif) {
-      // Aggregate
-      const actors = (existingNotif.aggregatedActorIds as string[]) || [];
-      if (event.actor_id && !actors.includes(event.actor_id)) {
-        actors.push(event.actor_id);
+      if (existingNotif) {
+        // Aggregate
+        const actors = (existingNotif.aggregatedActorIds as string[]) || [];
+        if (event.actor_id && !actors.includes(event.actor_id)) {
+          actors.push(event.actor_id);
+        }
+
+        await tx.notification.update({
+          where: { id: existingNotif.id },
+          data: {
+            aggregatedActorIds: actors,
+            aggregateCount: existingNotif.aggregateCount + 1,
+          },
+        });
+
+        this.logger.debug(`Aggregated notification ${existingNotif.id}`);
+      } else {
+        // Create new
+        await tx.notification.create({
+          data: {
+            id: generateId(),
+            recipientId,
+            category,
+            notifType: event.type,
+            actorId: event.actor_id,
+            templateDisplayText: displayText ?? this.displayTextFor(event.type, event.payload),
+            entityType: event.entity_type,
+            entityId: event.entity_id,
+            aggregatedActorIds: event.actor_id ? [event.actor_id] : [],
+            aggregateCount: aggregateCountOverride ?? 1,
+          },
+        });
+
+        this.logger.debug(`Created notification for ${recipientId}`);
       }
-
-      await this.prisma.notification.update({
-        where: { id: existingNotif.id },
-        data: {
-          aggregatedActorIds: actors,
-          aggregateCount: existingNotif.aggregateCount + 1,
-        },
-      });
-
-      this.logger.debug(`Aggregated notification ${existingNotif.id}`);
-    } else {
-      // Create new
-      await this.prisma.notification.create({
-        data: {
-          id: generateId(),
-          recipientId,
-          category,
-          notifType: event.type,
-          actorId: event.actor_id,
-          templateDisplayText: this.displayTextFor(event.type, event.payload),
-          entityType: event.entity_type,
-          entityId: event.entity_id,
-          aggregatedActorIds: event.actor_id ? [event.actor_id] : [],
-          aggregateCount: aggregateCountOverride ?? 1,
-        },
-      });
-
-      // Increment Redis counters (only for new notifications)
-      const pipeline = this.redis.pipeline();
-      pipeline.hincrby(`unread:${recipientId}`, 'all', 1);
-      pipeline.hincrby(`unread:${recipientId}`, category, 1);
-      await pipeline.exec();
-
-      this.logger.debug(`Created new notification and incremented counters for ${recipientId}`);
-    }
+    });
 
     // WS3.3: push a live badge frame over WS (closes the Stage-1 track 1.3→1.4 gap).
     await this.emitBadge(recipientId, category);
@@ -370,8 +382,8 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
    * has no live socket / this is a worker-only boot).
    */
   private async emitBadge(recipientId: string, category: NotificationCategory) {
-    const unreadCounts = await this.redis.hgetall(`unread:${recipientId}`);
-    this.emitter.emitToUser(recipientId, 'NOTIFICATION_BADGE', { category, unreadCounts });
+    const counts = await unreadCounts(this.prisma, recipientId);
+    this.emitter.emitToUser(recipientId, 'NOTIFICATION_BADGE', { category, unreadCounts: counts });
   }
 
   /**
@@ -398,31 +410,7 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
 
     for (const recipientId of recipients) {
       if (recipientId === event.actor_id) continue;
-      const settings = await this.prisma.userNotificationSettings.findUnique({
-        where: { userId: recipientId },
-      });
-      if (settings && !settings.allEnabled) continue;
-
-      await this.prisma.notification.create({
-        data: {
-          id: generateId(),
-          recipientId,
-          category: 'activities',
-          notifType: event.type,
-          actorId: event.actor_id,
-          templateDisplayText: 'added you to a group',
-          entityType: event.entity_type,
-          entityId: event.entity_id,
-          aggregatedActorIds: event.actor_id ? [event.actor_id] : [],
-          aggregateCount: 1,
-        },
-      });
-      const pipeline = this.redis.pipeline();
-      pipeline.hincrby(`unread:${recipientId}`, 'all', 1);
-      pipeline.hincrby(`unread:${recipientId}`, 'activities', 1);
-      await pipeline.exec();
-
-      await this.emitBadge(recipientId, 'activities');
+      await this.deliverNotification(event, recipientId, undefined, 'added you to a group', false);
     }
   }
 
@@ -436,31 +424,13 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
     const recipients = (payload.adminIds ?? []).filter((a) => a !== event.actor_id);
 
     for (const recipientId of recipients) {
-      const settings = await this.prisma.userNotificationSettings.findUnique({
-        where: { userId: recipientId },
-      });
-      if (settings && !settings.allEnabled) continue;
-
-      await this.prisma.notification.create({
-        data: {
-          id: generateId(),
-          recipientId,
-          category: 'activities',
-          notifType: event.type,
-          actorId: event.actor_id,
-          templateDisplayText: 'requested to join your community',
-          entityType: event.entity_type,
-          entityId: event.entity_id,
-          aggregatedActorIds: event.actor_id ? [event.actor_id] : [],
-          aggregateCount: 1,
-        },
-      });
-      const pipeline = this.redis.pipeline();
-      pipeline.hincrby(`unread:${recipientId}`, 'all', 1);
-      pipeline.hincrby(`unread:${recipientId}`, 'activities', 1);
-      await pipeline.exec();
-
-      await this.emitBadge(recipientId, 'activities');
+      await this.deliverNotification(
+        event,
+        recipientId,
+        undefined,
+        'requested to join your community',
+        false,
+      );
     }
   }
 

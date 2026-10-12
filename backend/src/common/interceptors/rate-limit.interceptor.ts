@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NestInterceptor,
   ExecutionContext,
   CallHandler,
@@ -10,6 +11,7 @@ import { Observable } from 'rxjs';
 import { Request, Response } from 'express';
 import { SlidingWindowRateLimiter } from '../../lib/redis/rate-limiter';
 import { DomainException } from '../exceptions/domain.exception';
+import { createHash } from 'node:crypto';
 
 const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   default: { limit: 100, windowMs: 60_000 },
@@ -24,6 +26,11 @@ const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
 
 @Injectable()
 export class RateLimitInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(RateLimitInterceptor.name);
+  private lastUnavailableLogAt = 0;
+  /** Circuit breaker: while now < this, skip Redis entirely (set after a failure). */
+  private unavailableUntil = 0;
+
   constructor(
     private reflector: Reflector,
     private rateLimiter: SlidingWindowRateLimiter,
@@ -43,13 +50,58 @@ export class RateLimitInterceptor implements NestInterceptor {
 
     // Fallback to IP if user is not authenticated
     const identifier = (request as any).user?.userId || request.ip;
-    const key = `ratelimit:${routeClass}:${identifier}`;
+    // Auth endpoints need independent budgets so signup followed by OTP and
+    // login does not consume one shared allowance. Account scope prevents an
+    // attacker resetting the attempt budget by changing IP addresses.
+    const scope = routeClass === 'auth' ? `auth:${request.path}` : routeClass;
+    const key = `ratelimit:${scope}:${identifier}`;
 
-    const { allowed, remaining, retryAfterMs } = await this.rateLimiter.check(
-      key,
-      limitConfig.limit,
-      limitConfig.windowMs,
-    );
+    let allowed = true;
+    let remaining = limitConfig.limit;
+    let retryAfterMs: number | undefined;
+    try {
+      if (Date.now() < this.unavailableUntil) {
+        // Recently failed — don't make this request wait out the command
+        // deadline too. Re-probe once the window passes.
+        throw new Error('rate limiter circuit open');
+      }
+      ({ allowed, remaining, retryAfterMs } = await this.rateLimiter.check(
+        key,
+        limitConfig.limit,
+        limitConfig.windowMs,
+      ));
+
+      if (allowed && routeClass === 'auth' && typeof request.body?.email === 'string') {
+        const emailHash = createHash('sha256')
+          .update(request.body.email.trim().toLowerCase())
+          .digest('hex');
+        const accountBudget = await this.rateLimiter.check(
+          `ratelimit:${scope}:account:${emailHash}`,
+          limitConfig.limit,
+          limitConfig.windowMs,
+        );
+        allowed = accountBudget.allowed;
+        remaining = Math.min(remaining, accountBudget.remaining);
+        retryAfterMs = accountBudget.retryAfterMs;
+      }
+    } catch (err) {
+      this.unavailableUntil = Math.max(this.unavailableUntil, Date.now() + 5_000);
+      // Redis is unreachable (the cache client has a command deadline, so this
+      // is fast). Availability policy:
+      //  - credential endpoints fail CLOSED: brute-force protection is the whole
+      //    point of that limiter, so answer 503 immediately rather than hang;
+      //  - everything else fails OPEN: a cache outage must not turn every read
+      //    into an outage. Abuse during the window is bounded by the outage.
+      this.logUnavailable(err);
+      if (routeClass === 'auth') {
+        throw new DomainException(
+          'rate-limit-unavailable',
+          'Service temporarily unavailable. Please try again shortly.',
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      return next.handle();
+    }
 
     response.setHeader('X-RateLimit-Limit', limitConfig.limit.toString());
     response.setHeader('X-RateLimit-Remaining', remaining.toString());
@@ -66,5 +118,15 @@ export class RateLimitInterceptor implements NestInterceptor {
     }
 
     return next.handle();
+  }
+
+  /** One warning per 10 s — an outage must not also flood the log. */
+  private logUnavailable(err: unknown) {
+    const now = Date.now();
+    if (now - this.lastUnavailableLogAt < 10_000) return;
+    this.lastUnavailableLogAt = now;
+    this.logger.warn(
+      `Rate limiter unavailable (${err instanceof Error ? err.message : 'unknown'}); failing open for non-auth routes`,
+    );
   }
 }

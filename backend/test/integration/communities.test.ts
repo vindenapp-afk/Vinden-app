@@ -8,6 +8,8 @@ import { PrismaService } from '../../src/lib/db/prisma.service';
 import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
+import { AnalyticsRollupWorker } from '../../src/workers/analytics-rollup.worker';
+import { createDomainEvent } from '../../src/lib/domain/events/event-factory';
 
 /**
  * Stage 5 flagship lifecycle over real Postgres + Redis. Multi-user auth trick
@@ -502,6 +504,48 @@ describe('Communities (Integration)', () => {
     expect(panel.status).toBe(200);
     expect(panel.body.memberMetrics.joined).toBeGreaterThanOrEqual(2);
     expect(panel.body.formula).toBe('hour_buckets_v0');
+  });
+
+  it('commits an analytics receipt with its effect and safely replays one event', async () => {
+    const { body } = await createCommunity('ua', { name: 'Replay Analytics' });
+    const communityId = body.communityId;
+    const worker = app.get(AnalyticsRollupWorker);
+    const event = createDomainEvent('community.joined', 'community', communityId, ids['ub'], {
+      communityId,
+    });
+
+    await Promise.all([worker.handle(event), worker.handle(event)]);
+    await worker.handle(event);
+
+    const row = await prisma.communityAnalyticsDaily.findFirst({ where: { communityId } });
+    expect(row?.membersJoined).toBe(1);
+    expect(
+      await prisma.eventConsumerReceipt.count({
+        where: { consumer: worker.consumerName, eventId: event.event_id },
+      }),
+    ).toBe(1);
+
+    const date = new Date(`${event.occurred_at.slice(0, 10)}T00:00:00.000Z`);
+    await prisma.communityAnalyticsDaily.update({
+      where: { communityId_date: { communityId, date } },
+      data: { membersJoined: 2147483647 },
+    });
+    const failing = createDomainEvent(
+      'community.joined',
+      'community',
+      communityId,
+      ids['ub'],
+      { communityId },
+    );
+    await expect(worker.handle(failing)).rejects.toThrow();
+    expect(
+      await prisma.eventConsumerReceipt.count({
+        where: { consumer: worker.consumerName, eventId: failing.event_id },
+      }),
+    ).toBe(0);
+    expect(
+      (await prisma.communityAnalyticsDaily.findFirst({ where: { communityId } }))?.membersJoined,
+    ).toBe(2147483647);
   });
 
   // ---- Invites via messaging --------------------------------------------

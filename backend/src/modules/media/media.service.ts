@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { StorageService } from '../../lib/storage/storage.service';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
@@ -120,12 +125,26 @@ export class MediaService {
     if (asset.ownerUserId !== userId) {
       throw new BadRequestException('Not owner of this media asset');
     }
+    if (asset.status === MediaStatus.failed) {
+      throw new BadRequestException('This upload failed validation. Start a new upload.');
+    }
     if (asset.status !== MediaStatus.pending) {
       return { cdnUrl: asset.cdnUrl }; // already complete
     }
 
     // 2. Server re-validation via headObject
-    const metadata = await this.storage.headObject(asset.storageKey);
+    let metadata: Awaited<ReturnType<StorageService['headObject']>>;
+    try {
+      metadata = await this.storage.headObject(asset.storageKey);
+    } catch (err) {
+      // Storage could not be checked (unreachable / timed out). The asset stays
+      // `pending`, so the client can simply retry — say so, instead of claiming
+      // the object is missing.
+      this.logger.warn(`completeUpload ${mediaId}: storage unavailable (${(err as Error).name})`);
+      throw new ServiceUnavailableException(
+        'Storage is temporarily unavailable. Your upload was kept — try again in a moment.',
+      );
+    }
     if (!metadata) {
       throw new BadRequestException('Object not found in storage bucket');
     }
@@ -138,11 +157,12 @@ export class MediaService {
         `got ${metadata.contentType} / ${metadata.contentLength}B`,
     );
     if (metadata.contentType !== asset.contentType) {
-      await this.prisma.mediaAsset.update({
-        where: { id: mediaId },
-        data: { status: MediaStatus.failed },
-      });
+      await this.rejectUploadedObject(mediaId, asset.storageKey);
       throw new BadRequestException('Uploaded object content type does not match presign request');
+    }
+    if (metadata.contentLength <= 0 || metadata.contentLength > MEDIA_CAPS[asset.kind].maxBytes) {
+      await this.rejectUploadedObject(mediaId, asset.storageKey);
+      throw new BadRequestException('Uploaded object size is outside the allowed range');
     }
 
     // Update the record with the actual byte size from storage.
@@ -153,20 +173,38 @@ export class MediaService {
       });
     }
 
-    // 3. Mark ready
+    // Enqueue before acknowledging readiness. If enqueue fails, completion
+    // remains retryable; concurrent/crashed retries use the same event/job ID.
+    await this.eventDispatcher.emit({
+      ...createDomainEvent('media.uploaded', 'media_asset', mediaId, userId, {
+        kind: asset.kind,
+        storageKey: asset.storageKey,
+      }),
+      event_id: mediaId,
+    });
     await this.prisma.mediaAsset.update({
       where: { id: mediaId },
       data: { status: MediaStatus.ready },
     });
 
-    // 4. Emit event for post-processing (dimension extraction, thumbnailing)
-    await this.eventDispatcher.emit(
-      createDomainEvent('media.uploaded', 'media_asset', mediaId, userId, {
-        kind: asset.kind,
-        storageKey: asset.storageKey,
-      }),
-    );
-
     return { cdnUrl: asset.cdnUrl };
+  }
+
+  /**
+   * The presigned PUT cannot bind a size (mobile pickers report pre-compression
+   * sizes), so an oversized or mistyped object can land in the bucket. Mark the
+   * asset failed and delete the object so rejected bytes do not accrue storage
+   * cost. Deletion is best-effort: the failed row already blocks reuse.
+   */
+  private async rejectUploadedObject(mediaId: string, storageKey: string): Promise<void> {
+    await this.prisma.mediaAsset.update({
+      where: { id: mediaId },
+      data: { status: MediaStatus.failed },
+    });
+    try {
+      await this.storage.deleteObject(storageKey);
+    } catch (error) {
+      this.logger.warn(`Could not delete rejected upload ${mediaId}: ${(error as Error).message}`);
+    }
   }
 }

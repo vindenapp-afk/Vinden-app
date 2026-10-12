@@ -1,5 +1,6 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
+ENV HUSKY=0
 COPY package*.json ./
 RUN npm ci
 COPY . .
@@ -12,6 +13,10 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/prisma ./prisma
+# Run unprivileged. node:22-alpine ships a `node` user (uid 1000); nothing here
+# needs to write to the image filesystem (logs go to stdout, temp to /tmp).
+USER node
+EXPOSE 3000 9464
 # node as PID 1 (not npm) so SIGTERM from ECS reaches the app directly and
 # enableShutdownHooks() can drain BullMQ workers within stopTimeout.
 CMD ["node", "dist/main.js"]

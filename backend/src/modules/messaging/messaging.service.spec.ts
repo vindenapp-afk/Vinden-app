@@ -30,7 +30,11 @@ function makeMocks() {
     typeof fn === 'function' ? fn(prisma) : Promise.all(fn),
   );
   const dispatcher = { emit: jest.fn() };
-  const emitter = { emitToUsers: jest.fn(), emitToUser: jest.fn() };
+  const emitter = {
+    emitToUsers: jest.fn(),
+    emitToUser: jest.fn(),
+    evictFromConversation: jest.fn(),
+  };
   const connections = { isBlockedPair: jest.fn().mockResolvedValue(false) };
   const service = new MessagingService(
     prisma,
@@ -133,7 +137,7 @@ describe('MessagingService.removeParticipant', () => {
 
   it('auto-promotes longest-tenured member when last admin leaves', async () => {
     const C = '01900000-0000-7000-8000-0000000000a3';
-    const { service, prisma } = makeMocks();
+    const { service, prisma, emitter } = makeMocks();
     prisma.conversation.findFirst.mockResolvedValue({ id: 'c1', type: 'group' });
     prisma.conversationParticipant.findUnique.mockResolvedValue({
       conversationId: 'c1',
@@ -148,6 +152,8 @@ describe('MessagingService.removeParticipant', () => {
 
     await service.removeParticipant(A, 'c1', A);
 
+    // the removed member's open sockets must leave the typing room
+    expect(emitter.evictFromConversation).toHaveBeenCalledWith(A, 'c1');
     expect(prisma.conversationParticipant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { conversationId_userId: { conversationId: 'c1', userId: B } },

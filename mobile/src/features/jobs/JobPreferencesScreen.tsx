@@ -1,200 +1,462 @@
-import { useState } from 'react'
-import { ScrollView } from 'react-native'
-import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, Button, Tag, Checkbox } from '@hatch/ui'
-import { QueryBoundary } from '../../components/QueryBoundary'
-import { useJobPreferences, useSaveJobPreferences, useResume, useSaveResume } from '../../services/jobs.hooks'
-import { useMediaUpload } from '../../services/media.hooks'
-import { pickResume } from '../../utils/pickDocument'
+﻿import { useState } from "react";
+import { Linking, ScrollView, View } from "react-native";
+import { QueryBoundary } from "../../components/QueryBoundary";
+import { router } from "expo-router";
 import {
-  WORK_MODES, WORK_MODE_LABELS, EMPLOYMENT_TYPES, EMPLOYMENT_LABELS,
-  EXPERIENCE_LEVELS, EXPERIENCE_LABELS, COMPANY_SIZES, COMPANY_SIZE_LABELS,
-  INVESTMENT_STAGES, INVESTMENT_STAGE_LABELS,
-} from '../../services/jobs'
-
-function MultiChips({ title, options, labels, selected, onToggle }: { title: string; options: string[]; labels: Record<string, string>; selected: string[]; onToggle: (v: string) => void }) {
+  useJobPreferences,
+  useSaveJobPreferences,
+  useResume,
+  useSaveResume,
+} from "../../services/jobs.hooks";
+import { useMediaUpload } from "../../services/media.hooks";
+import { pickResume } from "../../utils/pickDocument";
+import {
+  WORK_MODES,
+  WORK_MODE_LABELS,
+  EMPLOYMENT_TYPES,
+  EMPLOYMENT_LABELS,
+  EXPERIENCE_LEVELS,
+  EXPERIENCE_LABELS,
+  COMPANY_SIZES,
+  COMPANY_SIZE_LABELS,
+  INVESTMENT_STAGES,
+  INVESTMENT_STAGE_LABELS,
+} from "../../services/jobs";
+import {
+  C,
+  Header,
+  Label,
+  Field,
+  Notice,
+  JobButton,
+  JobChips,
+  JobSkeleton,
+  Copy,
+} from "./jobUi";
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <Box gap={2}>
-      <Text variant="title">{title}</Text>
-      <Box flexDirection="row" flexWrap="wrap" gap={2}>
-        {options.map((o) => (
-          <Tag key={o} selected={selected.includes(o)} onPress={() => onToggle(o)}>{labels[o] ?? o}</Tag>
-        ))}
-      </Box>
-    </Box>
-  )
+    <View
+      style={{
+        padding: 16,
+        gap: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: C.line,
+      }}
+    >
+      <Label size={18}>{title}</Label>
+      {children}
+    </View>
+  );
 }
-
-function SingleChips({ title, options, labels, value, onChange }: { title: string; options: string[]; labels: Record<string, string>; value: string | null; onChange: (v: string | null) => void }) {
+function Choices({
+  title,
+  options,
+  labels,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  options: string[];
+  labels: Record<string, string>;
+  selected: string[];
+  onSelect: (key: string) => void;
+}) {
   return (
-    <Box gap={2}>
-      <Text variant="title">{title}</Text>
-      <Box flexDirection="row" flexWrap="wrap" gap={2}>
-        {options.map((o) => (
-          <Tag key={o} selected={value === o} onPress={() => onChange(value === o ? null : o)}>{labels[o] ?? o}</Tag>
-        ))}
-      </Box>
-    </Box>
-  )
+    <Section title={title}>
+      <JobChips
+        options={options.map((key) => ({ key, label: labels[key] }))}
+        selected={selected}
+        onSelect={onSelect}
+      />
+    </Section>
+  );
 }
-
 function ResumeField() {
-  const { data: resume } = useResume() as { data: any }
-  const saveResume = useSaveResume()
-  const upload = useMediaUpload()
-  const [err, setErr] = useState('')
-
-  const busy = upload.isPending || saveResume.isPending
-  const status = resume?.uploaded
-    ? resume.status === 'ready'
-      ? 'Résumé on file'
-      : resume.status === 'failed'
-        ? 'Last résumé failed to parse'
-        : 'Résumé processing…'
-    : 'No résumé yet — required to apply to jobs'
-
-  const onPick = async () => {
-    setErr('')
+  const q = useResume(),
+    upload = useMediaUpload(),
+    attach = useSaveResume(),
+    [name, setName] = useState(""),
+    [pendingId, setPendingId] = useState(""),
+    [error, setError] = useState("");
+  const busy = upload.isPending || attach.isPending;
+  async function choose() {
+    setError("");
     try {
-      const picked = await pickResume()
-      if (!picked) return
-      const { mediaId } = await upload.mutateAsync({ file: picked.blob, kind: 'resume' })
-      await saveResume.mutateAsync(mediaId)
+      const picked = await pickResume();
+      if (!picked) return;
+      setName(picked.name);
+      const result = await upload.mutateAsync({
+        file: picked.blob,
+        kind: "resume",
+      });
+      setPendingId(result.mediaId);
+      await attach.mutateAsync(result.mediaId);
+      setPendingId("");
     } catch (e: any) {
-      setErr(e?.message || 'Could not upload that résumé.')
+      setError(e.message || "Could not upload your résumé.");
     }
   }
-
   return (
-    <Box gap={2}>
-      <Text variant="title">Résumé</Text>
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between" gap={3} borderWidth={1} borderRadius={4} padding={3} style={{ borderColor: 'rgba(0,0,0,0.12)' }}>
-        <Text variant="body" color="textMuted" style={{ flex: 1 }} numberOfLines={1}>{status}</Text>
-        <Button size={2} variant="soft" disabled={busy} onPress={onPick}>
-          {busy ? 'Uploading…' : resume?.uploaded ? 'Replace' : 'Upload'}
-        </Button>
-      </Box>
-      {err ? <Text variant="caption" color="dangerText">{err}</Text> : null}
-    </Box>
-  )
+    <Section title="Upload Resume">
+      <Notice message={error} error />
+      {q.isError ? (
+        <JobButton
+          label="Retry résumé status"
+          tone="soft"
+          onPress={() => q.refetch()}
+        />
+      ) : q.isPending ? (
+        <Copy muted>Loading résumé…</Copy>
+      ) : q.data?.uploaded ? (
+        <View
+          style={{
+            padding: 12,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: C.line,
+            backgroundColor: "#f8f8fa",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <View style={{ flex: 1, gap: 4 }}>
+            <Label size={14}>{name || "Résumé on file"}</Label>
+            <Copy muted>
+              {q.data.status === "ready"
+                ? "Ready to apply"
+                : q.data.status === "failed"
+                  ? "Could not parse résumé"
+                  : "Résumé processing…"}
+            </Copy>
+          </View>
+          <JobButton
+            label="View"
+            tone="soft"
+            onPress={async () => {
+              setError("");
+              try {
+                const latest = await q.refetch();
+                if (!latest.data?.fileUrl)
+                  throw new Error("This résumé is not available to view yet.");
+                await Linking.openURL(latest.data.fileUrl);
+              } catch (e: any) {
+                setError(e.message);
+              }
+            }}
+          />
+        </View>
+      ) : (
+        <Copy muted>A résumé is required before you apply.</Copy>
+      )}
+      <JobButton
+        label={
+          busy
+            ? "Uploading…"
+            : q.data?.uploaded
+              ? "Replace from device"
+              : "Upload from device"
+        }
+        tone="soft"
+        disabled={busy}
+        onPress={choose}
+      />
+      {pendingId && !busy ? (
+        <JobButton
+          label="Retry attaching résumé"
+          tone="soft"
+          onPress={() =>
+            attach.mutate(pendingId, {
+              onSuccess: () => {
+                setPendingId("");
+                setError("");
+              },
+              onError: (e: any) => setError(e.message),
+            })
+          }
+        />
+      ) : null}
+      {q.data?.failureReason ? (
+        <Notice message={q.data.failureReason} error />
+      ) : null}
+    </Section>
+  );
 }
-
-// Port of frontend/src/features/jobs/JobPreferencesScreen.jsx.
 function PreferencesForm() {
-  const { data: prefs } = useJobPreferences()
-  const save = useSaveJobPreferences()
-  const existing: any = prefs.preferences ?? {}
-
-  const [role, setRole] = useState(existing.role ?? '')
-  const [location, setLocation] = useState(existing.location ?? '')
-  const [salaryMin, setSalaryMin] = useState(existing.salaryMin?.toString() ?? '')
-  const [salaryMax, setSalaryMax] = useState(existing.salaryMax?.toString() ?? '')
-  const [workModes, setWorkModes] = useState<string[]>(existing.workModes ?? [])
-  const [jobTypes, setJobTypes] = useState<string[]>(existing.jobTypes ?? [])
-  const [skills, setSkills] = useState((existing.skills ?? []).join(', '))
-  const [experience, setExperience] = useState<string | null>(existing.experience ?? null)
-  const [companySize, setCompanySize] = useState<string | null>(existing.companySize ?? null)
-  const [investmentStage, setInvestmentStage] = useState<string | null>(existing.investmentStage ?? null)
-  const [onlyRemote, setOnlyRemote] = useState(existing.onlyRemote ?? false)
-  const [onlyResponsive, setOnlyResponsive] = useState(existing.onlyResponsive ?? false)
-  const [error, setError] = useState('')
-
-  const toggle = (list: string[], setList: (v: string[]) => void) => (v: string) =>
-    setList(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
-
-  const csv = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean)
-
-  const canSave = role.trim().length > 0 && workModes.length > 0 && jobTypes.length > 0 && !save.isPending
-
-  const submit = () => {
-    if (!canSave) {
-      setError('Role, at least one work mode and at least one job type are required.')
-      return
+  const { data: p } = useJobPreferences(),
+    existing: any = p.preferences ?? {},
+    save = useSaveJobPreferences();
+  const [role, setRole] = useState<string>(existing.role ?? ""),
+    [location, setLocation] = useState<string>(existing.location ?? ""),
+    [min, setMin] = useState<string>(existing.salaryMin?.toString() ?? ""),
+    [max, setMax] = useState<string>(existing.salaryMax?.toString() ?? ""),
+    [skills, setSkills] = useState<string>((existing.skills ?? []).join(", ")),
+    [markets, setMarkets] = useState<string>(
+      (existing.markets ?? []).join(", "),
+    ),
+    [modes, setModes] = useState<string[]>(existing.workModes ?? []),
+    [types, setTypes] = useState<string[]>(existing.jobTypes ?? []),
+    [experience, setExperience] = useState<string | null>(
+      existing.experience ?? null,
+    ),
+    [size, setSize] = useState<string | null>(existing.companySize ?? null),
+    [stage, setStage] = useState<string | null>(
+      existing.investmentStage ?? null,
+    ),
+    [remote, setRemote] = useState<boolean>(existing.onlyRemote ?? false),
+    [responsive, setResponsive] = useState<boolean>(
+      existing.onlyResponsive ?? false,
+    ),
+    [error, setError] = useState("");
+  const csv = (v: string) => [
+    ...new Set(
+      v
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const toggle = (
+    value: string,
+    items: string[],
+    set: (items: string[]) => void,
+  ) =>
+    set(
+      items.includes(value)
+        ? items.filter((i) => i !== value)
+        : [...items, value],
+    );
+  function submit() {
+    setError("");
+    if (!role.trim() || !modes.length || !types.length) {
+      setError(
+        "Enter a role and select at least one work preference and job type.",
+      );
+      return;
     }
-    setError('')
-    const body = {
-      role: role.trim(),
-      workModes,
-      jobTypes,
-      ...(location.trim() ? { location: location.trim() } : {}),
-      ...(salaryMin !== '' && Number(salaryMin) >= 0 ? { salaryMin: Math.round(Number(salaryMin)) } : {}),
-      ...(salaryMax !== '' && Number(salaryMax) >= 0 ? { salaryMax: Math.round(Number(salaryMax)) } : {}),
-      ...(csv(skills).length ? { skills: csv(skills).slice(0, 20) } : {}),
-      ...(experience ? { experience } : {}),
-      ...(companySize ? { companySize } : {}),
-      ...(investmentStage ? { investmentStage } : {}),
-      onlyRemote,
-      onlyResponsive,
+    if (
+      [min, max].some(
+        (s) =>
+          s !== "" &&
+          (!Number.isFinite(Number(s)) ||
+            Number(s) < 0 ||
+            Number(s) > 2147483647),
+      ) ||
+      (min !== "" && max !== "" && Number(min) > Number(max))
+    ) {
+      setError(
+        "Enter a valid salary range with the minimum below the maximum.",
+      );
+      return;
     }
-    save.mutate(body, {
-      onSuccess: () => router.replace('/(tabs)/jobs' as any),
-      onError: (err: any) => setError(err?.message || 'Could not save your preferences.'),
-    })
+    if (
+      csv(skills).length > 20 ||
+      csv(markets).length > 10 ||
+      [...csv(skills), ...csv(markets)].some((s) => s.length > 60)
+    ) {
+      setError(
+        "Use up to 20 skills and 10 markets, each within 60 characters.",
+      );
+      return;
+    }
+    save.mutate(
+      {
+        role: role.trim(),
+        location: location.trim(),
+        workModes: modes,
+        jobTypes: types,
+        skills: csv(skills),
+        markets: csv(markets),
+        ...(min !== "" ? { salaryMin: Math.round(Number(min)) } : {}),
+        ...(max !== "" ? { salaryMax: Math.round(Number(max)) } : {}),
+        ...(experience ? { experience } : {}),
+        ...(size ? { companySize: size } : {}),
+        ...(stage ? { investmentStage: stage } : {}),
+        onlyRemote: remote,
+        onlyResponsive: responsive,
+      },
+      {
+        onSuccess: () => router.replace("/jobs" as any),
+        onError: (e: any) =>
+          setError(e.message || "Could not update preferences."),
+      },
+    );
   }
-
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48, gap: 24 }}>
-      {error ? <Text variant="caption" color="dangerText">{error}</Text> : null}
-
-      <ResumeField />
-
-      <Box gap={2}>
-        <Text variant="label">Job Role *</Text>
-        <TextField size={3} value={role} onChangeText={setRole} placeholder="e.g. Product Designer" />
-      </Box>
-
-      <Box gap={2}>
-        <Text variant="label">Location</Text>
-        <TextField size={3} value={location} onChangeText={setLocation} placeholder="City, Country" />
-      </Box>
-
-      <Box gap={2}>
-        <Text variant="label">Salary range (per year)</Text>
-        <Box flexDirection="row" alignItems="center" gap={3}>
-          <Box flex={1}><TextField size={3} keyboardType="numeric" value={salaryMin} onChangeText={setSalaryMin} placeholder="Min" /></Box>
-          <Text color="textMuted">—</Text>
-          <Box flex={1}><TextField size={3} keyboardType="numeric" value={salaryMax} onChangeText={setSalaryMax} placeholder="Max" /></Box>
-        </Box>
-      </Box>
-
-      <MultiChips title="Work mode *" options={WORK_MODES} labels={WORK_MODE_LABELS} selected={workModes} onToggle={toggle(workModes, setWorkModes)} />
-      <MultiChips title="Job type *" options={EMPLOYMENT_TYPES} labels={EMPLOYMENT_LABELS} selected={jobTypes} onToggle={toggle(jobTypes, setJobTypes)} />
-
-      <Box gap={2}>
-        <Text variant="label">Skills</Text>
-        <TextField size={3} value={skills} onChangeText={setSkills} placeholder="figma, prototyping, design systems" />
-      </Box>
-
-      <SingleChips title="Experience" options={EXPERIENCE_LEVELS} labels={EXPERIENCE_LABELS} value={experience} onChange={setExperience} />
-      <SingleChips title="Company size (employees)" options={COMPANY_SIZES} labels={COMPANY_SIZE_LABELS} value={companySize} onChange={setCompanySize} />
-      <SingleChips title="Investment stage" options={INVESTMENT_STAGES} labels={INVESTMENT_STAGE_LABELS} value={investmentStage} onChange={setInvestmentStage} />
-
-      <Box flexDirection="row" alignItems="center" gap={2}>
-        <Checkbox checked={onlyRemote} onValueChange={setOnlyRemote} accessibilityLabel="Only remote companies" />
-        <Text variant="body" style={{ flex: 1 }}>Only show jobs at mostly/fully remote companies</Text>
-      </Box>
-      <Box flexDirection="row" alignItems="center" gap={2}>
-        <Checkbox checked={onlyResponsive} onValueChange={setOnlyResponsive} accessibilityLabel="Only responsive companies" />
-        <Text variant="body" style={{ flex: 1 }}>Only show jobs at companies that respond quickly to applicants</Text>
-      </Box>
-
-      <Button size={4} disabled={!canSave} onPress={submit}>
-        {save.isPending ? 'Saving…' : 'Save preferences'}
-      </Button>
-    </ScrollView>
-  )
+    <View style={{ flex: 1, backgroundColor: "white" }}>
+      <Header
+        title="Job Preference"
+        close
+        right={
+          <JobButton
+            label={save.isPending ? "Saving…" : "Save"}
+            tone="gray"
+            disabled={save.isPending}
+            onPress={submit}
+          />
+        }
+      />
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        {error ? (
+          <View style={{ padding: 16 }}>
+            <Notice message={error} error />
+          </View>
+        ) : null}
+        <ResumeField />
+        <Section title="Job Role">
+          <Field
+            accessibilityLabel="Job role"
+            maxLength={120}
+            value={role}
+            onChangeText={setRole}
+            placeholder="Product Designer"
+          />
+        </Section>
+        <Section title="Location">
+          <Field
+            accessibilityLabel="Job location"
+            maxLength={120}
+            value={location}
+            onChangeText={setLocation}
+            placeholder="City, country"
+          />
+        </Section>
+        <Section title="Salary (per year)">
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                accessibilityLabel="Minimum salary"
+                keyboardType="numeric"
+                value={min}
+                onChangeText={setMin}
+                placeholder="Minimum"
+              />
+            </View>
+            <Copy muted>—</Copy>
+            <View style={{ flex: 1 }}>
+              <Field
+                accessibilityLabel="Maximum salary"
+                keyboardType="numeric"
+                value={max}
+                onChangeText={setMax}
+                placeholder="Maximum"
+              />
+            </View>
+          </View>
+        </Section>
+        <Choices
+          title="Job Type"
+          options={EMPLOYMENT_TYPES}
+          labels={EMPLOYMENT_LABELS}
+          selected={types}
+          onSelect={(v) => toggle(v, types, setTypes)}
+        />
+        <Choices
+          title="Work Preference"
+          options={WORK_MODES}
+          labels={WORK_MODE_LABELS}
+          selected={modes}
+          onSelect={(v) => toggle(v, modes, setModes)}
+        />
+        <Section title="Skills">
+          <Field
+            accessibilityLabel="Job skills"
+            value={skills}
+            onChangeText={setSkills}
+            placeholder="Add skills, separated by commas"
+          />
+          <JobChips
+            options={csv(skills).map((key) => ({ key, label: key }))}
+            selected={csv(skills)}
+            onSelect={(key) =>
+              setSkills(
+                csv(skills)
+                  .filter((s) => s !== key)
+                  .join(", "),
+              )
+            }
+          />
+        </Section>
+        <Section title="Markets">
+          <Field
+            accessibilityLabel="Job markets"
+            value={markets}
+            onChangeText={setMarkets}
+            placeholder="Add markets, separated by commas"
+          />
+          <JobChips
+            options={csv(markets).map((key) => ({ key, label: key }))}
+            selected={csv(markets)}
+            onSelect={(key) =>
+              setMarkets(
+                csv(markets)
+                  .filter((s) => s !== key)
+                  .join(", "),
+              )
+            }
+          />
+        </Section>
+        <Choices
+          title="Experience"
+          options={EXPERIENCE_LEVELS}
+          labels={EXPERIENCE_LABELS}
+          selected={experience ? [experience] : []}
+          onSelect={(v) => setExperience((old) => (old === v ? null : v))}
+        />
+        <Choices
+          title="Company Size (employees)"
+          options={COMPANY_SIZES}
+          labels={COMPANY_SIZE_LABELS}
+          selected={size ? [size] : []}
+          onSelect={(v) => setSize((old) => (old === v ? null : v))}
+        />
+        <Choices
+          title="Investment Stage"
+          options={INVESTMENT_STAGES}
+          labels={INVESTMENT_STAGE_LABELS}
+          selected={stage ? [stage] : []}
+          onSelect={(v) => setStage((old) => (old === v ? null : v))}
+        />
+        <Section title="Remote Culture">
+          <JobChips
+            options={[
+              { key: "remote", label: "Only mostly or fully remote companies" },
+            ]}
+            selected={remote ? ["remote"] : []}
+            onSelect={() => setRemote((v) => !v)}
+          />
+        </Section>
+        <Section title="Responsiveness">
+          <JobChips
+            options={[
+              { key: "responsive", label: "Only responsive companies" },
+            ]}
+            selected={responsive ? ["responsive"] : []}
+            onSelect={() => setResponsive((v) => !v)}
+          />
+        </Section>
+        <View style={{ padding: 16 }}>
+          <JobButton
+            label={save.isPending ? "Saving…" : "Update"}
+            tone="gray"
+            disabled={save.isPending}
+            onPress={submit}
+          />
+        </View>
+      </ScrollView>
+    </View>
+  );
 }
-
 export default function JobPreferencesScreen() {
   return (
-    <Box flex={1} backgroundColor="bg">
-      <Box flexDirection="row" alignItems="center" gap={3} paddingHorizontal={5} paddingVertical={3}>
-        <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
-        <Text variant="heading">Job Preferences</Text>
-      </Box>
-      <QueryBoundary>
-        <PreferencesForm />
-      </QueryBoundary>
-    </Box>
-  )
+    <QueryBoundary pending={<JobSkeleton />}>
+      <PreferencesForm />
+    </QueryBoundary>
+  );
 }

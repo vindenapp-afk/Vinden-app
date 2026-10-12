@@ -46,7 +46,7 @@ function ModeratorTab({ id, canModerate, navigate }) {
   return (
     <Flex direction="column" gap="5" px="5" pt="4" pb="6">
       <Box>
-        <Heading size="3" mb="2">
+        <Heading as="h2" size="3" mb="2">
           Join Requests {requests.data ? `(${requests.data.length})` : ''}
         </Heading>
         {requests.isLoading && <Spinner />}
@@ -72,7 +72,7 @@ function ModeratorTab({ id, canModerate, navigate }) {
       </Box>
 
       <Box>
-        <Heading size="3" mb="2">
+        <Heading as="h2" size="3" mb="2">
           Reports {reports.data ? `(${reports.data.length})` : ''}
         </Heading>
         {reports.isLoading && <Spinner />}
@@ -139,7 +139,7 @@ function AnalystTab({ id, canView }) {
   return (
     <Flex direction="column" gap="5" px="5" pt="4" pb="6">
       <Box>
-        <Heading size="3" mb="3">Members</Heading>
+        <Heading as="h2" size="3" mb="3">Members</Heading>
         <Flex gap="3" mb="3">
           <StatCard label="Members" value={(m.currentMemberCount ?? 0).toLocaleString()} />
           <StatCard label="Joined" value={`+${m.joined ?? 0}`} />
@@ -150,13 +150,13 @@ function AnalystTab({ id, canView }) {
       <Box>
         <Flex align="center" gap="2" mb="3">
           <Users size={14} color="var(--gray-11)" />
-          <Heading size="3">Activity ({data.range ?? '30'}d)</Heading>
+          <Heading as="h2" size="3">Activity ({data.range ?? '30'}d)</Heading>
         </Flex>
         <Sparkline values={growth} />
       </Box>
 
       <Box>
-        <Heading size="3" mb="3">Engagement</Heading>
+        <Heading as="h2" size="3" mb="3">Engagement</Heading>
         <Flex gap="3" mb="3">
           <StatCard label="Posts" value={e.postsCreated ?? 0} />
           <StatCard label="Reactions" value={e.reactions ?? 0} />
@@ -171,7 +171,7 @@ function AnalystTab({ id, canView }) {
         <Box>
           <Flex align="center" gap="2" mb="3">
             <TrendingUp size={14} color="var(--gray-11)" />
-            <Heading size="3">Weekly Activity</Heading>
+            <Heading as="h2" size="3">Weekly Activity</Heading>
           </Flex>
           <Sparkline values={data.weeklyActivity} color="var(--jade-9)" />
         </Box>
@@ -181,7 +181,7 @@ function AnalystTab({ id, canView }) {
         <Box>
           <Flex align="center" gap="2" mb="3">
             <ThumbsUp size={14} color="var(--gray-11)" />
-            <Heading size="3">Top Posts</Heading>
+            <Heading as="h2" size="3">Top Posts</Heading>
           </Flex>
           <Flex direction="column" gap="2">
             {data.topPosts.map((p) => (
@@ -203,7 +203,7 @@ function AnalystTab({ id, canView }) {
         <Box>
           <Flex align="center" gap="2" mb="3">
             <Trophy size={14} color="var(--gray-11)" />
-            <Heading size="3">Top Contributors</Heading>
+            <Heading as="h2" size="3">Top Contributors</Heading>
           </Flex>
           <Flex direction="column" gap="2">
             {data.topContributors.map((c, i) => (
@@ -220,7 +220,7 @@ function AnalystTab({ id, canView }) {
         <Box>
           <Flex align="center" gap="2" mb="3">
             <Calendar size={14} color="var(--gray-11)" />
-            <Heading size="3">Events</Heading>
+            <Heading as="h2" size="3">Events</Heading>
           </Flex>
           <StatCard label="RSVPs" value={e.rsvps ?? 0} />
         </Box>

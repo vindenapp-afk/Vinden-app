@@ -12,18 +12,25 @@ variable "initial_secrets" {
   type        = map(string)
   sensitive   = true
   default = {
-    DATABASE_URL          = "placeholder"
-    DIRECT_DATABASE_URL   = "placeholder"
-    REDIS_CACHE_URL       = "placeholder"
-    REDIS_QUEUE_URL       = "placeholder"
-    S3_BUCKET             = "placeholder"
-    S3_REGION             = "ap-south-1"
-    CLOUDFRONT_DOMAIN     = "placeholder"
-    CLERK_SECRET_KEY      = "sk_placeholder"
-    CLERK_PUBLISHABLE_KEY = "pk_placeholder"
-    CLERK_WEBHOOK_SECRET  = "whsec_placeholder"
-    AI_SERVICE_URL        = "placeholder"
-    AI_SERVICE_TOKEN      = "placeholder"
+    DATABASE_URL        = "placeholder"
+    DIRECT_DATABASE_URL = "placeholder"
+    REDIS_CACHE_URL     = "placeholder"
+    REDIS_QUEUE_URL     = "placeholder"
+    S3_BUCKET           = "placeholder"
+    S3_REGION           = "ap-south-1"
+    CLOUDFRONT_DOMAIN   = "placeholder"
+    # Shorter than the 32-char minimum on purpose: an unset secret must fail the
+    # config guard at boot, never run with a guessable signing key.
+    JWT_SECRET       = "placeholder"
+    AI_SERVICE_URL   = "placeholder"
+    AI_SERVICE_TOKEN = "placeholder"
+    SMTP_URL         = "placeholder"
+    MAIL_FROM        = "Hatch <no-reply@example.com>"
+    # "log" = notifications are not delivered; set "fcm" + the JSON for real push.
+    PUSH_DRIVER              = "log"
+    FCM_SERVICE_ACCOUNT_JSON = ""
+    CORS_ORIGINS             = ""
+    GOOGLE_CLIENT_ID         = ""
 
     # ---- hatch-ai container (Python side) ----
     # The key must EXIST in this JSON even when unset: ECS resolves every

@@ -8,6 +8,10 @@ import { ClerkService } from '../../src/lib/clerk/clerk.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
+import { SearchIndexerWorker } from '../../src/workers/search-indexer.worker';
+import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
+import { createDomainEvent } from '../../src/lib/domain/events/event-factory';
+import { Job } from 'bullmq';
 
 /**
  * Stage 3 flagship lifecycle test over real Postgres + Redis: create → feed →
@@ -23,6 +27,69 @@ describe('Content lifecycle (Integration)', () => {
   const token = 'mock-clerk-token';
 
   const auth = (r: request.Test) => r.set('Authorization', `Bearer ${token}`);
+
+  it('recovers search indexing despite an old Redis claim and cleans unpublished projections', async () => {
+    const postId = generateId();
+    await prisma.post.create({
+      data: {
+        id: postId, authorId: otherId, postType: 'text', status: 'published',
+        visibility: 'everyone', contentText: 'replayprojectionprobe',
+      },
+    });
+    const worker = app.get(SearchIndexerWorker);
+    const event = createDomainEvent('post.published', 'post', postId, otherId, {});
+    const redis = app.get(CACHE_REDIS);
+    await redis.set(`event:processed:${worker.consumerName}:${event.event_id}`, '1', 'EX', 604800);
+
+    const job = { data: event } as Job<typeof event>;
+    await worker.process(job);
+    await worker.process(job);
+    expect(await prisma.searchDocument.count({ where: { entityId: postId } })).toBe(1);
+
+    await prisma.post.update({ where: { id: postId }, data: { status: 'draft' } });
+    // Delayed publication events must reread source state instead of restoring it.
+    await worker.process(job);
+    expect(await prisma.searchDocument.count({ where: { entityId: postId } })).toBe(0);
+  });
+
+  it('enforces current post visibility and publish state even with a stale search index', async () => {
+    const postId = generateId();
+    await prisma.post.create({
+      data: {
+        id: postId, authorId: otherId, postType: 'text', status: 'published',
+        visibility: 'everyone', contentText: 'staleprojectionprobe',
+      },
+    });
+    await prisma.searchDocument.create({
+      data: {
+        id: generateId(), entityType: 'post', entityId: postId,
+        authorId: otherId, visibility: 'everyone', body: 'staleprojectionprobe',
+      },
+    });
+    const search = () => auth(request(app.getHttpServer()).get('/api/v1/search')
+      .query({ q: 'staleprojectionprobe', type: 'posts' }));
+
+    const publicResult = await search();
+    expect(publicResult.status).toBe(200);
+    expect(publicResult.body.results.some((p: any) => p.entityId === postId)).toBe(true);
+
+    await prisma.post.update({ where: { id: postId }, data: { visibility: 'only_me' } });
+    const privateResult = await search();
+    expect(privateResult.status).toBe(200);
+    expect(privateResult.body.results.some((p: any) => p.entityId === postId)).toBe(false);
+
+    await prisma.post.update({
+      where: { id: postId }, data: { visibility: 'everyone', status: 'draft' },
+    });
+    const draftResult = await search();
+    expect(draftResult.body.results.some((p: any) => p.entityId === postId)).toBe(false);
+
+    await prisma.post.update({
+      where: { id: postId }, data: { status: 'published', deletedAt: new Date() },
+    });
+    const deletedResult = await search();
+    expect(deletedResult.body.results.some((p: any) => p.entityId === postId)).toBe(false);
+  });
 
   async function waitFor<T>(fn: () => Promise<T>, pred: (v: T) => boolean, ms = 8000): Promise<T> {
     const start = Date.now();

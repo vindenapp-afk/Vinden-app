@@ -49,3 +49,10 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
+
+# Local scratch: logs and temp output (not for commit)
+.local/
+
+# Expo prebuild output (regenerate with `npx expo prebuild`)
+mobile/android/
+mobile/ios/

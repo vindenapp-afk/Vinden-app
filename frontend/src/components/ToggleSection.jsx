@@ -22,7 +22,7 @@ export default function ToggleSection({ label, items, initialOn = true }) {
   return (
     <Flex direction="column" gap="2">
       <Flex align="center" justify="between">
-        <Heading size="4">{label}</Heading>
+        <Heading as="h2" size="4">{label}</Heading>
         <Switch checked={master} onCheckedChange={toggleMaster} aria-label={`Toggle all ${label}`} />
       </Flex>
       <Flex direction="column">

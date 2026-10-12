@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, TextField, Box } from '@radix-ui/themes'
+import { Flex, Text, Heading, IconButton, TextField, Box, VisuallyHidden } from '@radix-ui/themes'
 import { ArrowLeftIcon, MagnifyingGlassIcon, Cross2Icon, ChevronRightIcon } from '@radix-ui/react-icons'
 import { BadgeCheck } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
@@ -19,7 +19,7 @@ function Section({ title, show, children }) {
   if (!show) return null
   return (
     <Flex direction="column" gap="2">
-      {title && <Heading size="3">{title}</Heading>}
+      {title && <Heading as="h2" size="3">{title}</Heading>}
       {children}
     </Flex>
   )
@@ -120,6 +120,7 @@ export default function SearchScreen() {
   return (
     <PhoneShell>
       <Flex direction="column" pt="1" gap="4" pb="6">
+        <VisuallyHidden><h1>Search</h1></VisuallyHidden>
         <Flex align="center" gap="2" px="5">
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
@@ -147,7 +148,7 @@ export default function SearchScreen() {
         {!isSearching && (
           <Flex direction="column" gap="1" px="5">
             <Flex align="center" justify="between">
-              <Heading size="4">Recent</Heading>
+              <Heading as="h2" size="4">Recent</Heading>
               {recent.length > 0 && (
                 <Text size="2" color="gray" weight="medium" className="tap-target" onClick={() => clearRecent.mutate()}>
                   Clear

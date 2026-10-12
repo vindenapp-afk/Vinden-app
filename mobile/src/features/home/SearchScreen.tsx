@@ -89,7 +89,7 @@ export default function SearchScreen() {
 
   return (
     <Box flex={1} backgroundColor="bg" style={{ paddingTop: insets.top + 8 }}>
-      <Box flexDirection="row" alignItems="center" gap={2} paddingHorizontal={5} marginBottom={3}>
+      <Box flexDirection="row" alignItems="center" gap={2} paddingHorizontal={4} marginBottom={3}>
         <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
         <Box flex={1}>
           <TextField size={3} placeholder="Search" accessibilityLabel="Search" autoFocus autoCapitalize="none" value={query} onChangeText={setQuery} />
@@ -97,7 +97,7 @@ export default function SearchScreen() {
         {query ? <IconButton name="close" accessibilityLabel="Clear" variant="ghost" color="neutral" onPress={() => setQuery('')} /> : null}
       </Box>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48, gap: 16 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48, gap: 16 }}>
         {isSearching ? (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

@@ -3,6 +3,7 @@ import {
   CanActivate,
   ExecutionContext,
   UnauthorizedException,
+  ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -10,7 +11,8 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ALLOW_PENDING_DELETION_KEY } from '../decorators/allow-pending-deletion.decorator';
 import { ClerkService } from '../../lib/clerk/clerk.service';
 import { PrismaService } from '../../lib/db/prisma.service';
-import { Request } from 'express';
+import { isInfrastructureError } from '../../lib/db/infrastructure-error';
+import { Request, Response } from 'express';
 
 export interface Principal {
   /** Our internal UUID (from users table) */
@@ -58,7 +60,8 @@ export class ClerkAuthGuard implements CanActivate {
         sub: clerkUserId,
         email,
         sessionId,
-      } = await this.clerkService.verifySessionToken(token);
+        renewedToken,
+      } = await this.clerkService.verifySessionToken(token, { renew: true });
 
       // 2. Look up our internal user by clerk_id. The row is created up front by
       //    the auth path that mints the token (LocalAuthService.login now; the
@@ -75,6 +78,12 @@ export class ClerkAuthGuard implements CanActivate {
 
       if (!user) {
         throw new UnauthorizedException('Account not found for this session');
+      }
+
+      // Match realtime authorization: a suspended account must not retain
+      // access to HTTP writes through an otherwise valid session token.
+      if (user.accountStatus === 'suspended' || user.accountStatus === 'deleted') {
+        throw new UnauthorizedException('Account is unavailable');
       }
 
       // 3. Check account lifecycle — block login for pending_deletion, except
@@ -96,14 +105,24 @@ export class ClerkAuthGuard implements CanActivate {
         sessionId,
       };
       (request as any).user = principal;
+      if (renewedToken) {
+        // Sliding session: the client swaps its stored token for this one.
+        context.switchToHttp().getResponse<Response>().setHeader('X-Session-Token', renewedToken);
+      }
       return true;
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
-      // TEMP diagnostic (warn so it prints at the default pino `info` level): surface
-      // the real reason verifyToken rejected the token. Revert to .debug once resolved.
-      this.logger.warn(
-        `Token verification failed: ${(error as Error).name}: ${(error as Error).message}`,
-      );
+      // A dependency outage is not an authentication failure. Answering 401 here
+      // makes every client discard a valid session (the SPA clears its token on
+      // 401), so a database blip would sign everybody out. 503 is retryable.
+      if (isInfrastructureError(error)) {
+        this.logger.warn(`Auth dependency unavailable: ${(error as Error).name}`);
+        throw new ServiceUnavailableException('Service temporarily unavailable');
+      }
+      // Rejection detail stays at debug: invalid tokens are attacker-controlled
+      // input, so warn-level logging lets anyone flood the logs and the message
+      // text can echo token fragments.
+      this.logger.debug(`Token verification failed: ${(error as Error).name}`);
       throw new UnauthorizedException('Invalid or expired token');
     }
   }

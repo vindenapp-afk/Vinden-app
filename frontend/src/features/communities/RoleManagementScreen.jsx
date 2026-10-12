@@ -49,7 +49,7 @@ function RolesView({ id }) {
         <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
-        <Heading size="3">Roles · {community.name}</Heading>
+        <Heading as="h2" size="3">Roles · {community.name}</Heading>
         <Box style={{ width: 32 }} />
       </Flex>
 

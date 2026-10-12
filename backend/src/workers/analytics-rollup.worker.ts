@@ -1,6 +1,7 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { Job } from 'bullmq';
 import { QUEUES } from '../lib/queue/queues';
 import { DomainEvent } from '../lib/domain/events/event-envelope';
 import { PrismaService } from '../lib/db/prisma.service';
@@ -11,8 +12,8 @@ import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
  * into pre-aggregated `community_analytics_daily` rows (arch §12.3: analyst
  * metrics are NEVER computed live off transactional tables). Each event does a
  * single race-safe `INSERT … ON CONFLICT DO UPDATE SET col = col + 1`, so
- * concurrency is safe and — combined with the IdempotentEventHandler event_id
- * dedupe — a BullMQ redelivery can't double-count.
+ * concurrency is safe. A PostgreSQL receipt commits with the increment so a
+ * crash or BullMQ redelivery cannot lose or double-count an event.
  *
  * Content events (post.published/liked, comment.added) carry a post id; the
  * worker resolves the post's community_id and no-ops for non-community content.
@@ -27,6 +28,12 @@ export class AnalyticsRollupWorker extends IdempotentEventHandler {
 
   constructor(private readonly prisma: PrismaService) {
     super();
+  }
+
+  // The Redis base class claims events before their effects. Analytics needs
+  // its receipt and increment in one SQL transaction instead.
+  async process(job: Job<DomainEvent>): Promise<void> {
+    await this.handle(job.data);
   }
 
   /** Maps an event type to the counter column it increments. */
@@ -92,19 +99,27 @@ export class AnalyticsRollupWorker extends IdempotentEventHandler {
     const insertCol = colSql ? Prisma.sql`, ${colSql}` : Prisma.empty;
     const insertVal = colSql ? Prisma.sql`, 1` : Prisma.empty;
 
-    await this.prisma.$executeRaw`
-      INSERT INTO community_analytics_daily
-        (community_id, date, member_count_snapshot, hourly_activity${insertCol})
-      VALUES
-        (${communityId}::uuid, ${date}::date, ${snapshot}, jsonb_build_object(${hour}::text, 1)${insertVal})
-      ON CONFLICT (community_id, date) DO UPDATE SET
-        member_count_snapshot = EXCLUDED.member_count_snapshot,
-        hourly_activity = jsonb_set(
-          community_analytics_daily.hourly_activity,
-          ARRAY[${hour}::text],
-          (COALESCE(community_analytics_daily.hourly_activity->>${hour}::text, '0')::int + 1)::text::jsonb
-        )${incExpr}
-    `;
+    await this.prisma.$transaction(async (tx) => {
+      const inserted = await tx.$executeRaw`
+        INSERT INTO event_consumer_receipts (consumer, event_id)
+        VALUES (${this.consumerName}, ${event.event_id})
+        ON CONFLICT (consumer, event_id) DO NOTHING`;
+      if (!inserted) return;
+
+      await tx.$executeRaw`
+        INSERT INTO community_analytics_daily
+          (community_id, date, member_count_snapshot, hourly_activity${insertCol})
+        VALUES
+          (${communityId}::uuid, ${date}::date, ${snapshot}, jsonb_build_object(${hour}::text, 1)${insertVal})
+        ON CONFLICT (community_id, date) DO UPDATE SET
+          member_count_snapshot = EXCLUDED.member_count_snapshot,
+          hourly_activity = jsonb_set(
+            community_analytics_daily.hourly_activity,
+            ARRAY[${hour}::text],
+            (COALESCE(community_analytics_daily.hourly_activity->>${hour}::text, '0')::int + 1)::text::jsonb
+          )${incExpr}
+      `;
+    });
   }
 
   /**

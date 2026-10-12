@@ -1,35 +1,116 @@
-import { Tabs } from 'expo-router'
-import { Icon, type IconName } from '@hatch/ui'
+﻿import type { ComponentProps } from "react";
+import { Pressable, useWindowDimensions } from "react-native";
+import { Text } from "@hatch/ui";
+import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FIcon } from "../../src/components/FIcon";
+import type { FigmaIconName } from "../../src/components/figmaIcons.generated";
 
-// 5 tabs matching Figma's bottom nav (same set frontend/src/components/BottomNav.jsx
-// confirmed by inspecting both the Home and Work frames): Home, Community,
-// Events, Work, Jobs. Profile is NOT a tab — it's reached via the avatar on
-// the Home header (and the settings gear on the profile screen itself).
-// TODO(M5): 'tag' is a placeholder for Work — @hatch/ui's icon set has no
-// dedicated work/briefcase glyph yet (see design-system/INDEX.md's icon gap
-// note); revisit once M5's screens are built. 'search' for Jobs is also a
-// placeholder pending a briefcase-style icon.
-const ICONS: Record<string, IconName> = {
-  home: 'home',
-  community: 'user',
-  events: 'calendar',
-  work: 'tag',
-  jobs: 'search',
-}
+// 5 tabs as in Figma's bottom nav: Home, Community, Events, Work, Jobs. Profile
+// is NOT a tab — it is reached from the avatar on the Home header.
+// Measured (pt): 53pt bar (+ safe area), icon 26, 13pt Medium label; active is
+// brand blue with a solid Home glyph, inactive is grey (#8b8d98).
+const TABS: {
+  name: string;
+  title: string;
+  icon: FigmaIconName;
+  activeIcon?: FigmaIconName;
+}[] = [
+  { name: "home", title: "Home", icon: "homeOutline", activeIcon: "homeSolid" },
+  {
+    name: "community",
+    title: "Community",
+    icon: "people",
+    activeIcon: "audience",
+  },
+  {
+    name: "events",
+    title: "Events",
+    icon: "events",
+    activeIcon: "eventsActive",
+  },
+  { name: "work", title: "Work", icon: "briefcase", activeIcon: "workActive" },
+  { name: "jobs", title: "Jobs", icon: "jobs", activeIcon: "jobsActive" },
+];
+
+const ACTIVE = "#2979ff";
+const INACTIVE = "#8b8d98";
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const availableWidth = Math.min(width, 393);
+  const labelSize = availableWidth < 350 ? 11 : availableWidth < 390 ? 12 : 13;
+  const barHeight = Math.max(
+    53,
+    36 + Math.ceil(16 * Math.min(fontScale, 1.25)),
+  );
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      {Object.entries(ICONS).map(([name, icon]) => (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: ACTIVE,
+        tabBarInactiveTintColor: INACTIVE,
+        tabBarStyle: {
+          height: barHeight + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: insets.bottom,
+          backgroundColor: "#ffffff",
+          borderTopColor: "#ececf0",
+          borderTopWidth: 1,
+        },
+        tabBarButton: ({ style, ref, ...props }) => (
+          <Pressable
+            {...props}
+            ref={ref as ComponentProps<typeof Pressable>["ref"]}
+            style={[style, { padding: 0 }]}
+          />
+        ),
+        tabBarIconStyle: { height: 26, flexShrink: 0 },
+        tabBarLabelStyle: {
+          fontSize: 13,
+          lineHeight: 16,
+          fontFamily: "Graphik-Medium",
+          marginTop: 2,
+          flexShrink: 0,
+        },
+      }}
+    >
+      {TABS.map((t) => (
         <Tabs.Screen
-          key={name}
-          name={name}
+          key={t.name}
+          name={t.name}
           options={{
-            title: name.charAt(0).toUpperCase() + name.slice(1),
-            tabBarIcon: ({ focused }) => <Icon name={icon} color={focused ? 'text' : 'textMuted'} />,
+            title: t.title,
+            tabBarLabel: ({ color }) => (
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                maxFontSizeMultiplier={1.25}
+                style={{
+                  width: "100%",
+                  textAlign: "center",
+                  fontSize: labelSize,
+                  lineHeight: 16,
+                  fontFamily: "Graphik-Medium",
+                  color,
+                  marginTop: 2,
+                }}
+              >
+                {t.title}
+              </Text>
+            ),
+            tabBarIcon: ({ focused, color }) => (
+              <FIcon
+                name={focused && t.activeIcon ? t.activeIcon : t.icon}
+                size={26}
+                color={String(color)}
+              />
+            ),
           }}
         />
       ))}
     </Tabs>
-  )
+  );
 }

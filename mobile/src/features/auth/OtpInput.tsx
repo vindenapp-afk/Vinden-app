@@ -3,6 +3,7 @@ import { TextInput } from 'react-native'
 import { useTheme } from '@shopify/restyle'
 import { Box } from '@hatch/ui'
 import type { Theme } from '@hatch/ui'
+import { AUTH_COLORS } from './authUi'
 
 export const OTP_DIGITS = 6
 
@@ -49,23 +50,26 @@ export function OtpBox({ value, hasError, inputRef, ...rest }: {
   onKeyPress: (e: any) => void
 }) {
   const theme = useTheme<Theme>()
+  // Figma: six equal pills, 40pt tall with an 8pt gap; a grey "0" placeholder
+  // in each empty box; the error state only tints the border.
   return (
     <Box
-      width={48}
-      height={48}
+      flex={1}
       borderRadius="full"
-      borderWidth={1.5}
+      borderWidth={1}
       alignItems="center"
       justifyContent="center"
-      style={{ borderColor: hasError ? theme.colors.danger : theme.colors.border }}
+      style={{ height: 40, borderColor: hasError ? AUTH_COLORS.errorBorder : theme.colors.border }}
     >
       <TextInput
         ref={inputRef}
         value={value}
         maxLength={1}
+        placeholder="0"
+        placeholderTextColor="#9a9ca6"
         keyboardType="number-pad"
         textAlign="center"
-        style={{ fontSize: 20, color: theme.colors.text, width: '100%' }}
+        style={{ fontSize: 17, color: theme.colors.text, width: '100%', padding: 0, textAlign: 'center', ...({ outlineStyle: 'none' } as object) }}
         {...rest}
       />
     </Box>
@@ -80,7 +84,7 @@ export function OtpBoxRow({ digits, refs, hasError, setDigit, onKeyPress }: {
   onKeyPress: (index: number, e: any) => void
 }) {
   return (
-    <Box flexDirection="row" justifyContent="space-between">
+    <Box flexDirection="row" style={{ gap: 8 }}>
       {digits.map((d, i) => (
         <OtpBox
           key={i}

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { Server } from 'socket.io';
 import Redis from 'ioredis';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
@@ -13,7 +13,7 @@ import { CACHE_REDIS } from '../../lib/redis/redis.provider';
  * on all API nodes, not just the local process.
  */
 @Injectable()
-export class RealtimeEmitter {
+export class RealtimeEmitter implements OnModuleDestroy {
   private readonly logger = new Logger(RealtimeEmitter.name);
   private server?: Server;
 
@@ -22,6 +22,12 @@ export class RealtimeEmitter {
   /** Called once by the gateway's afterInit. */
   registerServer(server: Server) {
     this.server = server;
+  }
+
+  onModuleDestroy() {
+    // Workers may finish durable notifications after the gateway starts closing.
+    // Reconnect/history provides backfill; never publish through a closed adapter.
+    this.server = undefined;
   }
 
   private roomEmit(room: string, event: string, payload: unknown) {
@@ -57,6 +63,32 @@ export class RealtimeEmitter {
       channel = channel.except(`user:${exceptUserId}`);
     }
     channel.emit(event, payload);
+  }
+
+  /**
+   * Disconnect a user's live sockets on every API node (Redis adapter). With a
+   * `sessionId` only sockets that authenticated with that session are dropped
+   * (logout / revoke one device); without it every socket goes (suspension,
+   * account deletion). Returns the number disconnected.
+   */
+  async disconnectUser(userId: string, sessionId?: string): Promise<number> {
+    if (!this.server) return 0;
+    const sockets = await this.server.in(`user:${userId}`).fetchSockets();
+    let dropped = 0;
+    for (const s of sockets) {
+      if (sessionId && (s.data as { sessionId?: string } | undefined)?.sessionId !== sessionId) {
+        continue;
+      }
+      s.disconnect(true);
+      dropped++;
+    }
+    return dropped;
+  }
+
+  /** Remove a user's sockets from a conversation room (membership ended). */
+  evictFromConversation(userId: string, conversationId: string) {
+    if (!this.server) return;
+    this.server.in(`user:${userId}`).socketsLeave(`conversation:${conversationId}`);
   }
 
   /** presence:{userId} EXISTS — a user is online if any socket on any node holds presence. */

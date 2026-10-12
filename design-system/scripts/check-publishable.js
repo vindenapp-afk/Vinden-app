@@ -30,7 +30,7 @@ const libraryPkg = {
   main: 'src/index.ts',
   types: 'src/index.ts',
   private: false,
-  files: ['src', 'tokens', 'specs', 'INDEX.md', 'CLAUDE.md', 'README.md', 'LICENSE'],
+  files: ['src', 'tokens', 'specs', 'INDEX.md', 'CLAUDE.md', 'LICENSE'],
 };
 
 let failed = false;

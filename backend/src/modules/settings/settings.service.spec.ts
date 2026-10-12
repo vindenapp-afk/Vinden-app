@@ -25,12 +25,13 @@ describe('SettingsService', () => {
       dispatcher as any,
       delayedJobs as any,
       redis as any,
+      { disconnectUser: jest.fn().mockResolvedValue(0) } as any,
     );
   });
 
   describe('getNotificationSettings', () => {
     it('returns the existing settings row when present', async () => {
-      prisma.userNotificationSettings.findUnique.mockResolvedValue({
+      prisma.userNotificationSettings.upsert.mockResolvedValue({
         userId: 'user-1',
         allEnabled: true,
       });
@@ -42,16 +43,17 @@ describe('SettingsService', () => {
     });
 
     it('creates a default row on first read when none exists', async () => {
-      prisma.userNotificationSettings.findUnique.mockResolvedValue(null);
-      prisma.userNotificationSettings.create.mockResolvedValue({
+      prisma.userNotificationSettings.upsert.mockResolvedValue({
         userId: 'user-1',
         allEnabled: true,
       });
 
       const result = await service.getNotificationSettings('user-1');
 
-      expect(prisma.userNotificationSettings.create).toHaveBeenCalledWith({
-        data: { userId: 'user-1' },
+      expect(prisma.userNotificationSettings.upsert).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+        create: { userId: 'user-1' },
+        update: { userId: 'user-1' },
       });
       expect(result.userId).toBe('user-1');
     });
@@ -119,7 +121,13 @@ describe('SettingsService', () => {
       const result = await service.getPrivacy('user-1');
 
       expect(result).toEqual({
-        showOnProfile: { email: false, phone: false, location: true, school: true, companies: true },
+        showOnProfile: {
+          email: false,
+          phone: false,
+          location: true,
+          school: true,
+          companies: true,
+        },
         postsVisibility: 'everyone',
         communityVisibility: 'everyone',
         contactVisibility: 'connections',
@@ -199,9 +207,7 @@ describe('SettingsService', () => {
     });
 
     it('drops deleted accounts rather than rendering ghost rows', async () => {
-      prisma.userConnection.findMany.mockResolvedValue([
-        { userId: 'me', connectionId: 'gone' },
-      ]);
+      prisma.userConnection.findMany.mockResolvedValue([{ userId: 'me', connectionId: 'gone' }]);
       prisma.user.findMany.mockResolvedValue([]);
 
       expect(await service.listBlocked('me')).toEqual({ items: [] });
@@ -281,16 +287,50 @@ describe('SettingsService', () => {
 
   describe('cancelAccountDeletion', () => {
     it('removes the delayed purge job and restores the account', async () => {
-      prisma.user.update.mockResolvedValue({});
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await service.cancelAccountDeletion('user-1');
 
       expect(delayedJobs.cancel).toHaveBeenCalledWith(purgeJobId('user-1'));
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-1' },
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'user-1', accountStatus: 'pending_deletion' },
         data: { accountStatus: 'active', deletedAt: null },
       });
       expect(result.success).toBe(true);
     });
+
+    it('cannot reactivate a purged account', async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.cancelAccountDeletion('user-1')).rejects.toThrow(
+        'Account deletion can no longer be cancelled.',
+      );
+      expect(delayedJobs.cancel).not.toHaveBeenCalled();
+    });
+
+    it('leaves a cancelled account active if Redis job removal fails', async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 1 });
+      delayedJobs.cancel.mockRejectedValue(new Error('queue unavailable'));
+      await expect(service.cancelAccountDeletion('user-1')).resolves.toMatchObject({
+        success: true,
+      });
+      expect(prisma.user.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { accountStatus: 'active', deletedAt: null },
+        }),
+      );
+    });
+  });
+
+  it('keeps a durable deletion request when Redis enqueue fails', async () => {
+    prisma.user.update.mockResolvedValue({});
+    delayedJobs.scheduleAt.mockRejectedValue(new Error('queue unavailable'));
+    await expect(service.requestAccountDeletion('user-1')).resolves.toMatchObject({
+      success: true,
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ accountStatus: 'pending_deletion' }),
+      }),
+    );
   });
 });

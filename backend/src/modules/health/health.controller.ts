@@ -10,14 +10,25 @@ import { PrismaService } from '../../lib/db/prisma.service';
 import { CACHE_REDIS, QUEUE_REDIS } from '../../lib/redis/redis.provider';
 import Redis from 'ioredis';
 
-class PrismaHealthIndicator extends HealthIndicator {
+/** A readiness probe must answer fast even when the dependency is hanging. */
+export const HEALTH_PROBE_DEADLINE_MS = 2_000;
+
+export function withDeadline<T>(work: Promise<T>, ms = HEALTH_PROBE_DEADLINE_MS): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
+
+export class PrismaHealthIndicator extends HealthIndicator {
   constructor(private prisma: PrismaService) {
     super();
   }
 
   async isHealthy(key: string): Promise<HealthIndicatorResult> {
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await withDeadline(this.prisma.$queryRaw`SELECT 1`);
       return this.getStatus(key, true);
     } catch (e) {
       return this.getStatus(key, false, { message: (e as Error).message });
@@ -25,14 +36,14 @@ class PrismaHealthIndicator extends HealthIndicator {
   }
 }
 
-class RedisHealthIndicator extends HealthIndicator {
+export class RedisHealthIndicator extends HealthIndicator {
   constructor(private redis: Redis) {
     super();
   }
 
   async isHealthy(key: string): Promise<HealthIndicatorResult> {
     try {
-      const pong = await this.redis.ping();
+      const pong = await withDeadline(this.redis.ping());
       return this.getStatus(key, pong === 'PONG');
     } catch (e) {
       return this.getStatus(key, false, { message: (e as Error).message });

@@ -10,6 +10,10 @@ import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
 import { JobsService } from '../../src/modules/jobs';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
+import { ResumeParseWorker } from '../../src/workers/resume-parse.worker';
+import { EventDispatcher } from '../../src/lib/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../src/lib/domain/events/event-factory';
+import { Job } from 'bullmq';
 
 /**
  * Stage 7 flagship: the seeker hiring loop over real Postgres + Redis + BullMQ —
@@ -153,6 +157,38 @@ describe('Jobs (Integration)', () => {
   });
 
   const server = () => app.getHttpServer();
+
+  it('rolls back resume completion when outbox recording fails, then safely retries', async () => {
+    const mediaId = generateId();
+    await prisma.mediaAsset.create({ data: {
+      id: mediaId, ownerUserId: ids.jb, kind: 'resume', storageKey: `resumes/${mediaId}.pdf`,
+      contentType: 'application/pdf', byteSize: 1024, status: 'ready',
+    } });
+    await prisma.candidateResume.create({ data: {
+      userId: ids.jb, resumeMediaId: mediaId, status: 'processing',
+    } });
+    const worker = app.get(ResumeParseWorker);
+    const event = createDomainEvent('resume.uploaded', 'user', ids.jb, ids.jb, {
+      userId: ids.jb, resumeMediaId: mediaId,
+    });
+    const job = { data: event } as Job<typeof event>;
+    await redis.set(`event:processed:${worker.consumerName}:${event.event_id}`, '1', 'EX', 604800);
+    const record = jest.spyOn(app.get(EventDispatcher), 'record')
+      .mockRejectedValueOnce(new Error('outbox unavailable'));
+    try {
+      await expect(worker.process(job)).rejects.toThrow('outbox unavailable');
+      expect((await prisma.candidateResume.findUniqueOrThrow({ where: { userId: ids.jb } })).status)
+        .toBe('processing');
+      await worker.process(job);
+      expect((await prisma.candidateResume.findUniqueOrThrow({ where: { userId: ids.jb } })).status)
+        .toBe('ready');
+      record.mockClear();
+      await worker.process(job);
+      expect(record).not.toHaveBeenCalled();
+    } finally {
+      record.mockRestore();
+    }
+  });
 
   async function uploadResume(token: string): Promise<string> {
     const mediaId = generateId();

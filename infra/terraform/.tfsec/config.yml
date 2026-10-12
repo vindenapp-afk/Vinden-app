@@ -1,0 +1,23 @@
+# Accepted findings. Everything not listed here fails CI (HIGH and above).
+# Each exclusion states why it is acceptable and what would change that.
+exclude:
+  # ALB listens on 80/443 for the whole internet by design; 80 only redirects.
+  - aws-ec2-no-public-ingress-sgr
+  # Tasks need outbound HTTPS to providers (Groq, Pinecone, GitHub, FCM, SMTP)
+  # through the NAT gateway. Tighten with VPC endpoints + an egress allow-list
+  # (proxy) when the provider set is stable.
+  - aws-ec2-no-public-egress-sgr
+  # Public subnets host only the ALB and NAT gateway.
+  - aws-ec2-no-public-ip-subnet
+  # Internet-facing ALB is the product's API entry point.
+  - aws-elb-alb-not-public
+  # SSE-S3 (AES256) is sufficient for non-regulated media; a CMK adds key
+  # policy overhead and per-request KMS cost.
+  - aws-s3-encryption-customer-key
+  # CloudWatch cannot publish to an SNS topic encrypted with the AWS-managed
+  # key (alias/aws/sns); that requires a CMK granting cloudwatch.amazonaws.com.
+  # Enable together with a CMK when alarm delivery is verified end to end.
+  - aws-sns-enable-topic-encryption
+  # WAF is attached through var.web_acl_arn (CLOUDFRONT scope, us-east-1) once
+  # the ACL exists; the module accepts it, the ACL itself is account policy.
+  - aws-cloudfront-enable-waf

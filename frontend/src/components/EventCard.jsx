@@ -38,7 +38,7 @@ export default function EventCard({ event, variant = 'compact', onOpen }) {
       style={{
         width: isCompact ? 232 : '100%',
         flexShrink: 0,
-        borderRadius: 'var(--radius-4)',
+        borderRadius: 16,
         overflow: 'hidden',
         border: '1px solid var(--gray-5)',
         background: 'var(--color-surface)',
@@ -47,13 +47,15 @@ export default function EventCard({ event, variant = 'compact', onOpen }) {
       <Box
         style={{
           position: 'relative',
-          height: isCompact ? 156 : 176,
+          height: isCompact ? 240 : 300,
           background: event.poster,
           padding: 14,
           display: 'flex',
           flexDirection: 'column',
         }}
       >
+        {event.posterUrl && <img src={event.posterUrl} alt={event.title} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+        {!event.posterUrl && <>
         <Flex align="center" gap="1">
           <Text size="1" weight="bold" style={{ color: 'white' }}>
             ◆ {event.section === 'hatch' ? 'Hatch' : 'Community'}
@@ -93,6 +95,7 @@ export default function EventCard({ event, variant = 'compact', onOpen }) {
         >
           {event.posterDateBadge} · {event.posterTimeBadge}
         </Badge>
+        </>}
       </Box>
 
       <Flex direction="column" gap="2" p="3">
@@ -120,7 +123,7 @@ export default function EventCard({ event, variant = 'compact', onOpen }) {
               </Button>
             )}
             {!isCompact && (
-              <IconButton variant="ghost" color="gray" size="1" aria-label="More" onClick={(e) => e.stopPropagation()}>
+              <IconButton variant="ghost" color="gray" size="1" aria-label={`More options for ${event.title}`} onClick={(e) => e.stopPropagation()}>
                 <DotsHorizontalIcon />
               </IconButton>
             )}

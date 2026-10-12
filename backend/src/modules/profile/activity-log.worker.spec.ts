@@ -24,6 +24,7 @@ describe('ActivityLogWorker', () => {
 
   beforeEach(() => {
     prisma = createMockPrismaService();
+    prisma.$executeRaw.mockResolvedValue(1);
     worker = new ActivityLogWorker(prisma as any);
   });
 

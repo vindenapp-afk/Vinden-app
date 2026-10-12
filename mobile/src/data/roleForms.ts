@@ -20,6 +20,9 @@ export type RoleFormConfig = {
   fields: (FormField | { row: FormField[] })[]
 }
 
+// Hourly-rate choices for the Freelancer form's Min/Max dropdowns (AuthProvider strips the $ when saving).
+const RATE_OPTIONS = ['$15', '$25', '$45', '$75', '$100', '$150', '$200']
+
 export const ROLE_FORMS: Record<string, RoleFormConfig> = {
   student: {
     title: 'Tell us about your studies',
@@ -43,9 +46,9 @@ export const ROLE_FORMS: Record<string, RoleFormConfig> = {
 
   founder: {
     title: 'Tell us about your startup',
-    subtitle: 'Connect with fellow founders and like-minded people to grow together.',
+    subtitle: 'Connect with fellow founders and grow together.',
     fields: [
-      { id: 'startupName', label: 'Startup name', type: 'text', placeholder: 'Hatch Inc' },
+      { id: 'startupName', label: 'Startup name', type: 'text', placeholder: 'Hatch inc' },
       { id: 'description', label: 'One-line Description', type: 'textarea', placeholder: 'About company' },
       {
         row: [
@@ -65,7 +68,7 @@ export const ROLE_FORMS: Record<string, RoleFormConfig> = {
 
   professional: {
     title: 'Tell us about your work',
-    subtitle: 'Help us personalize your feed with relevant content.',
+    subtitle: 'Help us personalize your feed',
     fields: [
       { id: 'jobTitle', label: 'Job Title', type: 'text', placeholder: 'UX Architect' },
       { id: 'company', label: 'Company', type: 'text', placeholder: 'Hatch Inc' },
@@ -90,12 +93,12 @@ export const ROLE_FORMS: Record<string, RoleFormConfig> = {
     subtitle: 'Showcase your skills & services to get the best matches.',
     fields: [
       { id: 'primarySkill', label: 'Primary Skill', type: 'text', placeholder: 'UX Architect' },
-      { id: 'category', label: 'Freelance Category', type: 'select', placeholder: 'Select category', options: ['Design', 'Development', 'Writing', 'Marketing', 'Consulting'] },
+      { id: 'category', label: 'Freelance Category', type: 'select', placeholder: 'Design', options: ['Design', 'Development', 'Writing', 'Marketing', 'Consulting'] },
       { id: 'freelanceType', label: 'Freelance Type', type: 'select', placeholder: 'Full-time', options: ['Full-time', 'Part-time', 'Side gig'] },
       {
         row: [
-          { id: 'minRate', label: 'Rate range (Min)', type: 'text', placeholder: '$45' },
-          { id: 'maxRate', label: 'Rate range (Max)', type: 'text', placeholder: '$75' },
+          { id: 'minRate', label: 'Rate range (Min)', type: 'select', placeholder: '$45', options: RATE_OPTIONS },
+          { id: 'maxRate', label: 'Rate range (Max)', type: 'select', placeholder: '$75', options: RATE_OPTIONS },
         ],
       },
       { id: 'portfolioUrl', label: 'Portfolio URL', type: 'text', placeholder: 'folio.com/rosalie' },

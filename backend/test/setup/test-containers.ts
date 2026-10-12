@@ -21,7 +21,15 @@ export async function setupTestContainers() {
 
   const redisQueue = await new GenericContainer('redis:7-alpine')
     .withExposedPorts(6379)
-    .withCommand(['redis-server', '--maxmemory-policy', 'noeviction'])
+    .withCommand([
+      'redis-server',
+      '--maxmemory-policy',
+      'noeviction',
+      '--appendonly',
+      'yes',
+      '--appendfsync',
+      'always',
+    ])
     .withWaitStrategy(Wait.forLogMessage('Ready to accept connections'))
     .start();
 

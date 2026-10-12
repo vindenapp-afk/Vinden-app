@@ -7,7 +7,7 @@
 // room join, and the gateway holds one Redis adapter subscription per node.
 //
 // Ramps to 5,000 concurrent sockets per the Stage 10 NFR. That needs headroom
-// on both sides — see test/load/README.md for the file-descriptor and ephemeral
+// on both sides — see docs/DEVELOPMENT.md and the historical load-test reference for file-descriptor and ephemeral
 // port limits that will otherwise cap the run well below target.
 
 import ws from 'k6/ws';

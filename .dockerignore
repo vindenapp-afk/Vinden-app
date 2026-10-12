@@ -1,0 +1,18 @@
+# Root build context is used by infra/docker/Dockerfile.web (npm workspaces need
+# the lockfile + every workspace manifest). Keep the transfer small.
+**/node_modules
+.git
+.local
+.husky
+**/dist
+**/.expo
+docs
+infra/terraform
+backend/ai-service
+backend/test
+mobile/assets
+mobile/app
+mobile/src
+design-system/src
+design-system/assets
+**/*.log

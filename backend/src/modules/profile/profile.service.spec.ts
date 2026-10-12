@@ -66,6 +66,28 @@ describe('ProfileService', () => {
       expect(result.connectionState).toBe('accepted');
     });
 
+    describe('blocks', () => {
+      beforeEach(() => {
+        prisma.user.findUnique.mockResolvedValue({ id: 'owner-1', username: 'jane' });
+      });
+
+      it('hides the profile from a viewer the owner has blocked', async () => {
+        prisma.$queryRaw.mockResolvedValue([{ state: 'blocked', requested_by: 'owner-1' }]);
+
+        await expect(service.getProfileByUsername('jane', 'viewer-1')).rejects.toThrow(
+          NotFoundException,
+        );
+      });
+
+      it('lets the blocker still open the profile they blocked', async () => {
+        prisma.$queryRaw.mockResolvedValue([{ state: 'blocked', requested_by: 'viewer-1' }]);
+
+        const result = await service.getProfileByUsername('jane', 'viewer-1');
+
+        expect(result.connectionState).toBe('blocked');
+      });
+    });
+
     // Settings · Privacy & Visibility — the toggles must actually redact, not
     // just persist. Redaction happens post-query so one code path serves both
     // the owner and other viewers.
@@ -144,14 +166,16 @@ describe('ProfileService', () => {
     it('throws NotFoundException when the profile does not exist', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.getTimelineActivities('ghost')).rejects.toThrow(NotFoundException);
+      await expect(service.getTimelineActivities('ghost', 'viewer-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('returns no nextCursor when results fit within a page', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
       prisma.activityLog.findMany.mockResolvedValue([{ id: 'a1' }, { id: 'a2' }]);
 
-      const result = await service.getTimelineActivities('jane');
+      const result = await service.getTimelineActivities('jane', 'user-1');
 
       expect(result.activities_log).toHaveLength(2);
       expect(result.nextCursor).toBeUndefined();
@@ -162,10 +186,92 @@ describe('ProfileService', () => {
       const items = Array.from({ length: 21 }, (_, i) => ({ id: `a${i}` }));
       prisma.activityLog.findMany.mockResolvedValue(items);
 
-      const result = await service.getTimelineActivities('jane');
+      const result = await service.getTimelineActivities('jane', 'user-1');
 
       expect(result.activities_log).toHaveLength(20);
       expect(result.nextCursor).toBe('a20');
+    });
+  });
+
+  describe('getTimelineActivities — privacy', () => {
+    const OWNER = 'owner-1';
+    const VIEWER = 'viewer-1';
+
+    beforeEach(() => {
+      prisma.user.findUnique.mockResolvedValue({ id: OWNER });
+      prisma.activityLog.findMany.mockResolvedValue([{ id: 'a1' }]);
+      prisma.$queryRaw.mockResolvedValue([]); // no block, not connected, no shared community
+    });
+
+    it('404s for a viewer the owner has blocked', async () => {
+      prisma.$queryRaw.mockResolvedValueOnce([{ requested_by: OWNER }]);
+
+      await expect(service.getTimelineActivities('jane', VIEWER)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.activityLog.findMany).not.toHaveBeenCalled();
+    });
+
+    it('returns an empty page (not an error) when postsVisibility excludes the viewer', async () => {
+      prisma.userPrivacySettings.findUnique.mockResolvedValue({
+        postsVisibility: 'connections',
+        communityVisibility: 'everyone',
+      });
+      // blocked? no; then connected=false, shared=false for the audience check
+      prisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ connected: false, shared: false }]);
+
+      const result = await service.getTimelineActivities('jane', VIEWER);
+
+      expect(result).toEqual({ activities_log: [], nextCursor: undefined });
+      expect(prisma.activityLog.findMany).not.toHaveBeenCalled();
+    });
+
+    it('lets a connected viewer through', async () => {
+      prisma.userPrivacySettings.findUnique.mockResolvedValue({
+        postsVisibility: 'connections',
+        communityVisibility: 'everyone',
+      });
+      prisma.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ connected: true, shared: false }]);
+
+      const result = await service.getTimelineActivities('jane', VIEWER);
+
+      expect(result.activities_log).toHaveLength(1);
+    });
+
+    it('hides community activity when communityVisibility is no_one', async () => {
+      prisma.userPrivacySettings.findUnique.mockResolvedValue({
+        postsVisibility: 'everyone',
+        communityVisibility: 'no_one',
+      });
+
+      await service.getTimelineActivities('jane', VIEWER);
+
+      expect(prisma.activityLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: OWNER,
+            NOT: { activityType: { startsWith: 'community.' } },
+          },
+        }),
+      );
+    });
+
+    it('never restricts the owner viewing their own timeline', async () => {
+      prisma.userPrivacySettings.findUnique.mockResolvedValue({
+        postsVisibility: 'connections',
+        communityVisibility: 'no_one',
+      });
+
+      const result = await service.getTimelineActivities('jane', OWNER);
+
+      expect(result.activities_log).toHaveLength(1);
+      expect(prisma.activityLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: OWNER } }),
+      );
     });
   });
 
@@ -193,6 +299,18 @@ describe('ProfileService', () => {
   });
 
   describe('updateProfile', () => {
+    it('persists name changes to the authenticated user and emits the profile event', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.user.update.mockResolvedValue({ id: 'user-1', firstName: 'Ada', lastName: '' });
+      await service.updateProfile('user-1', { firstName: 'Ada', lastName: '' });
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'user-1' },
+          data: expect.objectContaining({ firstName: 'Ada', lastName: '' }),
+        }),
+      );
+      expect(dispatcher.emit.mock.calls[0][0].type).toBe('profile.updated');
+    });
     it('throws NotFoundException when the user does not exist', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 

@@ -1,0 +1,14 @@
+# GitGuardian policy. Findings reviewed 2026-10-12: both "Generic Password"
+# hits on PR #1 are throwaway local-dev / unit-test fixtures, not credentials.
+version: 2
+secret:
+  ignored_paths:
+    - "**/*.spec.ts"
+    - "backend/.env.development"
+    - "backend/.env.example"
+    - "infra/docker/docker-compose.yml"
+  ignored_matches:
+    - name: Local dev Postgres password (Docker dev stack only; never used in AWS)
+      match: hatch_dev
+    - name: Local dev admin password / test fixture (backend/.env.development hash)
+      match: devpass123

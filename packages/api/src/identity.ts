@@ -15,6 +15,22 @@ export const login = (client: ApiClient, { email, password }: { email: string; p
 
 export const fetchMe = (client: ApiClient) => client.get('/auth/me')
 
-/** Security → Active Sessions. GET → { sessions: [{ id, status, lastActiveAt, expireAt }] } */
+/** Security → Active Sessions. GET → { sessions: [{ id, status, createdAt, lastActiveAt, expireAt }] } */
 export const getSessions = (client: ApiClient) => client.get('/auth/sessions')
 export const revokeSession = (client: ApiClient, sessionId: string) => client.del(`/auth/sessions/${sessionId}`)
+
+/** Send logout with the captured token, independent of the client session scope. */
+export async function revokeCurrentSession(baseUrl: string, token: string): Promise<boolean> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 5000)
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/$/, '')}/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+    return response.ok
+  } finally {
+    clearTimeout(timer)
+  }
+}

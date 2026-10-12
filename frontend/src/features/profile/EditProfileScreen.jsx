@@ -82,6 +82,10 @@ function Editor({ username }) {
   const { data } = useProfile(username)
   const user = data.user
   const m = useProfileMutations(username)
+  const { refresh } = useAuth()
+  const [firstName, setFirstName] = useState(user.firstName ?? '')
+  const [lastName, setLastName] = useState(user.lastName ?? '')
+  const [nameError, setNameError] = useState('')
 
   const [headline, setHeadline] = useState(user.headline ?? '')
   const [pronouns, setPronouns] = useState(user.pronouns ?? '')
@@ -96,14 +100,18 @@ function Editor({ username }) {
   const platformOptions = SOCIAL_PLATFORMS.filter((p) => !usedPlatforms.has(p))
 
   const saveBasics = () => {
+    if (!firstName.trim()) { setNameError('Enter your first name.'); return }
+    setNameError('')
     m.update.mutate(
       {
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
         headline: headline.trim() || undefined,
         pronouns: pronouns.trim() || undefined,
         location: location.trim() || undefined,
         aboutMe: aboutMe.trim() || undefined,
       },
-      { onSuccess: () => navigate(-1) },
+      { onSuccess: async () => { await refresh().catch(() => {}); navigate(-1) } },
     )
   }
 
@@ -119,6 +127,13 @@ function Editor({ username }) {
   return (
     <Flex direction="column" px="5" gap="6">
       <PhotoHeader user={user} m={m} />
+      <Flex direction="column" gap="2">
+        <Text size="2" weight="bold">First name</Text>
+        <TextField.Root value={firstName} maxLength={100} onChange={(e) => setFirstName(e.target.value)} aria-label="First name" />
+        <Text size="2" weight="bold">Last name</Text>
+        <TextField.Root value={lastName} maxLength={100} onChange={(e) => setLastName(e.target.value)} aria-label="Last name" />
+        {nameError && <Text color="red" role="alert">{nameError}</Text>}
+      </Flex>
 
       <Flex direction="column" gap="2">
         <Text size="2" weight="bold">Headline</Text>
@@ -142,7 +157,7 @@ function Editor({ username }) {
 
       <Flex direction="column" gap="3">
         <Flex align="center" justify="between">
-          <Heading size="4">Experience</Heading>
+          <Heading as="h2" size="4">Experience</Heading>
           <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/experience')} aria-label="Add experience">
             <PlusIcon />
           </IconButton>
@@ -164,7 +179,7 @@ function Editor({ username }) {
 
       <Flex direction="column" gap="3">
         <Flex align="center" justify="between">
-          <Heading size="4">Education</Heading>
+          <Heading as="h2" size="4">Education</Heading>
           <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/education')} aria-label="Add education">
             <PlusIcon />
           </IconButton>
@@ -186,7 +201,7 @@ function Editor({ username }) {
 
       <Flex direction="column" gap="3">
         <Flex align="center" justify="between">
-          <Heading size="4">Skills</Heading>
+          <Heading as="h2" size="4">Skills</Heading>
           <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/skills')} aria-label="Edit skills">
             <Pencil1Icon />
           </IconButton>
@@ -197,7 +212,7 @@ function Editor({ username }) {
       </Flex>
 
       <Flex direction="column" gap="3">
-        <Heading size="4">Social Links</Heading>
+        <Heading as="h2" size="4">Social Links</Heading>
         {links.map((l) => (
           <Flex key={l.platform} align="center" justify="between" gap="2">
             <Box style={{ minWidth: 0 }}>
@@ -212,7 +227,7 @@ function Editor({ username }) {
         {platformOptions.length > 0 && (
           <Flex gap="2" align="center">
             <Select.Root value={newPlatform} onValueChange={setNewPlatform}>
-              <Select.Trigger />
+              <Select.Trigger aria-label="Platform" />
               <Select.Content>
                 {platformOptions.map((p) => (
                   <Select.Item key={p} value={p} style={{ textTransform: 'capitalize' }}>{p}</Select.Item>

@@ -1,5 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
+import { Job } from 'bullmq';
 import { QUEUES } from '../lib/queue/queues';
 import { DomainEvent } from '../lib/domain/events/event-envelope';
 import { PrismaService } from '../lib/db/prisma.service';
@@ -28,6 +29,12 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
     super();
   }
 
+  // Projection writes are upserts/deletes against current source state. They
+  // are safe to replay, and must not be skipped by a pre-effect Redis claim.
+  async process(job: Job<DomainEvent>): Promise<void> {
+    await this.handle(job.data);
+  }
+
   async handle(event: DomainEvent): Promise<void> {
     switch (event.type) {
       case 'post.published':
@@ -50,6 +57,7 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
         return;
       case 'user.created':
       case 'profile.updated':
+      case 'user.deleted':
         return this.indexUser(event.entity_id);
       // Stage 8: company + job buckets. Company docs exist while live; job docs
       // exist ONLY while active (the seeker guarantee — draft/paused/closed/
@@ -141,10 +149,13 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
 
   private async indexPost(entityType: string, postId: string) {
     const post = await this.prisma.post.findFirst({
-      where: { id: postId, deletedAt: null },
+      where: { id: postId, deletedAt: null, status: 'published' },
       include: { blog: true, portfolio: true },
     });
-    if (!post) return;
+    if (!post) {
+      await this.prisma.searchDocument.deleteMany({ where: { entityId: postId } });
+      return;
+    }
 
     let title: string | null = null;
     let body: string | null = null;
@@ -175,7 +186,7 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
    */
   private async indexEvent(eventId: string) {
     const event = await this.prisma.event.findFirst({
-      where: { id: eventId, deletedAt: null, status: { not: 'draft' } },
+      where: { id: eventId, deletedAt: null, status: { notIn: ['draft', 'cancelled'] } },
       include: { tags: true },
     });
     if (!event) {
@@ -199,7 +210,10 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
       where: { id: userId, deletedAt: null },
       select: { username: true, firstName: true, lastName: true, headline: true },
     });
-    if (!user) return;
+    if (!user) {
+      await this.prisma.searchDocument.deleteMany({ where: { entityId: userId } });
+      return;
+    }
     const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
     await this.upsert('user', userId, {
       title: name || user.username,

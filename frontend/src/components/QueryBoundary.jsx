@@ -27,7 +27,7 @@ export function DefaultErrorState({ error, onRetry }) {
   const rateLimited = error instanceof ApiError && error.isRateLimited
   return (
     <Flex direction="column" align="center" justify="center" gap="3" px="6" style={{ flex: 1, minHeight: 240 }}>
-      <Heading size="3">{rateLimited ? 'Slow down a moment' : 'Something went wrong'}</Heading>
+      <Heading as="h2" size="3">{rateLimited ? 'Slow down a moment' : 'Something went wrong'}</Heading>
       <Text size="2" color="gray" align="center">
         {rateLimited
           ? 'You are making requests too quickly. Try again shortly.'

@@ -64,7 +64,7 @@ export default function CreateCompanyFormScreen() {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
-          <Heading size="4">Create a Company</Heading>
+          <Heading as="h1" size="4">Create a Company</Heading>
           <Button size="2" disabled={!canSave} onClick={submit}>
             {create.isPending ? 'Creating…' : 'Create'}
           </Button>

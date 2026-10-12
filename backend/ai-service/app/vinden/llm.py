@@ -6,7 +6,10 @@ import json
 
 from groq import Groq
 
+import time
+
 from ..config import settings
+from ..usage import log_usage
 from .schemas import Classification, Complexity, SkillScore
 
 # The doc's ~12 categories.
@@ -41,7 +44,9 @@ def _client() -> Groq:
     return Groq(api_key=settings.groq_api_key)
 
 
-def _chat_json(model: str, system: str, user: str, client: Groq | None = None) -> dict:
+def _chat_json(
+    model: str, system: str, user: str, client: Groq | None = None, operation: str = "chat_json"
+) -> dict:
     """JSON-mode chat with the 2-attempt corrective ladder."""
     client = client or _client()
     messages = [
@@ -49,12 +54,15 @@ def _chat_json(model: str, system: str, user: str, client: Groq | None = None) -
         {"role": "user", "content": user},
     ]
     for _attempt in range(2):
+        _started = time.monotonic()
         completion = client.chat.completions.create(
             model=model,
             temperature=0,
+            max_tokens=settings.llm_max_output_tokens,
             response_format={"type": "json_object"},
             messages=messages,
         )
+        log_usage(operation, model, completion, _started, _attempt + 1)
         content = completion.choices[0].message.content or ""
         try:
             data = json.loads(content)
@@ -123,7 +131,7 @@ CLASSIFY_SYSTEM = (
 
 
 def classify(digest: str, client: Groq | None = None) -> Classification:
-    data = _chat_json(settings.groq_model_fast, CLASSIFY_SYSTEM, digest, client)
+    data = _chat_json(settings.groq_model_fast, CLASSIFY_SYSTEM, digest, client, "classify")
     return _parse_classification(data)
 
 
@@ -149,7 +157,7 @@ GITHUB_ANALYSIS_SYSTEM = (
 
 
 def analyze_github(digest: str, client: Groq | None = None) -> tuple[Complexity, list[str]]:
-    data = _chat_json(settings.groq_model_analysis, GITHUB_ANALYSIS_SYSTEM, digest, client)
+    data = _chat_json(settings.groq_model_analysis, GITHUB_ANALYSIS_SYSTEM, digest, client, "analyze_github")
     complexity = _parse_complexity(data)
     technologies = _clean_str_list(data.get("technologies"))
     return complexity, technologies
@@ -173,7 +181,7 @@ PDF_ANALYSIS_SYSTEM = (
 
 def analyze_pdf(text: str, client: Groq | None = None) -> dict:
     """Single structured analysis call for the PDF path."""
-    data = _chat_json(settings.groq_model_analysis, PDF_ANALYSIS_SYSTEM, text, client)
+    data = _chat_json(settings.groq_model_analysis, PDF_ANALYSIS_SYSTEM, text, client, "analyze_pdf")
     complexity = _parse_complexity(data)
     return {
         "authors": _clean_str_list(data.get("authors"), 10),
@@ -227,7 +235,7 @@ def score_skills(evidence: str, claimed: list[str], client: Groq | None = None) 
         return []
 
     user = f"{evidence}\n\nCLAIMED SKILLS: {json.dumps(claimed, ensure_ascii=False)}"
-    data = _chat_json(settings.groq_model_analysis, SKILL_SCORING_SYSTEM, user, client)
+    data = _chat_json(settings.groq_model_analysis, SKILL_SCORING_SYSTEM, user, client, "score_skills")
 
     raw = data.get("skill_scores")
     if not isinstance(raw, list):

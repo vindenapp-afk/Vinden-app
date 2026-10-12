@@ -29,7 +29,7 @@ small no matter how large the system grows. The component→atom mapping is the 
 - **Every component covers states** — happy, loading (skeleton), empty, error, long-text/overflow. See the spec's States section.
 
 ## Definition of Done
-A component is done only when it satisfies `DEFINITION_OF_DONE.md`. Partial = not done.
+A component is done only when it satisfies the [component acceptance requirements](../docs/DEVELOPMENT.md#coding-and-design-workflow) and [quality evidence policy](../docs/QUALITY.md#evidence-policy-and-test-strategy). Partial = not done.
 
 ## Self-check (run before declaring finished)
 Run `npm run verify` — it chains all gates below and must be green:

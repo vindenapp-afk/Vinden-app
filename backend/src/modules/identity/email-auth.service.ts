@@ -169,26 +169,42 @@ export class EmailAuthService {
    * comment for why): the code and the new password are checked together,
    * so nothing is ever "verified but not yet consumed."
    */
-  async resetPassword(body: { email: string; code: string; newPassword: string }): Promise<{ ok: true }> {
+  async resetPassword(body: {
+    email: string;
+    code: string;
+    newPassword: string;
+  }): Promise<{ ok: true }> {
     const email = normalizeEmail(body.email);
     const user = await this.prisma.user.findUnique({ where: { clerkId: clerkIdFor(email) } });
 
-    if (!user || !user.passwordHash || user.accountStatus === 'pending_verification' || !this.hasValidOtp(user)) {
+    if (
+      !user ||
+      !user.passwordHash ||
+      user.accountStatus === 'pending_verification' ||
+      !this.hasValidOtp(user)
+    ) {
       throw new UnauthorizedException('Invalid OTP, please re-enter the OTP.');
     }
     if (!(await verifyPassword(body.code, user.otpCodeHash!))) {
       throw new UnauthorizedException('Invalid OTP, please re-enter the OTP.');
     }
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        passwordHash: await hashPassword(body.newPassword),
-        otpCodeHash: null,
-        otpExpiresAt: null,
-        otpSentAt: null,
-      },
-    });
+    const passwordHash = await hashPassword(body.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          otpCodeHash: null,
+          otpExpiresAt: null,
+          otpSentAt: null,
+        },
+      }),
+      this.prisma.userSession.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
 
     this.logger.log(`Password reset: ${email}`);
     return { ok: true };

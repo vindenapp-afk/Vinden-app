@@ -11,6 +11,8 @@ import {
   EVENT_REMINDER_JOB,
   WORK_ANALYTICS_ROLLUP_JOB,
   ACCOUNT_PURGE_JOB,
+  ACCOUNT_PURGE_RECONCILE_JOB,
+  OUTBOX_RETENTION_JOB,
 } from '../lib/queue/job-names';
 import { PrismaService } from '../lib/db/prisma.service';
 import { MetricsService } from '../lib/metrics/metrics.service';
@@ -30,6 +32,9 @@ import { IdentityService } from '../modules/identity/identity.service';
  *   - counter.reconcile      : nightly recompute of denormalized counters from
  *                              source tables (corrects any counter-worker drift)
  */
+/** How long a delivered outbox row is kept for de-duplication and forensics. */
+const OUTBOX_RETENTION_DAYS = 7;
+
 @Processor(QUEUES.SCHEDULER)
 export class SchedulerWorker extends WorkerHost implements OnModuleInit {
   private readonly logger = new Logger(SchedulerWorker.name);
@@ -48,6 +53,18 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
 
   /** Register the nightly repeatable jobs (idempotent by jobId key). */
   async onModuleInit() {
+    // Delivered outbox rows are only a de-duplication/audit aid; without a sweep
+    // the table grows by one row per domain event forever.
+    await this.scheduler.add(
+      OUTBOX_RETENTION_JOB,
+      {},
+      {
+        repeat: { pattern: '0 4 * * *' }, // 04:00 daily
+        jobId: OUTBOX_RETENTION_JOB,
+        removeOnComplete: true,
+        removeOnFail: 100,
+      },
+    );
     await this.scheduler.add(
       COUNTER_RECONCILE_JOB,
       {},
@@ -65,6 +82,17 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
       {
         repeat: { pattern: '30 3 * * *' }, // 03:30 daily
         jobId: WORK_ANALYTICS_ROLLUP_JOB,
+        removeOnComplete: true,
+        removeOnFail: 100,
+      },
+    );
+    // Recover requests whose delayed job was not enqueued or was lost.
+    await this.scheduler.add(
+      ACCOUNT_PURGE_RECONCILE_JOB,
+      {},
+      {
+        repeat: { pattern: '0 * * * *' },
+        jobId: ACCOUNT_PURGE_RECONCILE_JOB,
         removeOnComplete: true,
         removeOnFail: 100,
       },
@@ -104,8 +132,73 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
       case ACCOUNT_PURGE_JOB:
         await this.identity.purgeAccount(job.data.userId);
         return;
+      case ACCOUNT_PURGE_RECONCILE_JOB:
+        await this.reconcileOverdueAccountDeletions();
+        return;
+      case OUTBOX_RETENTION_JOB:
+        await this.sweepDeliveredOutbox();
+        return;
       default:
         this.logger.debug(`SchedulerWorker ignoring job: ${job.name}`);
+    }
+  }
+
+  /**
+   * Delete outbox rows that were delivered more than OUTBOX_RETENTION_DAYS ago.
+   * Undelivered rows are never touched. Batched so a large backlog cannot hold a
+   * long lock or bloat WAL in one statement; the (delivered_at, created_at)
+   * index drives the scan. The retention window is far longer than BullMQ's
+   * `removeOnComplete` age (1 h), so a swept row can no longer be re-enqueued
+   * under a job id the queue still remembers.
+   */
+  async sweepDeliveredOutbox(): Promise<number> {
+    const BATCH = 5000;
+    const MAX_BATCHES = 40;
+    let total = 0;
+    for (let i = 0; i < MAX_BATCHES; i++) {
+      const removed = await this.prisma.$executeRaw`
+        DELETE FROM domain_event_outbox
+        WHERE id IN (
+          SELECT id FROM domain_event_outbox
+          WHERE delivered_at IS NOT NULL
+            AND delivered_at < now() - make_interval(days => ${OUTBOX_RETENTION_DAYS}::int)
+          ORDER BY delivered_at
+          LIMIT ${BATCH}
+        )`;
+      total += removed;
+      if (removed < BATCH) break;
+    }
+    if (total > 0) this.logger.log(`Outbox retention: removed ${total} delivered rows`);
+    return total;
+  }
+
+  /** Recover due deletions from SQL even if the Redis delayed job was lost. */
+  async reconcileOverdueAccountDeletions(): Promise<void> {
+    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const due = await this.prisma.user.findMany({
+        where: {
+          accountStatus: 'pending_deletion',
+          deletedAt: { lte: cutoff },
+          ...(cursor ? { id: { gt: cursor } } : {}),
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: 100,
+      });
+      if (due.length === 0) return;
+      for (const user of due) {
+        try {
+          await this.identity.purgeAccount(user.id);
+        } catch (error) {
+          this.logger.error(
+            `Overdue purge failed for ${user.id}: ${error instanceof Error ? error.name : 'UnknownError'}`,
+          );
+        }
+      }
+      cursor = due[due.length - 1].id;
+      if (due.length < 100) return;
     }
   }
 

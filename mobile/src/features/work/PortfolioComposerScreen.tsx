@@ -1,248 +1,757 @@
-import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native'
-import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, TextArea, Button, Tag, Select } from '@hatch/ui'
-import { useCreatePortfolio } from '../../services/content.hooks'
-import { WORK_TYPES, WORK_INTENT_TYPES, VISIBILITY_OPTIONS, PORTFOLIO_LINK_FIELDS } from '../../services/content'
-
-const TITLE_MAX = 50
-const SUMMARY_MAX = 100
-
-// The block types the editor exposes — a text-only subset of the schema's
-// full set. 'image' is dropped pending M8's media pipeline.
-const BLOCK_TYPES = [
-  { key: 'heading', label: 'Heading' },
-  { key: 'paragraph', label: 'Paragraph' },
-  { key: 'list', label: 'List' },
-  { key: 'code', label: 'Code' },
-  { key: 'link', label: 'Link' },
-  { key: 'divider', label: 'Divider' },
-] as const
-
-type BlockType = (typeof BLOCK_TYPES)[number]['key']
-type Block = { id: string; blockType: BlockType; contentText: string }
-
-let _bid = 0
-const newBlock = (blockType: BlockType): Block => ({ id: `b${++_bid}`, blockType, contentText: '' })
-
-function BlockEditor({ blocks, setBlocks }: { blocks: Block[]; setBlocks: (fn: (bs: Block[]) => Block[]) => void }) {
-  const patch = (id: string, text: string) => setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, contentText: text } : b)))
-  const remove = (id: string) => setBlocks((bs) => bs.filter((b) => b.id !== id))
-  const move = (id: string, dir: 1 | -1) =>
-    setBlocks((bs) => {
-      const i = bs.findIndex((b) => b.id === id)
-      const j = i + dir
-      if (i < 0 || j < 0 || j >= bs.length) return bs
-      const copy = [...bs]
-      ;[copy[i], copy[j]] = [copy[j], copy[i]]
-      return copy
-    })
-
-  return (
-    <Box gap={3}>
-      {blocks.map((b, i) => (
-        <Box key={b.id} borderWidth={1} borderRadius={3} padding={3} gap={2} style={{ borderColor: 'rgba(0,0,0,0.1)' }}>
-          <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-            <Text variant="caption" color="textMuted" style={{ letterSpacing: 0.3 }}>
-              {BLOCK_TYPES.find((t) => t.key === b.blockType)?.label.toUpperCase() ?? b.blockType}
-            </Text>
-            <Box flexDirection="row" gap={1}>
-              <IconButton name="chevronUp" size={1} accessibilityLabel="Move up" variant="ghost" color="neutral" disabled={i === 0} onPress={() => move(b.id, -1)} />
-              <IconButton name="chevronDown" size={1} accessibilityLabel="Move down" variant="ghost" color="neutral" disabled={i === blocks.length - 1} onPress={() => move(b.id, 1)} />
-              <IconButton name="trash" size={1} accessibilityLabel="Delete block" variant="ghost" color="error" onPress={() => remove(b.id)} />
-            </Box>
-          </Box>
-
-          {b.blockType === 'divider' && <Box height={1} style={{ backgroundColor: 'rgba(0,0,0,0.12)' }} />}
-
-          {b.blockType === 'heading' && (
-            <TextField size={3} value={b.contentText} onChangeText={(t) => patch(b.id, t)} placeholder="Section heading" accessibilityLabel="Heading text" />
-          )}
-
-          {(b.blockType === 'paragraph' || b.blockType === 'code') && (
-            <TextArea
-              variant="soft"
-              size={3}
-              value={b.contentText}
-              onChangeText={(t) => patch(b.id, t)}
-              placeholder={b.blockType === 'code' ? 'Paste a code snippet' : 'Write a paragraph'}
-              accessibilityLabel={`${b.blockType} text`}
-            />
-          )}
-
-          {b.blockType === 'list' && (
-            <TextArea variant="soft" size={3} value={b.contentText} onChangeText={(t) => patch(b.id, t)} placeholder="One item per line" accessibilityLabel="List items" />
-          )}
-
-          {b.blockType === 'link' && (
-            <TextField size={3} value={b.contentText} onChangeText={(t) => patch(b.id, t)} placeholder="https://…" autoCapitalize="none" keyboardType="url" accessibilityLabel="Link URL" />
-          )}
-        </Box>
-      ))}
-
-      <Box gap={2}>
-        <Text variant="caption" color="textMuted">Add block</Text>
-        <Box flexDirection="row" flexWrap="wrap" gap={2}>
-          {BLOCK_TYPES.map((t) => (
-            <Tag key={t.key} onPress={() => setBlocks((bs) => [...bs, newBlock(t.key)])}>{t.label}</Tag>
-          ))}
-        </Box>
-      </Box>
-    </Box>
-  )
-}
-
-/** Editor block state → the `blocks` array the API expects. */
-function toApiBlocks(blocks: Block[]) {
-  return blocks
-    .map((b, i) => {
-      const base = { ordinal: i, blockType: b.blockType }
-      if (b.blockType === 'divider') return base
-      const text = b.contentText.trim()
-      if (!text) return null
-      return { ...base, contentText: text }
-    })
-    .filter((b): b is NonNullable<typeof b> => !!b)
-    .map((b, i) => ({ ...b, ordinal: i }))
-}
-
-// Port of frontend/src/features/work/PortfolioComposerScreen.jsx — drops the
-// cover image and per-block image type (M8's media pipeline), matching
-// PostComposerScreen's text-only scope on mobile.
-export default function PortfolioComposerScreen() {
-  const create = useCreatePortfolio()
-
-  const [title, setTitle] = useState('')
-  const [shortDescription, setShortDescription] = useState('')
-  const [workType, setWorkType] = useState('case_study')
-  const [visibility, setVisibility] = useState('everyone')
-  const [blocks, setBlocks] = useState<Block[]>(() => [newBlock('paragraph')])
-  const [skills, setSkills] = useState('')
-  const [intents, setIntents] = useState<string[]>([])
-  const [links, setLinks] = useState<Record<string, string>>({})
-  const [error, setError] = useState('')
-
-  const canSubmit = title.trim().length > 0 && !create.isPending
-
-  const toggleIntent = (key: string) =>
-    setIntents((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
-
-  const submit = (status: 'draft' | 'published') => {
-    if (!canSubmit) {
-      setError('Give your work a title.')
-      return
+﻿import { useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { WorkBlock } from "./WorkDetailScreen";
+import { useAuth } from "../../state/AuthProvider";
+import {
+  useCreatePortfolio,
+  useUpdatePortfolio,
+} from "../../services/content.hooks";
+import { useMediaUpload } from "../../services/media.hooks";
+import { pickImage, type PickedImage } from "../../utils/pickImage";
+import {
+  WORK_TYPES,
+  WORK_INTENT_TYPES,
+  VISIBILITY_OPTIONS,
+  PORTFOLIO_LINK_FIELDS,
+} from "../../services/content";
+import {
+  C,
+  Header,
+  Label,
+  Copy,
+  Pill,
+  Field,
+  Notice,
+  Choice,
+  WorkChips,
+  WorkCover,
+  WorkAuthor,
+} from "./workUi";
+type Block = {
+  blockType: string;
+  contentText: string;
+  mediaId?: string;
+  meta?: Record<string, unknown>;
+};
+const sources = [
+  {
+    label: "GitHub",
+    detail: "Repository, code, or an open source project",
+    key: "githubUrl",
+  },
+  {
+    label: "Figma",
+    detail: "Design files, prototypes, and case studies",
+    key: "figmaUrl",
+  },
+  {
+    label: "Write a case study",
+    detail: "Tell the story of your work",
+    key: "",
+  },
+  {
+    label: "URL / Article",
+    detail: "An article, document, or presentation",
+    key: "docsUrl",
+  },
+  {
+    label: "Video",
+    detail: "A demo or walkthrough on YouTube",
+    key: "youtubeUrl",
+  },
+];
+export default function PortfolioComposerScreen({
+  initial,
+}: {
+  initial?: any;
+}) {
+  const create = useCreatePortfolio(),
+    update = useUpdatePortfolio(initial?.id || ""),
+    upload = useMediaUpload(),
+    { client, user } = useAuth();
+  const [step, setStep] = useState(initial ? 1 : 0),
+    [source, setSource] = useState(initial ? "Write a case study" : ""),
+    [title, setTitle] = useState<string>(initial?.title || ""),
+    [summary, setSummary] = useState<string>(initial?.shortDescription || ""),
+    [skills, setSkills] = useState<string>((initial?.skills || []).join(", ")),
+    [type, setType] = useState<string>(initial?.workType || "case_study"),
+    [visibility, setVisibility] = useState<string>(
+      initial?.visibility || "everyone",
+    ),
+    [links, setLinks] = useState<Record<string, string>>(() =>
+      Object.fromEntries(
+        [
+          ...PORTFOLIO_LINK_FIELDS.map((f) => f.key),
+          "dribbbleUrl",
+          "dribbbleProfileUrl",
+        ]
+          .filter((k) => initial?.[k])
+          .map((k) => [k, initial[k]]),
+      ),
+    ),
+    [blocks, setBlocks] = useState<Block[]>(() =>
+      (initial?.blocks || []).map((b: any) => ({
+        blockType: b.blockType,
+        contentText: b.contentText || "",
+        mediaId: b.mediaId || undefined,
+        meta: b.meta || undefined,
+      })),
+    ),
+    [intents, setIntents] = useState<string[]>(
+      (initial?.intents || []).map((i: any) => i.intentType),
+    ),
+    [details, setDetails] = useState<Record<string, string>>(() =>
+      Object.fromEntries(
+        (initial?.intents || []).map((i: any) => [
+          i.intentType,
+          i.detail || "",
+        ]),
+      ),
+    ),
+    [error, setError] = useState(""),
+    [cover, setCover] = useState<PickedImage | null>(null),
+    [coverId, setCoverId] = useState<string | undefined>(initial?.coverMediaId),
+    [busy, setBusy] = useState(false),
+    [createdId, setCreatedId] = useState(""),
+    [communities, setCommunities] = useState<string[]>([]);
+  const [startDate, setStartDate] = useState<string>(
+    String(initial?.startDate || "").slice(0, 10),
+  );
+  const [endDate, setEndDate] = useState<string>(
+    String(initial?.endDate || "").slice(0, 10),
+  );
+  const [isCurrent, setIsCurrent] = useState<boolean>(
+    initial?.isCurrent || false,
+  );
+  const [selfProject, setSelfProject] = useState<boolean>(
+    initial?.selfProject || false,
+  );
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectCategory, setProjectCategory] = useState("other");
+  const joined = useQuery({
+    queryKey: ["communities", "mine", "work-composer"],
+    queryFn: () => client.get("/communities/mine"),
+  });
+  const communityList = joined.data?.communities ?? joined.data?.items ?? [];
+  const skillList = [
+    ...new Set(
+      skills
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  const selectedSource = sources.find((s) => s.label === source);
+  const preview = {
+    title,
+    typeLabel: WORK_TYPES.find((t) => t.key === type)?.label,
+    coverColor: "#8962cc",
+    coverUrl: cover?.uri,
+    authorName:
+      [user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
+      user?.username ||
+      "You",
+    authorAvatarUrl: user?.avatarUrl,
+    authorUsername: user?.username,
+  };
+  async function submit(status: "draft" | "published") {
+    if (!title.trim()) {
+      setError("Give your work a title.");
+      setStep(1);
+      return;
     }
-    setError('')
-    const skillList = skills.split(/[\n,]/).map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 10)
-    const linkBody: Record<string, string> = {}
-    for (const f of PORTFOLIO_LINK_FIELDS) {
-      const v = (links[f.key] || '').trim()
-      if (v) linkBody[f.key] = v
+    if (skillList.length > 10) {
+      setError("Choose up to 10 skills.");
+      setStep(1);
+      return;
     }
-    const payload = {
-      title: title.trim(),
-      workType,
-      visibility,
-      status,
-      blocks: toApiBlocks(blocks),
-      ...(shortDescription.trim() ? { shortDescription: shortDescription.trim() } : {}),
-      ...(skillList.length ? { skills: skillList } : {}),
-      ...(intents.length ? { intents: intents.map((intentType) => ({ intentType })) } : {}),
-      ...linkBody,
+    if (
+      (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) ||
+      (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) ||
+      (!isCurrent && startDate && endDate && endDate <= startDate)
+    ) {
+      setError("Use YYYY-MM-DD dates, with the end date after the start date.");
+      setStep(1);
+      return;
     }
-    create.mutate(payload, {
-      onSuccess: (res: any) => {
-        const id = res?.id ?? res?.postId
-        router.replace(id ? (`/work/${id}` as any) : ('/(tabs)/work' as any))
-      },
-      onError: (err: any) => setError(err?.message || 'Could not publish the work.'),
-    })
+    for (const [key, url] of Object.entries(links)) {
+      if (url.trim() && !/^https?:\/\/\S+$/i.test(url.trim())) {
+        setError(
+          "Enter a valid http or https URL for " + key.replace("Url", "") + ".",
+        );
+        setStep(0);
+        return;
+      }
+    }
+    setBusy(true);
+    setError("");
+    try {
+      let mediaId = coverId;
+      if (cover && !mediaId) {
+        mediaId = (
+          await upload.mutateAsync({ file: cover.blob, kind: "post_media" })
+        ).mediaId;
+        setCoverId(mediaId);
+      }
+      const body = {
+        ...(initial
+          ? Object.fromEntries(
+              ["isCurrent", "selfProject", "contributorUserIds"]
+                .filter((k) => initial[k] != null)
+                .map((k) => [
+                  k,
+                  k.endsWith("Date")
+                    ? String(initial[k]).slice(0, 10)
+                    : initial[k],
+                ]),
+            )
+          : {}),
+        ...(initial?.project?.id ? { projectId: initial.project.id } : {}),
+        ...(projectTitle.trim()
+          ? {
+              newProject: {
+                title: projectTitle.trim(),
+                category: projectCategory,
+              },
+            }
+          : {}),
+        ...(startDate ? { startDate } : {}),
+        ...(!isCurrent && endDate ? { endDate } : {}),
+        isCurrent,
+        selfProject,
+        title: title.trim(),
+        shortDescription: summary.trim(),
+        workType: type,
+        visibility,
+        status,
+        skills: skillList,
+        intents: intents.map((intentType) => ({
+          intentType,
+          detail: details[intentType]?.trim() || undefined,
+        })),
+        blocks: blocks
+          .filter(
+            (b) =>
+              b.blockType === "divider" ||
+              b.mediaId ||
+              b.meta ||
+              b.contentText.trim(),
+          )
+          .map((b, ordinal) => ({ ...b, ordinal })),
+        ...(mediaId ? { coverMediaId: mediaId } : {}),
+        ...Object.fromEntries(
+          Object.entries(links)
+            .filter(([, v]) => v.trim())
+            .map(([k, v]) => [k, v.trim()]),
+        ),
+      };
+      const res = createdId
+        ? { id: createdId }
+        : initial
+          ? { ...(await update.mutateAsync(body)), id: initial.id }
+          : await create.mutateAsync(body);
+      const id = res.id ?? res.postId;
+      if (!id) throw new Error("The server did not return a work ID.");
+      setCreatedId(id);
+      if (status === "published" && communities.length) {
+        const current = await client.get("/portfolios/" + id);
+        if (current.status !== "published") {
+          setError(
+            "Work created. Community sharing becomes available after verification. Open your work to continue.",
+          );
+          return;
+        }
+        const shared = await client.post("/works/" + id + "/share", {
+          communityIds: communities,
+        });
+        const failed = (shared.results ?? []).filter(
+          (r: any) => !["shared", "already_shared"].includes(r.status),
+        );
+        if (failed.length) {
+          setError(
+            "Work created, but some communities could not receive it. Open your work to review.",
+          );
+          return;
+        }
+      }
+      router.replace(("/work/" + id) as any);
+    } catch (e: any) {
+      setError(e.message || "Could not save your work.");
+    } finally {
+      setBusy(false);
+    }
   }
-
+  function next() {
+    setError("");
+    if (step === 0 && !source) {
+      setError("Choose where your work lives.");
+      return;
+    }
+    if (step === 1 && (!title.trim() || skillList.length > 10)) {
+      setError("Add a title and choose up to 10 skills.");
+      return;
+    }
+    setStep((s) => Math.min(4, s + 1));
+  }
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Box flex={1} backgroundColor="bg">
-        <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={4} paddingVertical={3} borderBottomWidth={1} style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
-          <IconButton name="close" accessibilityLabel="Close" variant="ghost" color="neutral" onPress={() => router.back()} />
-          <Text variant="title">Add Work</Text>
-          <Box flexDirection="row" gap={2}>
-            <Button size={2} variant="soft" color="neutral" disabled={!canSubmit} onPress={() => submit('draft')}>Draft</Button>
-            <Button size={2} disabled={!canSubmit} onPress={() => submit('published')}>
-              {create.isPending ? 'Publishing…' : 'Publish'}
-            </Button>
-          </Box>
-        </Box>
-
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 48, gap: 20 }}>
-          {error ? <Text variant="caption" color="dangerText">{error}</Text> : null}
-
-          <Box gap={2}>
-            <Text variant="label">Title ({title.length}/{TITLE_MAX})</Text>
-            <TextField size={3} maxLength={TITLE_MAX} value={title} onChangeText={setTitle} placeholder="e.g. Realtime chat infra rebuild" accessibilityLabel="Title" />
-          </Box>
-
-          <Box gap={2}>
-            <Text variant="label">One-line summary ({shortDescription.length}/{SUMMARY_MAX})</Text>
-            <TextField size={3} maxLength={SUMMARY_MAX} value={shortDescription} onChangeText={setShortDescription} placeholder="What it is, in a sentence" accessibilityLabel="Summary" />
-          </Box>
-
-          <Box flexDirection="row" gap={3}>
-            <Box flex={1} gap={2}>
-              <Text variant="label">Type</Text>
-              <Select
-                value={workType}
-                onValueChange={setWorkType}
-                options={WORK_TYPES.map((t) => ({ value: t.key, label: t.label }))}
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: "white" }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <Header
+        title={initial ? "Edit Work" : "Add Work"}
+        close
+        right={
+          <Pill
+            label="Save"
+            tone="gray"
+            disabled={busy || !!createdId}
+            onPress={() =>
+              submit(initial?.status === "published" ? "published" : "draft")
+            }
+          />
+        }
+      />
+      <View style={{ padding: 16, gap: 8 }}>
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          {sources.map((_, n) => (
+            <View
+              key={n}
+              style={{
+                flex: 1,
+                height: 4,
+                borderRadius: 4,
+                backgroundColor: n <= step ? C.blue : C.gray,
+              }}
+            />
+          ))}
+        </View>
+        <Copy muted>
+          Step {step + 1} of 5 ·{" "}
+          {["Source", "Details", "Intent", "Communities", "Review"][step]}
+        </Copy>
+      </View>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
+      >
+        <Notice message={error} error />
+        {createdId ? (
+          <Pill
+            label="Open your work"
+            onPress={() => router.replace(("/work/" + createdId) as any)}
+          />
+        ) : null}
+        {step === 0 ? (
+          <>
+            <Label size={18}>Where does this work live?</Label>
+            {sources.map((s) => (
+              <Choice
+                key={s.label}
+                label={s.label}
+                detail={s.detail}
+                selected={source === s.label}
+                onPress={() => setSource(s.label)}
               />
-            </Box>
-            <Box flex={1} gap={2}>
-              <Text variant="label">Visibility</Text>
-              <Select
-                value={visibility}
-                onValueChange={setVisibility}
-                options={VISIBILITY_OPTIONS.map((v) => ({ value: v.key, label: v.label }))}
+            ))}
+            {selectedSource?.key ? (
+              <Field
+                accessibilityLabel="Source URL"
+                value={links[selectedSource.key] || ""}
+                placeholder="https://…"
+                autoCapitalize="none"
+                onChangeText={(v) =>
+                  setLinks((p) => ({ ...p, [selectedSource.key]: v }))
+                }
               />
-            </Box>
-          </Box>
-
-          <Box gap={2}>
-            <Text variant="label">Write-up</Text>
-            <BlockEditor blocks={blocks} setBlocks={setBlocks} />
-          </Box>
-
-          <Box gap={2}>
-            <Text variant="label">Skills (comma separated, up to 10)</Text>
-            <TextField size={3} value={skills} onChangeText={setSkills} placeholder="typescript, distributed systems, redis" accessibilityLabel="Skills" />
-          </Box>
-
-          <Box gap={2}>
-            <Text variant="label">What are you looking for?</Text>
-            <Box flexDirection="row" flexWrap="wrap" gap={2}>
-              {WORK_INTENT_TYPES.map((i) => (
-                <Tag key={i.key} selected={intents.includes(i.key)} onPress={() => toggleIntent(i.key)}>{i.label}</Tag>
-              ))}
-            </Box>
-          </Box>
-
-          <Box gap={2}>
-            <Text variant="label">Links (optional — used by verification)</Text>
-            <Box gap={2}>
-              {PORTFOLIO_LINK_FIELDS.map((f) => (
-                <TextField
-                  key={f.key}
-                  size={2}
-                  value={links[f.key] || ''}
-                  onChangeText={(t) => setLinks((p) => ({ ...p, [f.key]: t }))}
-                  placeholder={f.placeholder}
-                  autoCapitalize="none"
-                  keyboardType="url"
-                  accessibilityLabel={f.label}
+            ) : null}
+            <Copy muted>
+              Supported links can be reviewed by Hatch verification after
+              publishing.
+            </Copy>
+          </>
+        ) : null}
+        {step === 1 ? (
+          <>
+            <Label>Work title</Label>
+            <Field
+              accessibilityLabel="Work title"
+              value={title}
+              maxLength={50}
+              placeholder="Give your work a name"
+              onChangeText={setTitle}
+              style={{ borderRadius: 12 }}
+            />
+            <Copy muted>{title.length}/50</Copy>
+            <Label>Description</Label>
+            <Field
+              accessibilityLabel="Work description"
+              value={summary}
+              maxLength={100}
+              multiline
+              placeholder="What did you build, and why?"
+              onChangeText={setSummary}
+            />
+            <Copy muted>{summary.length}/100</Copy>
+            <Label>Skills demonstrated</Label>
+            <Field
+              accessibilityLabel="Work skills"
+              value={skills}
+              placeholder="UI/UX, research, prototyping"
+              onChangeText={setSkills}
+            />
+            <WorkChips items={skillList} />
+            <Label>Work type</Label>
+            <View style={{ gap: 8 }}>
+              {WORK_TYPES.map((t) => (
+                <Choice
+                  key={t.key}
+                  label={t.label}
+                  selected={type === t.key}
+                  onPress={() => setType(t.key)}
                 />
               ))}
-            </Box>
-          </Box>
-        </ScrollView>
-      </Box>
+            </View>
+            <Pill
+              label={cover ? "Replace cover image" : "Add cover image"}
+              tone="soft"
+              onPress={async () => {
+                try {
+                  const p = await pickImage();
+                  if (p) {
+                    setCover(p);
+                    setCoverId(undefined);
+                  }
+                } catch (e: any) {
+                  setError(e.message);
+                }
+              }}
+            />
+            {cover ? <WorkCover work={preview} /> : null}
+            <Label>Work editor</Label>
+            {(initial?.intents || []).some(
+              (i: any) => i.status === "filled",
+            ) ? (
+              <Notice message="Saving this work rebuilds its intents. Closed intents will reopen." />
+            ) : null}
+            {blocks.map((b, n) => (
+              <View
+                key={n}
+                style={{
+                  borderWidth: 1,
+                  borderColor: C.line,
+                  borderRadius: 12,
+                  padding: 12,
+                  gap: 8,
+                }}
+              >
+                <Label size={14}>{b.blockType}</Label>
+                {b.blockType !== "divider" ? (
+                  <Field
+                    multiline
+                    value={b.contentText}
+                    accessibilityLabel={"Block " + (n + 1)}
+                    onChangeText={(v) =>
+                      setBlocks((old) =>
+                        old.map((item, i) =>
+                          i === n ? { ...item, contentText: v } : item,
+                        ),
+                      )
+                    }
+                  />
+                ) : null}
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <Pill
+                    label="Move up"
+                    tone="gray"
+                    disabled={n === 0}
+                    onPress={() =>
+                      setBlocks((old) => {
+                        const next = [...old];
+                        [next[n - 1], next[n]] = [next[n], next[n - 1]];
+                        return next;
+                      })
+                    }
+                  />
+                  <Pill
+                    label="Remove"
+                    tone="gray"
+                    onPress={() =>
+                      setBlocks((old) => old.filter((_, i) => i !== n))
+                    }
+                  />
+                </View>
+              </View>
+            ))}
+            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+              {["heading", "paragraph", "list", "code", "link", "divider"].map(
+                (blockType) => (
+                  <Pill
+                    key={blockType}
+                    label={"+ " + blockType}
+                    tone="soft"
+                    onPress={() =>
+                      setBlocks((old) => [
+                        ...old,
+                        { blockType, contentText: "" },
+                      ])
+                    }
+                  />
+                ),
+              )}
+            </View>
+            <Pill
+              label="+ Image"
+              tone="soft"
+              disabled={busy}
+              onPress={async () => {
+                setError("");
+                setBusy(true);
+                try {
+                  const picked = await pickImage();
+                  if (picked) {
+                    const result = await upload.mutateAsync({
+                      file: picked.blob,
+                      kind: "post_media",
+                    });
+                    setBlocks((old) => [
+                      ...old,
+                      {
+                        blockType: "image",
+                        contentText: "",
+                        mediaId: result.mediaId,
+                      },
+                    ]);
+                  }
+                } catch (e: any) {
+                  setError(e.message || "Could not upload the image.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+            <Label>Visibility</Label>
+            <Label>Dates</Label>
+            <Field
+              accessibilityLabel="Work start date"
+              placeholder="Start date · YYYY-MM-DD"
+              value={startDate}
+              onChangeText={setStartDate}
+            />
+            <Choice
+              label="I am currently working on this"
+              selected={isCurrent}
+              onPress={() => setIsCurrent((v) => !v)}
+            />
+            {!isCurrent ? (
+              <Field
+                accessibilityLabel="Work end date"
+                placeholder="End date · YYYY-MM-DD"
+                value={endDate}
+                onChangeText={setEndDate}
+              />
+            ) : null}
+            <Choice
+              label="Self project"
+              selected={selfProject}
+              onPress={() => setSelfProject((v) => !v)}
+            />
+            {!initial?.project?.id ? (
+              <>
+                <Label>Project (optional)</Label>
+                <Field
+                  accessibilityLabel="Project name"
+                  placeholder="Create a project for this work"
+                  value={projectTitle}
+                  maxLength={120}
+                  onChangeText={setProjectTitle}
+                />
+                {projectTitle
+                  ? [
+                      "open_source",
+                      "academic",
+                      "company",
+                      "startup",
+                      "other",
+                    ].map((category) => (
+                      <Choice
+                        key={category}
+                        label={category.replace("_", " ")}
+                        selected={projectCategory === category}
+                        onPress={() => setProjectCategory(category)}
+                      />
+                    ))
+                  : null}
+              </>
+            ) : (
+              <Copy muted>Project: {initial.project.title}</Copy>
+            )}
+            {VISIBILITY_OPTIONS.map((v) => (
+              <Choice
+                key={v.key}
+                label={v.label}
+                selected={visibility === v.key}
+                onPress={() => setVisibility(v.key)}
+              />
+            ))}
+            <Label>Additional links</Label>
+            {PORTFOLIO_LINK_FIELDS.map((f) => (
+              <Field
+                key={f.key}
+                accessibilityLabel={f.label + " URL"}
+                value={links[f.key] || ""}
+                placeholder={f.placeholder}
+                autoCapitalize="none"
+                onChangeText={(v) => setLinks((p) => ({ ...p, [f.key]: v }))}
+              />
+            ))}
+          </>
+        ) : null}
+        {step === 2 ? (
+          <>
+            <Label size={18}>What do you want next?</Label>
+            <Copy muted>
+              Help people understand how they can support your work.
+            </Copy>
+            {WORK_INTENT_TYPES.map((i) => (
+              <View key={i.key} style={{ gap: 8 }}>
+                <Choice
+                  label={i.label}
+                  selected={intents.includes(i.key)}
+                  onPress={() =>
+                    setIntents((old) =>
+                      old.includes(i.key)
+                        ? old.filter((k) => k !== i.key)
+                        : [...old, i.key],
+                    )
+                  }
+                />
+                {intents.includes(i.key) ? (
+                  <Field
+                    accessibilityLabel={i.label + " detail"}
+                    placeholder="Add details (optional)"
+                    maxLength={120}
+                    value={details[i.key] || ""}
+                    onChangeText={(v) =>
+                      setDetails((p) => ({ ...p, [i.key]: v }))
+                    }
+                  />
+                ) : null}
+              </View>
+            ))}
+          </>
+        ) : null}
+        {step === 3 ? (
+          <>
+            <Label size={18}>Share to your communities</Label>
+            <Copy muted>
+              Choose up to 5 communities. Public work can be shared after
+              verification.
+            </Copy>
+            {visibility !== "everyone" ? (
+              <Copy muted>
+                Change visibility to Everyone to share this work.
+              </Copy>
+            ) : joined.isError ? (
+              <>
+                <Copy muted>Could not load your communities.</Copy>
+                <Pill label="Try again" onPress={() => joined.refetch()} />
+              </>
+            ) : joined.isPending ? (
+              <Copy muted>Loading communities…</Copy>
+            ) : communityList.length ? (
+              communityList.map((c: any) => (
+                <Choice
+                  key={c.id}
+                  label={c.name}
+                  selected={communities.includes(c.id)}
+                  onPress={() => {
+                    if (visibility !== "everyone") return;
+                    setCommunities((old) =>
+                      old.includes(c.id)
+                        ? old.filter((id) => id !== c.id)
+                        : old.length < 5
+                          ? [...old, c.id]
+                          : old,
+                    );
+                  }}
+                />
+              ))
+            ) : (
+              <Copy muted>
+                Join a community to share your work with its members.
+              </Copy>
+            )}
+          </>
+        ) : null}
+        {step === 4 ? (
+          <>
+            <Label size={18}>Review & publish</Label>
+            {blocks.map((b, n) => (
+              <WorkBlock
+                key={n}
+                block={{
+                  ...b,
+                  kind: b.blockType,
+                  text: b.contentText,
+                  url: b.meta?.url,
+                }}
+              />
+            ))}
+            <View
+              style={{
+                padding: 16,
+                borderWidth: 1,
+                borderColor: C.line,
+                borderRadius: 16,
+                gap: 16,
+              }}
+            >
+              <WorkAuthor work={preview} />
+              <Label size={20}>{title}</Label>
+              <Copy>{summary}</Copy>
+              <WorkCover work={preview} />
+              <WorkChips items={skillList} />
+              <WorkChips
+                blue
+                items={WORK_INTENT_TYPES.filter((i) =>
+                  intents.includes(i.key),
+                ).map((i) => i.label)}
+              />
+              <Copy muted>
+                {VISIBILITY_OPTIONS.find((v) => v.key === visibility)?.label} ·{" "}
+                {blocks.length} content blocks
+              </Copy>
+            </View>
+            <Copy muted>
+              Verification begins after publishing. Selected communities will be
+              shared only when this work is eligible.
+            </Copy>
+          </>
+        ) : null}
+      </ScrollView>
+      <View
+        style={{
+          padding: 16,
+          borderTopWidth: 1,
+          borderTopColor: C.line,
+          flexDirection: "row",
+          justifyContent: "space-between",
+        }}
+      >
+        <Pill
+          label="Back"
+          tone="gray"
+          disabled={step === 0 || busy || !!createdId}
+          onPress={() => setStep((s) => s - 1)}
+        />
+        <Pill
+          label={busy ? "Saving…" : step === 4 ? "Publish Work" : "Continue"}
+          disabled={busy || !!createdId}
+          onPress={() => (step === 4 ? submit("published") : next())}
+        />
+      </View>
     </KeyboardAvoidingView>
-  )
+  );
 }

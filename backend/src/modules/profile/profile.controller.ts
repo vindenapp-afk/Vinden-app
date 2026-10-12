@@ -25,9 +25,10 @@ export class ProfileController {
   @Get(':username/timeline-activities')
   async getTimelineActivities(
     @Param('username') username: string,
+    @CurrentUser() user: Principal,
     @Query('cursor') cursor?: string,
   ) {
-    return this.profileService.getTimelineActivities(username, cursor);
+    return this.profileService.getTimelineActivities(username, user.userId, cursor);
   }
 
   @Get(':username/posts')

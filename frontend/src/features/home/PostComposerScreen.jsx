@@ -163,7 +163,7 @@ export default function PostComposerScreen() {
           <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
-          <Heading size="4">New Post</Heading>
+          <Heading as="h1" size="4">New Post</Heading>
           <Button size="2" disabled={!canPost} onClick={handlePost}>
             {createPost.isPending ? 'Posting…' : 'Post'}
           </Button>

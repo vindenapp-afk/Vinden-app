@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+// Environment variables are strings: Boolean('false') is true. Accept only
+// explicit boolean values so misspelled security flags fail at startup.
+const environmentBoolean = z.preprocess(
+  (value) => (value === 'true' ? true : value === 'false' ? false : value),
+  z.boolean(),
+);
+
 export const configSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
@@ -40,6 +47,12 @@ export const configSchema = z
     // set in test/setup/test-containers.ts. The superRefine below refuses the
     // dev default in production (mirrors AI_SERVICE_TOKEN).
     JWT_SECRET: z.string().min(32).default('dev-insecure-jwt-secret-change-me-0000000'),
+    // Session lifetime. Sessions slide: an authenticated HTTP request in the last
+    // quarter of the lifetime returns a fresh token (X-Session-Token) and extends
+    // the server-side session, so an active user never re-logs-in while an
+    // abandoned or stolen token expires within this window. Revocation
+    // (logout / session list) is independent of this value.
+    SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     ADMIN_EMAIL: z.string().email().optional(),
     ADMIN_PASSWORD_HASH: z.string().optional(),
     // Google Sign-In (optional): the OAuth client id the frontend renders the
@@ -61,11 +74,14 @@ export const configSchema = z
     // Stage 10: Prometheus /metrics listens on its OWN port so the ALB/public
     // API surface never exposes it (scraped over the private network only).
     METRICS_PORT: z.coerce.number().default(9464),
+    // ECS: also emit queue depth as CloudWatch Embedded Metric Format log lines
+    // (namespace Hatch/Queues) so worker autoscaling can follow backlog.
+    METRICS_EMF: environmentBoolean.default(false),
 
     // Push (Stage 4) — 'log' driver is a no-op logger for dev/CI; 'fcm' requires the JSON key
     PUSH_DRIVER: z.enum(['log', 'fcm']).default('log'),
     FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
-    LINK_PREVIEW_ENABLED: z.coerce.boolean().default(true),
+    LINK_PREVIEW_ENABLED: environmentBoolean.default(true),
 
     // AI service (unified resume + vinden sidecar). AI_SERVICE_TOKEN must match
     // the sidecar's SERVICE_TOKEN. The dev defaults below are refused in
@@ -90,7 +106,7 @@ export const configSchema = z
     // NODE_ENV=production + this flag a BOOT FAILURE, so the one image we ship
     // physically cannot start with it on — the guard is enforced by config, not
     // by remembering to unset an env var.
-    LOAD_TEST_AUTH_BYPASS: z.coerce.boolean().default(false),
+    LOAD_TEST_AUTH_BYPASS: environmentBoolean.default(false),
   })
   .superRefine((env, ctx) => {
     // MinIO (dev/CI) cannot use the AWS credential provider chain — static keys
@@ -133,16 +149,14 @@ export const configSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['JWT_SECRET'],
-          message:
-            'JWT_SECRET is still the dev default in production — set a strong random secret',
+          message: 'JWT_SECRET is still the dev default in production — set a strong random secret',
         });
       }
       if (env.AI_SERVICE_URL.includes('localhost')) {
         ctx.addIssue({
           code: 'custom',
           path: ['AI_SERVICE_URL'],
-          message:
-            'AI_SERVICE_URL points at localhost in production — set the Cloud Map DNS name',
+          message: 'AI_SERVICE_URL points at localhost in production — set the Cloud Map DNS name',
         });
       }
       if (env.SMTP_URL.includes('localhost')) {
@@ -160,7 +174,7 @@ export const configSchema = z
         });
       }
       // The production bucket is private (Block Public Access on) and readable
-      // only by CloudFront via OAC — see deployment_aws.md §8. Without a CDN
+      // only by CloudFront via OAC — see docs/deployment/aws.md. Without a CDN
       // domain, getCdnUrl() falls back to a direct S3 URL that returns 403 for
       // every image, so a missing value is total media failure, not degraded
       // delivery. Fail at boot rather than serve a feed of broken images.

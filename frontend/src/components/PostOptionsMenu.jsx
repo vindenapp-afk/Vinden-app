@@ -6,6 +6,7 @@ import { Send, Share2, Bookmark, Link as LinkIcon, Pencil, Trash2, VolumeX, EyeO
 // Handlers are optional; an omitted one leaves the item present but inert
 // (Send / See Less / Disconnect are wired in later milestones).
 export default function PostOptionsMenu({
+  contextLabel,
   isOwn,
   saved,
   onSend,
@@ -21,7 +22,7 @@ export default function PostOptionsMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger>
-        <IconButton size="1" variant="ghost" color="gray" aria-label="More" onClick={(e) => e.stopPropagation()}>
+        <IconButton size="2" variant="ghost" color="gray" aria-label={contextLabel ? `More options for ${contextLabel}` : 'More'} onClick={(e) => e.stopPropagation()}>
           <DotsHorizontalIcon />
         </IconButton>
       </DropdownMenu.Trigger>

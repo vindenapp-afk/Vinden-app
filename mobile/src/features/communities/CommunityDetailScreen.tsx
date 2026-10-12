@@ -1,260 +1,710 @@
-import { Alert, Pressable, ScrollView } from 'react-native'
-import { router } from 'expo-router'
-import { Box, Text, IconButton, Button, Tag, PostCard, Icon } from '@hatch/ui'
-import { QueryBoundary, DefaultErrorState } from '../../components/QueryBoundary'
-import { useAuth } from '../../state/AuthProvider'
-import { useCommunity, useCommunityFeed, useCommunityActions } from '../../services/communities.hooks'
-import { useCommunityEvents } from '../../services/events.hooks'
-import { useState } from 'react'
-
-const WHO_CAN_POST_LABEL: Record<string, string> = {
-  everyone: 'Everyone can post',
-  approved: 'Approved members can post',
-  admins: 'Only admins can post',
-}
-
-function FeedTab({ id }: { id: string }) {
-  const { data } = useCommunityFeed(id)
-  if (data.isEmpty || data.cards.length === 0) {
-    return <Box alignItems="center" paddingVertical={9}><Text variant="body" color="textMuted">No posts yet in this community.</Text></Box>
-  }
+import { useMediaUpload } from "../../services/media.hooks";
+import { pickImage } from "../../utils/pickImage";
+import { useEffect, useState } from "react";
+import { Image, Pressable, ScrollView, Share, View } from "react-native";
+import { router } from "expo-router";
+import { Text } from "@hatch/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as Clipboard from "expo-clipboard";
+import { QueryBoundary } from "../../components/QueryBoundary";
+import { BottomSheet } from "../../components/BottomSheet";
+import { FIcon } from "../../components/FIcon";
+import { useAuth } from "../../state/AuthProvider";
+import { useApi } from "../../state/ApiProvider";
+import {
+  communityKeys,
+  useCommunity,
+  useCommunityFeed,
+  useCommunityActions,
+  useCommunityAdmin,
+} from "../../services/communities.hooks";
+import { useCommunityEvents } from "../../services/events.hooks";
+import { useConnectionActions } from "../../services/connections.hooks";
+import {
+  react,
+  unreact,
+  toggleRepost,
+  toggleSave,
+} from "../../services/engagement";
+import FeedPostCard from "../home/FeedPostCard";
+import { CommunityReasonSheet } from "./CommunityReasonSheet";
+import {
+  C,
+  CommunityArt,
+  CommunityToast,
+  CommunityAvatar,
+  GlyphButton,
+  Header,
+  Label,
+  Notice,
+  Pill,
+  SearchField,
+} from "./communityUi";
+function FeedTab({ id, query }: { id: string; query: string }) {
+  const { user } = useAuth();
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useCommunityFeed(id);
+  const client = useApi();
+  const qc = useQueryClient();
+  const { connect } = useConnectionActions();
+  const [options, setOptions] = useState<any>(null);
+  const [note, setNote] = useState("");
+  const mutation = useMutation({
+    mutationFn: ({
+      postId,
+      type,
+      key,
+    }: {
+      postId: string;
+      type: string;
+      key?: string | null;
+    }) =>
+      type === "react"
+        ? key
+          ? react(client, postId, key)
+          : unreact(client, postId)
+        : type === "save"
+          ? toggleSave(client, postId)
+          : toggleRepost(client, postId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: communityKeys.feed(id) }),
+  });
+  const rows = data.cards.filter(
+    (c) =>
+      !query ||
+      c.text.toLowerCase().includes(query.toLowerCase()) ||
+      c.name.toLowerCase().includes(query.toLowerCase()),
+  );
   return (
-    <Box gap={3} paddingTop={2} paddingBottom={4}>
-      {data.cards.map((card) => (
-        <PostCard
-          key={card.id}
-          author={{ name: card.name, avatarUri: card.avatarUrl ?? undefined }}
-          timeAgo={card.time}
-          body={card.text}
-          imageUri={card.image ?? undefined}
-          likes={card.likes}
-          comments={card.comments}
-          onComment={() => router.push(`/posts/${card.id}/comments`)}
-        />
-      ))}
-    </Box>
-  )
-}
-
-function EventsTab({ id, canHost }: { id: string; canHost: boolean }) {
-  const { data } = useCommunityEvents(id)
-  return (
-    <Box gap={3} paddingTop={2} paddingBottom={4}>
-      {canHost ? (
-        <Button
-          size={2}
-          variant="soft"
-          color="neutral"
-          onPress={() => Alert.alert('Coming soon', 'Hosting an event isn\'t built on mobile yet — use the web app for now.')}
-        >
-          Host an event
-        </Button>
+    <View>
+      {mutation.error || connect.error ? (
+        <View style={{ paddingHorizontal: 16 }}>
+          <Notice
+            error
+            message={
+              (mutation.error || connect.error)?.message || "Action failed."
+            }
+          />
+        </View>
       ) : null}
-      {data.events.length === 0 ? (
-        <Box alignItems="center" paddingVertical={9}>
-          <Text variant="body" color="textMuted">No events from this community yet.</Text>
-        </Box>
+
+      {!rows.length ? (
+        <View style={{ padding: 16 }}>
+          <Notice
+            message={
+              query ? "No matching posts." : "No posts yet in this community."
+            }
+          />
+        </View>
+      ) : (
+        rows.map((card) => (
+          <FeedPostCard
+            key={card.id}
+            card={card}
+            currentUserId={user?.id}
+            reactionBusy={
+              mutation.isPending && mutation.variables?.postId === card.id
+            }
+            connectionBusy={
+              connect.isPending && connect.variables === card.authorId
+            }
+            onReact={(key) =>
+              mutation.mutate({ postId: card.id, type: "react", key })
+            }
+            onComment={() => router.push(`/posts/${card.id}/comments`)}
+            onRepost={() =>
+              mutation.mutate({ postId: card.id, type: "repost" })
+            }
+            onConnect={() => card.authorId && connect.mutate(card.authorId)}
+            onMore={() => setOptions(card)}
+          />
+        ))
+      )}
+      {hasNextPage ? (
+        <View style={{ padding: 16 }}>
+          <Pill
+            label={isFetchingNextPage ? "Loading…" : "Load more posts"}
+            disabled={isFetchingNextPage}
+            tone="soft"
+            onPress={() => fetchNextPage()}
+          />
+        </View>
+      ) : null}
+      <BottomSheet visible={!!options} onClose={() => setOptions(null)}>
+        <View style={{ padding: 16, gap: 16 }}>
+          {["Save post", "Copy link", "Share"].map((label) => (
+            <Pill
+              key={label}
+              label={label}
+              tone="soft"
+              onPress={() => {
+                const card = options;
+                setOptions(null);
+                if (label === "Save post")
+                  mutation.mutate({ postId: card.id, type: "save" });
+                else if (label === "Copy link")
+                  Clipboard.setStringAsync(`hatch://posts/${card.id}`).then(
+                    () => setNote("Link copied."),
+                  );
+                else
+                  Share.share({ message: `hatch://posts/${card.id}` }).catch(
+                    () => setNote("Could not open sharing."),
+                  );
+              }}
+            />
+          ))}
+        </View>
+      </BottomSheet>
+    </View>
+  );
+}
+function EventsTab({ id, canHost }: { id: string; canHost: boolean }) {
+  const { data } = useCommunityEvents(id);
+  return (
+    <View style={{ padding: 16, gap: 16 }}>
+      {canHost ? (
+        <Pill
+          label="Host Event"
+          tone="soft"
+          onPress={() => router.push(`/community/${id}/event` as any)}
+        />
+      ) : null}
+      {!data.events.length ? (
+        <Notice message="No events from this community yet." />
       ) : (
         data.events.map((e: any) => (
-          <Pressable key={e.id} onPress={() => router.push(`/events/${e.id}`)}>
-            <Box borderRadius={3} overflow="hidden">
-              <Box height={80} style={{ backgroundColor: e.poster }} alignItems="flex-start" justifyContent="flex-end" padding={3}>
-                <Text variant="bodyStrong" style={{ color: 'white' }}>{e.posterDateBadge} · {e.posterTimeBadge}</Text>
-              </Box>
-              <Box padding={3} backgroundColor="surface">
-                <Text variant="bodyStrong" numberOfLines={1}>{e.title}</Text>
-                <Text variant="caption" color="textMuted">{e.venue} · {e.attendeesLabel}</Text>
-              </Box>
-            </Box>
+          <Pressable
+            key={e.id}
+            accessibilityRole="button"
+            onPress={() => router.push(`/events/${e.id}`)}
+            style={{
+              borderWidth: 1,
+              borderColor: C.line,
+              borderRadius: 12,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                height: 120,
+                backgroundColor: e.poster,
+                justifyContent: "flex-end",
+                padding: 16,
+              }}
+            >
+              {e.posterUrl ? (
+                <Image
+                  source={{ uri: e.posterUrl }}
+                  style={{ position: "absolute", inset: 0 }}
+                />
+              ) : null}
+              <Text style={{ fontSize: 14, color: "#fff" }}>
+                {e.posterDateBadge} · {e.posterTimeBadge}
+              </Text>
+            </View>
+            <View style={{ padding: 16, gap: 8 }}>
+              <Label size={18}>{e.title}</Label>
+              <Text style={{ fontSize: 14, color: C.muted }}>
+                {e.venue} · {e.attendeesLabel}
+              </Text>
+              <Text style={{ fontSize: 14, color: C.blue }}>View event →</Text>
+            </View>
           </Pressable>
         ))
       )}
-    </Box>
-  )
+    </View>
+  );
 }
-
-function AboutTab({ community, isAdmin }: { community: any; isAdmin: boolean }) {
-  return (
-    <Box gap={5} paddingTop={2} paddingBottom={4}>
-      <Box>
-        <Text variant="title" style={{ marginBottom: 8 }}>About</Text>
-        <Text variant="body" color="textMuted">{community.description || 'No description yet.'}</Text>
-      </Box>
-
-      <Box gap={2}>
-        {community.category ? (
-          <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-            <Text variant="body" color="textMuted">Category</Text>
-            <Text variant="bodyStrong">{community.category}</Text>
-          </Box>
-        ) : null}
-        <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-          <Text variant="body" color="textMuted">Visibility</Text>
-          <Text variant="bodyStrong" style={{ textTransform: 'capitalize' }}>{community.visibility}</Text>
-        </Box>
-        <Box flexDirection="row" alignItems="center" justifyContent="space-between">
-          <Text variant="body" color="textMuted">Posting access</Text>
-          <Text variant="bodyStrong">{WHO_CAN_POST_LABEL[community.whoCanPost] || 'Everyone can post'}</Text>
-        </Box>
-      </Box>
-
-      {isAdmin ? (
-        <Box borderWidth={1} borderRadius={3} padding={4} style={{ borderColor: '#bce1ff', backgroundColor: '#e3f3ff' }}>
-          <Text variant="bodyStrong" style={{ marginBottom: 4 }}>You manage this community</Text>
-          <Text variant="caption" color="textMuted" style={{ marginBottom: 10 }}>
-            Moderator tools (join requests, reports, roles, analytics) aren&apos;t ported to mobile yet — use the web app for now.
-          </Text>
-        </Box>
-      ) : null}
-
-      {community.guidelines.length > 0 ? (
-        <Box>
-          <Text variant="title" style={{ marginBottom: 8 }}>Community Guidelines</Text>
-          <Box gap={2}>
-            {community.guidelines.map((g: string, i: number) => (
-              <Box key={i} flexDirection="row" gap={2}>
-                <Text variant="body" color="textMuted">•</Text>
-                <Text variant="body" color="textMuted" style={{ flex: 1 }}>{g}</Text>
-              </Box>
-            ))}
-          </Box>
-        </Box>
-      ) : null}
-    </Box>
-  )
-}
-
 function CommunityView({ id }: { id: string }) {
-  const { user } = useAuth()
-  const { data: community } = useCommunity(id)
-  const actions = useCommunityActions(id)
-  const [tab, setTab] = useState<'Feed' | 'Events' | 'About'>('Feed')
-
-  const isAdmin = community.myRole === 'admin' || community.createdBy === user?.id
-  const joined = community.joined
-
-  const confirmLeave = () => {
-    Alert.alert('Leave Community', `Leave ${community.name}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: () => actions.leave.mutate(undefined, { onSuccess: () => router.replace('/(tabs)/community' as any) }) },
-    ])
-  }
-
-  const confirmReport = () => {
-    Alert.alert('Report an Issue', 'Report this community for review?', [
-      { text: 'Cancel', style: 'cancel' },
-      // TODO: port ReasonSheet's picker for a specific reason instead of this generic one.
-      { text: 'Report', style: 'destructive', onPress: () => actions.report.mutate({ reason: 'Other' }) },
-    ])
-  }
-
-  if (community.limited) {
-    return (
-      <Box flex={1} backgroundColor="bg" alignItems="center" paddingHorizontal={5} paddingTop={7} gap={4}>
-        <Icon name="lock" size="lg" color="textSubtle" />
-        <Text variant="heading" style={{ textAlign: 'center' }}>{community.name}</Text>
-        <Text variant="body" color="textMuted" style={{ textAlign: 'center' }}>{community.description}</Text>
-        <Text variant="caption" color="textMuted">{community.memberCountLabel}</Text>
-        <Button size={4} disabled={community.joinRequestPending || actions.join.isPending} onPress={() => actions.join.mutate()}>
-          {community.joinRequestPending ? 'Request pending' : 'Request to Join'}
-        </Button>
-        <Button variant="ghost" color="neutral" onPress={() => router.back()}>Back to Communities</Button>
-      </Box>
-    )
-  }
-
+  const { data: c } = useCommunity(id);
+  const { user } = useAuth();
+  const actions = useCommunityActions(id);
+  const admin = useCommunityAdmin(id);
+  const upload = useMediaUpload();
+  const [coverBusy, setCoverBusy] = useState(false);
+  const uploadCover = async () => {
+    if (coverBusy) return;
+    try {
+      const photo = await pickImage();
+      if (!photo) return;
+      setCoverBusy(true);
+      const media = await upload.mutateAsync({
+        file: photo.blob,
+        kind: "community_cover",
+      });
+      await admin.update.mutateAsync({ coverMediaId: media.mediaId });
+      setNote("Cover updated.");
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Could not upload cover.");
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+  const [tab, setTab] = useState("Feed");
+  const [add, setAdd] = useState(false);
+  const [more, setMore] = useState(false);
+  const [mode, setMode] = useState<"leave" | "report" | null>(null);
+  const [reasonError, setReasonError] = useState("");
+  const [note, setNote] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(""), 5000);
+    return () => clearTimeout(timer);
+  }, [note]);
+  const isAdmin = c.myRole === "admin" || c.createdBy === user?.id;
+  const canPanel = ["admin", "moderator", "analyst"].includes(c.myRole || "");
+  const canPost =
+    c.joined &&
+    (c.whoCanPost === "everyone" ||
+      isAdmin ||
+      c.myRole === "moderator" ||
+      c.isApprovedPoster);
+  const canHost =
+    c.joined &&
+    c.eventsEnabled &&
+    (c.eventAccess === "everyone" || isAdmin || c.myRole === "moderator");
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between" paddingHorizontal={5} paddingVertical={3}>
-        <IconButton name="arrowLeft" accessibilityLabel="Back" variant="ghost" color="neutral" onPress={() => router.back()} />
-        <Text variant="bodyStrong" numberOfLines={1} style={{ maxWidth: 160 }}>{community.name}</Text>
-        <Box flexDirection="row" gap={1}>
-          {joined ? (
-            <IconButton name="edit" accessibilityLabel="New post" variant="ghost" color="neutral" onPress={() => router.push(`/posts/new?community=${community.id}` as any)} />
-          ) : null}
-          <IconButton name="more" accessibilityLabel="More" variant="ghost" color="neutral" onPress={() => (joined && !isAdmin ? confirmLeave() : confirmReport())} />
-        </Box>
-      </Box>
-
-      <Box height={120} style={{ backgroundColor: community.coverColor }} />
-
-      <Box paddingHorizontal={5} paddingTop={4} gap={3}>
-        <Box flexDirection="row" alignItems="center" gap={2}>
-          <Text variant="heading">{community.name}</Text>
-          {community.visibility === 'private' ? <Icon name="lock" size="sm" color="textMuted" /> : null}
-        </Box>
-        <Text variant="body" color="textMuted">{community.description}</Text>
-
-        <Pressable onPress={() => router.push(`/community/${community.id}/members`)}>
-          <Text variant="body" color="textMuted">{community.memberCountLabel}</Text>
-        </Pressable>
-
-        {community.tags.length > 0 ? (
-          <Box flexDirection="row" flexWrap="wrap" gap={2}>
-            {community.tags.map((t: string) => <Tag key={t}>{t}</Tag>)}
-          </Box>
-        ) : null}
-
-        <Button
-          size={4}
-          variant={joined ? 'soft' : 'solid'}
-          color="accent"
-          disabled={actions.join.isPending || actions.leave.isPending || community.joinRequestPending}
-          onPress={joined ? (isAdmin ? undefined : confirmLeave) : () => actions.join.mutate()}
-        >
-          {joined
-            ? (isAdmin ? 'Joined · Admin' : 'Joined')
-            : community.joinRequestPending
-              ? 'Request pending'
-              : community.visibility === 'private'
-                ? 'Request to Join'
-                : 'Join Community'}
-        </Button>
-
-        <Box flexDirection="row" gap={5} borderBottomWidth={1} style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
-          {(['Feed', 'Events', 'About'] as const).map((t) => (
-            <Pressable key={t} onPress={() => setTab(t)}>
-              <Box paddingBottom={2} borderBottomWidth={2} style={{ borderColor: tab === t ? '#2977ff' : 'transparent' }}>
-                <Text variant="bodyStrong" color={tab === t ? 'accentText' : 'textMuted'}>{t}</Text>
-              </Box>
+    <View style={{ flex: 1, backgroundColor: "#fff" }}>
+      <Header title={c.name} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+        <View>
+          <CommunityArt community={c} detail />
+          {isAdmin ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Upload community cover"
+              disabled={coverBusy}
+              onPress={uploadCover}
+              style={{
+                position: "absolute",
+                top: 16,
+                right: 16,
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: C.chipBlueBg,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <FIcon name="image" size={20} color={C.blue} />
             </Pressable>
-          ))}
-        </Box>
+          ) : null}
+        </View>
+        <View
+          style={{ paddingHorizontal: 16, marginTop: c.coverUrl ? -24 : 0 }}
+        >
+          {c.coverUrl ? <CommunityAvatar community={c} /> : null}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              marginTop: 8,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Label size={20}>{c.name}</Label>
+            </View>
+            {canPost || canHost ? (
+              <GlyphButton
+                name="plus"
+                label="Add to community"
+                blue
+                onPress={() => setAdd(true)}
+              />
+            ) : null}
+            <GlyphButton
+              name="dots"
+              label="Community options"
+              onPress={() => setMore(true)}
+            />
+          </View>
+          <Text
+            numberOfLines={3}
+            style={{
+              fontSize: 16,
+              lineHeight: 24,
+              color: C.dark,
+              marginTop: 12,
+            }}
+          >
+            {c.description}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="View members"
+            onPress={() =>
+              !c.limited && router.push(`/community/${id}/members`)
+            }
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              marginTop: 16,
+              marginBottom: 20,
+            }}
+          >
+            <FIcon name="people" size={24} color={C.muted} />
+            <Label>{c.memberCountLabel}</Label>
+          </Pressable>
 
-        {tab === 'Feed' ? (
-          <QueryBoundary key={`feed-${id}`}>
-            <FeedTab id={id} />
-          </QueryBoundary>
-        ) : tab === 'Events' ? (
-          <QueryBoundary key={`events-${id}`}>
-            <EventsTab id={id} canHost={joined && community.eventsEnabled} />
-          </QueryBoundary>
+          {actions.join.error ? (
+            <Notice error message={actions.join.error.message} />
+          ) : null}
+          {!c.joined ? (
+            <View style={{ marginBottom: 16 }}>
+              <Pill
+                label={
+                  c.joinRequestPending
+                    ? "Request pending"
+                    : actions.join.isPending
+                      ? "Joining…"
+                      : c.visibility === "private"
+                        ? "Request to Join"
+                        : "Join Community"
+                }
+                disabled={c.joinRequestPending || actions.join.isPending}
+                onPress={() =>
+                  actions.join.mutate(undefined, {
+                    onSuccess: (result: any) =>
+                      setNote(
+                        result.status === "requested"
+                          ? "Join request sent."
+                          : `Welcome to ${c.name}! Works shared here now appear in your feed.`,
+                      ),
+                  })
+                }
+              />
+            </View>
+          ) : null}
+        </View>
+        {!c.limited ? (
+          <>
+            <View
+              style={{
+                minHeight: 48,
+                borderBottomWidth: 1,
+                borderBottomColor: C.line,
+                paddingHorizontal: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <View style={{ flexDirection: "row", gap: 16 }}>
+                {["Feed", "Events", "About"].map((t) => (
+                  <Pressable
+                    key={t}
+                    accessibilityRole="button"
+                    onPress={() => setTab(t)}
+                    style={{
+                      height: 48,
+                      borderBottomWidth: 1,
+                      borderBottomColor: tab === t ? C.blue : "transparent",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    <FIcon
+                      name={
+                        t === "Feed"
+                          ? tab === t
+                            ? "communityFeedActive"
+                            : "communityFeed"
+                          : t === "Events"
+                            ? "communityEvents"
+                            : "people"
+                      }
+                      size={20}
+                      color={tab === t ? C.blue : C.muted}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 16,
+                        fontFamily: "Graphik-Medium",
+                        color: tab === t ? C.blue : C.muted,
+                      }}
+                    >
+                      {t}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Search community posts"
+                onPress={() => setSearchOpen(!searchOpen)}
+              >
+                <FIcon name="search" size={24} color={C.dark} />
+              </Pressable>
+            </View>
+            {searchOpen && tab === "Feed" ? (
+              <View style={{ padding: 16 }}>
+                <SearchField
+                  value={query}
+                  onChangeText={setQuery}
+                  label="Search posts"
+                />
+              </View>
+            ) : null}
+            {tab === "Feed" ? (
+              <QueryBoundary>
+                <FeedTab id={id} query={query} />
+              </QueryBoundary>
+            ) : tab === "Events" ? (
+              <QueryBoundary>
+                <EventsTab id={id} canHost={canHost} />
+              </QueryBoundary>
+            ) : (
+              <View style={{ padding: 16, gap: 24 }}>
+                <Label size={20}>About</Label>
+                <Text style={{ fontSize: 16, lineHeight: 24, color: C.dark }}>
+                  {c.description || "No description yet."}
+                </Text>
+                <Label size={20}>Members</Label>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Label>{c.memberCountLabel}</Label>
+                  <Pill
+                    label="View →"
+                    tone="soft"
+                    onPress={() => router.push(`/community/${id}/members`)}
+                  />
+                </View>
+                {c.creator ? (
+                  <>
+                    <Label size={20}>Created By</Label>
+                    <Text style={{ fontSize: 16, color: C.blue }}>
+                      {c.creator.username
+                        ? "@" + c.creator.username
+                        : [c.creator.firstName, c.creator.lastName]
+                            .filter(Boolean)
+                            .join(" ")}
+                      {c.createdAt
+                        ? " on " + new Date(c.createdAt).toLocaleDateString()
+                        : ""}
+                    </Text>
+                  </>
+                ) : null}
+                <Label size={20}>Visibility</Label>
+                <Text style={{ fontSize: 16, color: C.dark }}>
+                  {c.visibility === "public"
+                    ? "Public — Anyone can find and view."
+                    : "Private — Members only."}
+                </Text>
+                <Label size={20}>Who can post?</Label>
+                <Text style={{ fontSize: 16, color: C.dark }}>
+                  {c.whoCanPost === "everyone"
+                    ? "Everyone"
+                    : c.whoCanPost === "approved"
+                      ? "Approved Members"
+                      : "Only Admins"}
+                </Text>
+                <Label size={20}>Community Guidelines</Label>
+                <Text style={{ fontSize: 16, lineHeight: 24, color: C.muted }}>
+                  Please follow these rules to keep the space safe, respectful,
+                  and engaging.
+                </Text>
+                {c.guidelines.length ? (
+                  c.guidelines.map((g: string, i: number) => (
+                    <View key={i} style={{ flexDirection: "row", gap: 12 }}>
+                      <View
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: 11,
+                          backgroundColor: C.gray,
+                          alignItems: "center",
+                        }}
+                      >
+                        <Text style={{ fontSize: 14, color: C.muted }}>
+                          {i + 1}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 16,
+                          lineHeight: 24,
+                          color: C.dark,
+                        }}
+                      >
+                        {g}
+                      </Text>
+                    </View>
+                  ))
+                ) : (
+                  <Notice message="No community guidelines yet." />
+                )}
+                <View style={{ flexDirection: "row", gap: 12 }}>
+                  {c.joined ? (
+                    <View style={{ flex: 1 }}>
+                      <Pill
+                        label="Leave community"
+                        tone="red"
+                        onPress={() => {
+                          setReasonError("");
+                          setMode("leave");
+                        }}
+                      />
+                    </View>
+                  ) : null}
+                  {isAdmin ? (
+                    <View style={{ flex: 1 }}>
+                      <Pill
+                        label="Edit"
+                        tone="soft"
+                        onPress={() =>
+                          router.push(`/community/${id}/edit` as any)
+                        }
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            )}
+          </>
         ) : (
-          <AboutTab community={community} isAdmin={isAdmin} />
+          <View style={{ padding: 16 }}>
+            <Notice message="Join this private community to see its posts and members." />
+          </View>
         )}
-      </Box>
-    </ScrollView>
-  )
+      </ScrollView>
+      <CommunityToast message={note} />
+      <BottomSheet visible={add} onClose={() => setAdd(false)}>
+        <View style={{ padding: 16, gap: 12 }}>
+          {canPost ? (
+            <Pill
+              label="+ Create Post as Community"
+              onPress={() => {
+                setAdd(false);
+                router.push(
+                  `/posts/new?community=${id}&communityName=${encodeURIComponent(c.name)}` as any,
+                );
+              }}
+            />
+          ) : null}
+          {canHost ? (
+            <Pill
+              label="Host Event"
+              tone="soft"
+              onPress={() => {
+                setAdd(false);
+                router.push(`/community/${id}/event` as any);
+              }}
+            />
+          ) : null}
+        </View>
+      </BottomSheet>
+      <BottomSheet visible={more} onClose={() => setMore(false)}>
+        <View style={{ padding: 16, gap: 12 }}>
+          {canPanel ? (
+            <Pill
+              label={
+                isAdmin
+                  ? "Admin Panel"
+                  : c.myRole === "analyst"
+                    ? "Analyst Panel"
+                    : "Moderator Panel"
+              }
+              tone="soft"
+              onPress={() => {
+                setMore(false);
+                router.push(`/community/${id}/panel` as any);
+              }}
+            />
+          ) : null}
+          {isAdmin ? (
+            <Pill
+              label="Edit Community"
+              tone="soft"
+              onPress={() => {
+                setMore(false);
+                router.push(`/community/${id}/edit` as any);
+              }}
+            />
+          ) : null}
+          {c.joined ? (
+            <Pill
+              label="Invite members"
+              tone="soft"
+              onPress={() => {
+                setMore(false);
+                router.push(`/community/${id}/invite` as any);
+              }}
+            />
+          ) : null}
+          <Pill
+            label="Report an Issue"
+            tone="red"
+            onPress={() => {
+              setMore(false);
+              setReasonError("");
+              setMode("report");
+            }}
+          />
+          {c.joined ? (
+            <Pill
+              label="Leave community"
+              tone="red"
+              onPress={() => {
+                setMore(false);
+                setReasonError("");
+                setMode("leave");
+              }}
+            />
+          ) : null}
+          <Pill
+            label="Copy community link"
+            tone="gray"
+            onPress={() => {
+              setMore(false);
+              Clipboard.setStringAsync(`hatch://community/${id}`).then(() =>
+                setNote("Community link copied."),
+              );
+            }}
+          />
+        </View>
+      </BottomSheet>
+      <CommunityReasonSheet
+        key={mode || "closed"}
+        mode={mode}
+        onClose={() => setMode(null)}
+        busy={actions.leave.isPending || actions.report.isPending}
+        error={reasonError}
+        onSubmit={async (reason, detail) => {
+          setReasonError("");
+          try {
+            if (mode === "leave") {
+              await actions.leave.mutateAsync(reason);
+              setMode(null);
+              router.replace("/(tabs)/community");
+            } else {
+              await actions.report.mutateAsync({ reason, detail });
+              setMode(null);
+              setNote("Your report has been sent.");
+            }
+          } catch (e) {
+            setReasonError(
+              e instanceof Error ? e.message : "Could not submit.",
+            );
+          }
+        }}
+      />
+    </View>
+  );
 }
-
-// Port of frontend/src/features/communities/CommunityDetailScreen.jsx.
-// Events tab added once M4's events.hooks landed. Still drops the moderator
-// panel entry point (ModeratorPanelScreen/RoleManagementScreen aren't ported);
-// leave/report use a plain Alert instead of the web's ReasonSheet picker
-// (single generic reason for report — TODO: real reason picker).
 export default function CommunityDetailScreen({ id }: { id: string }) {
   return (
-    <Box flex={1} backgroundColor="bg">
-      <QueryBoundary
-        key={id}
-        fallback={(err, retry) => (
-          <Box flex={1} alignItems="center" justifyContent="center" gap={3}>
-            <DefaultErrorState error={err} onRetry={retry} />
-          </Box>
-        )}
-      >
-        <CommunityView id={id} />
-      </QueryBoundary>
-    </Box>
-  )
+    <QueryBoundary key={id}>
+      <CommunityView id={id} />
+    </QueryBoundary>
+  );
 }

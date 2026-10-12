@@ -39,7 +39,7 @@ export default function OnboardingFlow({ onComplete }: { onComplete: (data: Onbo
 
   switch (phase) {
     case 'name':
-      return <NameStep data={data} setData={setData} onNext={goNext} total={TOTAL_STEPS} />
+      return <NameStep data={data} setData={setData} onBack={goBack} onNext={goNext} total={TOTAL_STEPS} />
 
     case 'avatar':
       return <AvatarStep data={data} setData={setData} onBack={goBack} onNext={goNext} total={TOTAL_STEPS} />
@@ -73,14 +73,13 @@ export default function OnboardingFlow({ onComplete }: { onComplete: (data: Onbo
           onBack={goBack}
           onNext={goNext}
           total={TOTAL_STEPS}
-          current={4}
         />
       )
     }
 
     case 'interests':
       return (
-        <InterestsStep data={data} setData={setData} onBack={goBack} onNext={goNext} total={TOTAL_STEPS} current={5} />
+        <InterestsStep data={data} setData={setData} onBack={goBack} onNext={goNext} onSkip={goNext} total={TOTAL_STEPS} />
       )
 
     case 'communities':

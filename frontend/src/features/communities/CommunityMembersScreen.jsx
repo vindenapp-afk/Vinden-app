@@ -29,7 +29,7 @@ function MembersView({ id }) {
         <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
-        <Heading size="3" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>
+        <Heading as="h2" size="3" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>
           {community.name} · Members
         </Heading>
         <Box style={{ width: 32 }} />

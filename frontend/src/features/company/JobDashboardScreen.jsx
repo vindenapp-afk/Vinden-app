@@ -13,7 +13,7 @@ function PanelJobCard({ companyId, job, navigate, actions }) {
   return (
     <Flex direction="column" gap="2" py="4" style={{ borderBottom: '1px solid var(--gray-4)' }}>
       <Flex align="center" justify="between">
-        <Heading size="4" className="tap-target" onClick={() => navigate(`/company/${companyId}/dashboard/jobs/${job.jobId}`)}>
+        <Heading as="h2" size="4" className="tap-target" onClick={() => navigate(`/company/${companyId}/dashboard/jobs/${job.jobId}`)}>
           {job.roleTitle}
         </Heading>
         <DropdownMenu.Root>

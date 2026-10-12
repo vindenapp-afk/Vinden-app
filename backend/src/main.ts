@@ -44,10 +44,17 @@ async function bootstrap() {
   const corsOrigins = process.env.CORS_ORIGINS?.split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+  // Cross-origin browsers can only read headers that are explicitly exposed.
+  const exposedHeaders = [
+    'X-Session-Token',
+    'X-Request-Id',
+    'Retry-After',
+    'X-RateLimit-Remaining',
+  ];
   if (corsOrigins?.length) {
-    app.enableCors({ origin: corsOrigins });
+    app.enableCors({ origin: corsOrigins, exposedHeaders });
   } else if (process.env.NODE_ENV !== 'production') {
-    app.enableCors();
+    app.enableCors({ exposedHeaders });
   }
 
   // Rolling deploys send SIGTERM (ECS stopTimeout: 30). Without this, Nest
@@ -61,16 +68,24 @@ async function bootstrap() {
   // Exception filter
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  // Swagger integration
-  const config = new DocumentBuilder()
-    .setTitle('Hatch API')
-    .setDescription('Hatch professional networking platform API')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  let document = SwaggerModule.createDocument(app, config);
-  document = cleanupOpenApiDoc(document);
-  SwaggerModule.setup('api/docs', app, document);
+  // Swagger integration — the full route/schema map is reconnaissance gold, so
+  // it is off in production unless ENABLE_API_DOCS=true is set deliberately.
+  const docsFlag = process.env.ENABLE_API_DOCS?.trim().toLowerCase();
+  const docsEnabled =
+    docsFlag !== undefined && docsFlag !== ''
+      ? ['1', 'true', 'yes', 'on'].includes(docsFlag)
+      : process.env.NODE_ENV !== 'production';
+  if (docsEnabled) {
+    const config = new DocumentBuilder()
+      .setTitle('Hatch API')
+      .setDescription('Hatch professional networking platform API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    let document = SwaggerModule.createDocument(app, config);
+    document = cleanupOpenApiDoc(document);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = process.env.PORT || 3000;
   await app.listen(port);

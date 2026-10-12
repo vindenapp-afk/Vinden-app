@@ -81,7 +81,7 @@ function PostDetail() {
         </Flex>
 
         {post.title && (
-          <Heading size="4">{post.title}</Heading>
+          <Heading as="h2" size="4">{post.title}</Heading>
         )}
         {post.text && (
           <Text size="2" style={{ whiteSpace: 'pre-wrap' }}>{post.text}</Text>

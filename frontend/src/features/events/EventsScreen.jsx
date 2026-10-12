@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, Button } from '@radix-ui/themes'
+import { Flex, Text, Heading, Button, VisuallyHidden } from '@radix-ui/themes'
 import { PlusIcon } from '@radix-ui/react-icons'
 import { CalendarX } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
@@ -29,7 +29,7 @@ function EventList({ scope, chip }) {
         </Text>
         {data.recommendations.length > 0 && (
           <Flex direction="column" gap="3" mt="4" style={{ width: '100%' }}>
-            <Heading size="3">Recommended</Heading>
+            <Heading as="h2" size="3">Recommended</Heading>
             {data.recommendations.slice(0, 3).map((e) => (
               <EventCard key={e.id} event={e} variant="full" onOpen={() => navigate(`/events/${e.id}`)} />
             ))}
@@ -40,8 +40,20 @@ function EventList({ scope, chip }) {
   }
 
   return (
-    <Flex direction="column" gap="4" px="5" pb="6">
-      {data.events.map((e) => (
+    <Flex direction="column" gap="4" px="4" pb="6">
+      {scope === 'discover' ? ['hatch', 'community'].map((section) => {
+        const events = data.events.filter((event) => event.section === section)
+        if (!events.length) return null
+        return <section key={section} aria-label={section === 'hatch' ? 'Hatch Events' : 'Community Events'}>
+          <Flex align="center" justify="between" mb="3">
+            <Heading as="h2" size="3">{section === 'hatch' ? 'Hatch Events' : 'Community Events'}</Heading>
+            <Button variant="ghost" size="2" onClick={() => navigate(`/events/all/${section}`)}>View All</Button>
+          </Flex>
+          <Flex gap="3" style={{ overflowX: 'auto', paddingBottom: 8 }}>
+            {events.map((event) => <EventCard key={event.id} event={event} onOpen={() => navigate(`/events/${event.id}`)} />)}
+          </Flex>
+        </section>
+      }) : data.events.map((e) => (
         <EventCard key={e.id} event={e} variant="full" onOpen={() => navigate(`/events/${e.id}`)} />
       ))}
       {hasNextPage && (
@@ -64,24 +76,25 @@ export default function EventsScreen() {
   return (
     <PhoneShell footer={<BottomNav />}>
       <Flex direction="column" pt="1" gap="4">
-        <Flex align="center" justify="between" px="5">
+        <VisuallyHidden><h1>Events</h1></VisuallyHidden>
+        <Flex align="center" justify="between" px="4">
           <Flex align="center" gap="5">
             {[
               ['discover', 'Discover'],
               ['mine', 'My Events'],
             ].map(([key, label]) => (
-              <Flex
+              <button
                 key={key}
-                align="center"
-                pb="2"
+                type="button"
+                aria-pressed={tab === key}
                 className="tap-target"
                 onClick={() => setTab(key)}
-                style={{ borderBottom: tab === key ? '2px solid var(--accent-9)' : '2px solid transparent' }}
+                style={{ background: 'transparent', border: 0, padding: '8px 0', cursor: 'pointer', borderBottom: tab === key ? '2px solid var(--accent-9)' : '2px solid transparent' }}
               >
                 <Text size="4" weight="bold" style={{ color: tab === key ? 'var(--accent-9)' : 'var(--gray-11)' }}>
                   {label}
                 </Text>
-              </Flex>
+              </button>
             ))}
           </Flex>
           <Button size="2" onClick={() => navigate('/host-event')}>
@@ -89,7 +102,7 @@ export default function EventsScreen() {
           </Button>
         </Flex>
 
-        <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
+        <Flex gap="2" px="4" style={{ overflowX: 'auto' }} className="no-scrollbar">
           {EVENT_CHIPS.map((c) => (
             <Chip key={c} label={EVENT_CHIP_LABELS[c]} selected={chip === c} onClick={() => setChip(c)} />
           ))}

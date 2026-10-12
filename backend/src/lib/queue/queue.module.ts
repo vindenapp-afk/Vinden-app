@@ -3,6 +3,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { HatchConfigService } from '../config/config.service';
 import { QUEUES } from './queues';
 import { EventDispatcher } from './event-dispatcher.service';
+import { EventOutbox } from './event-outbox.service';
 import { DelayedJobHelper } from './delayed-job.helper';
 import { DlqService } from './dlq.service';
 import { DispatcherWorker } from '../../workers/dispatcher.worker';
@@ -106,6 +107,7 @@ function redisConnectionOptions(url: string) {
   providers: [
     // Always present in both roles: the event PRODUCER + queue metrics poller.
     EventDispatcher,
+    EventOutbox,
     DelayedJobHelper,
     QueueMetricsService,
     pushDriverProvider,
@@ -126,6 +128,6 @@ function redisConnectionOptions(url: string) {
       VerificationWorker,
     ]),
   ],
-  exports: [EventDispatcher, DelayedJobHelper, BullModule],
+  exports: [EventDispatcher, EventOutbox, DelayedJobHelper, BullModule],
 })
 export class QueueModule {}

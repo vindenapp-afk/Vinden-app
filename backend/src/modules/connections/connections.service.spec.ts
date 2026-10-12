@@ -218,6 +218,45 @@ describe('ConnectionsService', () => {
       });
     });
 
+    describe('third-party and non-pending guards', () => {
+      const pending = {
+        id: 'conn-1',
+        state: 'pending',
+        userId: 'user-1',
+        connectionId: 'user-2',
+        requestedBy: 'user-1',
+      };
+
+      it.each(['decline', 'withdraw', 'accept'] as const)(
+        'rejects a non-party attempting %s and deletes nothing',
+        async (action) => {
+          prisma.userConnection.findUnique.mockResolvedValue(pending);
+
+          await expect(
+            service.updateConnection('stranger', 'conn-1', { action } as any),
+          ).rejects.toThrow(ForbiddenException);
+          expect(prisma.userConnection.delete).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each(['decline', 'withdraw'] as const)(
+        'refuses to %s an already-accepted connection (use DELETE so counts stay correct)',
+        async (action) => {
+          prisma.userConnection.findUnique.mockResolvedValue({
+            ...pending,
+            state: 'accepted',
+          });
+
+          await expect(
+            service.updateConnection(action === 'withdraw' ? 'user-1' : 'user-2', 'conn-1', {
+              action,
+            } as any),
+          ).rejects.toThrow(BadRequestException);
+          expect(prisma.userConnection.delete).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     describe('decline', () => {
       it('throws ForbiddenException when the requester tries to decline their own request', async () => {
         prisma.userConnection.findUnique.mockResolvedValue({

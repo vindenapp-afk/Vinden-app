@@ -1,0 +1,259 @@
+# Development and operations
+
+Start with [README](../README.md) and the [LLD](architecture/LLD.md). This is current local guidance; archived deployment commands are historical, not permission to change production.
+
+## Prerequisites and layout
+
+Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only when running/testing the AI service outside Docker. Physical Android Expo Go is the current native acceptance target; no emulator is required. Install dependencies at the repository root with `npm ci`; do not independently upgrade React in client packages. Browser, mobile and UI packages must resolve compatible React/React Native copies.
+
+| Directory | Where to work |
+|---|---|
+| `backend/src/modules/` | Controllers, Zod DTOs, domain services |
+| `backend/src/lib/`, `common/`, `workers/` | Infrastructure, guards/interceptors, asynchronous effects |
+| `backend/prisma/`, `backend/test/` | Authoritative data model/migrations, isolated integration/load fixtures |
+| `backend/ai-service/` | Private FastAPI app, extraction/adapters/provider mocks |
+| `frontend/src/features/`, `components/`, `state/` | Browser screens, UI and client lifecycle |
+| `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
+| `packages/api/src/` | Shared fetch clients, hooks and response mapping |
+| `design-system/` | Native UI source, tokens, specs and verification tools |
+| `infra/`, `.github/workflows/`, `scripts/` | Runtime source, active CI, QA/reliability tooling |
+
+## Environment setup
+
+Copy examples to local `.env` files only if absent; do not replace existing credentials. Backend schema: [config.schema.ts](../backend/src/lib/config/config.schema.ts). Do not print `.env` contents into reports. Local sample secrets are not production-safe credentials.
+
+| Package / settings | Purpose |
+|---|---|
+| Backend `DATABASE_URL`, `DIRECT_DATABASE_URL` | Runtime and migration Postgres connections |
+| `REDIS_CACHE_URL`, `REDIS_QUEUE_URL` | Separate disposable cache and durable queue Redis |
+| `JWT_SECRET`, optional `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH`, `GOOGLE_CLIENT_ID` | JWT signing, bootstrap login and optional Google audience |
+| `SMTP_URL`, `MAIL_FROM` | OTP/reset email; default local MailHog |
+| `S3_BUCKET`, `S3_REGION`, local `S3_ENDPOINT`/keys, optional `CLOUDFRONT_DOMAIN` | Direct upload and image delivery; production task-role credentials can replace static keys |
+| `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | Private sidecar address/token; token must match its `SERVICE_TOKEN` |
+| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser allowlist, API/worker selection and private metrics listener |
+| `PUSH_DRIVER`, optional FCM/OTEL/Sentry settings | Configured push and observability; log driver is not real push delivery |
+| Browser `VITE_API_URL` and optional Google settings | API base override; normally use the Vite proxy to local API |
+| Mobile `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WS_URL`, optional Google settings | Device-accessible API/socket hosts; public variables must never hold provider secrets |
+| AI `.env` settings | Provider credentials and limits defined in `app/config.py`; never bundle these into clients |
+
+`LOAD_TEST_AUTH_BYPASS=true` is for isolated development/load fixtures only. Production config rejects it, development signing defaults, wildcard CORS and local sidecar/SMTP addresses. There is no Clerk key setup requirement.
+
+## Start the stack
+
+> **Whole system in one command:** `node scripts/stack/stack.mjs up --obs`, then `… smoke` — see [Full local stack](#full-local-stack). The commands below run only the data services and expect you to start the API and web on the host.
+
+From the root:
+
+```sh
+npm ci
+docker compose -f infra/docker/docker-compose.yml up -d
+```
+
+The `createbuckets` service provisions the development upload bucket. Compose ports: PostgreSQL 5433, cache Redis 6379, queue Redis 6380, MinIO 9000/9001, SMTP/MailHog 1025/8025 and AI 8000. The default Compose file does not run the NestJS API.
+
+In `backend/`:
+
+```sh
+npx prisma generate
+npx prisma migrate deploy
+npm run prisma:seed
+npm run dev
+```
+
+Use seed only with a local development DB. For a schema change, use `npm run prisma:migrate` in your development database, inspect generated SQL, and test fresh migrations in disposable containers. Never reset a shared or production database to make a test pass.
+
+Browser from root: `npm run dev --workspace frontend`. Open `http://localhost:5173`. Vite proxies `/api` and `/socket.io` to port 3000. If configuring an absolute API origin, configure backend CORS appropriately.
+
+For Expo, copy `mobile/.env.example` to `.env` when absent and set your PC LAN host. In `mobile/`:
+
+```sh
+npx expo start --go --lan --port 8082
+```
+
+Use the printed `exp://<PC-LAN-IP>:8082` link on the same Wi-Fi. The phone cannot reach the PC through `localhost`. Verify `http://<PC-LAN-IP>:3000/api/v1/ready` from the phone. Configure backend storage hosts to reachable LAN addresses before generating upload signatures; replacing the hostname in an already signed URL invalidates the signature. Check firewall/router isolation if LAN access fails. Expo tunnels do not automatically expose the backend or storage.
+
+5173 and 8082 are **different clients**, not redirects to interchangeable pages. Browser uses a desktop-responsive shell; Expo web previews native screen code. An Expo Go session requires the PC/development server to remain available and is not a public production deployment. Verify installed Expo Go supports the repository's SDK when a version error appears.
+
+## Full local stack
+
+One command brings up the production topology at small scale: edge → 2× `api` → PgBouncer → PostgreSQL, 2× `worker`, two Redis, MinIO, AI sidecar and web, with optional Prometheus/Grafana/Tempo. Design rationale: [HLD](architecture/HLD.md); component detail: [LLD](architecture/LLD.md).
+One command brings up the production topology at small scale: edge → 2× `api` → PgBouncer → PostgreSQL, 2× `worker`, two Redis, MinIO, AI sidecar, web, with optional Prometheus/Grafana/Tempo. Design rationale: [HLD](architecture/HLD.md), component detail: [LLD](architecture/LLD.md).
+
+### Quick start
+
+```sh
+npm ci                                    # once (CLI uses socket.io-client for the realtime check)
+node scripts/stack/stack.mjs up --obs     # build + start everything, wait for health
+node scripts/stack/stack.mjs smoke        # 13 end-to-end checks through the edge
+```
+`npm run stack -- <command>` is the same CLI. Open <http://localhost:8080>; log in `admin@hatch.local` / `devpass123` (dev-only credentials; the hash is the committed one in `backend/.env.development`).
+
+Requirements: Docker Desktop (Windows/macOS) or Docker Engine (Linux), Node 22. First build takes several minutes (API image `npm ci`, web build); later starts reuse layers.
+
+#### Linux note
+Presigned upload URLs are signed for one host that **both** the api container and the browser must resolve. Docker Desktop provides `host.docker.internal` for both; on Linux set it to the machine's address: `S3_PUBLIC_HOST=$(hostname -I | awk '{print $1}') node scripts/stack/stack.mjs up`.
+
+### Services
+
+| Service | Role | Host port | Notes |
+|---|---|---|---|
+| `edge` | nginx LB: `/api`, `/socket.io` → api replicas, `/` → web | **8080** | re-resolves replicas every 5 s; retries only idempotent requests |
+| `web` | static SPA (Vite build) | — | same-origin: no API URL baked in |
+| `api` ×2 | `PROCESS_ROLE=api`: HTTP + Socket.IO | — | read-only rootfs, non-root, `no-new-privileges`, 1 CPU / 768 MB, 35 s stop grace |
+| `worker` ×2 | `PROCESS_ROLE=worker`: 15 queue consumers + scheduler | — | same image |
+| `migrate` | one-shot `prisma migrate deploy` (direct DB) | — | gates api/worker start |
+| `pgbouncer` | transaction pooling, bounded waits | — | apps use it; migrations bypass it |
+| `postgres` | PostgreSQL 16 + pgvector, `pg_stat_statements` | 5433 | healthcheck, slow-query log > 500 ms |
+| `redis-cache` / `redis-queue` | LRU cache / AOF + noeviction queue | 6379 / 6380 | |
+| `minio` + `createbuckets` | S3-compatible storage, `hatch-uploads`, `hatch-backups` | 9000 / 9001 | |
+| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`) |
+| `mailhog` | SMTP catcher | 8025 | OTP emails |
+| `prometheus`, `alertmanager`, `tempo`, `grafana`, exporters | `--obs` | 9090, 9093, 3200, **3001** | api/worker replicas discovered via DNS; postgres/redis exporters |
+
+### CLI
+
+| Command | What it does |
+|---|---|
+| `up [--obs] [--api N] [--worker N] [--no-build]` | build, start, wait healthy, enable `pg_stat_statements` |
+| `status [--db]` | containers + edge readiness (+ top queries by total time) |
+| `scale api=3 worker=4` | change replica counts live (edge and Prometheus pick them up) |
+| `smoke` | 13 checks: edge, SPA, readiness, auth, write, read, **async consumer**, **upload → direct PUT → complete → CDN**, **WebSocket**, rate-limit headers, replicas |
+| `chaos <fault> [--bypass] [--seconds N]` | inject a fault under load and print a per-second success/503/fail table |
+| `bypass on|off` | seed 50 fixture users and toggle the **local-only** auth bypass so load isn't capped by the per-user limiter |
+| `load [smoke|average|stress]` | seed, enable bypass, run k6 through the edge, restore |
+| `backup` / `restore-drill` | `pg_dump -Fc` to `.local/backups`; restore into a scratch DB and compare row counts |
+| `logs [service]`, `down [--volumes]` | tail logs; stop (optionally delete data) |
+
+Fault names: `api-kill`, `worker-kill`, `redis-cache`, `redis-queue`, `postgres`, `minio`, `ai-service`.
+
+### What has been verified on this stack
+
+Environment: Windows 11 laptop, Docker Desktop (WSL2), everything co-located, observability profile running. Treat latencies as **lower-bound hardware**, not capacity.
+
+#### Smoke — 13/13 pass
+Includes a real presigned upload through the public MinIO address and a WebSocket handshake through the edge.
+
+#### Fault drills (3 readers + 1 writer, 8 s healthy → fault → heal at 20 s)
+| Fault | Success | Behaviour during fault | Recovery |
+|---|---|---|---|
+| Kill 1 api replica | 99.6 % (4 in-flight lost) | edge retries on the survivor; one 2 s p95 spike (connect timeout) | immediate |
+| Kill 1 worker replica | 100 % | other worker consumes; leased job re-driven | immediate |
+| Stop cache Redis | 100 % | limiter fails open; caches miss | immediate |
+| Stop queue Redis | 100 % | writes ~3 s (enqueue deadline), events held in SQL outbox, `/ready` 503 | outbox drains on return |
+| Stop MinIO | 100 % | feed/post path unaffected; upload completion 503 | immediate |
+| Stop AI sidecar | 100 % | verification ends `failed/sidecar_unavailable` | immediate |
+| **Stop PostgreSQL** | 40–76 % (503 at ~40/s, **0 hard failures**) | fail-fast 503 within the pooler wait bound; sessions preserved | **1–2 s** after DB is back |
+
+Two real defects were found by these drills and fixed here: (1) PgBouncer's default 120 s `query_wait_timeout` turned a database outage into hung requests (no 503s for ~12 s) → bounded waits; (2) the compose k6 service pointed at the edge root, so the load test measured the SPA fallback and reported a perfect result → `BASE_URL` fixed and the k6 check now requires `application/json`.
+
+#### Load (k6 smoke, 10 VUs, 6 endpoints incl. works feed, through edge + 2 api + pooler)
+median 82 ms, p95 332 ms, max 548 ms, **0 % errors**, 600 checks all green. The p95 is above the 300 ms product target on this hardware; use a production-like host before treating it as a regression or a pass.
+
+#### Backup / restore
+`pg_dump -Fc` (877 KiB) restored into a scratch database; 10 key tables matched row-for-row; all migrations present.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Upload `PUT` fails / `complete` 503 | presign host unreachable from where the PUT runs | set `S3_PUBLIC_HOST` (Linux) |
+| `npm ci` fails in the api build | `backend/package-lock.json` out of sync (generate it with the **same npm major as the image**: run `npm install --package-lock-only` inside `node:22-alpine`) | regenerate lockfile |
+| Everything 429 | one identity above 100 req/min | `bypass on` for load/chaos; never in production |
+| Port in use (3000/8080/5433…) | a host-run API/dev server | stop it; the stack uses 8080 for the app |
+| `compose up` waits on `migrate` | schema migration failing | `docker compose -f infra/docker/docker-compose.yml logs migrate` |
+
+### Differences from production (deliberate)
+Single AZ; no TLS; MinIO instead of S3/CloudFront (so `NODE_ENV=staging` — `production` refuses a custom S3 endpoint); Postgres is a single container (no failover); queue Redis is a single instance; secrets are dev defaults; no WAF. The production config guard (`config.schema.ts`) is exercised by unit tests, not by this stack.
+
+## Commands and verification
+
+Run commands from the directory shown; use separate commands so one failure is not hidden by a later successful command in PowerShell.
+
+| Directory | Commands / intent |
+|---|---|
+| `backend/` | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` |
+| `backend/` | `npm run test:integration` — Testcontainers, actual migrations and isolated SQL/cache/queue services |
+| `frontend/` | `npm run lint`, `npm test`, `npm run build`, `npm run e2e` |
+| `mobile/` | `npm run typecheck`; `npx expo export --platform web --platform android --output-dir ../.local/exports` |
+| `design-system/` | `npm run verify`, `npm run lint`, `npm run test:visual` when golden fixtures exist |
+| `backend/ai-service/` | Install `requirements.txt` plus test dependencies used in root CI; run `python -m pytest tests` with provider mocks |
+| Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
+| Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
+| Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation |
+| Root | `node scripts/stack/stack.mjs smoke|chaos|restore-drill|load` — end-to-end, fault and recovery checks on the compose stack |
+
+Focused examples use installed workspace executables:
+
+```sh
+# in backend
+node ../node_modules/jest/bin/jest.js --runInBand src/modules/profile/profile.service.spec.ts
+node ../node_modules/jest/bin/jest.js --config jest.integration.config.ts --runInBand test/integration/profile.test.ts
+# in frontend
+node ../node_modules/vitest/vitest.mjs run --maxWorkers=2
+```
+
+Rebuild `.local/reliability/web` (`expo export --platform web --output-dir ../.local/reliability/web` from `mobile/`) before the browser-journey integration suite; a stale export fails with "Unmatched Route". Run independent Docker integration suites sequentially in this workspace; shared Testcontainers cleanup can interfere across processes. Do not run timing measurements alongside CPU-heavy builds. Browser QA scripts under `scripts/qa/` often use mocked API fixtures; read each script's report scope before citing it as live integration evidence. Their `.local/` output is transient and may be overwritten.
+
+## Coding and design workflow
+
+- Prefer targeted fixes; run the relevant test, verify behavior, inspect the diff, then continue. Keep existing unrelated edits intact.
+- Use DTO schemas for validation and service-level authorization. Cross-module imports go through public barrels. Do not bypass global guards to hide an auth bug.
+- Keep session/query/socket state isolated across logout/login; ensure mutations invalidate related profile/feed/community/notification views.
+- For effects that must survive retries, use transactions, operation/outbox records and effect-specific receipts. A Redis claim alone is not proof of a completed external effect.
+- Before modifying native UI components, read [the registry](../design-system/INDEX.md), relevant [atom/component specs](../design-system/specs/), and [token dictionary](../design-system/tokens/tokens.md). Specs are machine-readable build inputs; retain their frontmatter and paths.
+- Edit `design-system/tokens/tokens.json`, regenerate primitives, use semantic tokens in component source, compose existing atoms, and cover loading/empty/error/overflow states. New components need a spec before implementation. Use accessible controls and at least 44-point touch targets.
+- `npm run verify` rebuilds tokens/registry, typechecks, lints token use, validates spec/code contracts and checks contrast. Inspect generated diffs. `INDEX.md` contains generator-owned sections.
+- Component acceptance also requires frontmatter/anatomy/token/state coverage, a matching export, registry/gallery inclusion, Dynamic Type/reduced-motion support, and visual comparisons. The historical UI target was at most 2% pixel deviation with golden fixtures; a ready harness without captured fixtures does not meet that target.
+- Reference screen assets/inventory support comparisons; no pixel-accuracy claim is valid without actual comparisons. Graphik is licensed and absent; current Inter fallback is deliberate.
+- Git: `main` is the integration branch; work on a short-lived branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request so CI runs. Conventional-commit messages (`feat:`, `fix:`, `docs:`, `chore:`). Do not push to `main` directly once branch protection is on; releases are tags `vX.Y.Z` (which trigger the gated CD). Consult `backend/AGENTS.md` for agent-specific rules.
+
+## Debugging
+
+| Symptom | Check / correction |
+|---|---|
+| Missing/invalid authorization | Session token, `/auth/me`, expiry/revocation and API host; do not inject arbitrary auth headers |
+| Login gets 429 | Respect auth rate limits; reuse isolated test sessions rather than disabling protection |
+| Blank/old screen | Correct client/port, browser runtime console, failed API request, route guard and loaded bundle |
+| Duplicate React/hook errors | Root workspace install, compatible pinned React/native versions, Vite dedupe |
+| Expo connection fails | Current LAN address, same Wi-Fi, Metro port, SDK compatibility, firewall and backend reachability |
+| Upload 404/403 or image missing | Bucket provisioning, owned/ready asset, CORS, endpoint/signature host and public dev delivery policy |
+| Queue work missing/stalled | Queue Redis, process role, pending outbox, retry/DLQ state and the consumer's receipt semantics |
+| Socket data stale | Account-bound connection, reconnect history, server persistence and invalidated query keys |
+| Build spawning denied / resource timeout | Check execution permissions and reduce concurrent workers; a test not executed is not a pass |
+
+Do not paste secrets into logs. The API uses redacted Pino logging and request IDs. Optional local monitoring:
+
+```sh
+docker compose -f infra/docker/docker-compose.yml --profile observability up -d
+```
+
+Grafana 3001, Prometheus 9090, Alertmanager 9093, Tempo 3200/OTLP 4318. The default combined API/worker process exposes metrics on 9464; the separate worker scrape target may be down unless a worker process is actually running. Inspect `infra/observability/` for the concrete scrape and alert configuration.
+
+## Build, release and recovery workflow
+
+Active automation lives only in the root `.github/`: [`ci.yml`](../.github/workflows/ci.yml) (backend image/unit/integration, AI tests, browser lint/tests/build, mobile typecheck and exports, Terraform fmt/validate/tfsec, and a full-stack job that boots the compose stack, runs smoke, kills replicas under load, load-smokes and restore-drills), [`design-system.yml`](../.github/workflows/design-system.yml) and [`cd.yml`](../.github/workflows/cd.yml) (gated AWS deploy; see the [AWS runbook](deployment/aws.md)).
+
+The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
+
+Before any approved release: build/test the final candidate, record immutable digests/migration version, verify production config without exposing secrets, review Terraform plan, and execute the [release checklist](QUALITY.md#release-checklist). Public client hosting/build distribution requires its own selected provider and production configuration.
+
+Operational diagnostics should first inspect readiness, API errors, queue depth/age, pending outbox and dead letters without changing data. Restore drills use a fresh isolated database/bucket and compare records/object bytes plus user journeys. Rollback must use a previously verified compatible artifact and account for additive migrations. RTO/RPO, provider backup retention, on-call routing and queue-loss reconciliation are not yet accepted production guarantees. `backend/scripts/` contains debugging, DLQ/reliability and load tools; inspect each tool before executing it against shared services.
+
+## Incident response
+
+These are investigation steps, not authorization to mutate production. Record the alert, candidate artifact, timestamps and request IDs. Use the environment's confirmed on-call owner; that owner and alert delivery remain TODO for production.
+
+| Alert / symptom | First checks | Recovery decision |
+|---|---|---|
+| API down / high 5xx | `/api/v1/ready`, process/service events, dependencies and sanitized logs | Compare with last known good artifact; rollback only after approval and compatibility review |
+| API latency | Per-route RED traces, DB pool/query time, CPU, external calls | Identify the bottleneck before scaling; record p95/p99 and data/request mix |
+| Queue backlog / worker down | Worker process role, Redis connectivity/memory, oldest job and pending outbox age | Restore connectivity/consumer first; approved scaling must preserve receipt/cutover assumptions |
+| Dead letters | From `backend/`, `npx ts-node scripts/replay-dlq.ts --list`; inspect error cause and source state | Replay only scoped events whose effects can safely retry; never blindly purge or replay everything |
+| Socket storm / missing history | Active connection count, account isolation, reconnect rate and persisted message history | Recover history from SQL; confirm client backoff and server limits before changing capacity |
+| Counter drift | Current source rows versus derived counters, receipt and reconciliation evidence | Investigate missing/duplicate effects; source reconciliation and receipt rollout require a reviewed plan |
+| Redis memory / queue loss | Distinguish LRU cache from noeviction queue; persistence, volume and backlog | Cache loss is harmless. For queue loss run `npx ts-node scripts/replay-outbox.ts --since <loss time − 5 min>` (dry run), then `--apply`: it re-delivers outbox rows and consumers are replay-safe |
+| Media failure | Presign/complete status, ownership/readiness, signature host, bucket/CORS and object bytes | Fix the identified configuration/lifecycle issue; preserve objects while diagnosing |
+
+Alert thresholds are implemented in `infra/observability/alerts.yml`; provider SLOs and whole-app performance targets have not been operationally accepted. A repository-relative runbook annotation must be turned into a reachable documentation URL when configuring real alert delivery.
+
+Production deployment, credential changes, destructive operations, billing/DNS/infrastructure changes and commit/push require explicit authorization. This document describes the workflow; it does not supply that authorization.

@@ -5,7 +5,10 @@ import json
 
 from groq import Groq
 
+import time
+
 from ..config import settings
+from ..usage import log_usage
 from .schemas import ParsedProfile
 
 SYSTEM_PROMPT = (
@@ -125,12 +128,15 @@ def extract_resume(
     ]
 
     for attempt in range(2):
+        _started = time.monotonic()
         completion = client.chat.completions.create(
             model=settings.groq_model,
             temperature=0,
+            max_tokens=settings.resume_max_output_tokens,
             response_format={"type": "json_object"},
             messages=messages,
         )
+        log_usage("resume_keywords", settings.groq_model, completion, _started, attempt + 1)
         content = completion.choices[0].message.content or ""
         try:
             data = json.loads(content)

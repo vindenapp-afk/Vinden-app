@@ -20,6 +20,7 @@ export class RoutingDecisionDto extends createZodDto(routingDecisionSchema) {}
 export const sessionListItemSchema = z.object({
   id: z.string(),
   status: z.string(),
+  createdAt: z.number(),
   lastActiveAt: z.number().nullable(),
   expireAt: z.number().nullable(),
 });

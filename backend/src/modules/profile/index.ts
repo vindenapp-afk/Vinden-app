@@ -1,2 +1,3 @@
 export * from './profile.module';
 export * from './profile.service';
+export * from './activity-log.worker';

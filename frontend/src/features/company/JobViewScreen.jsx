@@ -44,7 +44,7 @@ function JobViewBody({ companyId, jobId }) {
 
       <Box>
         <Flex align="center" justify="between" mb="2">
-          <Heading size="4">Applicants</Heading>
+          <Heading as="h2" size="4">Applicants</Heading>
           <Text size="2" color="accent" className="tap-target" onClick={() => navigate(`/company/${companyId}/dashboard/jobs/${jobId}/applicants`)}>
             View all
           </Text>

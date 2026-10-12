@@ -1,8 +1,8 @@
-import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Select, Box, Button, Separator, Switch } from '@radix-ui/themes'
-import { ArrowLeftIcon, PersonIcon } from '@radix-ui/react-icons'
+import { Flex, Text, Heading, Select, Box, Button, Separator, Switch } from '@radix-ui/themes'
+import { PersonIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
+import SettingsHeader from '../../components/SettingsHeader.jsx'
 import {
   PROFILE_VISIBILITY_FIELDS,
   POSTS_VISIBILITY,
@@ -17,10 +17,11 @@ import { avatarColorFor } from '../../services/feed.js'
 
 const cap = (s) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
-function VisSelect({ label, value, options, onChange }) {
+function VisSelect({ label, value, options, onChange, hint }) {
   return (
     <Flex direction="column" gap="2">
       <Text size="2" weight="bold">{label}</Text>
+      {hint && <Text size="1" color="gray">{hint}</Text>}
       <Select.Root value={value} onValueChange={onChange}>
         <Select.Trigger aria-label={label} variant="soft" style={{ width: '100%' }} />
         <Select.Content>
@@ -64,7 +65,7 @@ function Body() {
   return (
     <Flex direction="column" gap="5">
       <Flex direction="column" gap="3">
-        <Heading size="4">Show on profile</Heading>
+        <Heading as="h2" size="4">Show on profile</Heading>
         {PROFILE_VISIBILITY_FIELDS.map((f) => (
           <Flex key={f.key} align="center" justify="between">
             <Text size="2" weight="medium">{f.label}</Text>
@@ -77,14 +78,14 @@ function Body() {
         ))}
       </Flex>
 
-      <VisSelect label="Who can see your posts" value={data.postsVisibility ?? 'everyone'} options={POSTS_VISIBILITY} onChange={(v) => set({ postsVisibility: v })} />
-      <VisSelect label="Who can see your communities" value={data.communityVisibility ?? 'everyone'} options={COMMUNITY_VISIBILITY} onChange={(v) => set({ communityVisibility: v })} />
+      <VisSelect hint="Applies to your profile, activity and search. Each post's own audience still applies elsewhere." label="Who can see your posts" value={data.postsVisibility ?? 'everyone'} options={POSTS_VISIBILITY} onChange={(v) => set({ postsVisibility: v })} />
+      <VisSelect hint="Hides community activity (joined, created) on your profile timeline." label="Who can see your communities" value={data.communityVisibility ?? 'everyone'} options={COMMUNITY_VISIBILITY} onChange={(v) => set({ communityVisibility: v })} />
       <VisSelect label="Contact info visibility" value={data.contactVisibility ?? 'connections'} options={CONTACT_VISIBILITY} onChange={(v) => set({ contactVisibility: v })} />
 
       <Separator size="4" my="1" />
 
       <Flex direction="column" gap="3">
-        <Heading size="4">Blocked Accounts</Heading>
+        <Heading as="h2" size="4">Blocked Accounts</Heading>
         <QueryBoundary fallback={() => <Text size="2" color="gray">Couldn&apos;t load blocked accounts.</Text>}>
           <Blocked />
         </QueryBoundary>
@@ -94,17 +95,11 @@ function Body() {
 }
 
 export default function PrivacySettingsScreen() {
-  const navigate = useNavigate()
   return (
     <PhoneShell>
       <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Heading size="5">Privacy &amp; Visibility</Heading>
-        </Flex>
-        <Box px="5">
+        <SettingsHeader title="Privacy & Visibility" />
+        <Box px="4" pt="5" className="settings-reference-fields">
           <QueryBoundary>
             <Body />
           </QueryBoundary>

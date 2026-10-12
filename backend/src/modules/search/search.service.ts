@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { generateId } from '../../lib/db/id.helper';
 import { postVisibilityPredicate } from '../../lib/content/visibility';
+import { postsAudiencePredicate } from '../../lib/privacy/audience';
 import { eventVisibilityPredicate } from '../../lib/events/visibility';
 import { mapEventCardEntity, EventCardEntity } from '../../lib/events/event-card.helper';
 import { SearchQueryDto } from './schemas/search.schema';
@@ -76,11 +77,9 @@ export class SearchService {
   ) {
     const visibility = postVisibilityPredicate(
       viewerId,
-      Prisma.raw('sd.author_id'),
-      Prisma.raw('sd.visibility'),
-      // search_documents has no community_id mirror — resolve it from the
-      // backing post row (entity_id is the post id for post/blog/portfolio).
-      Prisma.raw('(SELECT pv.community_id FROM posts pv WHERE pv.id = sd.entity_id)'),
+      Prisma.raw('p.author_id'),
+      Prisma.raw('p.visibility'),
+      Prisma.raw('p.community_id'),
     );
     return this.prisma.$queryRaw<
       {
@@ -92,11 +91,16 @@ export class SearchService {
       }[]
     >`
       SELECT sd.entity_type AS "entityType", sd.entity_id AS "entityId",
-             sd.title, sd.body, sd.author_id AS "authorId"
+             sd.title, sd.body, p.author_id AS "authorId"
       FROM search_documents sd
+      -- The async index may lag a privacy change or deletion. Always authorize
+      -- against the current source row before returning indexed text.
+      JOIN posts p ON p.id = sd.entity_id
       WHERE sd.entity_type IN (${Prisma.join(entityTypes)})
+        AND p.deleted_at IS NULL AND p.status = 'published'
         AND sd.tsv @@ websearch_to_tsquery('english', ${q})
         AND ${visibility}
+        AND ${postsAudiencePredicate(viewerId, Prisma.raw('p.author_id'))}
       ORDER BY ts_rank(sd.tsv, websearch_to_tsquery('english', ${q})) DESC, sd.entity_id DESC
       LIMIT ${limit} OFFSET ${offset}`;
   }

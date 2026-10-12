@@ -85,10 +85,29 @@ resource "aws_ecs_task_definition" "api" {
   execution_role_arn       = aws_iam_role.ecs_execution.arn
   task_role_arn            = aws_iam_role.ecs_task.arn
 
+  volume {
+    name = "tmp"
+  }
+
   container_definitions = jsonencode([{
     name      = "api"
-    image     = "${var.ecr_api_url}:latest"
+    image     = "${var.ecr_api_url}@${var.api_image_digest}"
     essential = true
+
+    # Hardening (parity with infra/docker/docker-compose.yml): immutable root
+    # filesystem with a scratch /tmp, no Linux capabilities, a reaping init
+    # process, and an explicit drain window matching enableShutdownHooks().
+    readonlyRootFilesystem = true
+    stopTimeout            = 30
+    linuxParameters = {
+      initProcessEnabled = true
+      capabilities       = { drop = ["ALL"] }
+    }
+    mountPoints = [{
+      sourceVolume  = "tmp"
+      containerPath = "/tmp"
+      readOnly      = false
+    }]
 
     portMappings = [{
       containerPort = 3000
@@ -142,10 +161,29 @@ resource "aws_ecs_task_definition" "worker" {
   execution_role_arn       = aws_iam_role.ecs_execution.arn
   task_role_arn            = aws_iam_role.ecs_task.arn
 
+  volume {
+    name = "tmp"
+  }
+
   container_definitions = jsonencode([{
     name      = "api"
-    image     = "${var.ecr_api_url}:latest"
+    image     = "${var.ecr_api_url}@${var.api_image_digest}"
     essential = true
+
+    # Hardening (parity with infra/docker/docker-compose.yml): immutable root
+    # filesystem with a scratch /tmp, no Linux capabilities, a reaping init
+    # process, and an explicit drain window matching enableShutdownHooks().
+    readonlyRootFilesystem = true
+    stopTimeout            = 30
+    linuxParameters = {
+      initProcessEnabled = true
+      capabilities       = { drop = ["ALL"] }
+    }
+    mountPoints = [{
+      sourceVolume  = "tmp"
+      containerPath = "/tmp"
+      readOnly      = false
+    }]
 
     portMappings = [{
       containerPort = 3000
@@ -156,6 +194,9 @@ resource "aws_ecs_task_definition" "worker" {
       { name = "PROCESS_ROLE", value = "worker" },
       { name = "NODE_ENV", value = var.environment },
       { name = "PORT", value = "3000" },
+      # Queue depth as CloudWatch EMF log lines (namespace Hatch/Queues): the
+      # signal worker autoscaling and the backlog alarm follow.
+      { name = "METRICS_EMF", value = "true" },
     ]
 
     secrets = [for k, v in var.secret_keys : {
@@ -199,12 +240,31 @@ resource "aws_ecs_task_definition" "migrate" {
   execution_role_arn       = aws_iam_role.ecs_execution.arn
   task_role_arn            = aws_iam_role.ecs_task.arn
 
+  volume {
+    name = "tmp"
+  }
+
   container_definitions = jsonencode([{
     name      = "api"
-    image     = "${var.ecr_api_url}:latest"
+    image     = "${var.ecr_api_url}@${var.api_image_digest}"
     essential = true
 
-    command = ["npx", "prisma", "migrate", "deploy"]
+    # Hardening (parity with infra/docker/docker-compose.yml): immutable root
+    # filesystem with a scratch /tmp, no Linux capabilities, a reaping init
+    # process, and an explicit drain window matching enableShutdownHooks().
+    readonlyRootFilesystem = true
+    stopTimeout            = 30
+    linuxParameters = {
+      initProcessEnabled = true
+      capabilities       = { drop = ["ALL"] }
+    }
+    mountPoints = [{
+      sourceVolume  = "tmp"
+      containerPath = "/tmp"
+      readOnly      = false
+    }]
+
+    command = ["node_modules/.bin/prisma", "migrate", "deploy"]
 
     environment = [
       { name = "NODE_ENV", value = var.environment },
@@ -271,7 +331,7 @@ resource "aws_ecs_task_definition" "ai" {
 
   container_definitions = jsonencode([{
     name      = "ai"
-    image     = "${var.ecr_ai_url}:latest"
+    image     = "${var.ecr_ai_url}@${var.ai_image_digest}"
     essential = true
 
     portMappings = [{
@@ -348,8 +408,12 @@ resource "aws_lb" "main" {
 
   # Socket.IO pings every 25 s and connections are long-lived. The ALB default
   # is 60 s, which silently drops idle WebSockets about a minute in — the exact
-  # symptom documented in deployment_aws.md Appendix E.
+  # investigate this startup symptom using docs/DEVELOPMENT.md incident response.
   idle_timeout = 120
+
+  # Reject malformed header names instead of passing them to the app (request
+  # smuggling / header-injection hardening).
+  drop_invalid_header_fields = true
 
   tags = {
     Environment = var.environment
@@ -379,6 +443,8 @@ resource "aws_lb_target_group" "api" {
 }
 
 resource "aws_lb_listener" "https" {
+  count = var.acm_certificate_arn != "" ? 1 : 0
+
   load_balancer_arn = aws_lb.main.arn
   port              = 443
   protocol          = "HTTPS"
@@ -392,6 +458,8 @@ resource "aws_lb_listener" "https" {
 }
 
 resource "aws_lb_listener" "http_redirect" {
+  count = var.acm_certificate_arn != "" ? 1 : 0
+
   load_balancer_arn = aws_lb.main.arn
   port              = 80
   protocol          = "HTTP"
@@ -403,6 +471,20 @@ resource "aws_lb_listener" "http_redirect" {
       protocol    = "HTTPS"
       status_code = "HTTP_301"
     }
+  }
+}
+
+# HTTP-only mode (no certificate): the ALB forwards port 80 straight to the API.
+resource "aws_lb_listener" "http_forward" {
+  count = var.acm_certificate_arn == "" ? 1 : 0
+
+  load_balancer_arn = aws_lb.main.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.api.arn
   }
 }
 
@@ -430,8 +512,14 @@ resource "aws_ecs_service" "api" {
     container_port   = 3000
   }
 
+  depends_on = [
+    aws_lb_listener.https,
+    aws_lb_listener.http_redirect,
+    aws_lb_listener.http_forward,
+  ]
+
   lifecycle {
-    ignore_changes = [task_definition]
+    ignore_changes = [task_definition, desired_count]
   }
 }
 
@@ -454,7 +542,7 @@ resource "aws_ecs_service" "worker" {
   }
 
   lifecycle {
-    ignore_changes = [task_definition]
+    ignore_changes = [task_definition, desired_count]
   }
 }
 
@@ -479,6 +567,93 @@ resource "aws_appautoscaling_policy" "api_cpu" {
     }
     target_value       = 70
     scale_in_cooldown  = 300
+    scale_out_cooldown = 60
+  }
+}
+
+# ---- worker autoscaling ------------------------------------------------------
+# Workers are I/O- and provider-bound (LLM calls, SMTP, FCM), so CPU alone
+# under-reacts: a backlog of verification jobs leaves CPUs idle. The primary
+# signal is backlog per running task, from the EMF metric the workers publish.
+resource "aws_appautoscaling_target" "worker" {
+  max_capacity       = var.worker_max_count
+  min_capacity       = var.worker_desired_count
+  resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.worker.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  service_namespace  = "ecs"
+}
+
+resource "aws_appautoscaling_policy" "worker_backlog" {
+  name               = "${var.project}-worker-backlog"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.worker.resource_id
+  scalable_dimension = aws_appautoscaling_target.worker.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.worker.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    target_value = var.worker_backlog_per_task
+
+    customized_metric_specification {
+      metrics {
+        id          = "backlog"
+        label       = "Waiting jobs, all queues"
+        return_data = false
+        metric_stat {
+          stat = "Maximum"
+          metric {
+            namespace   = "Hatch/Queues"
+            metric_name = "WaitingTotal"
+          }
+        }
+      }
+      metrics {
+        id          = "tasks"
+        label       = "Running worker tasks"
+        return_data = false
+        metric_stat {
+          stat = "Average"
+          metric {
+            namespace   = "ECS/ContainerInsights"
+            metric_name = "RunningTaskCount"
+            dimensions {
+              name  = "ClusterName"
+              value = aws_ecs_cluster.main.name
+            }
+            dimensions {
+              name  = "ServiceName"
+              value = aws_ecs_service.worker.name
+            }
+          }
+        }
+      }
+      metrics {
+        id          = "backlog_per_task"
+        label       = "Backlog per worker task"
+        expression  = "backlog / tasks"
+        return_data = true
+      }
+    }
+
+    # Out fast (a verification backlog is user-visible), in slowly: a scale-in
+    # stops tasks, and a long LLM job is re-driven by lease expiry, not lost.
+    scale_out_cooldown = 60
+    scale_in_cooldown  = 600
+  }
+}
+
+resource "aws_appautoscaling_policy" "worker_cpu" {
+  name               = "${var.project}-worker-cpu"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.worker.resource_id
+  scalable_dimension = aws_appautoscaling_target.worker.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.worker.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+    target_value       = 70
+    scale_in_cooldown  = 600
     scale_out_cooldown = 60
   }
 }

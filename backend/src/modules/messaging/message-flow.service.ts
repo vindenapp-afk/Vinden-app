@@ -12,6 +12,7 @@ import { Prisma, Message } from '@prisma/client';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
+import { DomainEvent } from '../../lib/domain';
 import { generateId } from '../../lib/db/id.helper';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
 import { QUEUES } from '../../lib/queue/queues';
@@ -99,6 +100,7 @@ export class MessageFlowService {
     const nonce = input.clientGeneratedNonce ?? null;
 
     let message: Message;
+    let sentEvent!: DomainEvent;
     try {
       message = await this.prisma.$transaction(async (tx) => {
         const created = await tx.message.create({
@@ -120,6 +122,14 @@ export class MessageFlowService {
           where: { id: conversationId },
           data: { lastMessageId: id, lastMessageAt: created.createdAt },
         });
+        sentEvent = createDomainEvent('message.sent', 'Message', id, senderId, {
+          conversationId,
+          conversationType: ctx.conversation.type,
+          senderId,
+          recipientIds: ctx.recipientUserIds,
+          preview: this.previewOf(created),
+        });
+        await this.dispatcher.record(tx, sentEvent);
         return created;
       });
     } catch (err) {
@@ -164,15 +174,7 @@ export class MessageFlowService {
     }
 
     // Async side effects (push, etc.).
-    await this.dispatcher.emit(
-      createDomainEvent('message.sent', 'Message', id, senderId, {
-        conversationId,
-        conversationType: ctx.conversation.type,
-        senderId,
-        recipientIds: ctx.recipientUserIds,
-        preview: this.previewOf(message),
-      }),
-    );
+    await this.dispatcher.emit(sentEvent);
 
     return { message: dto, deduped: false };
   }
@@ -227,7 +229,7 @@ export class MessageFlowService {
       nextCursor = extra?.conversationId;
     }
 
-    const unread = await this.redis.hgetall(this.unreadKey(userId));
+    const unread = (await this.getUnreadCounts(userId)).conversations;
 
     // Resolve every DM peer up front: one id lookup per direct conversation, then
     // a single batched user read. The inbox renders a name + avatar per row, so
@@ -276,8 +278,7 @@ export class MessageFlowService {
             userId: otherId,
             isOnline: other?.showOnlineStatus ? await this.emitter.isOnline(otherId) : false,
             name: other
-              ? ([other.firstName, other.lastName].filter(Boolean).join(' ').trim() ||
-                other.username)
+              ? [other.firstName, other.lastName].filter(Boolean).join(' ').trim() || other.username
               : null,
             username: other?.username ?? null,
             avatarUrl: other?.avatarUrl ?? null,
@@ -304,14 +305,26 @@ export class MessageFlowService {
   }
 
   async getUnreadCounts(userId: string) {
-    const hash = await this.redis.hgetall(this.unreadKey(userId));
+    // Read pointers/messages are durable. Cache eviction or a process stopping
+    // before a Redis increment must not turn acknowledged messages into zero unread.
+    const rows = await this.prisma.$queryRaw<{ conversation_id: string; count: number }[]>`
+      SELECT p.conversation_id, count(m.id)::int AS count
+      FROM conversation_participants p
+      JOIN conversations c ON c.id = p.conversation_id AND c.deleted_at IS NULL
+      JOIN messages m ON m.conversation_id = p.conversation_id
+        AND m.sender_id <> ${userId}::uuid
+        AND m.created_at >= p.joined_at
+        AND (p.last_read_message_id IS NULL OR m.id > p.last_read_message_id)
+        AND m.deleted_scope IS DISTINCT FROM 'everyone'
+      LEFT JOIN message_hides h ON h.message_id = m.id AND h.user_id = ${userId}::uuid
+      WHERE p.user_id = ${userId}::uuid AND h.message_id IS NULL
+      GROUP BY p.conversation_id`;
     const conversations: Record<string, number> = {};
     let total = 0;
-    for (const [k, v] of Object.entries(hash)) {
-      if (k === 'total') continue;
-      conversations[k] = Number(v);
+    for (const row of rows) {
+      conversations[row.conversation_id] = Number(row.count);
+      total += Number(row.count);
     }
-    total = Number(hash['total'] ?? 0);
     return { conversations, total };
   }
 

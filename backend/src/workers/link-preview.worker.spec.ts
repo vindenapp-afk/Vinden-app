@@ -5,6 +5,9 @@ jest.mock('../lib/link-preview/ssrf', () => ({
   // Default: every URL passes the SSRF guard (returns a URL object). Individual
   // tests override to simulate a blocked hop.
   assertPublicHttpUrl: jest.fn(async (u: string) => new URL(u)),
+  // The real guardedFetch pins DNS at connect time; here it delegates to the
+  // per-test `global.fetch` stub so the worker's control flow stays testable.
+  guardedFetch: (u: string | URL, init?: RequestInit) => global.fetch(u as string, init),
 }));
 
 const mockedAssert = ssrf.assertPublicHttpUrl as jest.Mock;

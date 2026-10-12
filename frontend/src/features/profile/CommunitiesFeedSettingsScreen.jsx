@@ -32,7 +32,7 @@ export default function CommunitiesFeedSettingsScreen() {
 
         <Flex direction="column" px="5" gap="6">
           <Flex direction="column" gap="3">
-            <Heading size="4">Your Journey Point</Heading>
+            <Heading as="h2" size="4">Your Journey Point</Heading>
             <Flex gap="2" wrap="wrap">
               {JOURNEY_POINT_OPTIONS.map((o) => (
                 <Chip key={o} label={o} selected={journeyPoint === o} onClick={() => setJourneyPoint(o)} />
@@ -41,7 +41,7 @@ export default function CommunitiesFeedSettingsScreen() {
           </Flex>
 
           <Flex direction="column" gap="3">
-            <Heading size="4">Interests</Heading>
+            <Heading as="h2" size="4">Interests</Heading>
             <Flex gap="2" wrap="wrap">
               {INTEREST_OPTIONS.map((o) => (
                 <Chip key={o} label={o} selected={interests.includes(o)} onClick={() => toggleInterest(o)} />

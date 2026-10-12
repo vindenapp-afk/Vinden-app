@@ -400,6 +400,8 @@ export class MessagingService {
         userId: targetUserId,
       }),
     );
+    // Membership ended: stop typing fan-out to the removed user's open sockets.
+    this.emitter.evictFromConversation(targetUserId, conversationId);
     const members = await this.participantIds(conversationId);
     this.emitter.emitToUsers([...members, targetUserId], 'CONVERSATION_UPDATED', {
       conversationId,

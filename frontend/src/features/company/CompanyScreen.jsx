@@ -26,7 +26,7 @@ function OverviewTab({ id }) {
     <Flex direction="column" gap="5">
       {rails.map(([label, items]) => (
         <Box key={label}>
-          <Heading size="3" mb="2">{label}</Heading>
+          <Heading as="h2" size="3" mb="2">{label}</Heading>
           <Flex direction="column" gap="2">
             {items.map((r) => (
               <Text key={r.postId} size="2" color="gray" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
@@ -61,7 +61,7 @@ function PeopleTab({ id }) {
   return (
     <Flex direction="column" gap="5">
       <Box>
-        <Heading size="3" mb="2">Team</Heading>
+        <Heading as="h2" size="3" mb="2">Team</Heading>
         {members.length === 0 ? (
           <Text size="2" color="gray">No team members listed.</Text>
         ) : (
@@ -78,7 +78,7 @@ function PeopleTab({ id }) {
       </Box>
       {pymk.length > 0 && (
         <Box>
-          <Heading size="3" mb="2">People you may know</Heading>
+          <Heading as="h2" size="3" mb="2">People you may know</Heading>
           {pymk.map((m) => (
             <Flex key={m.userId} align="center" gap="3" py="2">
               <Box style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0 }} />
@@ -114,7 +114,7 @@ function AboutTab({ id }) {
       </Flex>
       {(data.benefits ?? []).length > 0 && (
         <Box>
-          <Heading size="3" mb="2">Benefits</Heading>
+          <Heading as="h2" size="3" mb="2">Benefits</Heading>
           <Flex direction="column" gap="1">
             {data.benefits.map((b) => (
               <Flex key={b} gap="2" align="start"><Text size="2" color="gray">•</Text><Text size="2" color="gray">{b}</Text></Flex>

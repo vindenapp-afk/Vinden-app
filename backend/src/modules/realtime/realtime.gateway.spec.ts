@@ -96,6 +96,36 @@ describe('RealtimeGateway.handleConnection', () => {
     expect(client.disconnect).toHaveBeenCalledWith(true);
   });
 
+  it('tells the client a dependency is down (not "invalid token") when the user lookup cannot reach the database', async () => {
+    const { Prisma } = jest.requireActual('@prisma/client');
+    const { gateway, clerkService, prisma } = makeMocks();
+    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1', sessionId: 's1' });
+    prisma.user.findUnique.mockRejectedValue(
+      new Prisma.PrismaClientInitializationError("Can't reach database server", '6.0.0', 'P1001'),
+    );
+    const client = makeSocket();
+
+    await gateway.handleConnection(client);
+
+    expect(client.emit).toHaveBeenCalledWith('ERROR', { code: 'service_unavailable' });
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('records the session id on an admitted socket (so logout can evict it)', async () => {
+    const { gateway, clerkService, prisma } = makeMocks();
+    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1', sessionId: 'sess-7' });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      accountStatus: 'active',
+      isOnboardingComplete: true,
+    });
+    const client = makeSocket();
+
+    await gateway.handleConnection(client);
+
+    expect(client.data.sessionId).toBe('sess-7');
+  });
+
   it('rejects when no user found (webhook race)', async () => {
     const { gateway, clerkService, prisma } = makeMocks();
     clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });

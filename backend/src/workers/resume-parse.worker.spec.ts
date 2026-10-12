@@ -42,7 +42,10 @@ describe('ResumeParseWorker', () => {
     prisma = createMockPrismaService();
     dispatcher = createMockEventDispatcher();
     worker = new ResumeParseWorker(prisma as any, storage, config, dispatcher as any);
-    prisma.candidateResume.findUnique.mockResolvedValue({ resumeMediaId: 'media-1' });
+    prisma.candidateResume.findUnique.mockResolvedValue({
+      resumeMediaId: 'media-1',
+      status: 'processing',
+    });
     prisma.mediaAsset.findUnique.mockResolvedValue({
       storageKey: 'k',
       contentType: 'application/pdf',
@@ -60,7 +63,8 @@ describe('ResumeParseWorker', () => {
     const update = prisma.candidateResume.updateMany.mock.calls[0][0];
     expect(update.data).toMatchObject({ status: 'ready' });
     expect(update.data.keywords).toEqual(['python', 'redis', 'kafka']); // deduped/lowercased
-    expect(dispatcher.emit).toHaveBeenCalledWith(
+    expect(dispatcher.record).toHaveBeenCalledWith(
+      prisma,
       expect.objectContaining({ type: 'resume.parsed' }),
     );
   });
@@ -88,9 +92,9 @@ describe('ResumeParseWorker', () => {
     });
 
     it('drops junk fields instead of failing the parse', async () => {
-      global.fetch = jest.fn().mockResolvedValue(
-        withProfile({ role: '   ', location: 42, years_experience: 'eight' }),
-      );
+      global.fetch = jest
+        .fn()
+        .mockResolvedValue(withProfile({ role: '   ', location: 42, years_experience: 'eight' }));
       await worker.handle(event());
       const update = prisma.candidateResume.updateMany.mock.calls[0][0];
       expect(update.data.suggestions).toEqual({});
@@ -130,7 +134,8 @@ describe('ResumeParseWorker', () => {
         data: expect.objectContaining({ status: 'failed', failureReason: 'no_extractable_text' }),
       }),
     );
-    expect(dispatcher.emit).toHaveBeenCalledWith(
+    expect(dispatcher.record).toHaveBeenCalledWith(
+      prisma,
       expect.objectContaining({ type: 'resume.parse_failed' }),
     );
   });

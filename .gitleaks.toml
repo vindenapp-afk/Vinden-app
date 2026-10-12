@@ -1,0 +1,22 @@
+# Secret-scan policy for CI (`secrets` job in .github/workflows/ci.yml) and for
+# local `gitleaks detect`. Anything allowed here is a public or throwaway value;
+# real credentials never live in the repo (they come from AWS Secrets Manager /
+# GitHub environments — see docs/deployment/aws.md).
+title = "Hatch gitleaks policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Dev/test fixtures and removed public client keys"
+paths = [
+  # Removed Expo app: EAS profiles carried Clerk *publishable* test keys
+  # (public by design; Clerk has since been removed from the product).
+  '''backend/frontend/eas\.json''',
+  # Unit-test fixtures (fake JWT secrets used to exercise config validation).
+  '''.*\.spec\.ts''',
+  # Documented local-only defaults for the Docker dev stack.
+  '''backend/\.env\.development''',
+  '''backend/\.env\.example''',
+  '''infra/docker/docker-compose\.yml''',
+]

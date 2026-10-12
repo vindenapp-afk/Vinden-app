@@ -101,7 +101,7 @@ describe('Reliability journeys (isolated real services)', () => {
     process.env.LINK_PREVIEW_ENABLED = 'false';
     process.env.OTEL_SDK_DISABLED = 'true';
     containers = await setupTestContainers();
-    storage = await new GenericContainer('minio/minio:latest')
+    storage = await new GenericContainer('ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z')
       .withEnvironment({ MINIO_ROOT_USER: 'hatch-test', MINIO_ROOT_PASSWORD: 'hatch-test-secret' })
       .withCommand(['server', '/data'])
       .withExposedPorts(9000)

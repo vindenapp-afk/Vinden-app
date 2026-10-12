@@ -1,6 +1,6 @@
 # Product and project
 
-Reviewed against the local working tree on **5 October 2026**. Implementation means source exists and is connected; it does not imply every state passed end-to-end acceptance. Test and release status belong in [QUALITY](QUALITY.md).
+Reviewed against the repository on **12 October 2026**. Implementation means source exists and is connected; it does not imply every state passed end-to-end acceptance. Test and release status belong in [QUALITY](QUALITY.md).
 
 ## Vision and users
 
@@ -30,7 +30,7 @@ There is no verified billing or payment journey in the reviewed application. Sub
 
 | Area | Implemented scope | Important limits |
 |---|---|---|
-| Authentication | Email/password registration, OTP/resend, reset, bootstrap-admin login, optional Google exchange; SQL sessions and logout/revocation | Google requires configuration and real-provider/native acceptance; no automatic refresh-token flow is claimed |
+| Authentication | Email/password registration, OTP/resend, reset, bootstrap-admin login, optional Google exchange; SQL sessions, 7-day sliding renewal, logout/revocation (live sockets are dropped too) | Google requires configuration and real-provider/native acceptance |
 | Onboarding | Profile base, roles, interests, community selection and completion | Interruption and all device combinations still need acceptance |
 | Profiles/connections | Profile sections, first/last-name editing, avatar/cover uploads, headline/about, skills, social links, experience/education controls, connection/block flows | Not every existing-record editor is implemented; client parity is incomplete |
 | Feed/content/search | Supported composers, details, comments, reactions, save/repost, visibility, pagination and search | Browser post-edit, podcast/product and other unavailable routes remain explicit gaps |
@@ -39,13 +39,13 @@ There is no verified billing or payment journey in the reviewed application. Sub
 | Work/Vinden | Portfolio/work feeds, detail, vouches, comments, analytics, verification jobs and source adapters | Provider failures, scoring fairness and recovery require further validation |
 | Jobs/company | Preferences, saved/applied jobs, résumé parsing, company/recruiter dashboard, applicants and interviews | Full employer/applicant integration and provider-backed résumé recovery remain open |
 | Messaging/notifications | Direct/group conversation primitives, history, send/read/unread, Socket.IO and preference controls | Attachments and all reconnect/multi-device paths are not blanket accepted |
-| Settings | Account, privacy/visibility, notifications, data/legal requests and session controls | Approved legal content is absent on some routes; complete deletion/export recovery is not accepted |
+| Settings | Account, privacy/visibility (post and community audiences enforced on profile, timeline and search), notifications, data/legal requests and session controls | Approved legal content is absent on some routes; complete deletion/export recovery is not accepted; feeds follow each post's own visibility |
 
 ## Current state
 
 Two clients exist and are developed equally. The browser now has a fluid desktop shell; Expo remains the native/mobile client, with a separate web preview. Both use shared API hooks, but separate screen implementations can diverge. Expo's root uses the light reference theme. The current web reference pass restored the logo and exported SVG paths and corrected selected authentication, home, work, event and settings layouts. It is **not** a complete screen-by-screen design sign-off.
 
-Local automated tests and builds have passed in scoped runs; real Docker-backed journeys and isolated two-account flows exist. Physical Android testing, all-control acceptance, staging operations, realistic load and provider journeys remain incomplete. Current local edits are uncommitted; do not assume a deployed environment contains them.
+Automated suites pass (backend unit and integration, AI, frontend, mobile typecheck); the full local stack passes its end-to-end smoke and fault drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)). No environment is deployed: AWS infrastructure is written and validated but never applied ([AWS runbook](deployment/aws.md)). Physical Android testing, all-control acceptance, staging operations, production-size load and live provider journeys remain incomplete.
 
 ## Product choices and next direction
 
@@ -56,4 +56,4 @@ Local automated tests and builds have passed in scoped runs; real Docker-backed 
 - Use physical Android Expo Go and browser testing; no emulator is required for the present acceptance plan.
 - Define legal policy, deletion/journal retention, production ownership, RTO/RPO and measurable scale expectations before release.
 
-The rationale and alternatives for significant choices are in [DECISIONS](DECISIONS.md). Earlier speculative platform, pricing and feature expansion details remain in the [historical reference](reference/HISTORY.md); they are not promises of implemented behavior.
+The rationale and alternatives for significant choices are in [DECISIONS](DECISIONS.md). Earlier speculative platform, pricing and feature-expansion plans are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`); they are not promises of implemented behaviour.

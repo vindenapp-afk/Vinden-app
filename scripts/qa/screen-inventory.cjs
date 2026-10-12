@@ -68,6 +68,8 @@ const inventory = {
   webRoutes: web.length, mobileRoutes: mobile.length, overlayInstances: overlays.length,
   routes: [...web, ...mobile], overlays,
 };
-const out = path.join(root, 'docs/audit/screen-inventory.json');
+const outDir = path.join(root, '.local/inventories');
+fs.mkdirSync(outDir, { recursive: true });
+const out = path.join(outDir, 'screen-inventory.json');
 fs.writeFileSync(out, JSON.stringify(inventory, null, 2) + '\n');
-console.log(JSON.stringify({ webRoutes: web.length, mobileRoutes: mobile.length, overlayInstances: overlays.length, output: 'docs/audit/screen-inventory.json' }));
+console.log(JSON.stringify({ webRoutes: web.length, mobileRoutes: mobile.length, overlayInstances: overlays.length, output: '.local/inventories/screen-inventory.json' }));

@@ -2,7 +2,7 @@
 
 Hatch is a professional networking app built around demonstrated work: share projects, receive peer vouches, connect through communities and events, and apply for jobs. **Vinden** is its proof-of-work verification subsystem; `Vinden-app` is the repository name. These are not three separate products.
 
-The repository contains a browser app and an Expo mobile app using one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, events, portfolios, jobs, and company recruiting. Some screens still contain unavailable actions, and the application is **not approved for production release**. See [current product state](docs/PROJECT.md#current-state) and [release blockers](docs/QUALITY.md#release-blockers).
+The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, events, portfolios, jobs and company recruiting. The application is **not approved for production release**: see [QUALITY](docs/QUALITY.md#release-blockers) for the open gates and [AWS runbook](docs/deployment/aws.md) for deployment status (infrastructure is written and validated, never applied).
 
 | Part | Location | Stack / responsibility |
 |---|---|---|
@@ -11,50 +11,44 @@ The repository contains a browser app and an Expo mobile app using one backend a
 | Shared clients/UI | `packages/api/`, `design-system/` | TanStack Query/fetch hooks; token-based native UI |
 | API and workers | `backend/` | NestJS, Prisma, PostgreSQL/pgvector, Redis ×2, BullMQ, Socket.IO |
 | AI sidecar | `backend/ai-service/` | FastAPI; résumé extraction, embeddings, work verification |
-| Runtime configuration | `infra/` | Local Docker, AWS Terraform, monitoring configuration |
+| Infrastructure | `infra/` | Docker (local stack), Terraform (AWS), observability, edge config |
+| Tooling | `scripts/` | `stack/` (run, smoke, chaos, load, restore), `qa/`, `reliability/`, `docs/` |
 
-Clients call the API; durable records live in PostgreSQL. Workers process asynchronous events through queue Redis. Media uploads go directly to MinIO/S3, and the private AI sidecar handles provider-backed analysis. Full details: [architecture](docs/ARCHITECTURE.md).
+## Run the whole system
 
-## Run locally
-
-Use Node 22 and running Docker Desktop/Engine. From the repository root:
+Node 22 and Docker Desktop/Engine. From the repository root:
 
 ```sh
 npm ci
+node scripts/stack/stack.mjs up --obs     # edge, 2× api, 2× worker, PgBouncer, Postgres, 2× Redis, MinIO, AI, web, Grafana
+node scripts/stack/stack.mjs smoke        # 13 end-to-end checks
+```
+
+Open **http://localhost:8080** (login `admin@hatch.local` / `devpass123`, dev only). Grafana **:3001**, mail catcher **:8025**, MinIO console **:9001**. Stop with `node scripts/stack/stack.mjs down`. Details, the CLI and fault drills: [DEVELOPMENT](docs/DEVELOPMENT.md#full-local-stack).
+
+### Develop with hot reload
+
+Run only the data services in Docker and the apps on the host:
+
+```sh
 docker compose -f infra/docker/docker-compose.yml up -d
+cd backend && npx prisma generate && npx prisma migrate deploy && npm run prisma:seed && npm run dev
+npm run dev --workspace frontend        # http://localhost:5173
 ```
 
-Copy `backend/.env.example` to `backend/.env` if it does not already exist; do not overwrite configured values. In `backend/`:
+API: **http://localhost:3000/api/v1** (reference: `/api/docs`). For a physical phone use `mobile/.env.example` and `npx expo start --go --lan --port 8082` from `mobile/`; the phone must reach the API and the storage host. Setup and troubleshooting: [DEVELOPMENT](docs/DEVELOPMENT.md).
 
-```sh
-npx prisma generate
-npx prisma migrate deploy
-npm run prisma:seed
-npm run dev
-```
+## Documentation
 
-Seeding writes demo data; use it only in a local development database. In a second terminal, from the root:
+| Document | Contents |
+|---|---|
+| [PROJECT](docs/PROJECT.md) | product, users, journeys, implemented vs planned |
+| [HLD](docs/architecture/HLD.md) | topology, scalability, reliability, security, deployment |
+| [LLD](docs/architecture/LLD.md) | clients/modules, request pipeline, events and consumers, realtime, data |
+| [DEVELOPMENT](docs/DEVELOPMENT.md) | setup, full local stack, commands, conventions, debugging, incidents |
+| [QUALITY](docs/QUALITY.md) | evidence, release blockers, regression and release checklists |
+| [AUDIT-2026-10](docs/audit/AUDIT-2026-10.md) | the October audit: defects found/fixed, drills, what is unverified |
+| [DECISIONS](docs/DECISIONS.md) | significant choices, superseded decisions, open decisions |
+| [AWS runbook](docs/deployment/aws.md) | topology, first-deployment order, secrets contract, unproven items |
 
-```sh
-npm run dev --workspace frontend
-```
-
-Open **http://localhost:5173**. API: **http://localhost:3000/api/v1**; runtime API reference: **http://localhost:3000/api/docs**. Local signup emails arrive at **http://localhost:8025**.
-
-For a physical phone, configure `mobile/.env` using `mobile/.env.example` and your PC's LAN address, then from `mobile/` run:
-
-```sh
-npx expo start --go --lan --port 8082
-```
-
-Open the printed QR/link in Expo Go on the same Wi-Fi. **8082 is the Expo preview; 5173 is the separate browser client.** Neither is public hosting. The API and signed storage URLs must also be reachable from the phone. See [development setup and troubleshooting](docs/DEVELOPMENT.md).
-
-## Read next
-
-1. [PROJECT](docs/PROJECT.md): product, users, journeys, implemented versus planned features.
-2. [ARCHITECTURE](docs/ARCHITECTURE.md): system, data, APIs, security boundaries and runtime.
-3. [DEVELOPMENT](docs/DEVELOPMENT.md): setup, commands, conventions, debugging and operational workflow.
-4. [QUALITY](docs/QUALITY.md): test evidence, known issues, performance and release gates.
-5. [DECISIONS](docs/DECISIONS.md): significant choices and superseded decisions.
-
-These six documents are the maintained overview. Specialized [component contracts](design-system/INDEX.md) support UI tooling. [Historical source material](docs/reference/HISTORY.md) preserves earlier plans and audit evidence; it is not current setup or release guidance. [Documentation inventory](docs/documentation-map.json) records each original file's destination and preservation hash.
+Component contracts for UI tooling are indexed at [design-system/INDEX.md](design-system/INDEX.md). Earlier plans and the pre-consolidation documents are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`).

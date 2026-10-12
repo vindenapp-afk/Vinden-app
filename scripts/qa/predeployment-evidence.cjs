@@ -139,7 +139,9 @@ const result = {
   testResults,
   endpoints,
 };
-const destination = path.join(root, "docs/audit/predeployment-evidence.json");
+const destinationDir = path.join(root, ".local/inventories");
+fs.mkdirSync(destinationDir, { recursive: true });
+const destination = path.join(destinationDir, "predeployment-evidence.json");
 fs.writeFileSync(destination, JSON.stringify(result, null, 2) + "\n");
 console.log(
   JSON.stringify(

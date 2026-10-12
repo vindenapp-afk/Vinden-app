@@ -14,7 +14,7 @@ references the real family names the app expects:
 The current app explicitly loads Inter under its font aliases; the browser also
 bundles Inter. This is a fallback, not licensed Graphik or whole-screen fidelity
 acceptance. Consumers of the standalone UI library must configure their own
-font loading. See [the current client architecture](../../../docs/ARCHITECTURE.md#clients-and-shared-code).
+font loading. See [the current client architecture](../../../docs/architecture/LLD.md#0-clients-shared-code-and-domain-modules).
 
 ## To activate real Graphik (once you have the licensed files)
 

@@ -2,6 +2,35 @@
 
 Status: 11 October 2026. Component-level design of the backend and its runtime contracts. Read [HLD](HLD.md) first for topology and non-functional goals. Everything here is traceable to code; file paths are given so a statement can be checked.
 
+## 0. Clients, shared code and domain modules
+
+| Layer | Source | Responsibilities |
+|---|---|---|
+| Browser routes/screens | `frontend/src/App.jsx`, `frontend/src/features/` | React Router, lazy screens, Radix UI, responsive desktop shell |
+| Expo routes/screens | `mobile/app/`, `mobile/src/features/` | Expo Router, native lifecycle, permissions, platform-specific screens |
+| Auth state | each client's `src/state/AuthProvider` | session bootstrap, sliding-token storage, route decision, expiry/offline handling, account isolation |
+| Shared networking | `packages/api/src/client.ts` | bearer tokens, cancellation/deadlines, operation keys, upload requests, `onSessionRenewed` |
+| Shared data hooks | `packages/api/src/*.hooks.ts` | TanStack Query keys, pagination, response mapping, mutation invalidation |
+| Native UI | `design-system/src/`, `mobile/src/components/` | token-based primitives, native components, exported SVG paths |
+| Browser UI | `frontend/src/components/` | web components; generated subset of the same reference SVG paths |
+
+The fetch client takes token access by injection rather than owning storage (web: localStorage; native: SecureStore). Session scopes abort stale requests and stop a response from a former account updating current state. Fonts are bundled Inter fallbacks; licensed Graphik is not supplied, so exact design alignment cannot be inferred from font aliases or token checks.
+
+| Domain | Main responsibility |
+|---|---|
+| Identity / onboarding / profile / connections / settings | accounts, sessions, onboarding, profile and social graph, preferences and lifecycle |
+| Content / feed / search / works / verification | publishing, engagement, retrieval, work evidence and verification |
+| Communities / events | membership, roles, moderation, community activity, hosting and capacity |
+| Jobs / company | opportunities, applications, résumé parsing, recruiting and interviews |
+| Messaging / realtime / notifications | conversation access, message persistence, sockets, delivery, unread state |
+| Media / health / canary | upload lifecycle, operational probes, diagnostics |
+
+Domain services must perform object-level ownership and membership checks themselves; the global guards authenticate but do not authorise resources. Cross-module imports go through the module's public barrel.
+
+Data families (authoritative schema: `backend/prisma/schema.prisma`, 80 models, plus `migrations/`): account/social (users, sessions, role profiles, preferences, connections/blocks) · content/evidence (posts, blogs, portfolios, media, reactions/comments/saves/reposts, vouches, verification results/skills) · groups (communities, members, invites, moderation, events, attendees, waitlists) · recruiting (companies, jobs, preferences, applications, résumés, interviews) · communications (conversations, participants, messages, notifications, devices) · operational (domain outbox, idempotency records, consumer receipts, dead-letter records, search/vector projections). pgvector holds job/candidate vectors; Pinecone Inference only produces embeddings and is not the vector store.
+
+External services: the private FastAPI sidecar (`X-Service-Token`, stateless, no DB) for résumé/verification/embedding; Groq, Pinecone Inference, GitHub/Medium/Dribbble/Google metadata as configured; SMTP and FCM for delivery. Swagger is generated at `/api/docs` outside production.
+
 ## 1. Repository and runtime layout
 
 ```
@@ -49,6 +78,7 @@ Order is fixed in `app.module.ts` and is part of the security design:
 ## 3. Authentication and sessions (`lib/auth`, `modules/identity`)
 
 - **Token**: HS256 JWT via Web Crypto (`token.util.ts`), claims `sub, uid, email, jti, iat, exp`. `jti` is the `user_sessions.id`.
+- **Lifetime**: `SESSION_TTL_DAYS` (default 7). `AuthTokenService.renewIfDue` slides the session: with < 25 % of the lifetime left, an authenticated **HTTP** request extends `user_sessions.expires_at` (guarded `UPDATE … WHERE revoked_at IS NULL AND expires_at < new`) and returns a fresh JWT for the same `jti` in `X-Session-Token`; clients replace the stored token in place. Not done on the WebSocket path (no way to deliver the token).
 - **Verification** (`AuthTokenService.verify`): signature → `user_sessions` row exists, `userId` matches `uid`, `revokedAt` null, `expiresAt` future. One indexed PK lookup per request.
 - **Issuance**: `LocalAuthService.login` (admin bootstrap), `EmailAuthService` (register → OTP → verify; reset invalidates all sessions), `GoogleAuthService` (JWKS-verified ID token → upsert `google_<sub>`).
 - **Revocation**: `POST /auth/logout`, `DELETE /auth/sessions/:id`, reset/deletion. Revocation also calls `RealtimeEmitter.disconnectUser(userId, sessionId)` so live sockets die with the session.
@@ -192,10 +222,10 @@ Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_
 
 | Layer | Where | Count (11 Oct) |
 |---|---|---|
-| Unit (services, guards, interceptors, workers) | `backend/src/**/*.spec.ts` | 1 000 + |
-| Integration (real Postgres/Redis via Testcontainers, incl. browser journeys) | `backend/test/integration` | 22 suites, 194 tests |
+| Unit (services, guards, interceptors, workers) | `backend/src/**/*.spec.ts` | 1 048 (82 suites) |
+| Integration (real Postgres/Redis via Testcontainers, incl. browser journeys) | `backend/test/integration` | 22 suites, 200 tests |
 | AI sidecar | `ai-service/tests` | 168 |
-| Frontend component/hooks | `frontend/src/**/*.test.jsx` | 134 |
+| Frontend component/hooks | `frontend/src/**/*.test.jsx` | 137 |
 | E2E smoke (real stack) | `frontend/e2e/smoke.spec.js`, `scripts/stack/stack.mjs smoke` | 4 + 13 checks |
 | Load | `backend/test/load/*.js` (k6) | smoke, feed, write, messaging, works, ws-storm |
 | Fault injection | `stack.mjs chaos <fault>` | 7 scenarios |

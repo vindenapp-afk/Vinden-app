@@ -1,6 +1,6 @@
 # Hatch — High-Level Design
 
-Status: current as of 11 October 2026. Describes the system **as built and as exercised by the dev stack** ([dev-stack runbook](../deployment/dev-stack.md)). Where the design relies on something that has not been proven, it says so. Companion documents: [LLD](LLD.md) (component-level design), [ARCHITECTURE](../ARCHITECTURE.md) (code map), [QUALITY](../QUALITY.md) (release gates), [audit reports](../audit/AUDIT-PLAN.md).
+Status: current as of 12 October 2026. Describes the system **as built and as exercised by the dev stack** ([dev-stack runbook](../DEVELOPMENT.md#full-local-stack)). Where the design relies on something that has not been proven, it says so. Companion documents: [LLD](LLD.md) (component-level design), [PROJECT](../PROJECT.md) (product scope), [QUALITY](../QUALITY.md) (release gates), [audit](../audit/AUDIT-2026-10.md).
 
 ## 1. Purpose and scope
 
@@ -126,7 +126,7 @@ Socket.IO, WebSocket transport only. A socket joins `user:{id}` at handshake (to
 
 | Component | Scale-out unit | Coordination | First limit | Mitigation / next step |
 |---|---|---|---|---|
-| `api` | replica (stateless) | none; Redis adapter for WS | CPU on ranked feeds | add replicas; cache ranked pools (DECISIONS-NEEDED #5) |
+| `api` | replica (stateless) | none; Redis adapter for WS | CPU on ranked feeds | add replicas; cache ranked pools ([DECISIONS](../DECISIONS.md#open-decisions)) |
 | `worker` | replica; per-queue `concurrency` | BullMQ locks; outbox `SKIP LOCKED` | queue age on `verification` (LLM-bound, concurrency 2) and `search-indexer` | raise concurrency, add replicas, split hot queues to dedicated worker services |
 | PostgreSQL | vertical + read replicas (not yet used) | — | connections → mitigated by pooler; then feed visibility predicate (`EXISTS` on connections) | pooler, covering indexes, read replica for feeds/search, denormalised follower sets |
 | Cache Redis | instance size / cluster | — | memory (LRU evicts safely) | none needed; it is disposable |
@@ -188,7 +188,7 @@ No in-process session or cache that affects correctness; rate limits and presenc
 
 | Area | Design |
 |---|---|
-| Authentication | Local HS256 JWT (Web Crypto) bound to a server-side `user_sessions` row (revocable, enforced per request **and on live sockets**); email+OTP signup; Google ID-token exchange; 5 attempts/15 min per IP **and** per account on credential routes |
+| Authentication | Local HS256 JWT (Web Crypto), 7-day **sliding** session bound to a server-side `user_sessions` row (revocable, enforced per request **and on live sockets**); email+OTP signup; Google ID-token exchange; 5 attempts/15 min per IP **and** per account on credential routes |
 | Authorization | Object-level checks in services; one shared visibility predicate for post reads **and** engagement writes; block-aware profile/DM/connection paths; moderation roles per community/company |
 | Transport | TLS at edge; HSTS/nosniff/frame/CSP headers (helmet on API, nginx on web); CORS allowlist, wildcard refused in production |
 | Input | Zod at every boundary, 1 MB JSON cap, upload type/size re-validated after direct upload |
@@ -197,7 +197,7 @@ No in-process session or cache that affects correctness; rate limits and presenc
 | Data lifecycle | soft delete → 30-day grace → purge job; export job; session purge on deletion |
 | Supply chain | lockfile-pinned images; dependency audit tracked in QUALITY (build-tooling highs only) |
 
-Residual risks are tracked, not hidden: 30-day token lifetime (decision pending), private-community preview, unenforced privacy visibility settings — see [DECISIONS-NEEDED](../audit/DECISIONS-NEEDED.md).
+Sessions last 7 days and slide (D3); profile privacy audiences are enforced on profile, timeline and search (D8). Residual risks are tracked, not hidden: private-community preview, feeds follow each post's own visibility rather than the author's profile audience, media is not malware-scanned — see [DECISIONS](../DECISIONS.md#open-decisions).
 
 ## 9. Observability design
 

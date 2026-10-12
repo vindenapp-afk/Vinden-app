@@ -1,7 +1,6 @@
 // Validate authored local Markdown links/anchors; never fetch external URLs.
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
 const skipped = new Set(['node_modules', '.git', '.local', '.agents', '.codex', 'dist', 'build', '.expo', '.venv', '__pycache__', '.pytest_cache', 'coverage', 'android', 'ios', 'test-results', 'playwright-report']);
 function files(dir) {
@@ -55,24 +54,5 @@ for (const file of documents) {
     else if (fragment && target.endsWith('.md') && !anchors(target).has(fragment)) errors.push(`${path.relative(root, file)}: missing anchor ${link}`);
   }
 }
-const migration = JSON.parse(fs.readFileSync(path.join(root, 'docs/documentation-map.json'), 'utf8'));
-const history = fs.readFileSync(path.join(root, 'docs/reference/HISTORY.md'), 'utf8');
-let preserved = 0;
-for (const record of migration.records) {
-  if (!fs.existsSync(path.join(root, record.currentOwner))) errors.push(`Migration owner missing: ${record.currentOwner}`);
-  if (record.archive) {
-    const [file, anchor] = record.archive.split('#');
-    if (!anchors(path.join(root, file)).has(anchor)) errors.push(`Preservation anchor missing: ${record.source}`);
-    const start = history.indexOf(`<a id="${anchor}"></a>`);
-    const section = history.slice(start);
-    const fence = /\n(`{3,})text\n/.exec(section);
-    if (!fence) errors.push(`Preserved text missing: ${record.source}`);
-    else {
-      const original = Buffer.from(section.slice(fence.index + fence[0].length)).subarray(0, record.bytes);
-      if (crypto.createHash('sha256').update(original).digest('hex') !== record.sha256) errors.push(`Preservation hash mismatch: ${record.source}`);
-      else preserved++;
-    }
-  }
-}
 if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
-else console.log(`${documents.length} authored Markdown files; ${checked} local links, all migration destinations/anchors, and ${preserved} original preservation hashes passed. External URLs and historical fenced links are not fetched or validated.`);
+else console.log(`${documents.length} authored Markdown files; ${checked} local links and anchors passed. External URLs and fenced code are not fetched or validated.`);

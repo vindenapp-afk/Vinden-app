@@ -1,6 +1,6 @@
 # AWS deployment — runbook and readiness
 
-Status as of 12 Oct 2026: **infrastructure is written, validated and security-scanned; it has never been applied.** Everything below marked *(unproven)* needs a first real `terraform plan/apply` and deploy in a staging account. Design context: [HLD](../architecture/HLD.md) §10, local equivalent: [dev-stack](dev-stack.md).
+Status as of 12 Oct 2026: **infrastructure is written, validated and security-scanned; it has never been applied.** The sections below are ordered as a first-deployment checklist. Everything below marked *(unproven)* needs a first real `terraform plan/apply` and deploy in a staging account. Design context: [HLD](../architecture/HLD.md) §10, local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
 
 ## Topology
 

@@ -4,7 +4,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Project Overview
 
-Hatch is a professional networking platform. This directory is the **NestJS backend** (a modular monolith with extraction seams). The browser client is `../frontend/`; the current Expo client is `../mobile/`. The removed historical nested Expo app is not the current mobile app. Start with [the project entry point](../README.md) and [current architecture](../docs/ARCHITECTURE.md).
+Hatch is a professional networking platform. This directory is the **NestJS backend** (a modular monolith with extraction seams). The browser client is `../frontend/`; the current Expo client is `../mobile/`. The removed historical nested Expo app is not the current mobile app. Start with [the project entry point](../README.md) and [architecture (HLD/LLD)](../docs/architecture/LLD.md).
 
 ## Commands
 
@@ -49,7 +49,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Key patterns
 
-- **Auth**: local HS256 JWTs with SQL-backed sessions, email/password OTP signup/reset, and optional Google exchange. Legacy Clerk names do not imply Clerk SDK use. Global auth/onboarding guards protect routes; public/onboarding exceptions use the actual decorators. See [current authentication](../docs/ARCHITECTURE.md#authentication-and-authorization).
+- **Auth**: local HS256 JWTs with SQL-backed sessions, email/password OTP signup/reset, and optional Google exchange. Legacy Clerk names do not imply Clerk SDK use. Global auth/onboarding guards protect routes; public/onboarding exceptions use the actual decorators. See [current authentication](../docs/architecture/LLD.md#3-authentication-and-sessions-libauth-modulesidentity).
 - **Validation**: Zod schemas via `nestjs-zod`. One Zod schema per request/response — no class-validator DTOs.
 - **IDs**: UUIDv7 generated app-side via `uuidv7` package (`src/lib/db/id.helper.ts`).
 - **Event bus**: Domain events go through BullMQ with a dispatcher pattern (fan-out to consumer queues). Side effects (notifications, search indexing, activity log) happen async via events, never in the request path.

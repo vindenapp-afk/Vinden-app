@@ -27,6 +27,6 @@ function walk(directory) {
 walk(source);
 const frames = files.filter((file) => file.kind === 'frame');
 const report = { source, scope: 'Reference discovery only; inventory does not imply visual acceptance', frameFiles: frames.length, uniqueFrames: new Set(frames.map((frame) => frame.sha256)).size, assetFiles: files.length - frames.length, files };
-fs.mkdirSync(path.join(root, 'docs/design'), { recursive: true });
-fs.writeFileSync(path.join(root, 'docs/design/reference-inventory.json'), JSON.stringify(report, null, 2));
+fs.mkdirSync(path.join(root, '.local/inventories'), { recursive: true });
+fs.writeFileSync(path.join(root, '.local/inventories/reference-inventory.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify({ frameFiles: report.frameFiles, uniqueFrames: report.uniqueFrames, assetFiles: report.assetFiles }));

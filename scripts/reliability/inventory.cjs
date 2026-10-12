@@ -60,8 +60,9 @@ const inventory = {
   ),
   workflows: files(".github/workflows"),
 };
+fs.mkdirSync(path.join(root, ".local/inventories"), { recursive: true });
 fs.writeFileSync(
-  path.join(root, "docs/development/capability-inventory.json"),
+  path.join(root, ".local/inventories/capability-inventory.json"),
   JSON.stringify(inventory, null, 2) + "\n",
 );
 console.log(

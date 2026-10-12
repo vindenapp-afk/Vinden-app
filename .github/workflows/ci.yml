@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Reused by cd.yml as its first job, so a release can never ship on a tag
+  # whose commit has not passed exactly these checks.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -174,6 +177,29 @@ jobs:
         working-directory: backend
       - name: Seed identities for the drill (local-only auth bypass)
         run: node scripts/stack/stack.mjs bypass on
+      # Multi-user journeys with exact-number assertions (counts, capacity,
+      # unread, applicant funnel) through the public edge.
+      - name: User journeys (API, multi-user)
+        run: node scripts/stack/e2e-pass.mjs
+      # Real browser against the same edge: login, post, notifications, every
+      # route renders, detail routes render for real records. The auth bypass
+      # does not affect the admin password login these specs use.
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: User journeys (browser)
+        run: npx playwright test e2e/smoke.spec.js e2e/routes.spec.js
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8080
+          E2E_API_URL: http://localhost:8080/api/v1
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: frontend/test-results
+          if-no-files-found: ignore
       - name: Kill one api replica under load
         run: node scripts/stack/stack.mjs chaos api-kill --bypass
       - name: Kill one worker replica under load

@@ -11,6 +11,10 @@
 # The web client (Vite SPA) deploys as static files: build → s3 sync → CloudFront
 # invalidation (job `deploy-web`), independent of the API rolling deploy.
 #
+# CI GATE: the first job runs the whole CI workflow (ci.yml, via workflow_call)
+# on the release commit; both deploy jobs `need` it. A tag (v*) deploys to the
+# `production` environment; a manual dispatch picks `staging` or `production`.
+#
 # GATED: every AWS step requires the repository variable AWS_DEPLOY_ENABLED to
 # be 'true', so this workflow merges and stays runnable-later until the AWS
 # account/Terraform stack exists (see docs/DEVELOPMENT.md for the workflow
@@ -19,8 +23,19 @@ name: CD (AWS)
 
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment to deploy to (its variables select the AWS account)
+        type: choice
+        options: [staging, production]
+        default: staging
   push:
-    tags: ['v*']
+    tags: ['v*'] # a tag always deploys to production
+
+# One deploy per environment at a time; never cancel one mid-roll.
+concurrency:
+  group: cd-${{ inputs.environment || 'production' }}
+  cancel-in-progress: false
 
 permissions:
   id-token: write # OIDC federation to AWS
@@ -37,10 +52,18 @@ env:
   MIGRATE_TASK_FAMILY: hatch-migrate
 
 jobs:
+  # The full CI workflow (unit, integration, compose stack + user journeys,
+  # terraform) runs against the exact commit being released.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     if: vars.AWS_DEPLOY_ENABLED == 'true'
-    environment: production # manual approval gate configured on the environment
+    # Approval gates and AWS_DEPLOY_ROLE_ARN / API_BASE_URL / subnet ids are
+    # configured per environment.
+    environment: ${{ inputs.environment || 'production' }}
     defaults:
       run:
         # Image build paths below (`../infra/docker/Dockerfile.api`, `ai-service/`)
@@ -166,9 +189,10 @@ jobs:
   # same-origin with the API (CloudFront routes /api/* and /socket.io/* to the
   # ALB), so no API URL is baked into the bundle and one build runs anywhere.
   deploy-web:
+    needs: ci
     runs-on: ubuntu-latest
     if: vars.AWS_DEPLOY_ENABLED == 'true' && vars.WEB_BUCKET != ''
-    environment: production
+    environment: ${{ inputs.environment || 'production' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

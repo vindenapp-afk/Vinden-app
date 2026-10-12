@@ -19,7 +19,7 @@ variable "admin_user_name" {
   # variable: a different name WOULD create a second administrator.
   description = "Existing human admin IAM user to adopt (no keys are created; console password + MFA are set by hand)"
   type        = string
-  default     = "inden-admin"
+  default     = "vinden-admin"
 }
 
 variable "security_alert_email" {

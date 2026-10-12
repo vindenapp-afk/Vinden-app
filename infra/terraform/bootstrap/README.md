@@ -39,11 +39,13 @@ below use it directly.
 
 ---
 
-## 1. Adopting the existing admin user (`inden-admin`)
+## 1. Adopting the existing admin user (`vinden-admin`)
 
-The account already has the IAM user `inden-admin`, created in the console.
+The account already has the IAM user `vinden-admin`. It was created in the
+console as `inden-admin` and later renamed with `aws iam update-user`; a rename
+keeps the same user (same immutable UserId, password and policies).
 `baseline.tf` manages that user (`var.admin_user_name`, default
-`inden-admin`) and adds it to `hatch-admins`, which carries
+`vinden-admin`) and adds it to `hatch-admins`, which carries
 **AdministratorAccess**.
 
 ### What Terraform would do without an import
@@ -67,9 +69,9 @@ logs, but it **can** stop the trail; that is alerted, not prevented.
 
 ### Prerequisites
 
-1. `inden-admin` has an MFA device. Check (read-only), expect `1`:
+1. `vinden-admin` has an MFA device. Check (read-only), expect `1`:
    ```powershell
-   aws iam list-mfa-devices --user-name inden-admin --profile vinden --query "length(MFADevices)"
+   aws iam list-mfa-devices --user-name vinden-admin --profile vinden --query "length(MFADevices)"
    ```
 2. PR #3 is reviewed and merged, and your checkout is on that commit.
 3. You are signed in to the CLI as **root** (`aws login --profile vinden`). The
@@ -90,7 +92,7 @@ node scripts/aws/tf.mjs whoami
 
 # 2. Adopt the existing user into the LOCAL bootstrap state (changes state only;
 #    it does not modify the user in AWS)
-node scripts/aws/tf.mjs bootstrap import aws_iam_user.admin inden-admin --var budget_email=YOU@EXAMPLE.COM
+node scripts/aws/tf.mjs bootstrap import aws_iam_user.admin vinden-admin --var budget_email=YOU@EXAMPLE.COM
 
 # 3. Confirm it is tracked (read-only)
 node scripts/aws/tf.mjs bootstrap state list
@@ -109,9 +111,9 @@ explicit approval. Back up the state immediately afterwards (section 4).
 
 1. Confirm the two e-mail subscriptions (budget, `hatch-security-alerts`).
    Alerts are not delivered until the confirmation link is clicked.
-2. `aws login --profile vinden` again, signing in as **inden-admin**, and
+2. `aws login --profile vinden` again, signing in as **vinden-admin**, and
    verify (read-only): `aws sts get-caller-identity --profile vinden` ends in
-   `user/inden-admin`.
+   `user/vinden-admin`.
 3. From then on, root is only for account-level tasks and for changing the
    protected audit settings in section 3.
 
@@ -231,8 +233,8 @@ documentation before running):
 | `aws_budgets_budget.monthly` | `<ACCOUNT_ID>:hatch-monthly` |
 | `aws_iam_group.admins` | `hatch-admins` |
 | `aws_iam_group_policy_attachment.admins` | `hatch-admins/arn:aws:iam::aws:policy/AdministratorAccess` |
-| `aws_iam_user.admin` | `inden-admin` |
-| `aws_iam_user_group_membership.admin` | `inden-admin/hatch-admins` |
+| `aws_iam_user.admin` | `vinden-admin` |
+| `aws_iam_user_group_membership.admin` | `vinden-admin/hatch-admins` |
 | `aws_iam_account_password_policy.strict` | `iam-account-password-policy` |
 | `aws_s3_account_public_access_block.account` | `<ACCOUNT_ID>` |
 | `aws_ebs_encryption_by_default.on` | `default` |

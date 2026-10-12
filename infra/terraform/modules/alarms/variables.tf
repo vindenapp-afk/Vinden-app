@@ -54,3 +54,21 @@ variable "queue_backlog_threshold" {
   type        = number
   default     = 1000
 }
+
+variable "db_instance_id" {
+  description = "RDS DBInstanceIdentifier. Empty = no database alarms."
+  type        = string
+  default     = ""
+}
+
+variable "db_free_storage_bytes_threshold" {
+  description = "Alarm when free storage drops below this (default 5 GiB)"
+  type        = number
+  default     = 5368709120
+}
+
+variable "db_connections_threshold" {
+  description = "Alarm when DatabaseConnections stays above this (set from the instance class's max_connections)"
+  type        = number
+  default     = 70
+}

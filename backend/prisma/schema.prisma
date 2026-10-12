@@ -8,7 +8,7 @@ datasource db {
   url        = env("DATABASE_URL")
   directUrl  = env("DIRECT_DATABASE_URL")
   // `vector` (pgvector) backs job matching. Local dev needs the
-  // pgvector/pgvector image; Neon ships it natively in production.
+  // pgvector/pgvector image; RDS PostgreSQL 16 ships it in production.
   extensions = [citext, pg_trgm, vector]
 }
 

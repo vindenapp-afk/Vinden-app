@@ -35,7 +35,7 @@ x-app-env: &app-env
   PORT: '3000'
   METRICS_PORT: '9464'
   # Apps connect through PgBouncer (transaction pooling), exactly as they use
-  # Neon's pooled endpoint in production; migrations use the direct URL.
+  # the pooled URL carries a Prisma connection_limit in production; migrations use the direct URL.
   DATABASE_URL: postgresql://hatch:hatch_dev@pgbouncer:6432/hatch?pgbouncer=true&connection_limit=10&pool_timeout=5&connect_timeout=5
   DIRECT_DATABASE_URL: postgresql://hatch:hatch_dev@postgres:5432/hatch
   REDIS_CACHE_URL: redis://redis-cache:6379
@@ -182,7 +182,7 @@ services:
     logging: *logging
 
   # ============================ app profile =================================
-  # Connection pooler: transaction mode, like Neon's pooled endpoint.
+  # Connection pooler: transaction mode (dev only; RDS is reached directly in AWS).
   pgbouncer:
     profiles: ['app']
     image: edoburu/pgbouncer:latest

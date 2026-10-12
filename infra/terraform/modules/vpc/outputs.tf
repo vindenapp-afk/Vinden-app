@@ -21,3 +21,7 @@ output "alb_security_group_id" {
 output "redis_security_group_id" {
   value = aws_security_group.redis.id
 }
+
+output "db_security_group_id" {
+  value = aws_security_group.db.id
+}

@@ -32,7 +32,7 @@ flowchart LR
     AI[AI sidecar<br/>FastAPI, private]
   end
   subgraph Data[State]
-    PGB[Connection pooler<br/>PgBouncer / Neon pooler]
+    PGB[Connection pooler<br/>PgBouncer (dev) / direct RDS with Prisma pool cap]
     PG[(PostgreSQL 16<br/>+ pgvector)]
     RC[(Redis — cache<br/>LRU, disposable)]
     RQ[(Redis — queue<br/>AOF, noeviction)]
@@ -207,7 +207,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 | Queue health | `queue_jobs{state}` per queue, counter drift gauge | "Queues" dashboard; alerts at waiting > 1 000 / > 10 000, failed increase |
 | Realtime | `ws_connections` | "Realtime" dashboard, alert near capacity |
 | Runtime | Node event-loop lag, heap | alert on p99 lag > 200 ms |
-| Database / Redis | postgres_exporter, redis_exporter (dev stack), CloudWatch/Neon in prod | "DB & drift" dashboard |
+| Database / Redis | postgres_exporter, redis_exporter (dev stack), CloudWatch (RDS metrics) in prod | "DB & drift" dashboard |
 | Traces | OpenTelemetry → OTLP → Tempo/ADOT | Grafana Explore; `X-Request-Id` correlates edge ↔ API logs |
 | Logs | Pino JSON (auth headers redacted), edge JSON access log | `docker compose logs` / CloudWatch |
 | LLM spend | `hatch.llm.usage` lines (tokens, latency, finish reason) | cost model input |
@@ -219,7 +219,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 | Edge | CloudFront + ALB | nginx `edge` (DNS-based round-robin, WS upgrade) |
 | `api` / `worker` | ECS Fargate services, autoscaling, circuit-breaker | compose services, `--scale`, healthchecks, read-only rootfs, no-new-privileges |
 | `migrate` | one-off ECS task before deploy | `migrate` job, `service_completed_successfully` gate |
-| DB | Neon Postgres (pooled + direct URLs) | pgvector Postgres + PgBouncer (pooled + direct URLs) |
+| DB | RDS PostgreSQL 16 (pooled-by-Prisma + direct URLs) | pgvector Postgres + PgBouncer (pooled + direct URLs) |
 | Cache / queue | ElastiCache ×2 | Redis ×2 (LRU vs AOF/noeviction) |
 | Storage | S3 + CloudFront OAC | MinIO, public-read bucket |
 | AI | ECS service, Cloud Map DNS | compose service |

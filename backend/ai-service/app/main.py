@@ -58,6 +58,7 @@ from .vinden.dribbble_adapter import (
     resolve_short_url,
 )
 from .embed.pinecone_client import (
+    active_model as active_embed_model,
     EmbeddingNotConfigured,
     EmbeddingUnavailable,
     embed_texts,
@@ -106,7 +107,7 @@ def health() -> dict:
             "analysis": settings.groq_model_analysis,
             # Reported so a deploy can see at a glance whether job matching has
             # a semantic layer or is running lexical-only.
-            "embed": settings.pinecone_embed_model if embeddings_configured() else None,
+            "embed": active_embed_model() if embeddings_configured() else None,
         },
     }
 
@@ -134,7 +135,7 @@ async def embed(
         raise HTTPException(status_code=502, detail={"reason": "embeddings_unavailable", "message": str(exc)})
 
     return EmbedResponse(
-        model=settings.pinecone_embed_model,
+        model=active_embed_model(),
         dimension=settings.embed_dimension,
         vectors=vectors,
     )

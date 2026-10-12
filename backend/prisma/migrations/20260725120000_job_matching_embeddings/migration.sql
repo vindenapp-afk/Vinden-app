@@ -2,7 +2,7 @@
 --
 -- pgvector backs the semantic half of the score. Local dev must run the
 -- pgvector/pgvector:pg16 image (plain postgres:16-alpine has no `vector`);
--- Neon ships the extension natively in production.
+-- RDS PostgreSQL 16 ships pgvector; migrations run as the rds_superuser master.
 CREATE EXTENSION IF NOT EXISTS "vector";
 
 -- One vector per job, derived from role title + skills + description.

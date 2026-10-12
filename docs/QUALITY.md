@@ -36,7 +36,7 @@ UI evidence from 5 October (108 registry icons at 320/393/430 px, home/comments 
 |---|---|
 | High | **Legal content:** terms/privacy/guideline routes contain unavailable content. Approved legal text, account-data/journal retention and complete deletion acceptance are required |
 | High | **Real devices and providers:** physical Android acceptance, live provider flows (Groq, Pinecone, FCM, SMTP), screen-reader testing |
-| High | **AWS is unproven:** infrastructure is written and validated but has never been applied; staging deploy, Neon PITR restore, rollback and alarm-delivery drills outstanding ([AWS runbook](deployment/aws.md)) |
+| High | **AWS is unproven:** infrastructure is written and validated but has never been applied; staging deploy, RDS snapshot/PITR restore, rollback and alarm-delivery drills outstanding ([AWS runbook](deployment/aws.md)) |
 | High | **Capacity:** no load/soak on production-size compute; laptop p95 332 ms vs the 300 ms target |
 | Medium | **Media safety:** uploads are type/size checked but not malware-scanned or re-encoded (post-processing worker is a stub) |
 | Medium | **Coverage:** every screen/control/state is not tested; notifications, works vouches/shares, moderation actions and event attendee lists were not authorization-swept; native/browser parity unaccepted |

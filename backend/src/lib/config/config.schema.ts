@@ -18,7 +18,7 @@ export const configSchema = z
     // Lets HTTP load and queue backlog autoscale independently on AWS.
     PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
 
-    // DB — Neon (staging/prod) or local Postgres (dev)
+    // DB — RDS PostgreSQL (staging/prod) or local Postgres (dev)
     DATABASE_URL: z.string(),
     DIRECT_DATABASE_URL: z.string(),
 

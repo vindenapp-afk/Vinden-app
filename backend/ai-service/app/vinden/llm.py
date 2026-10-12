@@ -4,7 +4,8 @@ output stability; one flaky generation never fails the pipeline (2-attempt
 ladder with a corrective nudge, then LlmInvalidOutput -> sidecar 502)."""
 import json
 
-from groq import Groq
+from groq import Groq  # type hints only; make_client() picks the provider
+from ..llm_provider import make_client
 
 import time
 
@@ -40,8 +41,8 @@ class LlmInvalidOutput(Exception):
     """The model returned unparseable/invalid JSON twice."""
 
 
-def _client() -> Groq:
-    return Groq(api_key=settings.groq_api_key)
+def _client():
+    return make_client()
 
 
 def _chat_json(

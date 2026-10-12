@@ -186,6 +186,27 @@ resource "aws_security_group" "alb" {
   }
 }
 
+# PostgreSQL (RDS): reachable only from the app tasks (api, worker, migrate).
+resource "aws_security_group" "db" {
+  name_prefix = "${var.project}-${var.environment}-db-"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    from_port       = 5432
+    to_port         = 5432
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app.id]
+  }
+
+  tags = {
+    Name = "${var.project}-${var.environment}-db-sg"
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "aws_security_group" "redis" {
   name_prefix = "${var.project}-${var.environment}-redis-"
   vpc_id      = aws_vpc.main.id

@@ -191,3 +191,34 @@ variable "worker_backlog_per_task" {
   type        = number
   default     = 100
 }
+
+# Provider switches for the ai-service. Defaults keep Groq + Pinecone; flipping
+# to "bedrock" uses the task role (no API keys). Switching embeddings requires
+# re-embedding stored vectors first (different vector space).
+variable "llm_provider" {
+  description = "groq | bedrock"
+  type        = string
+  default     = "groq"
+
+  validation {
+    condition     = contains(["groq", "bedrock"], var.llm_provider)
+    error_message = "llm_provider must be groq or bedrock."
+  }
+}
+
+variable "embed_provider" {
+  description = "pinecone | bedrock"
+  type        = string
+  default     = "pinecone"
+
+  validation {
+    condition     = contains(["pinecone", "bedrock"], var.embed_provider)
+    error_message = "embed_provider must be pinecone or bedrock."
+  }
+}
+
+variable "bedrock_model_patterns" {
+  description = "Bedrock foundation-model id patterns the task role may invoke (any region, for cross-region inference)"
+  type        = list(string)
+  default     = ["meta.llama*", "amazon.titan-embed-text-v2*", "amazon.nova-*"]
+}

@@ -1,10 +1,25 @@
 """AI service config (pydantic-settings). Merges resume-parse + vinden
 verification. The Groq key lives ONLY here, never in Nest."""
+from typing import Literal
+
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Provider switches. Defaults keep today's behaviour (Groq + Pinecone).
+    # `bedrock` uses the task's IAM role: no API key to store or leak.
+    llm_provider: Literal["groq", "bedrock"] = "groq"
+    embed_provider: Literal["pinecone", "bedrock"] = "pinecone"
+    aws_region: str = "ap-south-1"
+    bedrock_region: str = ""  # empty => aws_region
+    # Confirm availability per region in the Bedrock console before enabling.
+    bedrock_model: str = "meta.llama3-70b-instruct-v1:0"  # resume keywords
+    bedrock_model_fast: str = "meta.llama3-8b-instruct-v1:0"  # verification classify
+    bedrock_model_analysis: str = "meta.llama3-70b-instruct-v1:0"  # verification analysis
+    bedrock_embed_model: str = "amazon.titan-embed-text-v2:0"
 
     groq_api_key: str = ""
     service_token: str = "dev-ai-service-token"
@@ -39,6 +54,16 @@ class Settings(BaseSettings):
     # Must equal the vector(N) column width in the Nest migration. Changing it
     # invalidates every stored vector --- re-embed before flipping this.
     embed_dimension: int = 1024
+
+    @model_validator(mode="after")
+    def _active_llm_models(self) -> "Settings":
+        # Call sites and /health read groq_model*; under Bedrock those names
+        # carry the active Bedrock model ids so nothing else has to branch.
+        if self.llm_provider == "bedrock":
+            self.groq_model = self.bedrock_model
+            self.groq_model_fast = self.bedrock_model_fast
+            self.groq_model_analysis = self.bedrock_model_analysis
+        return self
 
 
 settings = Settings()

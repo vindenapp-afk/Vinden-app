@@ -34,7 +34,17 @@ class EmbeddingNotConfigured(RuntimeError):
 
 
 def is_configured() -> bool:
+    # Bedrock authenticates with the task's IAM role: nothing to be missing.
+    if settings.embed_provider == "bedrock":
+        return True
     return bool(settings.pinecone_api_key)
+
+
+def active_model() -> str:
+    """Model id that produced (or will produce) vectors; stored beside each row."""
+    if settings.embed_provider == "bedrock":
+        return settings.bedrock_embed_model
+    return settings.pinecone_embed_model
 
 
 async def embed_texts(texts: list[str], *, input_type: str) -> list[list[float]]:
@@ -47,6 +57,11 @@ async def embed_texts(texts: list[str], *, input_type: str) -> list[list[float]]
         raise EmbeddingNotConfigured("pinecone_api_key is not set")
     if len(texts) > MAX_BATCH:
         raise ValueError(f"batch of {len(texts)} exceeds MAX_BATCH={MAX_BATCH}")
+
+    if settings.embed_provider == "bedrock":
+        from .bedrock_client import embed_texts as bedrock_embed
+
+        return await bedrock_embed(texts, input_type=input_type)
 
     payload = {
         "model": settings.pinecone_embed_model,

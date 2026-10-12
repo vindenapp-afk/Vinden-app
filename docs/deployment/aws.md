@@ -9,8 +9,8 @@ Browser ──HTTPS──▶ CloudFront ─┬─ /            ─▶ S3 (privat
                                ├─ /api/*       ─▶ ALB ─▶ ECS api ×N   [modules/ecs]
                                └─ /socket.io/* ─▶ ALB ─▶ ECS api ×N
 Mobile ─────────HTTPS/WSS────▶ ALB (api.<domain>)
-ECS worker ×N ─▶ ECS ai (Cloud Map DNS) ─▶ Groq / Pinecone
-api, worker ─▶ Neon (pooled URL)   ─▶ ElastiCache cache / queue (TLS)
+ECS worker ×N ─▶ ECS ai (Cloud Map DNS) ─▶ Groq / Pinecone  (or Bedrock via the task role: LLM_PROVIDER / EMBED_PROVIDER)
+api, worker ─▶ RDS PostgreSQL 16 (TLS) ─▶ ElastiCache cache / queue (TLS)
 Media: client ─▶ S3 presigned PUT;  reads via CloudFront OAC            [modules/s3]
 Alarms: CloudWatch ─▶ SNS                                              [modules/alarms]
 ```
@@ -20,7 +20,8 @@ Alarms: CloudWatch ─▶ SNS                                              [modu
 | `vpc` | VPC, public/private subnets, NAT, security groups |
 | `ecr` | `hatch-api`, `hatch-ai` repositories (lifecycle) |
 | `secrets-manager` | one JSON secret injected into tasks |
-| `neon` | Neon project + application role/database on the default branch (pooled + direct URLs) |
+| `rds` | PostgreSQL 16 (pgvector, pg_trgm, citext), encrypted gp3, TLS-only, private subnets, PITR; Multi-AZ + deletion protection in production |
+| `ses` | Optional: SES domain identity, DKIM and an SMTP-only IAM user; emits `SMTP_URL` |
 | `elasticache` | cache (LRU) and queue (noeviction) replication groups, TLS, failover when ≥ 2 nodes |
 | `s3` | uploads bucket + CloudFront (OAC) |
 | `web` | **new** — SPA bucket + CloudFront with `/api/*` and `/socket.io/*` routed to the ALB; SPA fallback via a CloudFront Function scoped to the S3 behaviour |
@@ -50,7 +51,7 @@ You run steps 1-3 from your own machine with your own credentials; nothing here 
 
 **Constraint:** cluster, ECR repositories and service names are fixed (`hatch`, `hatch-api`, …), so **one environment per AWS account and region**. Use `staging` first; production needs a second account (or renamed resources).
 
-1. **Credentials.** `aws configure sso` (or `aws configure`), then `export AWS_PROFILE=<profile>` (PowerShell: `$env:AWS_PROFILE`). Confirm the account: `node scripts/aws/tf.mjs whoami`. Create a Neon API key in the Neon console and export it as `TF_VAR_neon_api_key` (never commit it, never paste it into chat or tickets).
+1. **Credentials.** `aws configure sso` (or `aws configure`), then `export AWS_PROFILE=<profile>` (PowerShell: `$env:AWS_PROFILE`). Confirm the account: `node scripts/aws/tf.mjs whoami`. There is no third-party database or API key to create for the data layer: Postgres is RDS in the same account. Set `TF_VAR_ses_domain` if you want Terraform to create the SES sending identity.
 2. **Bootstrap once per account** (state bucket `hatch-tfstate-<account-id>`, lock table, GitHub OIDC provider and least-privilege deploy role, monthly budget alerts):
    ```sh
    node scripts/aws/tf.mjs bootstrap plan  --var budget_email=you@example.com
@@ -64,13 +65,13 @@ You run steps 1-3 from your own machine with your own credentials; nothing here 
    node scripts/aws/tf.mjs apply staging tfplan                      # after reading the plan
    ```
    Without a domain, leave `acm_certificate_arn` / `api_origin_domain` empty: the ALB serves HTTP, CloudFront terminates HTTPS for users and reaches the ALB over HTTP inside AWS (`https_enabled` output = false). That is acceptable for staging only; production refuses an empty certificate. Image digests (`api_image_digest`, `ai_image_digest`) need a pushed image first: apply once with the ECR module (`-target=module.ecr`), push, then apply the rest.
-4. **Secrets Manager JSON** — keys are listed in `modules/ecs/variables.tf: secret_keys` (the list was stale: it still named the removed Clerk keys and omitted `JWT_SECRET`, `SMTP_URL`, `MAIL_FROM`, so tasks would not have started). Every key must exist (ECS fails the task at start otherwise); optional ones hold an empty string. Required values: `DATABASE_URL` (= `module.neon.pooled_url`), `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`/`REDIS_QUEUE_URL` (`rediss://…`), `S3_BUCKET`, `S3_REGION`, `CLOUDFRONT_DOMAIN` (bare host), `JWT_SECRET` (≥ 32 random chars), `AI_SERVICE_URL` (module output), `AI_SERVICE_TOKEN` **and** `SERVICE_TOKEN` (same value), `SMTP_URL` (not localhost), `MAIL_FROM`, `PUSH_DRIVER` (`fcm` + `FCM_SERVICE_ACCOUNT_JSON` for real push; `log` silently drops pushes), plus `GROQ_API_KEY`, `PINECONE_API_KEY`, `GOOGLE_API_KEY` for the AI sidecar. Optional/empty: `CORS_ORIGINS`, `GOOGLE_CLIENT_ID`. The production config guard refuses dev defaults, localhost URLs and a custom S3 endpoint — a misconfigured secret fails at boot, not at runtime.
+4. **Secrets Manager JSON** — keys are listed in `modules/ecs/variables.tf: secret_keys` (the list was stale: it still named the removed Clerk keys and omitted `JWT_SECRET`, `SMTP_URL`, `MAIL_FROM`, so tasks would not have started). Every key must exist (ECS fails the task at start otherwise); optional ones hold an empty string. Required values: `DATABASE_URL` (= `module.rds.pooled_url`), `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`/`REDIS_QUEUE_URL` (`rediss://…`), `S3_BUCKET`, `S3_REGION`, `CLOUDFRONT_DOMAIN` (bare host), `JWT_SECRET` (≥ 32 random chars), `AI_SERVICE_URL` (module output), `AI_SERVICE_TOKEN` **and** `SERVICE_TOKEN` (same value), `SMTP_URL` (not localhost), `MAIL_FROM`, `PUSH_DRIVER` (`fcm` + `FCM_SERVICE_ACCOUNT_JSON` for real push; `log` silently drops pushes), plus `GROQ_API_KEY`, `PINECONE_API_KEY`, `GOOGLE_API_KEY` for the AI sidecar. Optional/empty: `CORS_ORIGINS`, `GOOGLE_CLIENT_ID`. The production config guard refuses dev defaults, localhost URLs and a custom S3 endpoint — a misconfigured secret fails at boot, not at runtime.
 5. **DNS**: `api.<domain>` → ALB; `app.<domain>` → CloudFront (`web_domain_name` output).
 6. **Deploy**: run the CD workflow (`workflow_dispatch`, choose `staging` or `production`; a `v*` tag always targets `production`). It first runs the whole CI workflow on that commit (incl. the compose stack, multi-user journeys and Playwright), then: build/push → register task definitions (sha-tagged) → run migration task → roll api+worker+ai (circuit breaker) → smoke-check `/health` version == sha. Web is a separate job. Per-environment variables (`AWS_DEPLOY_ROLE_ARN`, `API_BASE_URL`, `PRIVATE_SUBNET_IDS`, `APP_SECURITY_GROUP_ID`, `WEB_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`) live on the GitHub environment; `AWS_DEPLOY_ENABLED` stays `false` until the stack exists.
 7. **Verify**: `STACK_URL=https://app.<domain> node scripts/stack/stack.mjs smoke` (the CLI works against any base URL; the presign/PUT step requires the storage host to be reachable from where it runs).
 8. **Drills before launch** (§ below).
 
-Rollback: API/worker — redeploy the previous sha (task definition revisions are kept; the circuit breaker already rolls back failed health checks). Web — S3 versioning is on; restore the previous `index.html` version and invalidate. Database — forward-only migrations with expand/contract; restore from Neon branch/PITR for data incidents.
+Rollback: API/worker — redeploy the previous sha (task definition revisions are kept; the circuit breaker already rolls back failed health checks). Web — S3 versioning is on; restore the previous `index.html` version and invalidate. Database — forward-only migrations with expand/contract; restore from an RDS snapshot or point-in-time (new instance, then repoint `DATABASE_URL`) for data incidents.
 
 ## Queue durability — decision taken: option A (ElastiCache now, MemoryDB if it proves necessary)
 ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that were already handed to Redis. The SQL outbox keeps the record of every event, which makes the loss **recoverable**:
@@ -92,7 +93,7 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 ## Not done / unproven
 | Gap | Notes |
 |---|---|
-| `terraform plan/apply` never executed | needs your AWS and Neon credentials; first plan will surface account-specific issues |
+| `terraform plan/apply` never executed | needs your AWS credentials; first plan will surface account-specific issues |
 | TLS from CloudFront to ALB | HTTPS mode needs `api_origin_domain` with a matching ACM certificate; without a certificate staging runs HTTP between CloudFront and the ALB (unencrypted inside AWS) — production enforces a certificate |
 | Staging and production in one account | not possible: cluster/ECR/service names are fixed per account+region |
 | WAF | module accepts `web_acl_arn`; the ACL (rate rules, managed rule sets) is not defined |
@@ -102,11 +103,21 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 | Media malware scanning | worker is a stub (see LLD §10) |
 | `rediss://` with BullMQ/ioredis | TLS is standard in ioredis; **never exercised against ElastiCache** |
 | Load / soak on Fargate sizes | laptop numbers are not capacity (p95 332 ms vs 300 ms target) |
-| Backup/restore drill on Neon | local dump drill exists; Neon PITR not rehearsed |
+| Backup/restore drill on RDS | local dump drill exists; RDS snapshot/PITR restore not rehearsed |
 | Cost estimate | not produced (no usage data) |
 
 ## Cost — assumptions, NOT VERIFIED
 
-No AWS price was queried and nothing has been applied, so there is no measured bill. The monthly cost is dominated by always-on items regardless of traffic: NAT gateway (hourly + per-GB processed), the ALB, Fargate tasks (api ×2, worker ×2 minimum, ai ×1, scaling up on load), two ElastiCache nodes (cache, queue Multi-AZ), CloudWatch logs/metrics and CloudFront/S3 (small at low traffic). Neon is billed separately by Neon, not by AWS credits. Expect a low-traffic staging stack in the low hundreds of USD per month; confirm with the AWS Pricing Calculator using the sizes in `environments/staging/main.tf` before applying. The bootstrap budget (`budget_limit_usd`, default 300) emails at 50/80/100 % actual and 100 % forecast; AWS credits are applied automatically and some services (e.g. marketplace, some support plans) are not credit-eligible — check the credit terms in Billing.
+No AWS price was queried and nothing has been applied, so there is no measured bill. The monthly cost is dominated by always-on items regardless of traffic: NAT gateway (hourly + per-GB processed), the ALB, Fargate tasks (api ×2, worker ×2 minimum, ai ×1, scaling up on load), two ElastiCache nodes (cache, queue Multi-AZ), CloudWatch logs/metrics and CloudFront/S3 (small at low traffic). Expect a low-traffic staging stack in the low hundreds of USD per month; confirm with the AWS Pricing Calculator using the sizes in `environments/staging/main.tf` before applying. The bootstrap budget (`budget_limit_usd`, default 300) emails at 50/80/100 % actual and 100 % forecast; AWS credits are applied automatically and some services (e.g. marketplace, some support plans) are not credit-eligible — check the credit terms in Billing.
 
-Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tfplan`, read it, then `apply destroy.tfplan`. The bootstrap state bucket has `prevent_destroy` and is not part of the environment. Check afterwards that nothing (NAT gateway, ALB, ElastiCache, Neon project) is still running.
+Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tfplan`, read it, then `apply destroy.tfplan`. The bootstrap state bucket has `prevent_destroy` and is not part of the environment. Check afterwards that nothing (NAT gateway, ALB, ElastiCache, RDS instance or snapshot) is still running.
+
+## Database, email and AI providers (all-AWS)
+
+- **Database.** `modules/rds` replaces the former Neon project. Staging: `db.t4g.micro`, single AZ, 7-day PITR. Production: `db.t4g.small` (raise via `db_instance_class`), Multi-AZ, deletion protection with a final snapshot, 14-day PITR. There is no PgBouncer in front: `DATABASE_URL` carries a per-process Prisma `connection_limit` (default 8). Keep `(api + worker tasks at max) × 8` under the instance's `max_connections` (~80–100 on micro, ~200 on small); the `db-connections` alarm fires at the threshold set in the environment. Add RDS Proxy if scale-out outgrows that. Read the URLs with `terraform output -raw db_pooled_url` / `db_direct_url` (sensitive) and put them in Secrets Manager; do not paste them anywhere.
+- **Email.** Set `ses_domain` and apply, publish the verification TXT and three DKIM CNAMEs (outputs `ses_verification_txt`, `ses_dkim_tokens`), request SES production access (the sandbox only delivers to verified recipients), then set `SMTP_URL` from `terraform output -raw ses_smtp_url`.
+- **AI providers.** `llm_provider` and `embed_provider` default to `groq` / `pinecone`. `bedrock` uses the task role (no API key). Before flipping: confirm the model ids in `backend/ai-service/app/config.py` exist in the region (Bedrock console), and re-embed stored vectors when changing `embed_provider` (Titan and Pinecone vectors are not comparable; the `model` column records which produced each row). Quality of the Llama prompts under Bedrock is untested: run the verification/resume suites against it before cutting over.
+
+## Hibernating an environment
+
+`node scripts/aws/hibernate.mjs staging stop` scales the three ECS services to zero (autoscaling floors included), mutes alarm actions and stops the RDS instance; `start` restores the saved bounds and waits for the database. RDS auto-restarts after 7 stopped days, so repeat `stop` weekly if you stay hibernated. The ALB, NAT gateway and ElastiCache keep billing (no pause); destroy them with Terraform for the lowest floor, and `apply` recreates them. `production` requires `--yes-production`.

@@ -6,10 +6,6 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
-    neon = {
-      source  = "kislerdm/neon"
-      version = "~> 0.6"
-    }
   }
 
   # bucket and lock table are supplied at init time (-backend-config), because
@@ -33,17 +29,26 @@ provider "aws" {
   }
 }
 
-provider "neon" {
-  api_key = var.neon_api_key
-}
-
 variable "aws_region" {
   default = "ap-south-1"
 }
 
-variable "neon_api_key" {
-  type      = string
-  sensitive = true
+variable "ses_domain" {
+  description = "Sending domain to verify in SES (e.g. hatch.co.in). Empty = no SES resources; set SMTP_URL by hand."
+  type        = string
+  default     = ""
+}
+
+variable "llm_provider" {
+  description = "ai-service LLM provider: groq (API key) or bedrock (task role). Confirm Bedrock model availability in the region first."
+  type        = string
+  default     = "groq"
+}
+
+variable "embed_provider" {
+  description = "ai-service embeddings provider: pinecone or bedrock. Switching requires re-embedding stored vectors."
+  type        = string
+  default     = "pinecone"
 }
 
 variable "acm_certificate_arn" {
@@ -106,11 +111,22 @@ module "secrets" {
   environment = "staging"
 }
 
-module "neon" {
-  source            = "../../modules/neon"
-  environment       = "staging"
-  min_compute_units = 0.25
-  max_compute_units = 1
+# PostgreSQL on RDS. Single-AZ, 7-day PITR, no deletion protection: staging is
+# disposable. Stop it between sessions with `node scripts/aws/hibernate.mjs`.
+module "rds" {
+  source                = "../../modules/rds"
+  environment           = "staging"
+  private_subnet_ids    = module.vpc.private_subnet_ids
+  db_security_group_id  = module.vpc.db_security_group_id
+  instance_class        = "db.t4g.micro"
+  backup_retention_days = 7
+}
+
+module "ses" {
+  count       = var.ses_domain != "" ? 1 : 0
+  source      = "../../modules/ses"
+  environment = "staging"
+  domain      = var.ses_domain
 }
 
 module "elasticache" {
@@ -130,6 +146,8 @@ module "s3" {
 
 module "ecs" {
   source                = "../../modules/ecs"
+  llm_provider          = var.llm_provider
+  embed_provider        = var.embed_provider
   environment           = "staging"
   vpc_id                = module.vpc.vpc_id
   public_subnet_ids     = module.vpc.public_subnet_ids
@@ -192,7 +210,39 @@ module "alarms" {
   ai_service_name             = module.ecs.ai_service_name
   cache_node_id               = "hatch-staging-cache-001"
   queue_node_id               = "hatch-staging-queue-001"
+  db_instance_id              = module.rds.instance_id
+  db_connections_threshold    = 60 # db.t4g.micro max_connections is ~80-100
   notification_email          = var.alarm_email
+}
+
+output "db_endpoint" {
+  value = module.rds.address
+}
+
+# DATABASE_URL / DIRECT_DATABASE_URL for the Secrets Manager JSON. Sensitive:
+# read with `terraform output -raw db_pooled_url` (never paste into chat).
+output "db_pooled_url" {
+  value     = module.rds.pooled_url
+  sensitive = true
+}
+
+output "db_direct_url" {
+  value     = module.rds.direct_url
+  sensitive = true
+}
+
+output "ses_verification_txt" {
+  value = length(module.ses) > 0 ? module.ses[0].verification_txt : null
+}
+
+output "ses_dkim_tokens" {
+  value = length(module.ses) > 0 ? module.ses[0].dkim_cname_names : null
+}
+
+output "ses_smtp_url" {
+  description = "SMTP_URL for the Secrets Manager JSON"
+  value       = length(module.ses) > 0 ? module.ses[0].smtp_url : null
+  sensitive   = true
 }
 
 output "web_bucket" {

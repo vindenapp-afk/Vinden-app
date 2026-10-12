@@ -71,6 +71,27 @@ resource "aws_iam_role_policy" "ecs_task_s3" {
   })
 }
 
+# Bedrock access for the ai-service's LLM / embeddings (only when a provider is
+# switched to bedrock). The task role is shared by api, worker and ai in this
+# module; the grant is scoped to invoking the listed model families only.
+resource "aws_iam_role_policy" "ecs_task_bedrock" {
+  count = (var.llm_provider == "bedrock" || var.embed_provider == "bedrock") ? 1 : 0
+  name  = "bedrock-invoke"
+  role  = aws_iam_role.ecs_task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = ["bedrock:InvokeModel"]
+      Resource = concat(
+        [for p in var.bedrock_model_patterns : "arn:aws:bedrock:*::foundation-model/${p}"],
+        ["arn:aws:bedrock:*:*:inference-profile/*"],
+      )
+    }]
+  })
+}
+
 resource "aws_cloudwatch_log_group" "app" {
   name              = "/ecs/${var.project}-${var.environment}"
   retention_in_days = 30
@@ -341,6 +362,9 @@ resource "aws_ecs_task_definition" "ai" {
 
     environment = [
       { name = "PORT", value = "8000" },
+      { name = "LLM_PROVIDER", value = var.llm_provider },
+      { name = "EMBED_PROVIDER", value = var.embed_provider },
+      { name = "AWS_REGION", value = var.aws_region },
     ]
 
     secrets = [for k, v in var.ai_secret_keys : {

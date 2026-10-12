@@ -3,7 +3,8 @@ file only. temperature=0 + JSON mode maximizes output stability; the validation
 ladder means one flaky generation never fails the pipeline."""
 import json
 
-from groq import Groq
+from groq import Groq  # type hints only; make_client() picks the provider
+from ..llm_provider import make_client
 
 import time
 
@@ -47,8 +48,8 @@ class LlmInvalidOutput(Exception):
     """The model returned unparseable / too-few keywords twice."""
 
 
-def _client() -> Groq:
-    return Groq(api_key=settings.groq_api_key)
+def _client():
+    return make_client()
 
 
 def _normalize(raw: list) -> list[str]:

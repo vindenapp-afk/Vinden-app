@@ -13,8 +13,8 @@
  *   node scripts/aws/tf.mjs apply <env> [terraform args]
  *   node scripts/aws/tf.mjs output <env>
  *
- * Environment variables for <env> runs: TF_VAR_neon_api_key (required),
- * TF_VAR_alarm_email, TF_VAR_acm_certificate_arn, ... (any TF_VAR_*).
+ * Environment variables for <env> runs: TF_VAR_alarm_email,
+ * TF_VAR_acm_certificate_arn, TF_VAR_ses_domain, ... (any TF_VAR_*).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

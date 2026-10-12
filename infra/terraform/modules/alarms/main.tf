@@ -220,3 +220,72 @@ resource "aws_cloudwatch_metric_alarm" "redis_cpu" {
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
 }
+
+# ---- database (RDS) ----------------------------------------------------------
+resource "aws_cloudwatch_metric_alarm" "db_cpu" {
+  count               = var.db_instance_id != "" ? 1 : 0
+  alarm_name          = "${local.prefix}-db-cpu"
+  alarm_description   = "Postgres CPU above 80% for 15 min"
+  namespace           = "AWS/RDS"
+  metric_name         = "CPUUtilization"
+  dimensions          = { DBInstanceIdentifier = var.db_instance_id }
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 3
+  threshold           = 80
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "db_free_storage" {
+  count               = var.db_instance_id != "" ? 1 : 0
+  alarm_name          = "${local.prefix}-db-free-storage"
+  alarm_description   = "Postgres free storage low (storage autoscaling should have grown it)"
+  namespace           = "AWS/RDS"
+  metric_name         = "FreeStorageSpace"
+  dimensions          = { DBInstanceIdentifier = var.db_instance_id }
+  statistic           = "Minimum"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = var.db_free_storage_bytes_threshold
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "db_connections" {
+  count               = var.db_instance_id != "" ? 1 : 0
+  alarm_name          = "${local.prefix}-db-connections"
+  alarm_description   = "Postgres connections near the limit (api/worker pools exhausting max_connections)"
+  namespace           = "AWS/RDS"
+  metric_name         = "DatabaseConnections"
+  dimensions          = { DBInstanceIdentifier = var.db_instance_id }
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = var.db_connections_threshold
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "db_freeable_memory" {
+  count               = var.db_instance_id != "" ? 1 : 0
+  alarm_name          = "${local.prefix}-db-freeable-memory"
+  alarm_description   = "Postgres freeable memory below 100 MiB (swap pressure)"
+  namespace           = "AWS/RDS"
+  metric_name         = "FreeableMemory"
+  dimensions          = { DBInstanceIdentifier = var.db_instance_id }
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 3
+  threshold           = 104857600
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}

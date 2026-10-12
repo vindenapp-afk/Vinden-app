@@ -187,8 +187,19 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - name: User journeys (browser)
-        run: npx playwright test e2e/smoke.spec.js e2e/routes.spec.js --workers=1
+      # Both specs use the single admin account, and the per-user limiter is
+      # 100 req/min: the routes walk alone can exhaust it, so the specs run
+      # one after another with the window allowed to reset in between.
+      - name: User journeys (browser) — sign-in, post, notifications, sign-out
+        run: npx playwright test e2e/smoke.spec.js --workers=1
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8080
+          E2E_API_URL: http://localhost:8080/api/v1
+      - name: Let the per-user rate-limit window reset
+        run: sleep 65
+      - name: User journeys (browser) — every route and detail pages
+        run: npx playwright test e2e/routes.spec.js --workers=1
         working-directory: frontend
         env:
           E2E_BASE_URL: http://localhost:8080

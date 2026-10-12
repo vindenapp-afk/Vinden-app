@@ -57,7 +57,7 @@ test('dynamic detail routes render for a real record', async ({ page }) => {
   // Pull a real id per domain from the API using the app's own token.
   const token = await page.evaluate(() => localStorage.getItem('hatch:auth-token'))
   const api = async (p) => {
-    const r = await page.request.get(`http://localhost:3000/api/v1${p}`, {
+    const r = await page.request.get(`${process.env.E2E_API_URL || "http://localhost:3000/api/v1"}${p}`, {
       headers: { authorization: `Bearer ${token}` },
     })
     return r.ok() ? r.json() : null

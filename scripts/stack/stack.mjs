@@ -6,6 +6,7 @@
  *   node scripts/stack/stack.mjs status
  *   node scripts/stack/stack.mjs scale api=3 worker=4
  *   node scripts/stack/stack.mjs smoke
+ *   STACK_URL=... node scripts/stack/e2e-pass.mjs   (after `bypass on`; see file header)
  *   node scripts/stack/stack.mjs chaos <api-kill|worker-kill|redis-cache|redis-queue|postgres|minio|ai-service>
  *   node scripts/stack/stack.mjs backup
  *   node scripts/stack/stack.mjs restore-drill

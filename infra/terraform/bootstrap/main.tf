@@ -70,6 +70,8 @@ locals {
 }
 
 # ── Remote state ─────────────────────────────────────────────────────────────
+# State access is recorded by CloudTrail (baseline.tf); no separate access logs.
+#tfsec:ignore:aws-s3-enable-bucket-logging
 resource "aws_s3_bucket" "state" {
   bucket = local.state_bucket
 

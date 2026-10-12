@@ -73,7 +73,7 @@ function stateBucket() {
 
 switch (cmd) {
   case 'whoami': {
-    const r = docker('', ['sts', 'get-caller-identity', '--output', 'json'], { image: 'amazon/aws-cli:2' });
+    const r = docker('', ['sts', 'get-caller-identity', '--output', 'json'], { image: 'public.ecr.aws/aws-cli/aws-cli:latest' });
     process.exit(r.status ?? 1);
     break;
   }

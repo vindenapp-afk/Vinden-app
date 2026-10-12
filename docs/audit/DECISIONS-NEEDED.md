@@ -2,14 +2,20 @@
 
 Each item says what is true today, what I recommend, what it costs, and exactly what I would change on a "yes". None of these were changed by the audit because each one alters product behaviour.
 
-## 1. Session lifetime (S1-03)
+## 1. Session lifetime (S1-03) — **DONE 12 Oct (option A)**
+
+> Implemented: `SESSION_TTL_DAYS` (default 7) with sliding renewal. A request in the last quarter of the lifetime returns `X-Session-Token`; the server session is extended and the same session id is re-signed, so logout/revocation/socket eviction still apply. Web and mobile clients store the new token in place. Verified live through the edge (7 d session; renewal at 1 d left → 7 d; renewed token works; logout revokes both). Existing 30-day sessions keep their expiry and renew in their last 1.75 days.
+
 - **Today:** the local JWT lives 720 h (30 days). Sessions are server-side revocable (`user_sessions`, checked on every request and now enforced on live sockets), so a stolen token can be killed.
 - **Recommend:** keep revocation as the control and **shorten to 7 days with sliding renewal** (a request in the last 25 % of the lifetime returns a fresh token in a response header; the SPA and Expo client store it).
 - **Cost:** one small client change in `AuthProvider` (web) and `AuthProvider.tsx` (mobile); users stay signed in as long as they use the app weekly.
 - **If "yes":** make `SESSION_TTL_DAYS` a config value (default 7), add renewal in `AuthTokenService`, add the header handling in `services/client.js` and `packages/api`.
 - **If "no / later":** the exposure is bounded by revocation, which already works; document 30 d as accepted.
 
-## 2. Privacy settings that are stored but not enforced (S1-10)
+## 2. Privacy settings that are stored but not enforced (S1-10) — **DONE 12 Oct (option A)**
+
+> Implemented in `lib/privacy/audience.ts`: `postsVisibility` gates a user's posts on their profile, the same posts in search, and their activity timeline (`everyone` / `communities` = connected **or** sharing an active community / `connections`); `communityVisibility` hides `community.*` activity (incl. `no_one`). Blocked viewers now 404 on the timeline too. Restricted viewers get an empty page, not an error. 6 integration tests against Postgres + unit tests. **Not changed (per option A):** home/community feeds and direct post reads follow each post's own visibility; extending the audience rule to them is a one-line change in `postVisibilityPredicate` (option B). `contactVisibility` has no surface today (email/phone are never returned to other users).
+
 `PUT /settings/privacy` saves `postsVisibility`, `communityVisibility`, `contactVisibility`; nothing reads them. Proposed semantics (the conventional reading of the existing enum values and screen labels):
 
 | Setting | Values | Proposed enforcement |

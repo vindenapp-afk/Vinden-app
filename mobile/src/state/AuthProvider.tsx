@@ -219,6 +219,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         getToken,
         getSessionSignal: () => sessionScope.current.signal,
         onUnauthorized: () => expireSession.current(),
+        // Sliding session: replace the stored token in place. Not persist():
+        // that advances the session scope and clears the query cache.
+        onSessionRenewed: (token: string) => {
+          tokenRef.current = token;
+          if (Platform.OS === "web") {
+            try {
+              globalThis.localStorage?.setItem(TOKEN_KEY, token);
+            } catch {
+              /* Storage may be blocked; the in-memory token still works. */
+            }
+          } else {
+            storageWrites.current = storageWrites.current
+              .catch(() => {})
+              .then(() => SecureStore.setItemAsync(TOKEN_KEY, token))
+              .catch(() => {});
+          }
+        },
       }),
     [getToken],
   );

@@ -57,6 +57,7 @@ export function createApiClient({
   uploadTimeoutMs = 120_000,
   getSessionSignal,
   onUnauthorized,
+  onSessionRenewed,
 }: {
   baseUrl: string;
   getToken?: GetToken;
@@ -64,6 +65,12 @@ export function createApiClient({
   uploadTimeoutMs?: number;
   getSessionSignal?: () => AbortSignal;
   onUnauthorized?: () => void;
+  /**
+   * Called when the server slides the session and returns a fresh token in the
+   * `X-Session-Token` response header. The caller must store it (replace, do
+   * NOT clear caches — it is the same session and the same user).
+   */
+  onSessionRenewed?: (token: string) => void;
 }): ApiClient {
   if (![timeoutMs, uploadTimeoutMs].every((n) => Number.isFinite(n) && n > 0)) {
     throw new Error("API timeouts must be positive finite numbers.");
@@ -184,6 +191,17 @@ export function createApiClient({
           status: 0,
           body: cause,
         });
+      }
+
+      // Sliding session: the server returns a fresh token near expiry. Accept
+      // it only for a request we actually authenticated with the current token.
+      const renewed = token ? (response.headers?.get?.("x-session-token") ?? null) : null;
+      if (renewed && renewed !== token && !signal.aborted) {
+        try {
+          onSessionRenewed?.(renewed);
+        } catch {
+          /* storage failure must not fail the request that carried it */
+        }
       }
 
       if (!response.ok) {

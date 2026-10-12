@@ -172,6 +172,16 @@ export function AuthProvider({ children }) {
         getToken,
         getSessionSignal: () => sessionScope.current.signal,
         onUnauthorized: () => expireSession.current(),
+        // Sliding session: swap the stored token in place. Deliberately NOT
+        // persist(): that advances the session scope and clears the query cache.
+        onSessionRenewed: (token) => {
+          tokenRef.current = token;
+          try {
+            window.localStorage.setItem(TOKEN_KEY, token);
+          } catch {
+            /* storage blocked — the in-memory token still works for this tab */
+          }
+        },
       }),
     [getToken],
   );

@@ -36,8 +36,8 @@ Reports: [security](2026-10-11-security-slice-1.md) · [design/a11y/responsive](
 - [x] A4 Websocket: sockets now carry sessionId; logout/revoke/account-deletion disconnect them; removed members leave typing room — live-verified
 - [~] A5 Upload path: ownership + type/size re-validation on `complete` verified by unit tests; live PUT blocked by stale LAN presign host (NOT VERIFIED live)
 - [~] A6 Remaining controllers (still TODO: notifications/works-vouches/moderation actions/event attendee lists): DONE engagement visibility (P1, fixed), block enforcement, privacy redaction; TODO notifications, works vouches/shares, reports/moderation actions, events attendee lists
-- [?] A6b Enforce `postsVisibility`/`communityVisibility`/`contactVisibility` (S1-10) — product semantics needed
-- [?] A7 JWT lifetime 30 d → proposal in DECISIONS-NEEDED.md (#1)
+- [x] A6b `postsVisibility`/`communityVisibility` enforced on profile posts, activity timeline and search (12 Oct); feeds unchanged by choice; `contactVisibility` has no surface
+- [x] A7 Session lifetime 7 d with sliding renewal (12 Oct), verified live
 - [x] A8 Dependency triage: all 20 highs are Expo/Metro build tooling or frontend `source-map-js` (build-time DoS); backend runtime has none; root overrides pinned
 
 ## Track B — Correctness and code health

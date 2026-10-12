@@ -159,3 +159,70 @@ describe("session-safe mutation keys", () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 });
+
+describe("sliding session renewal", () => {
+  const respond = (headers = {}, body = "{}") => ({
+    ok: true,
+    status: 200,
+    headers: new Headers(headers),
+    text: async () => body,
+    json: async () => JSON.parse(body),
+  });
+
+  it("hands a renewed token to the caller without failing the request", async () => {
+    const renewed = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond({ "X-Session-Token": "fresh.jwt" })),
+    );
+    const client = createApiClient({
+      baseUrl: "https://api.example.test",
+      getToken: async () => "old.jwt",
+      onSessionRenewed: renewed,
+    });
+
+    await expect(client.get("/auth/me")).resolves.toEqual({});
+
+    expect(renewed).toHaveBeenCalledWith("fresh.jwt");
+  });
+
+  it("does nothing when the server sends no renewal, or an unauthenticated request gets one", async () => {
+    const renewed = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async () => respond()));
+    const authed = createApiClient({
+      baseUrl: "https://api.example.test",
+      getToken: async () => "old.jwt",
+      onSessionRenewed: renewed,
+    });
+    await authed.get("/feed/home");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond({ "X-Session-Token": "unexpected" })),
+    );
+    const anon = createApiClient({
+      baseUrl: "https://api.example.test",
+      getToken: async () => null,
+      onSessionRenewed: renewed,
+    });
+    await anon.get("/health");
+
+    expect(renewed).not.toHaveBeenCalled();
+  });
+
+  it("a storage failure in the callback does not fail the request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => respond({ "X-Session-Token": "fresh.jwt" })),
+    );
+    const client = createApiClient({
+      baseUrl: "https://api.example.test",
+      getToken: async () => "old.jwt",
+      onSessionRenewed: () => {
+        throw new Error("QuotaExceededError");
+      },
+    });
+
+    await expect(client.get("/auth/me")).resolves.toEqual({});
+  });
+});

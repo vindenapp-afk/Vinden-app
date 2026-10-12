@@ -17,10 +17,11 @@ import { avatarColorFor } from '../../services/feed.js'
 
 const cap = (s) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
-function VisSelect({ label, value, options, onChange }) {
+function VisSelect({ label, value, options, onChange, hint }) {
   return (
     <Flex direction="column" gap="2">
       <Text size="2" weight="bold">{label}</Text>
+      {hint && <Text size="1" color="gray">{hint}</Text>}
       <Select.Root value={value} onValueChange={onChange}>
         <Select.Trigger aria-label={label} variant="soft" style={{ width: '100%' }} />
         <Select.Content>
@@ -77,8 +78,8 @@ function Body() {
         ))}
       </Flex>
 
-      <VisSelect label="Who can see your posts" value={data.postsVisibility ?? 'everyone'} options={POSTS_VISIBILITY} onChange={(v) => set({ postsVisibility: v })} />
-      <VisSelect label="Who can see your communities" value={data.communityVisibility ?? 'everyone'} options={COMMUNITY_VISIBILITY} onChange={(v) => set({ communityVisibility: v })} />
+      <VisSelect hint="Applies to your profile, activity and search. Each post's own audience still applies elsewhere." label="Who can see your posts" value={data.postsVisibility ?? 'everyone'} options={POSTS_VISIBILITY} onChange={(v) => set({ postsVisibility: v })} />
+      <VisSelect hint="Hides community activity (joined, created) on your profile timeline." label="Who can see your communities" value={data.communityVisibility ?? 'everyone'} options={COMMUNITY_VISIBILITY} onChange={(v) => set({ communityVisibility: v })} />
       <VisSelect label="Contact info visibility" value={data.contactVisibility ?? 'connections'} options={CONTACT_VISIBILITY} onChange={(v) => set({ contactVisibility: v })} />
 
       <Separator size="4" my="1" />

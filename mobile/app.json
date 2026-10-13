@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "Hatch",
-    "slug": "hatch-mobile",
+    "name": "Vinden",
+    "slug": "vinden",
     "scheme": "hatch",
     "version": "0.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.hatch.mobile"
+      "bundleIdentifier": "com.vindenapp.app"
     },
     "android": {
-      "package": "com.hatch.mobile"
+      "package": "com.vindenapp.app"
     },
     "plugins": [
       "expo-router",

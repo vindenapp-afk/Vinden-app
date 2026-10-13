@@ -142,6 +142,15 @@ module "elasticache" {
 module "s3" {
   source      = "../../modules/s3"
   environment = "staging"
+
+  # Browsers PUT uploads straight to the bucket at a presigned URL
+  # (packages/api client.putBinary), cross-origin from the web app, so the
+  # bucket's CORS rule must list the origin the SPA is served from: the web
+  # CloudFront domain, plus web_domain once one is configured.
+  cors_origins = compact([
+    "https://${module.web.domain_name}",
+    var.web_domain != "" ? "https://${var.web_domain}" : "",
+  ])
 }
 
 module "ecs" {

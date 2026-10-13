@@ -83,8 +83,9 @@ logs, but it **can** stop the trail; that is alerted, not prevented.
 ### Procedure (run by you, after explicit approval)
 
 ```powershell
-# Load short-lived credentials from the aws login session into this terminal
-aws configure export-credentials --profile vinden --format powershell | Invoke-Expression
+# Use the aws login profile; the wrapper keeps its credentials fresh
+# (docs/deployment/aws.md, "Authentication"). Do not export keys instead.
+$env:AWS_PROFILE = "vinden"
 
 # 1. Confirm the identity is root of YOUR account: the Arn must be
 #    arn:aws:iam::<ACCOUNT_ID>:root (read-only)
@@ -182,7 +183,6 @@ hand.
 Get-FileHash infra\terraform\bootstrap\terraform.tfstate -Algorithm SHA256
 
 # 2. Copy into the versioned, encrypted, TLS-only state bucket this root created
-aws configure export-credentials --profile vinden --format powershell | Invoke-Expression
 $AccountId = aws sts get-caller-identity --profile vinden --query Account --output text
 aws s3 cp infra\terraform\bootstrap\terraform.tfstate "s3://hatch-tfstate-$AccountId/bootstrap/terraform.tfstate" --sse AES256 --profile vinden
 

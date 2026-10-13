@@ -47,11 +47,44 @@ Alarms: CloudWatch ─▶ SNS                                              [modu
 
 ## First deployment — in order
 
-You run steps 1-3 from your own machine with your own credentials; nothing here is stored in the repository. The wrapper `scripts/aws/tf.mjs` runs Terraform in Docker (no local install) and passes only `AWS_*` / `TF_VAR_*` variables into the container.
+You run steps 1-3 from your own machine with your own credentials; nothing here is stored in the repository. The wrapper `scripts/aws/tf.mjs` runs Terraform in Docker (no local install); see **Authentication** below for how credentials reach it.
+
+### Authentication
+
+**Prerequisites:** Docker, and an AWS CLI v2 with `aws login` support on your machine (tested with 2.37.12, the version pinned in the runner image). Sign in with `aws login --profile vinden-admin`, choosing **IAM user** `vinden-admin` with its MFA, never the root user, for staging work.
+
+**Why a profile, not exported keys.** `aws login` hands out credentials that live **15 minutes**; the AWS CLI renews them silently from the login session. A copy exported into `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` does not renew, and Terraform 1.9 cannot read an `aws login` profile itself. A staging apply takes 15–25 minutes (RDS, ElastiCache, CloudFront), so exported keys would expire part-way through: resources half-created, and possibly a failed final state write.
+
+**How the wrapper does it.** With `AWS_PROFILE` set, the wrapper runs Terraform in a local runner image built from two digest-pinned images (Terraform 1.9.8 and AWS CLI 2.37.12), and writes a git-ignored config overlay to `.local/tf-aws/config`: your own profiles plus
+
+```ini
+[profile hatch-tf]
+credential_process = aws configure export-credentials --profile <AWS_PROFILE> --format process
+```
+
+Terraform uses `hatch-tf`; whenever its credentials near expiry the AWS SDK runs the process again and the AWS CLI renews the login session (your `~/.aws` is mounted read-write for its login cache). `hatch-tf` calls your profile, never itself. In this mode exported `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` are **ignored**, so stale keys in the terminal cannot override the profile.
+
+**Before every staging command** (`init`, `plan`, `apply`, `output`) the wrapper checks the caller through the same credential path: account `756148745844`, `arn:aws:iam::756148745844:user/vinden-admin`, region `ap-south-1`. Anything else stops the run before Terraform starts. Production has no expected identity yet (it needs its own account); set `HATCH_TF_EXPECTED_ARN` when it does.
+
+```powershell
+$env:AWS_PROFILE = "vinden-admin"
+node scripts/aws/tf.mjs whoami              # account, ARN, UserId; never credentials
+node scripts/aws/tf.mjs output staging      # read-only: reads the staging state
+node --test scripts/aws/tf.test.mjs         # wrapper tests (no AWS access)
+node scripts/aws/tf.mjs refresh-check       # read-only, ~21 min (see below)
+```
+
+`refresh-check` runs one `terraform plan` of a throwaway configuration (local backend, no resources) in which the same AWS provider reads the caller identity, waits 21 minutes (`--minutes N`), and reads it again. It logs only the times at which credentials were fetched, which shows the renewal happening inside one Terraform process. Run it after changing the runner image or the CLI version.
+
+**When the login session ends** (it has a maximum length, and signing out ends it), the identity check fails with "AWS authentication failed … sign in again with `aws login --profile …`" and nothing runs. Sign in again and repeat the command. If it ends in the middle of an apply, Terraform reports the failed operations: sign in again, run `plan` to see what is left, and review it before applying.
+
+**Static mode** (no `AWS_PROFILE`, exported keys only) still works for short commands, with a warning; do not use it for applies.
+
+**Saved plans.** Apply only a plan you reviewed, from the same state and configuration. Never apply an old or stale plan file: if anything changed since it was made, Terraform refuses it ("Saved plan is stale"); if it was made from different inputs (an earlier image digest, say), it still applies those. Re-plan instead.
 
 **Constraint:** cluster, ECR repositories and service names are fixed (`hatch`, `hatch-api`, …), so **one environment per AWS account and region**. Use `staging` first; production needs a second account (or renamed resources).
 
-1. **Credentials.** `aws configure sso` (or `aws configure`), then `export AWS_PROFILE=<profile>` (PowerShell: `$env:AWS_PROFILE`). Confirm the account: `node scripts/aws/tf.mjs whoami`. There is no third-party database or API key to create for the data layer: Postgres is RDS in the same account. Set `TF_VAR_ses_domain` if you want Terraform to create the SES sending identity.
+1. **Credentials.** `aws login --profile <profile>`, then `export AWS_PROFILE=<profile>` (PowerShell: `$env:AWS_PROFILE`); see **Authentication** above. Confirm the account: `node scripts/aws/tf.mjs whoami`. There is no third-party database or API key to create for the data layer: Postgres is RDS in the same account. Set `TF_VAR_ses_domain` if you want Terraform to create the SES sending identity.
 2. **Bootstrap once per account** (state bucket `hatch-tfstate-<account-id>`, lock table, GitHub OIDC provider and least-privilege deploy role, monthly budget alerts):
    ```sh
    node scripts/aws/tf.mjs bootstrap plan  --var budget_email=you@example.com

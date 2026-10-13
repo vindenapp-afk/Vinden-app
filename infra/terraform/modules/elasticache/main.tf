@@ -5,7 +5,7 @@ resource "aws_elasticache_subnet_group" "main" {
 
 resource "aws_elasticache_replication_group" "cache" {
   replication_group_id = "${var.project}-${var.environment}-cache"
-  description          = "Hatch cache Redis (LRU) — rate-limiting, idempotency, presence, pubsub"
+  description          = "Hatch cache Redis (LRU) - rate-limiting, idempotency, presence, pubsub"
   node_type            = var.cache_node_type
   num_cache_clusters   = var.cache_num_nodes
   port                 = 6379
@@ -38,7 +38,7 @@ resource "aws_elasticache_parameter_group" "cache" {
 
 resource "aws_elasticache_replication_group" "queue" {
   replication_group_id = "${var.project}-${var.environment}-queue"
-  description          = "Hatch queue Redis (noeviction) — BullMQ requires noeviction"
+  description          = "Hatch queue Redis (noeviction) - BullMQ requires noeviction"
   node_type            = var.queue_node_type
   num_cache_clusters   = var.queue_num_nodes
   port                 = 6379

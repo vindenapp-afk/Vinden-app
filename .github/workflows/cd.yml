@@ -1,7 +1,8 @@
 # Stage 10 — the real deploy pipeline (replaces the old echo-stub deploy.yml).
 #
 # Flow: OIDC role assumption (no long-lived AWS keys in GitHub) → build the API
-# + ai-service images → push to ECR (:<git-sha> + :latest) → register new
+# + ai-service images → push to ECR (:<git-sha> only; the repositories use
+# immutable tags, so a moving :latest cannot be pushed twice) → register new
 # task-def revisions (api, worker, migrate, ai) → run the one-off migration
 # task (prisma migrate deploy, direct DB URL from Secrets Manager) → roll
 # api + worker + ai with the deployment circuit breaker (auto-rollback on
@@ -90,9 +91,7 @@ jobs:
         run: |
           IMAGE="$REGISTRY/$ECR_REPOSITORY:${{ github.sha }}"
           docker build -f ../infra/docker/Dockerfile.api -t "$IMAGE" .
-          docker tag "$IMAGE" "$REGISTRY/$ECR_REPOSITORY:latest"
           docker push "$IMAGE"
-          docker push "$REGISTRY/$ECR_REPOSITORY:latest"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
       - name: Build and push ai-service image
@@ -102,9 +101,7 @@ jobs:
         run: |
           IMAGE="$REGISTRY/$ECR_REPOSITORY_AI:${{ github.sha }}"
           docker build -t "$IMAGE" ai-service/
-          docker tag "$IMAGE" "$REGISTRY/$ECR_REPOSITORY_AI:latest"
           docker push "$IMAGE"
-          docker push "$REGISTRY/$ECR_REPOSITORY_AI:latest"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
       # Point the task definitions at the immutable :<git-sha> image (never

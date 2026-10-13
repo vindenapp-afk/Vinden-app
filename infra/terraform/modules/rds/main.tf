@@ -32,9 +32,12 @@ resource "aws_db_parameter_group" "main" {
 
   # TLS only: the connection strings use sslmode=require, and this makes the
   # server reject anything that does not.
+  # apply_method matches what RDS reports for this parameter; leaving the
+  # default ("immediate") shows a change on every plan. Value unchanged.
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 
   # Log statements slower than one second (CloudWatch Logs export below).

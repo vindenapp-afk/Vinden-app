@@ -122,8 +122,12 @@ resource "aws_ecs_task_definition" "api" {
     stopTimeout            = 30
     linuxParameters = {
       initProcessEnabled = true
-      capabilities       = { drop = ["ALL"] }
+      capabilities       = { add = [], drop = ["ALL"] }
     }
+    # Defaults ECS stores and returns; stated here so the stored definition
+    # matches this config (otherwise every plan replaces the task definition).
+    systemControls = []
+    volumesFrom    = []
     mountPoints = [{
       sourceVolume  = "tmp"
       containerPath = "/tmp"
@@ -132,6 +136,7 @@ resource "aws_ecs_task_definition" "api" {
 
     portMappings = [{
       containerPort = 3000
+      hostPort      = 3000 # awsvpc: always equal to containerPort; ECS stores it
       protocol      = "tcp"
     }]
 
@@ -198,8 +203,12 @@ resource "aws_ecs_task_definition" "worker" {
     stopTimeout            = 30
     linuxParameters = {
       initProcessEnabled = true
-      capabilities       = { drop = ["ALL"] }
+      capabilities       = { add = [], drop = ["ALL"] }
     }
+    # Defaults ECS stores and returns; stated here so the stored definition
+    # matches this config (otherwise every plan replaces the task definition).
+    systemControls = []
+    volumesFrom    = []
     mountPoints = [{
       sourceVolume  = "tmp"
       containerPath = "/tmp"
@@ -208,6 +217,7 @@ resource "aws_ecs_task_definition" "worker" {
 
     portMappings = [{
       containerPort = 3000
+      hostPort      = 3000 # awsvpc: always equal to containerPort; ECS stores it
       protocol      = "tcp"
     }]
 
@@ -277,15 +287,20 @@ resource "aws_ecs_task_definition" "migrate" {
     stopTimeout            = 30
     linuxParameters = {
       initProcessEnabled = true
-      capabilities       = { drop = ["ALL"] }
+      capabilities       = { add = [], drop = ["ALL"] }
     }
+    # Defaults ECS stores and returns; stated here so the stored definition
+    # matches this config (otherwise every plan replaces the task definition).
+    systemControls = []
+    volumesFrom    = []
     mountPoints = [{
       sourceVolume  = "tmp"
       containerPath = "/tmp"
       readOnly      = false
     }]
 
-    command = ["node_modules/.bin/prisma", "migrate", "deploy"]
+    command      = ["node_modules/.bin/prisma", "migrate", "deploy"]
+    portMappings = [] # ECS stores an empty list for a container without ports
 
     environment = [
       { name = "NODE_ENV", value = var.environment },

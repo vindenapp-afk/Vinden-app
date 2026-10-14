@@ -7,6 +7,13 @@ const environmentBoolean = z.preprocess(
   z.boolean(),
 );
 
+// A blank optional var (`ADMIN_EMAIL=` in .env, "" in a secret) means unset,
+// not an invalid value that fails boot.
+const blankAsUnset = (value: unknown) => (value === '' ? undefined : value);
+
+// password.util.ts stored format: pbkdf2$<iterations>$<saltB64url>$<hashB64url>
+export const PASSWORD_HASH_FORMAT = /^pbkdf2\$[1-9]\d*\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/;
+
 export const configSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
@@ -53,8 +60,19 @@ export const configSchema = z
     // abandoned or stolen token expires within this window. Revocation
     // (logout / session list) is independent of this value.
     SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
-    ADMIN_EMAIL: z.string().email().optional(),
-    ADMIN_PASSWORD_HASH: z.string().optional(),
+    // Bootstrap admin (LocalAuthService): login is enabled only when BOTH are
+    // set. A malformed hash fails boot instead of silently never matching.
+    ADMIN_EMAIL: z.preprocess(blankAsUnset, z.string().email().optional()),
+    ADMIN_PASSWORD_HASH: z.preprocess(
+      blankAsUnset,
+      z
+        .string()
+        .regex(
+          PASSWORD_HASH_FORMAT,
+          'ADMIN_PASSWORD_HASH must be a pbkdf2$<iterations>$<salt>$<hash> value from hashPassword()',
+        )
+        .optional(),
+    ),
     // Google Sign-In (optional): the OAuth client id the frontend renders the
     // GSI button with and the backend verifies the ID token's `aud` against.
     GOOGLE_CLIENT_ID: z.string().optional(),

@@ -179,3 +179,69 @@ describe('ECS secret key list matches the production config contract', () => {
     expect(result.success).toBe(true);
   });
 });
+
+/**
+ * Bootstrap admin (LocalAuthService.tryAdminLogin). ECS injects ADMIN_* into the
+ * api task only when staging opts in; a blank value must read as "unset" (not
+ * crash boot through `.email()`), and a malformed hash must fail boot instead of
+ * silently making the admin login impossible.
+ */
+describe('configSchema bootstrap admin', () => {
+  const base = {
+    DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+    DIRECT_DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+    REDIS_CACHE_URL: 'redis://localhost:6379',
+    REDIS_QUEUE_URL: 'redis://localhost:6380',
+    S3_BUCKET: 'hatch-staging-uploads',
+    NODE_ENV: 'staging',
+  };
+  // Shape only; never a real credential.
+  const wellFormedHash =
+    'pbkdf2$210000$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g';
+  const parse = (overrides: Record<string, unknown>) =>
+    configSchema.safeParse({ ...base, ...overrides });
+
+  it('leaves the bootstrap admin off when neither key is set', () => {
+    const r = parse({});
+    expect(r.success).toBe(true);
+    expect(r.success && r.data.ADMIN_EMAIL).toBeUndefined();
+    expect(r.success && r.data.ADMIN_PASSWORD_HASH).toBeUndefined();
+  });
+
+  it('treats blank values as unset instead of failing boot', () => {
+    const r = parse({ ADMIN_EMAIL: '', ADMIN_PASSWORD_HASH: '' });
+    expect(r.success).toBe(true);
+    expect(r.success && r.data.ADMIN_EMAIL).toBeUndefined();
+    expect(r.success && r.data.ADMIN_PASSWORD_HASH).toBeUndefined();
+  });
+
+  it('accepts a well-formed email and pbkdf2 hash', () => {
+    const r = parse({ ADMIN_EMAIL: 'qa-admin@example.com', ADMIN_PASSWORD_HASH: wellFormedHash });
+    expect(r.success).toBe(true);
+  });
+
+  it('accepts a hash produced by hashPassword()', async () => {
+    const { hashPassword } = await import('../auth/password.util');
+    expect(parse({ ADMIN_PASSWORD_HASH: await hashPassword('Str0ng!Example-Only') }).success).toBe(
+      true,
+    );
+  });
+
+  it('rejects an invalid admin email', () => {
+    expect(parse({ ADMIN_EMAIL: 'not-an-email' }).success).toBe(false);
+  });
+
+  it.each([
+    ['a plaintext password', 'Sup3r-Secret!'],
+    ['a bcrypt hash', '$2b$12$abcdefghijklmnopqrstuuJr2c4oJb5S4mE8w8h0m6Xl9yQ9Q8x2'],
+    ['zero iterations', 'pbkdf2$0$c2FsdA$aGFzaA'],
+    ['a missing segment', 'pbkdf2$210000$c2FsdA'],
+    ['non-base64url characters', 'pbkdf2$210000$c2Fs+dA==$aGFz/aA=='],
+  ])('rejects %s as ADMIN_PASSWORD_HASH', (_label, value) => {
+    const r = parse({ ADMIN_EMAIL: 'qa-admin@example.com', ADMIN_PASSWORD_HASH: value });
+    expect(r.success).toBe(false);
+    // The refusal names the key but never echoes the value.
+    if (!r.success)
+      expect(JSON.stringify(r.error.issues.map((i) => i.message))).not.toContain(value);
+  });
+});

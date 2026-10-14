@@ -88,7 +88,7 @@ it("uses the verified-only feed embed and respects an explicit negative result",
 it("rolls back a failed save and refreshes the saved-work library on success", async () => {
   let saved = false,
     fail = true;
-  const { wrapper } = setup(async (url, opts) => {
+  const { wrapper } = setup(async (url) => {
     if (url.endsWith("/save")) {
       if (fail) {
         fail = false;
@@ -126,7 +126,7 @@ it("rolls back a failed save and refreshes the saved-work library on success", a
   expect(result.current.work.data.isSaved).toBe(true);
 });
 it("sends the vouch note and restores the count after a rejected vouch", async () => {
-  const { wrapper } = setup(async (url, opts) =>
+  const { wrapper } = setup(async (url) =>
     url.endsWith("/vouches")
       ? new Response(JSON.stringify({ message: "Limit" }), { status: 429 })
       : Response.json({ ...base, vouchCount: 12 }),

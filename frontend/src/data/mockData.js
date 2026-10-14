@@ -52,37 +52,6 @@ export const CAREER_GOALS = [
 
 export const PROJECT_PREFERENCES = ['Short-term', 'Long-term', 'Retainer basis']
 
-// Shared intro + rules shown on every community's About tab (same pattern as
-// EVENT_GUIDELINES_INTRO/EVENT_GUIDELINES in eventsData.js) rather than
-// duplicating near-identical text on each of the 6 mock communities.
-export const COMMUNITY_GUIDELINES_INTRO =
-  'To keep this a welcoming space for everyone, please follow these community guidelines when you post, comment, or attend events here.'
-
-export const COMMUNITY_GUIDELINES = [
-  'Be respectful — disagreement is fine, personal attacks are not.',
-  'Keep posts relevant to the community’s topic.',
-  'No spam, self-promotion, or unrelated links.',
-  'Protect others’ privacy — don’t share private info without consent.',
-  'Report content that breaks these guidelines instead of engaging with it.',
-]
-
-// Fixed category options offered when creating a new community.
-export const COMMUNITY_CATEGORIES = [
-  'Startup', 'Networking', 'Design', 'Feedback', 'Freelance', 'Remote',
-  'Career', 'Interviews', 'Content', 'Growth', 'Engineering', 'Product',
-]
-
-// Rotating cover gradients + accent colors assigned to newly-created
-// communities (same palette family as the seeded ones below).
-export const COMMUNITY_COVER_OPTIONS = [
-  { color: 'indigo', cover: 'linear-gradient(135deg,#6366F1,#8B5CF6)' },
-  { color: 'crimson', cover: 'linear-gradient(135deg,#F43F5E,#F97316)' },
-  { color: 'green', cover: 'linear-gradient(135deg,#0EA5E9,#22C55E)' },
-  { color: 'amber', cover: 'linear-gradient(135deg,#F59E0B,#EAB308)' },
-  { color: 'purple', cover: 'linear-gradient(135deg,#8B5CF6,#EC4899)' },
-  { color: 'teal', cover: 'linear-gradient(135deg,#14B8A6,#0EA5E9)' },
-]
-
 export const COMMUNITIES = [
   {
     id: 'founders-club',

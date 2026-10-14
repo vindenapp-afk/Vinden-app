@@ -270,6 +270,19 @@ jobs:
         run: |
           terraform init -backend=false -input=false
           terraform validate
+      # Which task definitions get which secret keys (bootstrap admin is api-only,
+      # refused in production). Mock provider: no AWS credentials, nothing created.
+      - name: Test ECS module secret injection
+        working-directory: infra/terraform/modules/ecs
+        run: |
+          terraform init -backend=false -input=false
+          terraform test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Node built-ins only; a fake AWS CLI, no credentials.
+      - name: Test the staging admin provisioning script
+        run: node --test scripts/aws/staging-admin.test.mjs
       - name: tfsec (HIGH and above fail; accepted findings in .tfsec/config.yml)
         uses: aquasecurity/tfsec-action@v1.0.3
         with:

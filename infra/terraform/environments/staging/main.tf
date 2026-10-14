@@ -96,6 +96,16 @@ variable "worker_desired_count" {
   default     = 1
 }
 
+# Staging has no other way to sign in (email OTP and Google are off), so QA uses
+# the bootstrap admin. Provision ADMIN_EMAIL + ADMIN_PASSWORD_HASH in the secret
+# with scripts/aws/staging-admin.mjs BEFORE applying with this on: ECS cannot
+# start an api task whose secret lacks a referenced key.
+variable "bootstrap_admin_enabled" {
+  description = "Inject the bootstrap-admin login keys into the api task (api only)"
+  type        = bool
+  default     = true
+}
+
 module "vpc" {
   source      = "../../modules/vpc"
   environment = "staging"
@@ -170,6 +180,8 @@ module "ecs" {
   secrets_arn           = module.secrets.secret_arn
   s3_bucket_arn         = module.s3.bucket_arn
   acm_certificate_arn   = var.acm_certificate_arn
+
+  bootstrap_admin_enabled = var.bootstrap_admin_enabled
 
   # Distinct from production's hatch.local: private DNS namespaces are per-VPC,
   # but a distinct name keeps the two obvious in the Cloud Map console.

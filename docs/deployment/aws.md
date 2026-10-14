@@ -154,3 +154,15 @@ Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tf
 ## Hibernating an environment
 
 `node scripts/aws/hibernate.mjs staging stop` scales the three ECS services to zero (autoscaling floors included), mutes alarm actions and stops the RDS instance; `start` restores the saved bounds and waits for the database. RDS auto-restarts after 7 stopped days, so repeat `stop` weekly if you stay hibernated. The ALB, NAT gateway and ElastiCache keep billing (no pause); destroy them with Terraform for the lowest floor, and `apply` recreates them. `production` requires `--yes-production`.
+
+## Staging sign-in: the bootstrap admin
+
+Staging has no other way to sign in: email OTP is off (no SES) and Google Sign-In is not configured. QA signs in as the **bootstrap admin** (`backend/src/modules/identity/local-auth.service.ts`).
+
+- **What it is.** Login is enabled only when `ADMIN_EMAIL` **and** `ADMIN_PASSWORD_HASH` are both set and the email matches. The first successful login creates one ordinary, active user with the fixed id `clerk_id = local_admin` (`username: admin`). It has no platform-wide privileges (every `admin` role in the code is per community, company or chat), it is never updated by later logins (`update: {}`), and it cannot take over another account: signup refuses `ADMIN_EMAIL`, and an existing email account with that address keeps its own password. A blank value means unset; a malformed hash fails boot.
+- **Where it is injected.** `modules/ecs` adds the two keys to the **api** task only, and only when `bootstrap_admin_enabled = true` (staging sets it; the module refuses it in production). Worker, migrate and ai never receive them, and `secret_keys` rejects `ADMIN_*` names. `infra/terraform/modules/ecs/tests/secrets.tftest.hcl` checks all of this in CI. The execution role can still read the whole secret JSON, as it can for every key; the split is per container.
+- **Provisioning, in order.** ECS cannot start an api task whose secret lacks a referenced key, so the secret comes first:
+  1. `node scripts/aws/staging-admin.mjs --email <qa-address> --dry-run` (read-only: identity, current secret, what would change).
+  2. `node scripts/aws/staging-admin.mjs --email <qa-address>`. It prompts for the password twice (hidden; 14+ characters with upper, lower, number and symbol), hashes it exactly like `password.util.ts`, adds only the two keys, reads the secret back and verifies the password against the stored hash. It prints neither the password nor the hash, and refuses to replace an existing admin unless you pass `--rotate`.
+  3. Plan and apply staging (the api task definition gains the two secret references), then the api service rolls onto the new revision.
+- **Rotating or removing.** `--rotate` replaces the password (re-roll the api service afterwards; existing sessions stay valid until they expire or are revoked). To remove the login, apply with `-var bootstrap_admin_enabled=false` first, then delete the two keys from the secret.

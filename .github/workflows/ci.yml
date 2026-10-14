@@ -154,6 +154,19 @@ jobs:
       - run: npm run typecheck
         working-directory: design-system
 
+  tooling:
+    name: Tooling (AWS wrapper tests, doc links)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No dependencies: both use only Node built-ins.
+      - run: node --test scripts/aws/tf.test.mjs
+      - run: node scripts/docs/check-links.cjs
+
   stack-e2e:
     name: Full stack (compose) — smoke + replica-kill drill
     runs-on: ubuntu-latest

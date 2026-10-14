@@ -105,6 +105,8 @@ describe('LocalAuthService.login', () => {
   });
 
   describe('bootstrap admin safety', () => {
+    // Public local-dev fixture (docs/DEVELOPMENT.md, scripts/stack/stack.mjs), not a credential.
+    const DEV_PASSWORD = 'devpass123'; // ggignore
     const configWith = (email: string | undefined, hash: string | undefined) =>
       config.get.mockImplementation((key: string) =>
         key === 'ADMIN_EMAIL' ? email : key === 'ADMIN_PASSWORD_HASH' ? hash : undefined,
@@ -117,7 +119,7 @@ describe('LocalAuthService.login', () => {
     ])('never creates the admin when %s', async (_label, email, hash) => {
       configWith(email, hash === 'HASH' ? passwordHash : hash);
       await expect(
-        service.login({ email: 'admin@hatch.local', password: 'devpass123' }),
+        service.login({ email: 'admin@hatch.local', password: DEV_PASSWORD }),
       ).rejects.toThrow(UnauthorizedException);
       expect(prisma.user.upsert).not.toHaveBeenCalled();
       expect(authTokenService.issue).not.toHaveBeenCalled();
@@ -137,7 +139,7 @@ describe('LocalAuthService.login', () => {
         primaryEmail: 'admin@hatch.local',
         accountStatus: 'active',
       });
-      await service.login({ email: 'admin@hatch.local', password: 'devpass123' });
+      await service.login({ email: 'admin@hatch.local', password: DEV_PASSWORD });
 
       const args = prisma.user.upsert.mock.calls[0][0];
       // update: {} — re-login can never rewrite, re-activate or promote the row.

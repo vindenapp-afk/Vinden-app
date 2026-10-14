@@ -6,7 +6,7 @@
  *   <SocketProvider>            wrap inside <AuthProvider> (needs getToken/status)
  *   useSocket()                 raw socket instance (or null)
  *   useSocketEvent(ev, cb)      subscribe to a server→client event, auto-cleaned
- *   useReconnectSocket()        force a fresh connect (call after onboarding)
+ *   useReconnectSocket()        force a fresh connect
  *
  * The gateway authenticates via `auth.token` (our local JWT — the same one
  * `ClerkService.verifySessionToken` accepts), joins the per-user room, and
@@ -34,9 +34,12 @@ const MAX_SERVER_RETRIES = 5;
 const HEARTBEAT_MS = 30_000;
 
 export function SocketProvider({ children }) {
-  const { status, getToken, user } = useAuth();
+  const { status, getToken, user, route } = useAuth();
   const queryClient = useQueryClient();
-  const isSignedIn = status === "authenticated";
+  // The gateway rejects users who have not finished onboarding, and gives up
+  // after MAX_SERVER_RETRIES. Connect only once onboarding is done; `route`
+  // flips to "home" when finishOnboarding() refreshes, which reconnects.
+  const isSignedIn = status === "authenticated" && route !== "onboarding";
   const [socket, setSocket] = useState(null);
   const heartbeatRef = useRef(null);
   const [attempt, setAttempt] = useState(0);

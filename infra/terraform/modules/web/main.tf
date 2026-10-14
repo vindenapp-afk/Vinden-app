@@ -88,7 +88,9 @@ resource "aws_cloudfront_function" "spa_rewrite" {
   comment = "Serve index.html for client-side routes (URIs with no file extension)"
   publish = true
 
-  code = <<-EOT
+  # Strip CRs: a Windows checkout (core.autocrlf=true) would otherwise publish
+  # CRLF code and plans from different checkouts would disagree.
+  code = replace(<<-EOT
     function handler(event) {
       var request = event.request;
       var uri = request.uri;
@@ -99,6 +101,7 @@ resource "aws_cloudfront_function" "spa_rewrite" {
       return request;
     }
   EOT
+  , "\r", "")
 }
 
 resource "aws_cloudfront_distribution" "web" {
@@ -188,7 +191,10 @@ resource "aws_cloudfront_distribution" "web" {
     cloudfront_default_certificate = var.web_certificate_arn == ""
     acm_certificate_arn            = var.web_certificate_arn != "" ? var.web_certificate_arn : null
     ssl_support_method             = var.web_certificate_arn != "" ? "sni-only" : null
-    minimum_protocol_version       = "TLSv1.2_2021"
+    # The default *.cloudfront.net certificate always gets CloudFront's fixed
+    # TLSv1 policy (it stores TLSv1 whatever is sent), so only a custom
+    # certificate can carry TLSv1.2_2021.
+    minimum_protocol_version = var.web_certificate_arn == "" ? "TLSv1" : "TLSv1.2_2021"
   }
 
   tags = {

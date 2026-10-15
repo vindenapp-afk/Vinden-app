@@ -120,6 +120,20 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      # Release-bundle guard: VITE_* values are inlined at build time, and a
+      # production build made with a dev token in its environment must not
+      # contain it (config.js reads it only when import.meta.env.DEV).
+      # The API URL check proves the build saw the environment at all.
+      - name: Production web bundle drops the dev token
+        working-directory: frontend
+        env:
+          VITE_DEV_TOKEN: SENTINEL-ci-web-dev-token-not-a-secret
+          VITE_API_URL: https://api.ci.example/api/v1
+        run: |
+          node ../node_modules/vite/bin/vite.js build --outDir ../.local/ci-web-guard --emptyOutDir
+          grep -rqF 'https://api.ci.example/api/v1' ../.local/ci-web-guard || { echo 'expected API URL missing: build did not use the environment'; exit 1; }
+          if grep -rqF 'SENTINEL-ci-web-dev-token-not-a-secret' ../.local/ci-web-guard; then echo 'dev token reached the production web bundle'; exit 1; fi
+          echo 'web release bundle check: OK'
 
   mobile:
     name: Mobile + shared API (typecheck, web and Android bundles)

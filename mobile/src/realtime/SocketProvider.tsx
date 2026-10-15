@@ -28,6 +28,7 @@ import { io, type Socket } from "socket.io-client";
 import { useAuth } from "../state/AuthProvider";
 import { WS_URL } from "../utils/config";
 import { useQueryClient } from "@tanstack/react-query";
+import { createServerRetry } from "@hatch/api/serverRetry";
 
 const SocketContext = createContext<Socket | null>(null);
 const ReconnectContext = createContext<() => void>(() => {});
@@ -65,6 +66,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     let instance: Socket | null = null;
+    const retry = createServerRetry({ maxRetries: MAX_SERVER_RETRIES });
 
     const connect = async () => {
       const token = await getTokenRef.current().catch(() => null);
@@ -103,30 +105,27 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       const startHeartbeat = () => {
         stopHeartbeat();
         heartbeatRef.current = setInterval(() => {
-          if (instance?.connected) instance.emit("ping");
+          if (!instance?.connected) return;
+          // Still up a full heartbeat after "connect": the gateway accepted
+          // this session, so restore the retry budget (see serverRetry).
+          retry.markStable();
+          instance.emit("ping");
         }, HEARTBEAT_MS);
       };
 
       // socket.io does not auto-reconnect after a *server-initiated* disconnect
       // (handshake rejected during a dependency outage, session evicted). Retry
-      // a bounded number of times with backoff; a genuinely revoked session is
-      // rejected again each time and we stop, so this cannot hammer the API.
-      let serverRetries = 0;
-      let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
+      // a bounded number of times with backoff. The budget is restored only by
+      // a connection that survives a heartbeat, never by "connect" alone (the
+      // gateway accepts, then rejects), so a rejected session stops.
       instance.on("disconnect", (reason) => {
         stopHeartbeat();
-        if (reason !== "io server disconnect" || cancelled) return;
-        if (serverRetries >= MAX_SERVER_RETRIES) return;
-        const delay = Math.min(30000, 5000 * 2 ** serverRetries);
-        serverRetries += 1;
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(() => {
+        if (cancelled) return;
+        retry.onDisconnect(reason, () => {
           if (!cancelled && instance && !instance.connected) instance.connect();
-        }, delay);
+        });
       });
       instance.on("connect", () => {
-        serverRetries = 0;
         startHeartbeat();
         if (!cancelled) void queryClient.invalidateQueries();
       });
@@ -145,6 +144,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      retry.cancel();
       subscription.remove();
       if (heartbeatRef.current) {
         clearInterval(heartbeatRef.current);

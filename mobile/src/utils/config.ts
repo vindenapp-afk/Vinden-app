@@ -9,7 +9,13 @@ export const WS_URL =
   process.env.EXPO_PUBLIC_WS_URL || API_URL.replace(/\/api\/v1\/?$/, '')
 
 // Optional bearer token for local development before signing in manually.
-export const DEV_TOKEN = process.env.EXPO_PUBLIC_DEV_TOKEN || ''
+// Development builds only: EXPO_PUBLIC_* values are inlined into the bundle, so
+// without the __DEV__ gate a release built with this set would ship the token
+// and start signed in as that user (scripts/mobile/check-release-bundle.mjs).
+// `typeof` guard: frontend Vitest suites import this module, and only React
+// Native defines __DEV__.
+export const DEV_TOKEN =
+  typeof __DEV__ !== 'undefined' && __DEV__ ? process.env.EXPO_PUBLIC_DEV_TOKEN || '' : ''
 
 // Google Sign-In OAuth client id (must match the backend's GOOGLE_CLIENT_ID).
 // See src/utils/googleSignIn.ts + AuthProvider.signInWithGoogle.

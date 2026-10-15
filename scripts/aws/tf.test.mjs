@@ -1,12 +1,12 @@
 // Tests for scripts/aws/tf.mjs. No AWS access and no Terraform runs:
 //   node --test scripts/aws/tf.test.mjs
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   EXPECTED_IDENTITY,
@@ -23,6 +23,7 @@ import {
   refreshCheckConfig,
   renderAwsConfig,
   tryInitLock,
+  withInitLock,
 } from './tf.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -213,22 +214,101 @@ test('provider cache defaults to one host directory shared by every worktree', (
 });
 
 test('provider cache can be moved or switched off', () => {
-  assert.equal(pluginCache({ HATCH_TF_PLUGIN_CACHE: join('x', 'cache') }, 'home').host, join('x', 'cache'));
   assert.equal(pluginCache({ HATCH_TF_PLUGIN_CACHE: 'off' }, 'home'), null);
 });
 
-test('init lock is exclusive, released by removal, and taken over when stale', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tf-cache-'));
+test('a moved cache is always an absolute path (Docker reads a bare name as a named volume)', () => {
+  const cwd = resolve(tmpdir(), 'work');
+  assert.equal(pluginCache({ HATCH_TF_PLUGIN_CACHE: 'cache' }, 'home', cwd).host, join(cwd, 'cache'));
+  assert.equal(pluginCache({ HATCH_TF_PLUGIN_CACHE: join('..', 'shared') }, 'home', cwd).host, resolve(cwd, '..', 'shared'));
+  const abs = resolve(tmpdir(), 'abs-cache');
+  const c = pluginCache({ HATCH_TF_PLUGIN_CACHE: abs }, 'home', cwd);
+  assert.equal(c.host, abs);
+  assert.equal(c.args[1], `${abs}:${PLUGIN_CACHE_MOUNT}`);
+});
+
+const tempCache = () => mkdtempSync(join(tmpdir(), 'tf-cache-'));
+const lockDir = (dir) => join(dir, '.hatch-init.lock');
+
+test('init lock is exclusive, owned, and released idempotently', () => {
+  const dir = tempCache();
   try {
-    const lock = tryInitLock(dir);
-    assert.ok(lock && existsSync(lock));
-    assert.equal(tryInitLock(dir), null, 'a second init must wait');
-    rmSync(lock, { recursive: true });
-    const again = tryInitLock(dir);
-    assert.ok(again, 'free once released');
-    const old = new Date(Date.now() - 31 * 60_000);
-    utimesSync(again, old, old);
-    assert.ok(tryInitLock(dir), 'a lock left by a crashed run is taken over after 30 min');
+    const a = tryInitLock(dir, { token: 'run-a' });
+    assert.ok(a && existsSync(a.path));
+    assert.equal(readFileSync(join(a.path, 'owner'), 'utf8'), 'run-a');
+    assert.equal(tryInitLock(dir, { token: 'run-b' }), null, 'a second init must wait');
+    a.release();
+    assert.ok(!existsSync(lockDir(dir)));
+    a.release(); // second call is a no-op, not an error
+    assert.ok(tryInitLock(dir), 'free once released');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a stale lock is taken over, and its old owner cannot delete the new lock', () => {
+  const dir = tempCache();
+  try {
+    const old = tryInitLock(dir, { token: 'crashed' });
+    const past = new Date(Date.now() - 31 * 60_000);
+    utimesSync(old.path, past, past);
+    const fresh = tryInitLock(dir, { token: 'current' });
+    assert.ok(fresh, 'taken over after 30 min');
+    old.release(); // the old run wakes up late: must leave the new lock alone
+    assert.equal(readFileSync(join(lockDir(dir), 'owner'), 'utf8'), 'current');
+    fresh.release();
+    assert.ok(!existsSync(lockDir(dir)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the run's own error is not masked by lock cleanup", () => {
+  const dir = tempCache();
+  try {
+    const env = { HATCH_TF_PLUGIN_CACHE: dir };
+    assert.throws(() => withInitLock(() => { throw new Error('terraform failed'); }, { env }), /terraform failed/);
+    assert.ok(!existsSync(lockDir(dir)), 'released after a thrown error');
+    // Even if the lock vanished underneath the run, the original error wins.
+    assert.throws(() => withInitLock(() => { rmSync(lockDir(dir), { recursive: true }); throw new Error('boom'); }, { env }), /boom/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A child process exercises the paths a `finally` cannot cover.
+function lockChild(dir, body) {
+  const url = pathToFileURL(join(ROOT, 'scripts', 'aws', 'tf.mjs')).href;
+  const code = `import { withInitLock } from ${JSON.stringify(url)};
+const env = { HATCH_TF_PLUGIN_CACHE: ${JSON.stringify(dir)} };
+${body}`;
+  return spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+}
+
+test('a Docker or runner-image failure exits before any lock exists', () => {
+  const dir = tempCache();
+  try {
+    let created = false;
+    const r = lockChild(dir, `withInitLock(() => {}, { env, prepare: () => process.exit(7) });`);
+    created = existsSync(lockDir(dir));
+    assert.equal(r.status, 7);
+    assert.ok(!created, 'prepare (ensureRunner) runs before the lock is taken');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the lock is released when the run exits early (die) or is interrupted', () => {
+  const dir = tempCache();
+  try {
+    let r = lockChild(dir, `withInitLock(() => process.exit(3), { env });`);
+    assert.equal(r.status, 3);
+    assert.ok(!existsSync(lockDir(dir)), 'released on process.exit (die)');
+    // Signal handlers run once spawnSync returns; emit the event directly so
+    // the test is portable (Windows cannot deliver SIGINT via process.kill).
+    r = lockChild(dir, `withInitLock(() => { process.emit('SIGINT', 'SIGINT'); }, { env });`);
+    assert.equal(r.status, 130);
+    assert.ok(!existsSync(lockDir(dir)), 'released on SIGINT');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

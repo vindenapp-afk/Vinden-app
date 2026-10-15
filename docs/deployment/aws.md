@@ -67,7 +67,11 @@ Terraform uses `hatch-tf`; whenever its credentials near expiry the AWS SDK runs
 **Provider cache.** The wrapper keeps one shared Terraform provider cache at `~/.cache/hatch-terraform/plugin-cache`, mounted as `TF_PLUGIN_CACHE_DIR`. Each provider version is downloaded once for every environment directory and worktree; `hashicorp/aws` alone is about 675 MB. Each `.terraform/providers/…` entry is a link into that cache.
 - The lock files still decide versions and checksums: a cached package that doesn't match is rejected.
 - State, plans and the rest of `.terraform/` stay per directory.
-- `init` holds a lock in the cache, so concurrent inits wait (a lock older than 30 minutes is treated as stale).
+- `init` holds a lock in the cache, so concurrent inits wait.
+  - The lock is released on success, failure, early exit and Ctrl+C.
+  - A lock older than 30 minutes is treated as stale and taken over.
+  - A run only ever removes its own lock.
+- `HATCH_TF_CACHE_IT=1 node --test scripts/aws/tf.cache.integration.test.mjs` runs an opt-in check with real Terraform and no AWS access. It covers cache reuse, links, lock-file checksum enforcement and isolation.
 - `HATCH_TF_PLUGIN_CACHE=<dir>` moves the cache, and `HATCH_TF_PLUGIN_CACHE=off` disables it. After moving or disabling it, run `init` again, because existing links point into the old cache.
 - Directories initialised before this change keep their own provider copies until their next `init`.
 

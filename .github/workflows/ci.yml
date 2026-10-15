@@ -283,6 +283,11 @@ jobs:
       # Node built-ins only; a fake AWS CLI, no credentials.
       - name: Test the staging admin provisioning script
         run: node --test scripts/aws/staging-admin.test.mjs
+      # No AWS or Terraform runs: config rendering, identity checks, provider
+      # cache paths and the init lock (incl. exit/signal release).
+      # tf.cache.integration.test.mjs (real Terraform) is opt-in, not run here.
+      - name: Test the Terraform wrapper
+        run: node --test scripts/aws/tf.test.mjs
       - name: tfsec (HIGH and above fail; accepted findings in .tfsec/config.yml)
         uses: aquasecurity/tfsec-action@v1.0.3
         with:

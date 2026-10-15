@@ -30,7 +30,7 @@ Copy examples to local `.env` files only if absent; do not replace existing cred
 | `SMTP_URL`, `MAIL_FROM` | OTP/reset email; default local MailHog |
 | `S3_BUCKET`, `S3_REGION`, local `S3_ENDPOINT`/keys, optional `CLOUDFRONT_DOMAIN` | Direct upload and image delivery; production task-role credentials can replace static keys |
 | `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | Private sidecar address/token; token must match its `SERVICE_TOKEN` |
-| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser allowlist, API/worker selection and private metrics listener |
+| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser **and realtime** allowlist, API/worker selection and private metrics listener. Exact origins, comma-separated. The compose stack (`NODE_ENV=staging`) defaults it to `http://localhost:${EDGE_PORT}` and refuses any other `Origin`, including on Socket.IO. Expo Go's React Native WebSocket sends its server URL as `Origin`, so add your phone-facing origin, e.g. `CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088`. Production requires it (see `docs/deployment/aws.md`). |
 | `PUSH_DRIVER`, optional FCM/OTEL/Sentry settings | Configured push and observability; log driver is not real push delivery |
 | Browser `VITE_API_URL` and optional Google settings | API base override; normally use the Vite proxy to local API |
 | Mobile `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WS_URL`, optional Google settings | Device-accessible API/socket hosts; public variables must never hold provider secrets |

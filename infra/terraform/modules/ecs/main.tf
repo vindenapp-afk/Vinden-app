@@ -97,6 +97,12 @@ resource "aws_cloudwatch_log_group" "app" {
   retention_in_days = 30
 }
 
+locals {
+  # Bootstrap-admin login keys: injected into the api task only. Worker,
+  # migrate and ai never authenticate users, so they never get the hash.
+  api_only_secret_keys = var.bootstrap_admin_enabled ? ["ADMIN_EMAIL", "ADMIN_PASSWORD_HASH"] : []
+}
+
 resource "aws_ecs_task_definition" "api" {
   family                   = "${var.project}-api"
   requires_compatibilities = ["FARGATE"]
@@ -146,7 +152,9 @@ resource "aws_ecs_task_definition" "api" {
       { name = "PORT", value = "3000" },
     ]
 
-    secrets = [for k, v in var.secret_keys : {
+    # keys() is sorted like the map iteration in worker/migrate, so with the
+    # admin login off this list (and the stored definition) is unchanged.
+    secrets = [for k in concat(keys(var.secret_keys), local.api_only_secret_keys) : {
       name      = k
       valueFrom = "${var.secrets_arn}:${k}::"
     }]

@@ -21,6 +21,8 @@ describe('configSchema production guards', () => {
     AI_SERVICE_URL: 'http://ai.internal:8000',
     AI_SERVICE_TOKEN: 'a-real-secret',
     SMTP_URL: 'smtp://user:pass@smtp.mail.internal:587',
+    // Production requires an allowlist (the API's own public origin for mobile).
+    CORS_ORIGINS: 'https://api.hatch.co.in',
   };
 
   const production = (overrides: Record<string, unknown> = {}) =>
@@ -75,8 +77,51 @@ describe('configSchema production guards', () => {
     expect(production({ LINK_PREVIEW_ENABLED: value }).success).toBe(false);
   });
 
+  it('rejects a wildcard CORS origin in staging too, but allows an explicit list', () => {
+    const staging = (CORS_ORIGINS: string) =>
+      configSchema.safeParse({ ...base, NODE_ENV: 'staging', CORS_ORIGINS });
+    expect(staging('*').success).toBe(false);
+    expect(staging('https://drz54yqbiwoeg.cloudfront.net, *').success).toBe(false);
+    expect(staging('https://drz54yqbiwoeg.cloudfront.net').success).toBe(true);
+    // development keeps '*' for local work
+    expect(
+      configSchema.safeParse({ ...base, NODE_ENV: 'development', CORS_ORIGINS: '*' }).success,
+    ).toBe(true);
+  });
+
   it('rejects a wildcard CORS origin in production', () => {
     expect(production({ CORS_ORIGINS: 'https://hatch.co.in,*' }).success).toBe(false);
+  });
+
+  // React Native sends the API's own origin on its (websocket-only) realtime
+  // connection, so an empty/invalid production list would silently refuse
+  // every mobile handshake. Refuse to boot instead.
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['blank', ' , '],
+    ['only invalid entries', 'api.hatch.co.in,https://api.hatch.co.in/v1'],
+  ])('refuses to boot in production when CORS_ORIGINS is %s', (_label, CORS_ORIGINS) => {
+    const r = production({ CORS_ORIGINS });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues.some((i) => i.path[0] === 'CORS_ORIGINS')).toBe(true);
+      expect(JSON.stringify(r.error.issues)).toMatch(/API public origin/);
+    }
+  });
+
+  it('accepts production with the API origin (plus web origins, invalid extras ignored)', () => {
+    expect(production({ CORS_ORIGINS: 'https://api.hatch.co.in' }).success).toBe(true);
+    expect(
+      production({ CORS_ORIGINS: 'https://api.hatch.co.in, https://app.hatch.co.in, not-a-url' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('staging keeps booting with no CORS_ORIGINS (closed at runtime, not a boot failure)', () => {
+    expect(configSchema.safeParse({ ...base, NODE_ENV: 'staging', CORS_ORIGINS: '' }).success).toBe(
+      true,
+    );
   });
 
   it('rejects the dev AI token in production', () => {
@@ -162,8 +207,9 @@ describe('ECS secret key list matches the production config contract', () => {
       MAIL_FROM: 'Hatch <no-reply@hatch.co.in>',
       PUSH_DRIVER: 'fcm',
       FCM_SERVICE_ACCOUNT_JSON: '{"type":"service_account"}',
+      // required in production: at least the API's public origin (mobile realtime)
+      CORS_ORIGINS: 'https://api.hatch.co.in',
       // optional values are present but EMPTY (ECS requires the key to exist)
-      CORS_ORIGINS: '',
       GOOGLE_CLIENT_ID: '',
     };
     expect(keys.filter((k) => !(k in injected))).toEqual([]);
@@ -177,5 +223,71 @@ describe('ECS secret key list matches the production config contract', () => {
       METRICS_EMF: 'true',
     });
     expect(result.success).toBe(true);
+  });
+});
+
+/**
+ * Bootstrap admin (LocalAuthService.tryAdminLogin). ECS injects ADMIN_* into the
+ * api task only when staging opts in; a blank value must read as "unset" (not
+ * crash boot through `.email()`), and a malformed hash must fail boot instead of
+ * silently making the admin login impossible.
+ */
+describe('configSchema bootstrap admin', () => {
+  const base = {
+    DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+    DIRECT_DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+    REDIS_CACHE_URL: 'redis://localhost:6379',
+    REDIS_QUEUE_URL: 'redis://localhost:6380',
+    S3_BUCKET: 'hatch-staging-uploads',
+    NODE_ENV: 'staging',
+  };
+  // Shape only; never a real credential.
+  const wellFormedHash =
+    'pbkdf2$210000$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g';
+  const parse = (overrides: Record<string, unknown>) =>
+    configSchema.safeParse({ ...base, ...overrides });
+
+  it('leaves the bootstrap admin off when neither key is set', () => {
+    const r = parse({});
+    expect(r.success).toBe(true);
+    expect(r.success && r.data.ADMIN_EMAIL).toBeUndefined();
+    expect(r.success && r.data.ADMIN_PASSWORD_HASH).toBeUndefined();
+  });
+
+  it('treats blank values as unset instead of failing boot', () => {
+    const r = parse({ ADMIN_EMAIL: '', ADMIN_PASSWORD_HASH: '' });
+    expect(r.success).toBe(true);
+    expect(r.success && r.data.ADMIN_EMAIL).toBeUndefined();
+    expect(r.success && r.data.ADMIN_PASSWORD_HASH).toBeUndefined();
+  });
+
+  it('accepts a well-formed email and pbkdf2 hash', () => {
+    const r = parse({ ADMIN_EMAIL: 'qa-admin@example.com', ADMIN_PASSWORD_HASH: wellFormedHash });
+    expect(r.success).toBe(true);
+  });
+
+  it('accepts a hash produced by hashPassword()', async () => {
+    const { hashPassword } = await import('../auth/password.util');
+    expect(parse({ ADMIN_PASSWORD_HASH: await hashPassword('Str0ng!Example-Only') }).success).toBe(
+      true,
+    );
+  });
+
+  it('rejects an invalid admin email', () => {
+    expect(parse({ ADMIN_EMAIL: 'not-an-email' }).success).toBe(false);
+  });
+
+  it.each([
+    ['a plaintext password', 'Sup3r-Secret!'],
+    ['a bcrypt hash', '$2b$12$abcdefghijklmnopqrstuuJr2c4oJb5S4mE8w8h0m6Xl9yQ9Q8x2'],
+    ['zero iterations', 'pbkdf2$0$c2FsdA$aGFzaA'],
+    ['a missing segment', 'pbkdf2$210000$c2FsdA'],
+    ['non-base64url characters', 'pbkdf2$210000$c2Fs+dA==$aGFz/aA=='],
+  ])('rejects %s as ADMIN_PASSWORD_HASH', (_label, value) => {
+    const r = parse({ ADMIN_EMAIL: 'qa-admin@example.com', ADMIN_PASSWORD_HASH: value });
+    expect(r.success).toBe(false);
+    // The refusal names the key but never echoes the value.
+    if (!r.success)
+      expect(JSON.stringify(r.error.issues.map((i) => i.message))).not.toContain(value);
   });
 });

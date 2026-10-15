@@ -138,6 +138,19 @@ export const configSchema = z
       });
     }
 
+    // Deployed environments list explicit origins; '*' would re-open CORS for
+    // every site (lib/http/cors.ts also fails closed on it, defensively).
+    if (
+      (env.NODE_ENV === 'staging' || env.NODE_ENV === 'production') &&
+      env.CORS_ORIGINS?.split(',').some((o) => o.trim() === '*')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGINS'],
+        message: `CORS_ORIGINS must not contain "*" in ${env.NODE_ENV} — list explicit origins`,
+      });
+    }
+
     if (env.NODE_ENV === 'production') {
       // Refuse to boot rather than serve traffic with authentication disabled.
       if (env.LOAD_TEST_AUTH_BYPASS) {
@@ -146,13 +159,6 @@ export const configSchema = z
           path: ['LOAD_TEST_AUTH_BYPASS'],
           message:
             'LOAD_TEST_AUTH_BYPASS must never be enabled in production — it disables session-token verification',
-        });
-      }
-      if (env.CORS_ORIGINS?.split(',').some((o) => o.trim() === '*')) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['CORS_ORIGINS'],
-          message: 'CORS_ORIGINS must not contain "*" in production — list explicit origins',
         });
       }
       if (env.AI_SERVICE_TOKEN === 'dev-ai-service-token') {

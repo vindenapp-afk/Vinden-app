@@ -19,6 +19,7 @@ import { HatchConfigService } from '../../lib/config/config.service';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
 import { MetricsService } from '../../lib/metrics/metrics.service';
 import { SlidingWindowRateLimiter } from '../../lib/redis/rate-limiter';
+import { socketIoCorsOptions } from '../../lib/http/cors';
 import { MessagingService, MessageFlowService } from '../messaging';
 import { sendMessageSchema } from '../messaging/schemas/message.schema';
 import { RealtimeEmitter } from './realtime-emitter.service';
@@ -49,12 +50,12 @@ const PRESENCE_TTL_SECONDS = 60;
  *
  * A Socket.IO Redis adapter on the cache Redis makes every `server.to(room)`
  * emit reach sockets on *all* API nodes, not just the local process.
+ *
+ * Origins follow the same CORS_ORIGINS policy as HTTP (lib/http/cors.ts): a
+ * browser on a non-allowlisted origin is refused at the handshake on both the
+ * polling and websocket transports; clients without an Origin are unaffected.
  */
-@WebSocketGateway({
-  cors: {
-    origin: '*',
-  },
-})
+@WebSocketGateway(socketIoCorsOptions())
 export class RealtimeGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnApplicationShutdown
 {

@@ -75,6 +75,18 @@ describe('configSchema production guards', () => {
     expect(production({ LINK_PREVIEW_ENABLED: value }).success).toBe(false);
   });
 
+  it('rejects a wildcard CORS origin in staging too, but allows an explicit list', () => {
+    const staging = (CORS_ORIGINS: string) =>
+      configSchema.safeParse({ ...base, NODE_ENV: 'staging', CORS_ORIGINS });
+    expect(staging('*').success).toBe(false);
+    expect(staging('https://drz54yqbiwoeg.cloudfront.net, *').success).toBe(false);
+    expect(staging('https://drz54yqbiwoeg.cloudfront.net').success).toBe(true);
+    // development keeps '*' for local work
+    expect(
+      configSchema.safeParse({ ...base, NODE_ENV: 'development', CORS_ORIGINS: '*' }).success,
+    ).toBe(true);
+  });
+
   it('rejects a wildcard CORS origin in production', () => {
     expect(production({ CORS_ORIGINS: 'https://hatch.co.in,*' }).success).toBe(false);
   });

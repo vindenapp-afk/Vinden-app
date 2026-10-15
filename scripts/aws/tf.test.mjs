@@ -1,7 +1,8 @@
 // Tests for scripts/aws/tf.mjs. No AWS access and no Terraform runs:
 //   node --test scripts/aws/tf.test.mjs
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,8 +18,11 @@ import {
   checkIdentity,
   containerEnv,
   expectedIdentity,
+  PLUGIN_CACHE_MOUNT,
+  pluginCache,
   refreshCheckConfig,
   renderAwsConfig,
+  tryInitLock,
 } from './tf.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -196,4 +200,36 @@ test('secrets in the environment never reach stdout or stderr', () => {
   }
   const r = cli(['plan', 'qa'], env);
   assert.ok(!`${r.stdout}${r.stderr}`.includes(SENTINEL));
+});
+
+// ── Provider plugin cache ───────────────────────────────────────────────────
+
+test('provider cache defaults to one host directory shared by every worktree', () => {
+  const c = pluginCache({}, join('home', 'u'));
+  assert.equal(c.host, join('home', 'u', '.cache', 'hatch-terraform', 'plugin-cache'));
+  assert.deepEqual(c.args, ['-v', `${c.host}:${PLUGIN_CACHE_MOUNT}`, '-e', `TF_PLUGIN_CACHE_DIR=${PLUGIN_CACHE_MOUNT}`]);
+  // Only the cache is shared: nothing points Terraform's data dir, state or plans there.
+  assert.ok(!c.args.some((a) => /TF_DATA_DIR|TF_STATE|.tfstate|tfplan/.test(a)));
+});
+
+test('provider cache can be moved or switched off', () => {
+  assert.equal(pluginCache({ HATCH_TF_PLUGIN_CACHE: join('x', 'cache') }, 'home').host, join('x', 'cache'));
+  assert.equal(pluginCache({ HATCH_TF_PLUGIN_CACHE: 'off' }, 'home'), null);
+});
+
+test('init lock is exclusive, released by removal, and taken over when stale', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tf-cache-'));
+  try {
+    const lock = tryInitLock(dir);
+    assert.ok(lock && existsSync(lock));
+    assert.equal(tryInitLock(dir), null, 'a second init must wait');
+    rmSync(lock, { recursive: true });
+    const again = tryInitLock(dir);
+    assert.ok(again, 'free once released');
+    const old = new Date(Date.now() - 31 * 60_000);
+    utimesSync(again, old, old);
+    assert.ok(tryInitLock(dir), 'a lock left by a crashed run is taken over after 30 min');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

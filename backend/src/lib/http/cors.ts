@@ -12,9 +12,15 @@ import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-option
  *   WebSocket handshakes refused). The config schema additionally refuses `*`
  *   there at boot.
  * - development/test with no list keep today's open behaviour for local work.
- * - Requests without an Origin header (native app, curl, server-to-server,
- *   same-origin GETs) are never given CORS headers but are not blocked: CORS
- *   only governs what a *browser* page from another origin may read.
+ * - Requests without an Origin header (curl, server-to-server, same-origin
+ *   GETs) are never given CORS headers but are not blocked: CORS only governs
+ *   what a *browser* page from another origin may read.
+ * - Native apps DO send an Origin on WebSockets: React Native derives it from
+ *   the socket URL (wss://api.host -> https://api.host; Android
+ *   WebSocketModule.getDefaultOrigin). The mobile app is websocket-only, so
+ *   the API's own public origin must be in CORS_ORIGINS wherever the app
+ *   connects (staging: the CloudFront origin, already the web origin). The
+ *   config schema therefore requires a valid list in production.
  */
 export type CorsPolicy =
   | { mode: 'allowlist'; origins: ReadonlySet<string>; ignored: number }

@@ -52,8 +52,10 @@ const PRESENCE_TTL_SECONDS = 60;
  * emit reach sockets on *all* API nodes, not just the local process.
  *
  * Origins follow the same CORS_ORIGINS policy as HTTP (lib/http/cors.ts): a
- * browser on a non-allowlisted origin is refused at the handshake on both the
- * polling and websocket transports; clients without an Origin are unaffected.
+ * non-allowlisted Origin is refused at the handshake on both the polling and
+ * websocket transports. The mobile app's React Native WebSocket sends the API's
+ * own origin, so that origin must be allowlisted; requests with no Origin at
+ * all (server-side clients) are accepted.
  */
 @WebSocketGateway(socketIoCorsOptions())
 export class RealtimeGateway

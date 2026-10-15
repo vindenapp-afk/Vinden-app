@@ -60,6 +60,8 @@ function reachable(value) {
         AI_SERVICE_URL: "http://ai.example.invalid:8000",
         AI_SERVICE_TOKEN: randomBytes(32).toString("hex"),
         SMTP_URL: "smtp://mail.example.invalid:587",
+        // Production refuses to boot without an allowlist (API public origin).
+        CORS_ORIGINS: "https://api.example.invalid",
         LOAD_TEST_AUTH_BYPASS: "false",
         LINK_PREVIEW_ENABLED: "false",
         OTEL_SDK_DISABLED: "true",

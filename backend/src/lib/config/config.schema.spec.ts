@@ -21,6 +21,8 @@ describe('configSchema production guards', () => {
     AI_SERVICE_URL: 'http://ai.internal:8000',
     AI_SERVICE_TOKEN: 'a-real-secret',
     SMTP_URL: 'smtp://user:pass@smtp.mail.internal:587',
+    // Production requires an allowlist (the API's own public origin for mobile).
+    CORS_ORIGINS: 'https://api.hatch.co.in',
   };
 
   const production = (overrides: Record<string, unknown> = {}) =>
@@ -89,6 +91,37 @@ describe('configSchema production guards', () => {
 
   it('rejects a wildcard CORS origin in production', () => {
     expect(production({ CORS_ORIGINS: 'https://hatch.co.in,*' }).success).toBe(false);
+  });
+
+  // React Native sends the API's own origin on its (websocket-only) realtime
+  // connection, so an empty/invalid production list would silently refuse
+  // every mobile handshake. Refuse to boot instead.
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['blank', ' , '],
+    ['only invalid entries', 'api.hatch.co.in,https://api.hatch.co.in/v1'],
+  ])('refuses to boot in production when CORS_ORIGINS is %s', (_label, CORS_ORIGINS) => {
+    const r = production({ CORS_ORIGINS });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues.some((i) => i.path[0] === 'CORS_ORIGINS')).toBe(true);
+      expect(JSON.stringify(r.error.issues)).toMatch(/API public origin/);
+    }
+  });
+
+  it('accepts production with the API origin (plus web origins, invalid extras ignored)', () => {
+    expect(production({ CORS_ORIGINS: 'https://api.hatch.co.in' }).success).toBe(true);
+    expect(
+      production({ CORS_ORIGINS: 'https://api.hatch.co.in, https://app.hatch.co.in, not-a-url' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('staging keeps booting with no CORS_ORIGINS (closed at runtime, not a boot failure)', () => {
+    expect(configSchema.safeParse({ ...base, NODE_ENV: 'staging', CORS_ORIGINS: '' }).success).toBe(
+      true,
+    );
   });
 
   it('rejects the dev AI token in production', () => {
@@ -174,8 +207,9 @@ describe('ECS secret key list matches the production config contract', () => {
       MAIL_FROM: 'Hatch <no-reply@hatch.co.in>',
       PUSH_DRIVER: 'fcm',
       FCM_SERVICE_ACCOUNT_JSON: '{"type":"service_account"}',
+      // required in production: at least the API's public origin (mobile realtime)
+      CORS_ORIGINS: 'https://api.hatch.co.in',
       // optional values are present but EMPTY (ECS requires the key to exist)
-      CORS_ORIGINS: '',
       GOOGLE_CLIENT_ID: '',
     };
     expect(keys.filter((k) => !(k in injected))).toEqual([]);

@@ -268,7 +268,122 @@ describe('HTTP + Socket.IO with the staging allowlist', () => {
   it('Socket.IO websocket transport: approved origin connects, unapproved is refused', async () => {
     expect(await wsConnect(url, STAGING)).toBe('connected');
     expect(await wsConnect(url, EVIL)).toMatch(/^refused/);
-    expect(await wsConnect(url)).toBe('connected'); // no Origin (native app)
+    expect(await wsConnect(url)).toBe('connected'); // no Origin (server-side client)
+  });
+});
+
+/**
+ * React Native's WebSocket adds an Origin derived from the socket URL when the
+ * app sets none (react-native ReactAndroid WebSocketModule.getDefaultOrigin):
+ * wss -> https, ws -> http, host and explicit port kept, path dropped. The
+ * mobile app is websocket-only (mobile/src/realtime/SocketProvider.tsx), so
+ * this origin decides whether mobile realtime connects. iOS (SocketRocket) is
+ * not verified here.
+ */
+function reactNativeDefaultOrigin(socketUrl: string): string {
+  const u = new URL(socketUrl);
+  const scheme = { 'wss:': 'https', 'ws:': 'http', 'https:': 'https', 'http:': 'http' }[u.protocol];
+  return `${scheme}://${u.hostname}${u.port ? `:${u.port}` : ''}`;
+}
+
+describe('mobile (React Native) WebSocket Origin', () => {
+  it('derives the Origin the way React Native does', () => {
+    expect(
+      reactNativeDefaultOrigin(
+        `wss://drz54yqbiwoeg.cloudfront.net/socket.io/?EIO=4&transport=websocket`,
+      ),
+    ).toBe(STAGING);
+    expect(reactNativeDefaultOrigin('wss://api.vinden.example:8443/socket.io/')).toBe(
+      'https://api.vinden.example:8443',
+    );
+    expect(reactNativeDefaultOrigin('ws://10.0.0.5:3000/socket.io/')).toBe('http://10.0.0.5:3000');
+  });
+
+  describe('staging (mobile WS URL = the CloudFront origin, already allowlisted)', () => {
+    let app: INestApplication;
+    let url: string;
+    beforeAll(
+      async () =>
+        ({ app, url } = await boot(
+          resolveCorsPolicy({ NODE_ENV: 'staging', CORS_ORIGINS: STAGING }),
+        )),
+    );
+    afterAll(async () => app.close());
+
+    it('accepts the mobile handshake', async () => {
+      const origin = reactNativeDefaultOrigin(`${STAGING.replace('https:', 'wss:')}/socket.io/`);
+      expect(await wsConnect(url, origin)).toBe('connected');
+    });
+    it('still refuses an unapproved browser origin', async () => {
+      expect(await wsConnect(url, EVIL)).toMatch(/^refused/);
+    });
+  });
+
+  describe('production', () => {
+    const API = 'https://api.vinden.example';
+    const WEB = 'https://app.vinden.example';
+    const mobileOrigin = reactNativeDefaultOrigin('wss://api.vinden.example/socket.io/');
+    let app: INestApplication | undefined;
+    afterEach(async () => {
+      await app?.close();
+      app = undefined;
+    });
+
+    it('accepts mobile when the API public origin is allowlisted, and still refuses others', async () => {
+      const b = await boot(
+        resolveCorsPolicy({ NODE_ENV: 'production', CORS_ORIGINS: `${API},${WEB}` }),
+      );
+      app = b.app;
+      expect(await wsConnect(b.url, mobileOrigin)).toBe('connected');
+      expect(await wsConnect(b.url, WEB)).toBe('connected');
+      expect(await wsConnect(b.url, EVIL)).toMatch(/^refused/);
+      const poll = await request(b.app.getHttpServer())
+        .get('/socket.io/?EIO=4&transport=polling')
+        .set('Origin', EVIL);
+      expect(poll.status).toBe(403);
+    });
+
+    it('refuses mobile when only web origins are listed (the documented prerequisite)', async () => {
+      const b = await boot(resolveCorsPolicy({ NODE_ENV: 'production', CORS_ORIGINS: WEB }));
+      app = b.app;
+      expect(await wsConnect(b.url, mobileOrigin)).toMatch(/^refused/);
+    });
+
+    it('an explicit port is part of the origin and must be listed with it', () => {
+      const p = resolveCorsPolicy({ NODE_ENV: 'production', CORS_ORIGINS: API });
+      const allow = (o: string) =>
+        new Promise<boolean>((r) =>
+          socketIoCorsOptions(() => p).allowRequest({ headers: { origin: o } } as never, (_e, ok) =>
+            r(ok),
+          ),
+        );
+      return Promise.all([
+        expect(allow(reactNativeDefaultOrigin('wss://api.vinden.example:8443/'))).resolves.toBe(
+          false,
+        ),
+        expect(allow(reactNativeDefaultOrigin('wss://api.vinden.example/'))).resolves.toBe(true),
+      ]);
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['wildcard', '*'],
+      ['wildcard mixed with the API origin', `${API},*`],
+      ['invalid only', 'api.vinden.example'],
+    ])(
+      'stays fail-closed for a %s list (mobile and browsers refused)',
+      async (_label, CORS_ORIGINS) => {
+        const b = await boot(resolveCorsPolicy({ NODE_ENV: 'production', CORS_ORIGINS }));
+        app = b.app;
+        expect(await wsConnect(b.url, mobileOrigin)).toMatch(/^refused/);
+        expect(await wsConnect(b.url, EVIL)).toMatch(/^refused/);
+        const pre = await request(b.app.getHttpServer())
+          .options('/ping')
+          .set('Origin', API)
+          .set('Access-Control-Request-Method', 'GET');
+        expect(pre.headers['access-control-allow-origin']).toBeUndefined();
+      },
+    );
   });
 });
 

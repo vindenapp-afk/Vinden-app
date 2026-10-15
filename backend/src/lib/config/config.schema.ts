@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resolveCorsPolicy } from '../http/cors';
 
 // Environment variables are strings: Boolean('false') is true. Accept only
 // explicit boolean values so misspelled security flags fail at startup.
@@ -148,6 +149,21 @@ export const configSchema = z
         code: 'custom',
         path: ['CORS_ORIGINS'],
         message: `CORS_ORIGINS must not contain "*" in ${env.NODE_ENV} — list explicit origins`,
+      });
+    } else if (
+      env.NODE_ENV === 'production' &&
+      resolveCorsPolicy({ NODE_ENV: env.NODE_ENV, CORS_ORIGINS: env.CORS_ORIGINS }).mode !==
+        'allowlist'
+    ) {
+      // Production needs a real list: React Native WebSocket clients send the
+      // API's own origin as `Origin` (and the app is websocket-only), so an
+      // empty/invalid list would boot "healthy" with mobile realtime refused.
+      // Failing the deploy is louder and safer than that silent outage.
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGINS'],
+        message:
+          'CORS_ORIGINS must list at least one valid origin in production — include the API public origin (mobile realtime sends it) and any web origins',
       });
     }
 

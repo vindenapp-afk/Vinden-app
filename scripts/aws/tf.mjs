@@ -31,8 +31,8 @@
  * TF_VAR_acm_certificate_arn, TF_VAR_ses_domain, ... (any TF_VAR_*).
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -151,6 +151,118 @@ export function containerEnv(env, mode, region) {
   return args;
 }
 
+// ── Provider plugin cache ───────────────────────────────────────────────────
+// Without a cache every `.terraform/` downloads its own copy of each provider
+// (hashicorp/aws is ~675 MB), once per environment directory and per worktree.
+// With it, Terraform installs each version once into a host directory mounted
+// at /tf-plugin-cache and links `.terraform/providers/...` to it (this works on
+// Docker Desktop bind mounts). The dependency lock file still selects the
+// version and checksums: a cached package that does not match it is rejected.
+// State, plans and the rest of `.terraform/` stay per directory.
+// HATCH_TF_PLUGIN_CACHE=<dir> moves the cache (a relative path is resolved
+// against the current directory: Docker would read a bare name as a named
+// volume); `off` disables it. After switching, run `init` again: existing
+// provider links point into the cache.
+export const PLUGIN_CACHE_MOUNT = '/tf-plugin-cache';
+
+export function pluginCache(env, home, cwd = process.cwd()) {
+  const v = env.HATCH_TF_PLUGIN_CACHE;
+  if (v === 'off') return null;
+  const host = v ? resolve(cwd, v) : join(home, '.cache', 'hatch-terraform', 'plugin-cache');
+  return { host, args: ['-v', `${host}:${PLUGIN_CACHE_MOUNT}`, '-e', `TF_PLUGIN_CACHE_DIR=${PLUGIN_CACHE_MOUNT}`] };
+}
+
+// Terraform does not make concurrent installs into one cache safe, so every
+// `init` through this wrapper holds a lock: an atomic mkdir in the cache with
+// an owner token inside. plan/apply only read the cache. A lock older than
+// staleMs (a crashed run) is taken over.
+const INIT_LOCK = '.hatch-init.lock';
+const LOCK_OWNER = 'owner';
+
+function lockHandle(path, token) {
+  let held = true;
+  return {
+    path,
+    token,
+    // Removes the lock only while this run still owns it (a run whose stale
+    // lock was taken over never deletes the new owner's lock). Idempotent and
+    // never throws, so it cannot mask the run's own result.
+    release() {
+      if (!held) return;
+      held = false;
+      try {
+        if (readFileSync(join(path, LOCK_OWNER), 'utf8') === token) rmSync(path, { recursive: true, force: true });
+      } catch {
+        // Already gone or unreadable: nothing of ours to remove.
+      }
+    },
+  };
+}
+
+export function tryInitLock(cacheHost, { now = Date.now(), staleMs = 30 * 60_000, token = `${process.pid}-${randomUUID()}` } = {}) {
+  const p = join(cacheHost, INIT_LOCK);
+  const claim = () => {
+    mkdirSync(p);
+    writeFileSync(join(p, LOCK_OWNER), token);
+    return lockHandle(p, token);
+  };
+  try {
+    return claim();
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+  }
+  let age;
+  try {
+    age = now - statSync(p).mtimeMs;
+  } catch {
+    return null;
+  }
+  if (age <= staleMs) return null;
+  rmSync(p, { recursive: true, force: true });
+  try {
+    return claim();
+  } catch {
+    return null;
+  }
+}
+
+const SIGNAL_EXIT_CODES = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
+
+/**
+ * Runs fn while holding the init lock. `prepare` (the runner image) runs
+ * first, so a Docker or image failure exits before any lock exists. die()
+ * calls process.exit(), which skips `finally`, so the lock is also released
+ * on exit and on SIGINT/SIGTERM/SIGHUP (spawnSync defers signal handlers until
+ * the child returns; the child receives the same Ctrl+C).
+ */
+export function withInitLock(fn, { env = process.env, home = homedir(), prepare } = {}) {
+  prepare?.();
+  const cache = pluginCache(env, home);
+  if (!cache) return fn();
+  mkdirSync(cache.host, { recursive: true });
+  const deadline = Date.now() + 15 * 60_000;
+  let lock;
+  while (!(lock = tryInitLock(cache.host))) {
+    if (Date.now() > deadline) die(`another terraform init holds ${join(cache.host, INIT_LOCK)}; remove it if no init is running`);
+    console.error('tf.mjs: waiting for another terraform init to finish with the provider cache');
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  }
+  const onExit = () => lock.release();
+  const onSignal = (signal) => {
+    lock.release();
+    process.exit(SIGNAL_EXIT_CODES[signal] ?? 1);
+  };
+  process.once('exit', onExit);
+  for (const s of Object.keys(SIGNAL_EXIT_CODES)) process.once(s, onSignal);
+  try {
+    return fn();
+  } finally {
+    lock.release();
+    process.removeListener('exit', onExit);
+    for (const s of Object.keys(SIGNAL_EXIT_CODES)) process.removeListener(s, onSignal);
+  }
+}
+
 /** Compares a GetCallerIdentity result with the expected account and ARN. */
 export function checkIdentity(identity, expected) {
   if (!identity?.Account || !identity?.Arn) throw new WrapperError('could not read the caller identity');
@@ -191,6 +303,11 @@ function dockerBase(workdir, { region } = {}) {
   const mode = authMode(process.env);
   const awsDir = join(homedir(), '.aws');
   const a = ['run', '--rm', '-i', '-v', `${TF_DIR}:/tf`, '-w', `/tf/${workdir}`];
+  const cache = pluginCache(process.env, homedir());
+  if (cache) {
+    mkdirSync(cache.host, { recursive: true });
+    a.push(...cache.args);
+  }
   if (mode === 'profile') {
     const src = process.env.AWS_CONFIG_FILE || join(awsDir, 'config');
     if (!existsSync(src)) die(`AWS config not found at ${src}; run \`aws login --profile ${process.env.AWS_PROFILE}\` first`);
@@ -233,7 +350,7 @@ function docker(workdir, argv, { capture = false, entry, region, extraMounts = [
 }
 
 function run(workdir, argv, opts) {
-  const r = docker(workdir, argv, opts);
+  const r = argv[0] === 'init' ? withInitLock(() => docker(workdir, argv, opts), { prepare: ensureRunner }) : docker(workdir, argv, opts);
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 
@@ -339,10 +456,15 @@ function refreshCheck(args) {
   writeFileSync(join(overlay, 'config'), cfg);
   const base = ['run', '--rm', '-i', '-v', `${dir}:/check`, '-w', '/check', '-v', `${join(homedir(), '.aws')}:/root/.aws`,
     '-v', `${overlay}:/hatch-aws:ro`, ...containerEnv({}, 'profile', region)];
+  const cache = pluginCache(process.env, homedir());
+  if (cache) {
+    mkdirSync(cache.host, { recursive: true });
+    base.push(...cache.args);
+  }
   ensureRunner();
   console.error(`tf.mjs: refresh-check: one terraform plan lasting ~${minutes} min (read-only, local throwaway config)`);
   const opts = { stdio: 'inherit', env: { ...process.env, MSYS_NO_PATHCONV: '1' } };
-  let r = spawnSync('docker', [...base, RUNNER_IMAGE, 'init', '-input=false', '-no-color'], opts);
+  let r = withInitLock(() => spawnSync('docker', [...base, RUNNER_IMAGE, 'init', '-input=false', '-no-color'], opts), { prepare: ensureRunner });
   if (r.status !== 0) die('refresh-check: terraform init failed');
   r = spawnSync('docker', [...base, RUNNER_IMAGE, 'plan', '-input=false', '-no-color', '-lock=false'], opts);
   const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);

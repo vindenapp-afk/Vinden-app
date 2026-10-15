@@ -64,6 +64,17 @@ credential_process = aws configure export-credentials --profile <AWS_PROFILE> --
 
 Terraform uses `hatch-tf`; whenever its credentials near expiry the AWS SDK runs the process again and the AWS CLI renews the login session (your `~/.aws` is mounted read-write for its login cache). `hatch-tf` calls your profile, never itself. In this mode exported `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` are **ignored**, so stale keys in the terminal cannot override the profile.
 
+**Provider cache.** The wrapper keeps one shared Terraform provider cache at `~/.cache/hatch-terraform/plugin-cache`, mounted as `TF_PLUGIN_CACHE_DIR`. Each provider version is downloaded once for every environment directory and worktree; `hashicorp/aws` alone is about 675 MB. Each `.terraform/providers/…` entry is a link into that cache.
+- The lock files still decide versions and checksums: a cached package that doesn't match is rejected.
+- State, plans and the rest of `.terraform/` stay per directory.
+- `init` holds a lock in the cache, so concurrent inits wait.
+  - The lock is released on success, failure, early exit and Ctrl+C.
+  - A lock older than 30 minutes is treated as stale and taken over.
+  - A run only ever removes its own lock.
+- `HATCH_TF_CACHE_IT=1 node --test scripts/aws/tf.cache.integration.test.mjs` runs an opt-in check with real Terraform and no AWS access. It covers cache reuse, links, lock-file checksum enforcement and isolation.
+- `HATCH_TF_PLUGIN_CACHE=<dir>` moves the cache, and `HATCH_TF_PLUGIN_CACHE=off` disables it. After moving or disabling it, run `init` again, because existing links point into the old cache.
+- Directories initialised before this change keep their own provider copies until their next `init`.
+
 **Before every staging command** (`init`, `plan`, `apply`, `output`) the wrapper checks the caller through the same credential path: account `756148745844`, `arn:aws:iam::756148745844:user/vinden-admin`, region `ap-south-1`. Anything else stops the run before Terraform starts. Production has no expected identity yet (it needs its own account); set `HATCH_TF_EXPECTED_ARN` when it does.
 
 ```powershell

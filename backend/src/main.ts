@@ -10,6 +10,7 @@ import { Logger } from 'nestjs-pino';
 import * as Sentry from '@sentry/node';
 import { createServer } from 'http';
 import { MetricsService } from './lib/metrics/metrics.service';
+import { describeCorsPolicy, httpCorsOptions, resolveCorsPolicy } from './lib/http/cors';
 
 async function bootstrap() {
   if (process.env.SENTRY_DSN) {
@@ -37,25 +38,13 @@ async function bootstrap() {
   app.useLogger(logger);
   app.setGlobalPrefix('api/v1');
 
-  // CORS: explicit allowlist when CORS_ORIGINS is set; otherwise open in dev,
-  // disabled in production (the native app never sends an Origin header, so
-  // production works without CORS unless a web client is added). The config
-  // schema refuses '*' entries in production at boot.
-  const corsOrigins = process.env.CORS_ORIGINS?.split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-  // Cross-origin browsers can only read headers that are explicitly exposed.
-  const exposedHeaders = [
-    'X-Session-Token',
-    'X-Request-Id',
-    'Retry-After',
-    'X-RateLimit-Remaining',
-  ];
-  if (corsOrigins?.length) {
-    app.enableCors({ origin: corsOrigins, exposedHeaders });
-  } else if (process.env.NODE_ENV !== 'production') {
-    app.enableCors({ exposedHeaders });
-  }
+  // CORS: explicit CORS_ORIGINS allowlist; staging/production fail closed when
+  // it is missing, wildcard or invalid; open only in development/test with no
+  // list. The realtime gateway applies the same policy (lib/http/cors.ts).
+  const corsPolicy = resolveCorsPolicy(process.env);
+  const corsOptions = httpCorsOptions(corsPolicy);
+  if (corsOptions) app.enableCors(corsOptions);
+  logger.log(describeCorsPolicy(corsPolicy), 'Bootstrap');
 
   // Rolling deploys send SIGTERM (ECS stopTimeout: 30). Without this, Nest
   // lifecycle hooks (BullMQ worker close, Prisma disconnect, socket cleanup)

@@ -48,7 +48,10 @@ x-app-env: &app-env
   S3_ENDPOINT: http://${S3_PUBLIC_HOST:-host.docker.internal}:9000
   S3_ACCESS_KEY_ID: minioadmin
   S3_SECRET_ACCESS_KEY: minioadmin
-  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+  # Browser + realtime allowlist (NODE_ENV=staging fails closed without it).
+  # Defaults to the edge origin; Expo Go on a phone sends http://<LAN-IP>:<EDGE_PORT>
+  # as its WebSocket Origin, so add it: CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:${EDGE_PORT:-8080}}
   SMTP_URL: smtp://mailhog:1025
   AI_SERVICE_URL: http://ai-service:8000
   AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-dev-ai-service-token}

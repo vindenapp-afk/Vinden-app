@@ -99,6 +99,8 @@ describe('configSchema production media guards', () => {
     AI_SERVICE_TOKEN: 'a-real-token',
     CLOUDFRONT_DOMAIN: 'cdn.hatch.co.in',
     SMTP_URL: 'smtp://user:pass@smtp.mail.internal:587',
+    // Required in production (docs/deployment/aws.md): at least the API's public origin.
+    CORS_ORIGINS: 'https://api.hatch.co.in',
   };
   const issues = (over: Record<string, unknown>) => {
     const r = configSchema.safeParse({ ...base, ...over });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resolveCorsPolicy } from '../http/cors';
 
 // Environment variables are strings: Boolean('false') is true. Accept only
 // explicit boolean values so misspelled security flags fail at startup.
@@ -138,6 +139,34 @@ export const configSchema = z
       });
     }
 
+    // Deployed environments list explicit origins; '*' would re-open CORS for
+    // every site (lib/http/cors.ts also fails closed on it, defensively).
+    if (
+      (env.NODE_ENV === 'staging' || env.NODE_ENV === 'production') &&
+      env.CORS_ORIGINS?.split(',').some((o) => o.trim() === '*')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGINS'],
+        message: `CORS_ORIGINS must not contain "*" in ${env.NODE_ENV} — list explicit origins`,
+      });
+    } else if (
+      env.NODE_ENV === 'production' &&
+      resolveCorsPolicy({ NODE_ENV: env.NODE_ENV, CORS_ORIGINS: env.CORS_ORIGINS }).mode !==
+        'allowlist'
+    ) {
+      // Production needs a real list: React Native WebSocket clients send the
+      // API's own origin as `Origin` (and the app is websocket-only), so an
+      // empty/invalid list would boot "healthy" with mobile realtime refused.
+      // Failing the deploy is louder and safer than that silent outage.
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGINS'],
+        message:
+          'CORS_ORIGINS must list at least one valid origin in production — include the API public origin (mobile realtime sends it) and any web origins',
+      });
+    }
+
     if (env.NODE_ENV === 'production') {
       // Refuse to boot rather than serve traffic with authentication disabled.
       if (env.LOAD_TEST_AUTH_BYPASS) {
@@ -146,13 +175,6 @@ export const configSchema = z
           path: ['LOAD_TEST_AUTH_BYPASS'],
           message:
             'LOAD_TEST_AUTH_BYPASS must never be enabled in production — it disables session-token verification',
-        });
-      }
-      if (env.CORS_ORIGINS?.split(',').some((o) => o.trim() === '*')) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['CORS_ORIGINS'],
-          message: 'CORS_ORIGINS must not contain "*" in production — list explicit origins',
         });
       }
       if (env.AI_SERVICE_TOKEN === 'dev-ai-service-token') {

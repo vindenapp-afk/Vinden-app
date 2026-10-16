@@ -129,8 +129,12 @@ test('staging must be operated as vinden-admin in 756148745844', () => {
   assert.throws(() => checkIdentity({}, exp), /could not read/);
 });
 
-test('production needs an explicit expected identity', () => {
-  assert.throws(() => expectedIdentity('production', {}), /HATCH_TF_EXPECTED_ARN/);
+test('production runs in the shared account; HATCH_TF_EXPECTED_ARN overrides it', () => {
+  assert.deepEqual(expectedIdentity('production', {}), {
+    account: '756148745844',
+    arn: 'arn:aws:iam::756148745844:user/vinden-admin',
+  });
+  assert.throws(() => expectedIdentity('qa', {}), /HATCH_TF_EXPECTED_ARN/);
   assert.deepEqual(expectedIdentity('production', { HATCH_TF_EXPECTED_ARN: 'arn:aws:iam::222222222222:user/ops' }), {
     account: '222222222222',
     arn: 'arn:aws:iam::222222222222:user/ops',

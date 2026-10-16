@@ -1,5 +1,9 @@
+locals {
+  prefix = var.name_prefix != "" ? var.name_prefix : var.project
+}
+
 resource "aws_ecr_repository" "api" {
-  name                 = "${var.project}-api"
+  name                 = "${local.prefix}-api"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false
 
@@ -18,7 +22,7 @@ resource "aws_ecr_repository" "api" {
 }
 
 resource "aws_ecr_repository" "ai" {
-  name                 = "${var.project}-ai"
+  name                 = "${local.prefix}-ai"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false
 

@@ -283,6 +283,7 @@ module "ecs" {
   secrets_arn           = module.secrets.secret_arn
   s3_bucket_arn         = module.s3.bucket_arn
   acm_certificate_arn   = local.api_certificate_arn
+  https_enabled         = var.custom_domain_enabled || var.acm_certificate_arn != ""
 
   origin_verify_secret   = random_password.origin_verify.result
   origin_verify_enforced = var.origin_verify_enforced

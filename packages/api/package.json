@@ -39,6 +39,7 @@
     "./recruiting": "./src/recruiting.ts",
     "./search.hooks": "./src/search.hooks.ts",
     "./search": "./src/search.ts",
+    "./serverRetry": "./src/serverRetry.ts",
     "./settings.hooks": "./src/settings.hooks.ts",
     "./settings": "./src/settings.ts",
     "./verification.hooks": "./src/verification.hooks.ts",

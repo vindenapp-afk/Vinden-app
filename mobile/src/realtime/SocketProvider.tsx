@@ -7,7 +7,7 @@
  *   <SocketProvider>            wrap inside <AuthProvider> (needs getToken/status)
  *   useSocket()                 raw socket instance (or null)
  *   useSocketEvent(ev, cb)      subscribe to a server→client event, auto-cleaned
- *   useReconnectSocket()        force a fresh connect (call after onboarding)
+ *   useReconnectSocket()        force a fresh connect
  *
  * The gateway authenticates via `auth.token` (the same local JWT REST calls
  * use), joins the per-user room, and keeps a Redis presence key alive; this
@@ -28,16 +28,21 @@ import { io, type Socket } from "socket.io-client";
 import { useAuth } from "../state/AuthProvider";
 import { WS_URL } from "../utils/config";
 import { useQueryClient } from "@tanstack/react-query";
+import { createServerRetry } from "@hatch/api/serverRetry";
 
 const SocketContext = createContext<Socket | null>(null);
 const ReconnectContext = createContext<() => void>(() => {});
 
+const MAX_SERVER_RETRIES = 5;
 const HEARTBEAT_MS = 30_000;
 
 export function SocketProvider({ children }: { children: ReactNode }) {
-  const { status, getToken, user } = useAuth();
+  const { status, getToken, user, route } = useAuth();
   const queryClient = useQueryClient();
-  const isSignedIn = status === "authenticated";
+  // The gateway rejects users who have not finished onboarding, and gives up
+  // after MAX_SERVER_RETRIES. Connect only once onboarding is done; `route`
+  // flips to "home" when finishOnboarding() refreshes, which reconnects.
+  const isSignedIn = status === "authenticated" && route !== "onboarding";
   const [socket, setSocket] = useState<Socket | null>(null);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -61,6 +66,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     let instance: Socket | null = null;
+    const retry = createServerRetry({ maxRetries: MAX_SERVER_RETRIES });
 
     const connect = async () => {
       const token = await getTokenRef.current().catch(() => null);
@@ -87,23 +93,44 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      instance.on("disconnect", (reason) => {
-        // The gateway rejecting us on purpose ('io server disconnect') does not
-        // auto-reconnect — reconnectSocket() is the explicit re-entry point.
-        if (reason === "io server disconnect" && heartbeatRef.current) {
+      // The heartbeat belongs to a *connection*, not to the socket object:
+      // it is (re)started on every "connect" and stopped on every "disconnect",
+      // otherwise a reconnect leaves presence to lapse after its 60s TTL.
+      const stopHeartbeat = () => {
+        if (heartbeatRef.current) {
           clearInterval(heartbeatRef.current);
           heartbeatRef.current = null;
         }
+      };
+      const startHeartbeat = () => {
+        stopHeartbeat();
+        heartbeatRef.current = setInterval(() => {
+          if (!instance?.connected) return;
+          // Still up a full heartbeat after "connect": the gateway accepted
+          // this session, so restore the retry budget (see serverRetry).
+          retry.markStable();
+          instance.emit("ping");
+        }, HEARTBEAT_MS);
+      };
+
+      // socket.io does not auto-reconnect after a *server-initiated* disconnect
+      // (handshake rejected during a dependency outage, session evicted). Retry
+      // a bounded number of times with backoff. The budget is restored only by
+      // a connection that survives a heartbeat, never by "connect" alone (the
+      // gateway accepts, then rejects), so a rejected session stops.
+      instance.on("disconnect", (reason) => {
+        stopHeartbeat();
+        if (cancelled) return;
+        retry.onDisconnect(reason, () => {
+          if (!cancelled && instance && !instance.connected) instance.connect();
+        });
       });
       instance.on("connect", () => {
+        startHeartbeat();
         if (!cancelled) void queryClient.invalidateQueries();
       });
 
       setSocket(instance);
-
-      heartbeatRef.current = setInterval(() => {
-        if (instance?.connected) instance.emit("ping");
-      }, HEARTBEAT_MS);
     };
 
     connect();
@@ -117,6 +144,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      retry.cancel();
       subscription.remove();
       if (heartbeatRef.current) {
         clearInterval(heartbeatRef.current);

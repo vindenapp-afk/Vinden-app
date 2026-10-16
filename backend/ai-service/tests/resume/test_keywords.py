@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from app.resume import keywords as kw
 from app.resume.keywords import LlmInvalidOutput, extract_keywords
 
 

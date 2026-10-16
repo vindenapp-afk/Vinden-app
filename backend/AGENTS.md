@@ -44,7 +44,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 - **`src/modules/`** — Domain modules (one directory per bounded context). Each module has its own controller, service, schemas, and index barrel export. Implemented so far: identity, onboarding, profile, connections, settings, media, notifications, realtime, health, canary.
 - **`src/common/`** — Cross-cutting concerns: guards (`auth.guard.ts` — local-JWT session verification, `onboarding.guard.ts`), interceptors (rate-limit, idempotency), filters (http-exception), decorators (`@Public()`, `@CurrentUser()`, `@SkipOnboarding()`, `@RateLimit()`), middleware (request-id with AsyncLocalStorage).
-- **`src/lib/`** — Shared infrastructure libraries: `config/` (Zod-validated env), `db/` (Prisma service, transaction/raw-query helpers, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `storage/` (S3 presigned upload + CDN URL), `clerk/` (legacy name — `ClerkService` now does local-JWT + loadtest verification only, no Clerk SDK), `domain/` (event envelope + factory).
+- **`src/lib/`** — Shared infrastructure libraries: `config/` (Zod-validated env), `db/` (Prisma service, transaction helper, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `storage/` (S3 presigned upload + CDN URL), `clerk/` (legacy name — `ClerkService` now does local-JWT + loadtest verification only, no Clerk SDK), `domain/` (event envelope + factory).
 - **`src/workers/`** — BullMQ consumer workers (e.g., media post-processing).
 
 ### Key patterns

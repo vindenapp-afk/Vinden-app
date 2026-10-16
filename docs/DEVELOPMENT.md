@@ -179,7 +179,7 @@ Run commands from the directory shown; use separate commands so one failure is n
 | `backend/ai-service/` | Install `requirements.txt` plus test dependencies used in root CI; run `python -m pytest tests` with provider mocks |
 | Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
 | Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
-| Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation |
+| Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation; `node --test scripts/aws/tf.test.mjs` — Terraform wrapper tests (no AWS access). Both run in the CI `tooling` job |
 | Root | `node scripts/stack/stack.mjs smoke|chaos|restore-drill|load` — end-to-end, fault and recovery checks on the compose stack |
 
 Focused examples use installed workspace executables:

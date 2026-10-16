@@ -42,7 +42,9 @@ export class NotificationsService {
       where,
       take: limit + 1,
       cursor: cursor ? { id: cursor } : undefined,
-      orderBy: { createdAt: 'desc' },
+      // id breaks createdAt ties (fan-out writes many rows with the same
+      // timestamp), so an id cursor never skips or repeats a row between pages.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       // Note: in a real app, we might need to populate actor metadata here
       // For V1, the frontend uses templateDisplayText
     });

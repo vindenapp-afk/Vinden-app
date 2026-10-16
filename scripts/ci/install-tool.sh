@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install a pinned CI tool into /usr/local/bin after verifying its checksum.
 #   install-tool.sh terraform 1.9.8 | gitleaks 8.21.2 | tfsec 1.28.11
-# Terraform's checksum is pinned here; gitleaks and tfsec are checked against
+# Terraform's and tfsec's checksums are pinned here; gitleaks is checked against
 # the checksums file published with the same release.
 set -euo pipefail
 
@@ -27,11 +27,11 @@ case "$tool:$version" in
     tar -xzf "$asset" gitleaks
     install gitleaks /usr/local/bin/gitleaks
     ;;
-  tfsec:*)
-    base="https://github.com/aquasecurity/tfsec/releases/download/v${version}"
-    curl -fsSLO "$base/tfsec-linux-amd64"
-    curl -fsSLO "$base/tfsec_${version}_checksums.txt"
-    grep ' tfsec-linux-amd64$' "tfsec_${version}_checksums.txt" | sha256sum -c -
+  tfsec:1.28.11)
+    # Pinned: the release's versioned checksums file lists only the .tar.gz
+    # archives; this is the raw binary's hash (from its tfsec_checksums.txt).
+    curl -fsSLO "https://github.com/aquasecurity/tfsec/releases/download/v${version}/tfsec-linux-amd64"
+    echo "18e2f947a4f0ec74bf6db07245fc81f83930835ef1b5d51d2d5152a6548b5e45  tfsec-linux-amd64" | sha256sum -c -
     install tfsec-linux-amd64 /usr/local/bin/tfsec
     ;;
   *)

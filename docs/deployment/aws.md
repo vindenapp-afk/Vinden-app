@@ -122,7 +122,7 @@ node scripts/aws/tf.mjs refresh-check       # read-only, ~21 min (see below)
    node scripts/aws/tf.mjs bootstrap plan  --var budget_email=you@example.com
    node scripts/aws/tf.mjs bootstrap apply --var budget_email=you@example.com   # reads the plan first
    ```
-   Output `deploy_role_arn` becomes the `AWS_DEPLOY_ROLE_ARN` repository variable. If the account already has a GitHub OIDC provider, add `--var create_github_oidc_provider=false`. Keep `infra/terraform/bootstrap/terraform.tfstate` (git-ignored, no secrets).
+   The GitHub OIDC provider and `hatch-github-deploy` role are legacy (they served the removed GitHub Actions deploy) and can be dropped in a later reviewed bootstrap apply. If the account already has a GitHub OIDC provider, add `--var create_github_oidc_provider=false`. Keep `infra/terraform/bootstrap/terraform.tfstate` (git-ignored, no secrets).
 3. **Staging environment.**
    ```sh
    node scripts/aws/tf.mjs init staging
@@ -132,11 +132,33 @@ node scripts/aws/tf.mjs refresh-check       # read-only, ~21 min (see below)
    Without a domain, leave `acm_certificate_arn` / `api_origin_domain` empty: the ALB serves HTTP, CloudFront terminates HTTPS for users and reaches the ALB over HTTP inside AWS (`https_enabled` output = false). That is acceptable for staging only; production refuses an empty certificate. Image digests (`api_image_digest`, `ai_image_digest`) need a pushed image first: apply once with the ECR module (`-target=module.ecr`), push, then apply the rest.
 4. **Secrets Manager JSON** — keys are listed in `modules/ecs/variables.tf: secret_keys` (the list was stale: it still named the removed Clerk keys and omitted `JWT_SECRET`, `SMTP_URL`, `MAIL_FROM`, so tasks would not have started). Every key must exist (ECS fails the task at start otherwise); optional ones hold an empty string. Required values: `DATABASE_URL` (= `module.rds.pooled_url`), `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`/`REDIS_QUEUE_URL` (`rediss://…`), `S3_BUCKET`, `S3_REGION`, `CLOUDFRONT_DOMAIN` (bare host), `JWT_SECRET` (≥ 32 random chars), `AI_SERVICE_URL` (module output), `AI_SERVICE_TOKEN` **and** `SERVICE_TOKEN` (same value), `SMTP_URL` (not localhost), `MAIL_FROM`, `PUSH_DRIVER` (`fcm` + `FCM_SERVICE_ACCOUNT_JSON` for real push; `log` silently drops pushes), plus `GROQ_API_KEY`, `PINECONE_API_KEY`, `GOOGLE_API_KEY` for the AI sidecar. `CORS_ORIGINS` (comma-separated exact origins, never `*`): **required in production**, where it must include the API's public origin (the mobile app's React Native WebSocket sends it as `Origin`, and realtime is websocket-only) plus any web origins; staging uses its CloudFront origin, which covers both. An empty or invalid list keeps CORS and browser/mobile socket handshakes closed (production refuses to boot). Optional/empty: `GOOGLE_CLIENT_ID`. The production config guard refuses dev defaults, localhost URLs and a custom S3 endpoint — a misconfigured secret fails at boot, not at runtime.
 5. **DNS**: `api.<domain>` → ALB; `app.<domain>` → CloudFront (`web_domain_name` output).
-6. **Deploy**: run the CD workflow (`workflow_dispatch`, choose `staging` or `production`; a `v*` tag always targets `production`). It first runs the whole CI workflow on that commit (incl. the compose stack, multi-user journeys and Playwright), then: build/push → register task definitions (sha-tagged) → run migration task → roll api+worker+ai (circuit breaker) → smoke-check `/health` version == sha. Web is a separate job. Per-environment variables (`AWS_DEPLOY_ROLE_ARN`, `API_BASE_URL`, `PRIVATE_SUBNET_IDS`, `APP_SECURITY_GROUP_ID`, `WEB_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`) live on the GitHub environment; `AWS_DEPLOY_ENABLED` stays `false` until the stack exists.
+6. **Deploy**: the `hatch-<env>-release` pipeline (see [CI/CD on AWS](#cicd-on-aws)). Staging releases every push to `main`, production every `v*` tag, both after a manual approval.
 7. **Verify**: `STACK_URL=https://app.<domain> node scripts/stack/stack.mjs smoke` (the CLI works against any base URL; the presign/PUT step requires the storage host to be reachable from where it runs).
 8. **Drills before launch** (§ below).
 
 Rollback: API/worker — redeploy the previous sha (task definition revisions are kept; the circuit breaker already rolls back failed health checks). Web — S3 versioning is on; restore the previous `index.html` version and invalidate. Database — forward-only migrations with expand/contract; restore from an RDS snapshot or point-in-time (new instance, then repoint `DATABASE_URL`) for data incidents.
+
+## CI/CD on AWS
+CodeBuild and CodePipeline replace GitHub Actions (`infra/terraform/modules/cicd`, wired into both environments).
+
+| Piece | What it does |
+|---|---|
+| `hatch-<env>-github` connection | CodeConnections link to `vindenapp-afk/Vinden-app`; created **PENDING** |
+| `hatch-staging-pr-ci` project | Runs the [`infra/codebuild/ci.yml`](../../infra/codebuild/ci.yml) batch on every pull request and on pushes to `main`/`development`; reports one combined status to GitHub. Staging account only |
+| `hatch-<env>-release` pipeline | Source → CI (same batch, `hatch-<env>-ci`) → Approve → Deploy API ([`deploy-api.sh`](../../scripts/aws/deploy-api.sh): build/push `:<sha>` images, register task definitions, run the migration task, roll api+worker+ai, smoke-check `/health` version == sha) → Deploy web ([`deploy-web.sh`](../../scripts/aws/deploy-web.sh): build, S3 sync, invalidate the shell). Staging: pushes to `main`. Production: `v*` tags. Queued, one release at a time |
+| Roles | `-codebuild-ci` (PR code: own logs, reports and artifacts only), `-codebuild-deploy` (ECR push, ECS, web bucket, this distribution), `-codepipeline` |
+
+**First setup (per account):**
+1. Plan and apply the environment as usual. The connection, projects and pipeline are created; the PR webhook is not (`cicd_pr_webhook_enabled` defaults to `false`).
+2. Console → Developer Tools → Settings → Connections → `hatch-<env>-github` → **Update pending connection**, and install the AWS Connector GitHub app on the repository. The `cicd_github_connection_status` output becomes `AVAILABLE`.
+3. Staging only: plan and apply again with `-var cicd_pr_webhook_enabled=true`. This creates the webhook; pull requests then show an `AWS CodeBuild` check.
+4. In GitHub branch protection, replace the old Actions checks with the CodeBuild check.
+
+**Optional, Docker Hub rate limit:** CodeBuild shares egress IPs, so the compose stack and integration jobs can hit anonymous pull limits. Store `{"username": "...", "token": "..."}` in a Secrets Manager secret and pass its ARN as the module's `dockerhub_secret_arn`; `scripts/ci/docker-login.sh` logs in when it is set.
+
+**Approvals and re-runs:** approve in the pipeline console (or `aws codepipeline put-approval-result`). Re-running a release of the same commit reuses the pushed images, because ECR tags are immutable.
+
+**Cost:** CodeBuild bills per build-minute by compute size. A full CI batch is about 11 builds, and the three LARGE ones (integration, mobile, compose stack) take the most time; check the first runs in Cost Explorer.
 
 ## Queue durability — decision taken: option A (ElastiCache now, MemoryDB if it proves necessary)
 ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that were already handed to Redis. The SQL outbox keeps the record of every event, which makes the loss **recoverable**:

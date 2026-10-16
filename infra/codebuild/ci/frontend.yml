@@ -1,0 +1,28 @@
+# Web client: lint, tests, build, and the release-bundle guard.
+version: 0.2
+env:
+  shell: bash
+  variables:
+    CI: "true"
+    HUSKY: "0"
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  pre_build:
+    commands:
+      - npm ci
+  build:
+    commands:
+      - cd frontend
+      - npm run lint
+      - node ../node_modules/vitest/vitest.mjs run --maxWorkers=1 --testTimeout=15000
+      - npm run build
+      # VITE_* values are inlined at build time, and a production build made
+      # with a dev token in its environment must not contain it (config.js
+      # reads it only when import.meta.env.DEV). The API URL check proves the
+      # build saw the environment at all.
+      - bash ../scripts/ci/web-bundle-guard.sh
+cache:
+  paths:
+    - /root/.npm/**/*

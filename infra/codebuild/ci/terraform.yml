@@ -1,0 +1,28 @@
+# Terraform: fmt, validate (no backend, no AWS credentials), module and wrapper
+# tests, tfsec (HIGH and above fail; accepted findings in .tfsec/config.yml).
+version: 0.2
+env:
+  shell: bash
+  variables:
+    TF_VERSION: 1.9.8
+    TFSEC_VERSION: 1.28.11
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+    commands:
+      - bash scripts/ci/install-tool.sh terraform "$TF_VERSION"
+      - bash scripts/ci/install-tool.sh tfsec "$TFSEC_VERSION"
+  build:
+    commands:
+      - (cd infra/terraform && terraform fmt -check -recursive)
+      - >-
+        for dir in environments/production environments/staging bootstrap; do
+        echo "--- validate $dir";
+        (cd "infra/terraform/$dir" && terraform init -backend=false -input=false && terraform validate) || exit 1;
+        done
+      # Which task definitions get which secret keys. Mock provider: no AWS.
+      - (cd infra/terraform/modules/ecs && terraform init -backend=false -input=false && terraform test)
+      - node --test scripts/aws/staging-admin.test.mjs
+      - node --test scripts/aws/tf.test.mjs
+      - (cd infra/terraform && tfsec . --minimum-severity HIGH)

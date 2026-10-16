@@ -73,7 +73,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### CI
 
-Active CI is in `../.github/workflows/ci.yml`; package-local workflows do not execute from the repository root. See [testing and release workflow](../docs/DEVELOPMENT.md).
+CI runs on AWS CodeBuild from `../infra/codebuild/ci.yml` (one batch entry per job); package-local workflows do not execute. See [testing and release workflow](../docs/DEVELOPMENT.md).
 
 ### Commit conventions
 

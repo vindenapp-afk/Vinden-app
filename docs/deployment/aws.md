@@ -1,6 +1,27 @@
 # AWS deployment — runbook and readiness
 
-Status as of 12 Oct 2026: **infrastructure is written, validated and security-scanned; it has never been applied.** The sections below are ordered as a first-deployment checklist. Everything below marked *(unproven)* needs a first real `terraform plan/apply` and deploy in a staging account. Design context: [HLD](../architecture/HLD.md) §10, local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
+## Status (15 Oct 2026)
+
+- **Staging is live** in `ap-south-1`. Terraform was applied, all three ECS services (`hatch-api`, `hatch-worker`, `hatch-ai` in cluster `hatch`) are running, migrations are applied, and the web app is served from CloudFront `https://drz54yqbiwoeg.cloudfront.net`. There is no custom domain, so the mobile app also uses that CloudFront origin (`/api/*` and `/socket.io/*` route to the ALB).
+- The smoke audit passed with known issues: `docs/deployment/staging-smoke-test-2026-10-15.md`.
+- **Production has never been planned or applied.**
+
+The sections below are still ordered as a first-deployment checklist. Items marked *(unproven)* have not yet been exercised on staging. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
+
+### Pending staging release: fail-closed CORS (`afbd32c`)
+
+Merged and built, **not deployed**. The `hatch-api` image is tagged with the full SHA of commit `afbd32c`, digest `sha256:050c6592…`, ECR scan clean. Until it rolls out, staging's HTTP CORS is restricted by the `CORS_ORIGINS` secret, but Socket.IO still accepts any `Origin`.
+
+Each step below needs separate approval:
+1. Register the recovery copies of the current api and worker task definitions (rollback targets).
+2. `tf.mjs plan staging` with the new `api_image_digest`. Expect 3 task-definition replacements (api, worker, migrate) and nothing else.
+3. Apply that exact plan file.
+4. Roll `hatch-api`, then `hatch-worker`. No migration is needed.
+5. Verify: an `evil.example` Socket.IO handshake gets 403 or is refused, the staging origin and Android-style (`Origin` = API origin) handshakes succeed, and the boot log shows the allowlist.
+
+Roll back with `update-service` to the registered recovery revisions. The current `hatch-api:3` is **not** a valid rollback target, because it lacks the bootstrap-admin keys. The recovery payloads and the full step-by-step are kept on the operator machine in `.local/staging-recovery/`. That folder isn't in git and holds no secret values.
+
+**iOS is unverified.** The WebSocket `Origin` behaviour has only been confirmed for React Native on Android (it sends `https://<API host>`). Confirm iOS before relying on the allowlist for iOS clients.
 
 ## Topology
 

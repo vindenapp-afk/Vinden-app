@@ -1,0 +1,11 @@
+# Individual gitleaks findings verified as false positives. One fingerprint per
+# line (<commit>:<file>:<rule>:<line>); each entry suppresses only that exact
+# finding in that commit. Never add rules, paths or wildcards here; policy-level
+# allowlists live in .gitleaks.toml.
+#
+# docs/deployment/aws.md in 81e45dd: `hatch-api:<40-hex>` is an ECR image tag
+# equal to the public git commit SHA of afbd32c (merge of PR #14), not a
+# credential. "api:" matched generic-api-key. The line was reworded in the next
+# commit; this entry covers only the historical commit, which the full-history
+# scan still reads.
+81e45dd2f998d8fb3ea5aa3c17983b0e87383f89:docs/deployment/aws.md:generic-api-key:13

@@ -124,3 +124,9 @@ variable "notifications_enabled" {
   type    = bool
   default = false
 }
+
+variable "pr_webhook_manual" {
+  description = "Register the webhook in CodeBuild only; add it in GitHub by hand from pr_webhook_payload_url / pr_webhook_secret"
+  type        = bool
+  default     = true
+}

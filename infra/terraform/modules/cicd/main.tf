@@ -464,6 +464,12 @@ resource "aws_codebuild_webhook" "pr_ci" {
   project_name = aws_codebuild_project.pr_ci[0].name
   build_type   = "BUILD_BATCH"
 
+  # Manual: CodeBuild registers the webhook and returns its URL and secret; the
+  # hook is added once in the repository settings. Automatic creation through
+  # the GitHub App connection was refused by GitHub (OAuthProviderException)
+  # on every attempt, with the app active and holding repository-hooks write.
+  manual_creation = var.pr_webhook_manual
+
   filter_group {
     filter {
       type    = "EVENT"

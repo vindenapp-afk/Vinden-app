@@ -186,7 +186,7 @@ jobs:
         working-directory: design-system
 
   tooling:
-    name: Tooling (AWS wrapper tests, doc links)
+    name: Tooling (doc links)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -194,8 +194,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # No dependencies: both use only Node built-ins.
-      - run: node --test scripts/aws/tf.test.mjs
+      # No dependencies: Node built-ins only. The Terraform wrapper tests run
+      # in the terraform job ("Test the Terraform wrapper").
       - run: node scripts/docs/check-links.cjs
 
   stack-e2e:

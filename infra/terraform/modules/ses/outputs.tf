@@ -14,8 +14,10 @@ output "smtp_endpoint" {
 
 output "smtp_url" {
   description = "SMTP_URL for the Secrets Manager JSON (STARTTLS on 587)"
-  value       = "smtp://${aws_iam_access_key.smtp.id}:${aws_iam_access_key.smtp.ses_smtp_password_v4}@email-smtp.${data.aws_region.current.name}.amazonaws.com:587"
-  sensitive   = true
+  # urlencode(): SMTP passwords contain "/" and "+", which break a raw URL
+  # (the "/" ends the authority, so nodemailer would read a wrong host).
+  value     = "smtp://${urlencode(aws_iam_access_key.smtp.id)}:${urlencode(aws_iam_access_key.smtp.ses_smtp_password_v4)}@email-smtp.${data.aws_region.current.name}.amazonaws.com:587"
+  sensitive = true
 }
 
 output "dns_records" {

@@ -18,3 +18,14 @@ output "pr_ci_project" {
 output "build_log_group" {
   value = aws_cloudwatch_log_group.builds.name
 }
+
+output "pr_webhook_payload_url" {
+  description = "GitHub webhook Payload URL (manual creation)"
+  value       = length(aws_codebuild_webhook.pr_ci) > 0 ? aws_codebuild_webhook.pr_ci[0].payload_url : null
+}
+
+output "pr_webhook_secret" {
+  description = "GitHub webhook Secret (manual creation)"
+  value       = length(aws_codebuild_webhook.pr_ci) > 0 ? aws_codebuild_webhook.pr_ci[0].secret : null
+  sensitive   = true
+}

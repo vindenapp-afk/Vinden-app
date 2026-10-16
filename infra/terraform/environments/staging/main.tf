@@ -385,6 +385,17 @@ output "cicd_pipeline_name" {
   value = module.cicd.pipeline_name
 }
 
+# Add this hook in GitHub (repo Settings > Webhooks): content type
+# application/json, events "Pull requests" and "Pushes".
+output "cicd_pr_webhook_payload_url" {
+  value = module.cicd.pr_webhook_payload_url
+}
+
+output "cicd_pr_webhook_secret" {
+  value     = module.cicd.pr_webhook_secret
+  sensitive = true
+}
+
 output "db_endpoint" {
   value = module.rds.address
 }

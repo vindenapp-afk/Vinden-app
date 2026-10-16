@@ -34,7 +34,7 @@ or deployment configuration outside the client/docs scope was changed.
 | Events | PASS | PASS | Empty state renders in both clients. |
 | Work | PASS | PASS | Empty state renders in both clients. |
 | Image presign → PUT → complete | PASS | PASS (UI flow) | Web: presign 201, S3 PUT 200, complete 200. Native: selected logo, uploaded and saved an unpublished draft; composer closes only after upload and create-post resolve. Native HTTP statuses were not captured. |
-| Uploaded image loads from media CDN | PASS | BLOCKED | Image decoded in Chromium; media CDN GET 200. Native composer previews local URI; native CDN decoding not independently observed. |
+| Uploaded image loads from media CDN | PASS | PASS | Image decoded in Chromium (CDN GET 200) and visibly rendered in the native post-detail screen for a temporary web-published image post. Native upload was separately verified with draft save. |
 | Two-account message / notification without reload | BLOCKED | BLOCKED | Requires second verified, onboarded controlled account. |
 | Console errors / request hosts across main routes | PASS | PARTIAL | Web: no console/page errors or HTTP failures; only app/media hosts. Native screens render without JS errors, but complete native host tracing was not captured. |
 | Production build / export and dev-token removal | PASS (local) | PASS (local) | Web production build and Android release JS export with nonsecret token sentinels. |
@@ -44,6 +44,13 @@ The upload PUT necessarily uses the presigned S3 host
 uploads. The no-other-host check applies to ordinary route traffic, with S3
 as the required upload exception. Local Expo Go also needs Metro for loading
 development code.
+
+A temporary image post was published through the web composer, opened in the
+native post-detail screen, and visually confirmed to render its media CDN
+image. The temporary published post was then removed; the separate native
+unpublished draft remains. A web transport probe also observed an accepted
+authenticated Socket.IO connection staying open; this is not a two-account
+message/notification delivery test.
 
 Native tests used Expo Go SDK 57 on the existing Android API 36 emulator,
 with explicit public staging API/WS variables and empty dev-token/Google

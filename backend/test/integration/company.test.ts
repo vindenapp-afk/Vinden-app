@@ -5,7 +5,6 @@ import { setupTestContainers } from '../setup/test-containers';
 import { generateId } from '../../src/lib/db/id.helper';
 import { ClerkService } from '../../src/lib/clerk/clerk.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
-import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
 
@@ -20,7 +19,6 @@ describe('Company & Recruiter Panel (Integration)', () => {
   let app: INestApplication;
   let containers: any;
   let prisma: PrismaService;
-  let redis: any;
   const auth = (t: string) => `Bearer ${t}`;
   const server = () => app.getHttpServer();
 
@@ -88,7 +86,6 @@ describe('Company & Recruiter Panel (Integration)', () => {
     app.useGlobalPipes(new ZodValidationPipe());
     app.useGlobalFilters(new HttpExceptionFilter());
     prisma = app.get(PrismaService);
-    redis = app.get(CACHE_REDIS);
     await app.init();
 
     for (const t of TOKENS) {

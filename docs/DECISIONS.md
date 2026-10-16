@@ -133,6 +133,6 @@ Low priority; none blocks a staging deploy.
 | Stateless single-admin JWTs with no session controls | SQL-backed sessions and revocation are implemented |
 | Nested CI/deploy workflows run from repository root | All workflows now live in the root `.github/` (`ci`, `cd`, `design-system`); the nested copies were removed |
 | Browser must appear in a phone frame | User requested responsive desktop layout; current shell is fluid |
-| Written AWS/DR plans imply deployed capacity/backups | Infrastructure source and planned drills are not deployment evidence; a local backup-restore drill passed, AWS is unapplied |
+| Written AWS/DR plans imply deployed capacity/backups | Infrastructure source and planned drills are not deployment evidence; a local backup-restore drill passed; staging is applied (15 Oct 2026) but undrilled, and production is unapplied |
 | Stateless 30-day tokens | 7-day sliding sessions (D3) |
 | Privacy visibility settings exist | Enforced on profile, timeline and search (D8) |

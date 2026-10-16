@@ -1,7 +1,6 @@
 import { Controller, Get, Post, Delete, Param, Query, Body } from '@nestjs/common';
 import { EngagementService } from './engagement.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RateLimit } from '../../common/decorators/rate-limit.decorator';
 import { Principal } from '../../common/guards/auth.guard';
 import { ReactDto, CreateCommentDto, ReportPostDto, ListCommentsDto } from './schemas/post.schema';
 

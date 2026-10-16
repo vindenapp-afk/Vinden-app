@@ -22,4 +22,13 @@ describe('password.util (PBKDF2-SHA256 via Web Crypto)', () => {
     expect(await verifyPassword('x', 'pbkdf2$abc$salt$hash')).toBe(false);
     expect(await verifyPassword('x', 'bcrypt$10$whatever')).toBe(false);
   });
+
+  // scripts/aws/staging-admin.mjs hashes the staging ADMIN_PASSWORD_HASH outside
+  // the app; its output must verify here (that script's tests check the reverse).
+  // Test-only vector, never a real credential.
+  it('verifies a hash produced by scripts/aws/staging-admin.mjs', async () => {
+    const hash = 'pbkdf2$210000$7Qmbj0Rh4Tt-bsDE68Fajg$szRzoha61Tdau1mWNENhOQl0nZ-ZUkTO9EbTYEYqaUs';
+    expect(await verifyPassword('Vector-only-not-a-credential-2!', hash)).toBe(true);
+    expect(await verifyPassword('Vector-only-not-a-credential-1!', hash)).toBe(false);
+  });
 });

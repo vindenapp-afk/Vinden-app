@@ -120,6 +120,20 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      # Release-bundle guard: VITE_* values are inlined at build time, and a
+      # production build made with a dev token in its environment must not
+      # contain it (config.js reads it only when import.meta.env.DEV).
+      # The API URL check proves the build saw the environment at all.
+      - name: Production web bundle drops the dev token
+        working-directory: frontend
+        env:
+          VITE_DEV_TOKEN: SENTINEL-ci-web-dev-token-not-a-secret
+          VITE_API_URL: https://api.ci.example/api/v1
+        run: |
+          node ../node_modules/vite/bin/vite.js build --outDir ../.local/ci-web-guard --emptyOutDir
+          grep -rqF 'https://api.ci.example/api/v1' ../.local/ci-web-guard || { echo 'expected API URL missing: build did not use the environment'; exit 1; }
+          if grep -rqF 'SENTINEL-ci-web-dev-token-not-a-secret' ../.local/ci-web-guard; then echo 'dev token reached the production web bundle'; exit 1; fi
+          echo 'web release bundle check: OK'
 
   mobile:
     name: Mobile + shared API (typecheck, web and Android bundles)
@@ -140,6 +154,23 @@ jobs:
         working-directory: mobile
       - run: node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android
         working-directory: mobile
+      # Release-bundle guard: EXPO_PUBLIC_* values are inlined at build time, so
+      # a dev token or a dev-only API host must never reach a production export.
+      # Plain JS (--no-bytecode) because strings are not greppable in Hermes .hbc.
+      # --clear: Metro's transform cache otherwise reuses the EXPO_PUBLIC_*
+      # values inlined by the export above (verified locally: stale URL shipped).
+      - run: node --test scripts/mobile/check-release-bundle.test.mjs
+      - name: Production Android bundle drops the dev token and dev hosts
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_URL: https://api.ci.example/api/v1
+          EXPO_PUBLIC_WS_URL: https://api.ci.example
+          EXPO_PUBLIC_DEV_TOKEN: SENTINEL-ci-dev-token-not-a-secret
+        run: |
+          node ../node_modules/expo/bin/cli export --platform android --no-bytecode --clear --output-dir ../.local/ci-android-js
+          node ../scripts/mobile/check-release-bundle.mjs ../.local/ci-android-js \
+            --forbid SENTINEL-ci-dev-token-not-a-secret \
+            --require https://api.ci.example/api/v1
 
   design-system:
     name: Design system (typecheck)
@@ -153,6 +184,19 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
         working-directory: design-system
+
+  tooling:
+    name: Tooling (doc links)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No dependencies: Node built-ins only. The Terraform wrapper tests run
+      # in the terraform job ("Test the Terraform wrapper").
+      - run: node scripts/docs/check-links.cjs
 
   stack-e2e:
     name: Full stack (compose) — smoke + replica-kill drill
@@ -270,6 +314,24 @@ jobs:
         run: |
           terraform init -backend=false -input=false
           terraform validate
+      # Which task definitions get which secret keys (bootstrap admin is api-only,
+      # refused in production). Mock provider: no AWS credentials, nothing created.
+      - name: Test ECS module secret injection
+        working-directory: infra/terraform/modules/ecs
+        run: |
+          terraform init -backend=false -input=false
+          terraform test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Node built-ins only; a fake AWS CLI, no credentials.
+      - name: Test the staging admin provisioning script
+        run: node --test scripts/aws/staging-admin.test.mjs
+      # No AWS or Terraform runs: config rendering, identity checks, provider
+      # cache paths and the init lock (incl. exit/signal release).
+      # tf.cache.integration.test.mjs (real Terraform) is opt-in, not run here.
+      - name: Test the Terraform wrapper
+        run: node --test scripts/aws/tf.test.mjs
       - name: tfsec (HIGH and above fail; accepted findings in .tfsec/config.yml)
         uses: aquasecurity/tfsec-action@v1.0.3
         with:

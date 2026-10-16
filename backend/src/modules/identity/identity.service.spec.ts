@@ -10,12 +10,6 @@ describe('IdentityService — purgeAccount (Stage 10)', () => {
   let emitter: { disconnectUser: jest.Mock };
   let dispatcher: { record: jest.Mock };
 
-  const pendingUser = {
-    id: 'user-1',
-    clerkId: 'local_abc',
-    accountStatus: 'pending_deletion',
-    deletedAt: new Date('2026-07-01T00:00:00Z'),
-  };
 
   beforeEach(() => {
     prisma = createMockPrismaService();

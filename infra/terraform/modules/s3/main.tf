@@ -128,7 +128,10 @@ resource "aws_cloudfront_distribution" "uploads" {
     cloudfront_default_certificate = var.cdn_domain == ""
     acm_certificate_arn            = var.cdn_certificate_arn != "" ? var.cdn_certificate_arn : null
     ssl_support_method             = var.cdn_certificate_arn != "" ? "sni-only" : null
-    minimum_protocol_version       = "TLSv1.2_2021"
+    # The default *.cloudfront.net certificate always gets CloudFront's fixed
+    # TLSv1 policy (it stores TLSv1 whatever is sent), so only a custom
+    # certificate can carry TLSv1.2_2021.
+    minimum_protocol_version = var.cdn_domain == "" ? "TLSv1" : "TLSv1.2_2021"
   }
 
   tags = {

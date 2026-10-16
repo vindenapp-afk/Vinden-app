@@ -35,10 +35,16 @@ variables in its `preview` environment:
 
 ```sh
 npx eas-cli@latest login
+npx eas-cli@latest project:info
 npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_API_URL --value https://app-staging.vindenapp.com/api/v1 --visibility plaintext
 npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_WS_URL --value https://app-staging.vindenapp.com --visibility plaintext
 npx eas-cli@latest env:list --environment preview
 ```
+
+If `project:info` reports that this checkout is unlinked, run
+`npx eas-cli@latest init` and select the existing Vinden project before setting
+variables. Confirm its owner/project with the team; keep the Android package
+`com.vindenapp.app`. EAS authentication and project access are required.
 
 Current EAS CLI uses `env:set` to create or update a variable (older releases
 call creation `env:create`). See the [EAS environment documentation](https://docs.expo.dev/eas/environment-variables/manage/).

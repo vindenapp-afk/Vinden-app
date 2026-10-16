@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { io as ioc, Socket } from 'socket.io-client';
 import { setupTestContainers } from '../setup/test-containers';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 import { MessagingService } from '../../src/modules/messaging';
 
@@ -41,7 +41,7 @@ describe('Realtime WS (Integration)', () => {
   async function bootApp(): Promise<INestApplication> {
     const { AppModule } = await import('../../src/app.module');
     const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(ClerkService)
+      .overrideProvider(SessionTokenService)
       .useValue(clerkMock)
       .compile();
     const a = moduleFixture.createNestApplication();
@@ -138,7 +138,7 @@ describe('Realtime WS (Integration)', () => {
       data: [
         {
           id: userA,
-          clerkId: TA,
+          authSubject: TA,
           primaryEmail: 'a@h.app',
           accountStatus: 'active',
           isOnboardingComplete: true,
@@ -146,7 +146,7 @@ describe('Realtime WS (Integration)', () => {
         },
         {
           id: userB,
-          clerkId: TB,
+          authSubject: TB,
           primaryEmail: 'b@h.app',
           accountStatus: 'active',
           isOnboardingComplete: true,
@@ -154,7 +154,7 @@ describe('Realtime WS (Integration)', () => {
         },
         {
           id: userPending,
-          clerkId: TPending,
+          authSubject: TPending,
           primaryEmail: 'p@h.app',
           accountStatus: 'active',
           isOnboardingComplete: false,

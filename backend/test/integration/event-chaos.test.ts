@@ -96,7 +96,7 @@ describe('Event bus chaos & redelivery (Stage 10 WS1.5, integration)', () => {
     await prisma.user.create({
       data: {
         id: userId,
-        clerkId: `chaos_${userId}`,
+        authSubject: `chaos_${userId}`,
         primaryEmail: 'chaos@hatch.app',
         accountStatus: 'active',
         isOnboardingComplete: true,

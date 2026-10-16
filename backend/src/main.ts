@@ -21,13 +21,13 @@ async function bootstrap() {
   // Behind the ALB (one proxy hop), req.ip must come from X-Forwarded-For or
   // every unauthenticated request appears to originate from the ALB node and
   // shares a single rate-limit bucket (the interceptor falls back to IP for
-  // requests with no principal, e.g. Clerk webhook deliveries).
+  // requests with no principal, e.g. webhook deliveries).
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.use(helmet());
   app.use(
     json({
       // 1 MB cap — uploads go direct-to-S3 via presigned PUT, so no legitimate
-      // JSON body comes close (Clerk webhooks included).
+      // JSON body comes close.
       limit: '1mb',
       verify: (req: import('http').IncomingMessage & { rawBody?: Buffer }, _res, buf) => {
         req.rawBody = buf;

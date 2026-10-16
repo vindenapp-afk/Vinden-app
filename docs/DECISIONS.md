@@ -38,7 +38,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Update (12 Oct 2026):** sessions last `SESSION_TTL_DAYS` (default 7, was a fixed 30) and **slide**: a request in the last quarter of the lifetime returns a fresh token in `X-Session-Token` and extends the server session, re-signing the *same* session id so logout, session list and socket eviction keep working. Renewal is HTTP-only (only a response can deliver the token), guarded against shortening, revoked and concurrent renewals, and the header is exposed to browsers and redacted from logs. Live sockets are disconnected on logout, revoke and deletion.
 
-**Consequences:** legacy `ClerkService`/`clerkId` names remain but do not imply Clerk SDK use. The application owns OTP abuse protection, session security and credential recovery. Browser storage has XSS exposure; the sliding renewal is the token rotation.
+**Consequences:** the Clerk-era names were removed on 17 Oct 2026 (`SessionTokenService`, `SessionAuthGuard`, Prisma field `authSubject`); only the database column keeps its old name, `users.clerk_id`. The application owns OTP abuse protection, session security and credential recovery. Browser storage has XSS exposure; the sliding renewal is the token rotation.
 
 ## D4 — Separate cache/queue Redis, durable SQL journals and effect-specific recovery
 

@@ -45,8 +45,8 @@ export class GoogleAuthService {
       throw new UnauthorizedException('Your Google email is not verified');
     }
 
-    const clerkId = `google_${claims.sub}`;
-    const existing = await this.prisma.user.findUnique({ where: { clerkId } });
+    const authSubject = `google_${claims.sub}`;
+    const existing = await this.prisma.user.findUnique({ where: { authSubject } });
     if (existing && !['active', 'pending_onboarding'].includes(existing.accountStatus)) {
       throw new UnauthorizedException('Account is unavailable');
     }
@@ -54,10 +54,10 @@ export class GoogleAuthService {
     const [firstName, ...rest] = (claims.name ?? '').trim().split(/\s+/);
 
     const user = await this.prisma.user.upsert({
-      where: { clerkId },
+      where: { authSubject },
       create: {
         id: generateId(),
-        clerkId,
+        authSubject,
         primaryEmail: email,
         firstName: firstName || null,
         lastName: rest.length ? rest.join(' ') : null,
@@ -79,7 +79,7 @@ export class GoogleAuthService {
     }
 
     const token = await this.authTokenService.issue({
-      sub: user.clerkId,
+      sub: user.authSubject,
       uid: user.id,
       email: user.primaryEmail ?? email,
     });

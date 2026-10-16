@@ -56,7 +56,7 @@ Order is fixed in `app.module.ts` and is part of the security design:
 | # | Stage | Component | Notes |
 |---|---|---|---|
 | 1 | Request id + redacted logging | `RequestIdMiddleware`, `nestjs-pino` | `Authorization`, cookies redacted; edge `X-Request-Id` is propagated |
-| 2 | Authentication | `ClerkAuthGuard` (legacy name) | `@Public()` bypass; verifies HS256 JWT, loads `user_sessions` row, rejects revoked/expired; loads user + `accountStatus` |
+| 2 | Authentication | `SessionAuthGuard` (`common/guards/auth.guard.ts`) | `@Public()` bypass; verifies HS256 JWT, loads `user_sessions` row, rejects revoked/expired; loads user + `accountStatus` |
 | 3 | Onboarding gate | `OnboardingGuard` | blocks users who have not finished onboarding unless the route opts out with `@SkipOnboardingCheck()` / `@Public()` (e.g. `/auth/me`, onboarding routes) |
 | 4 | Rate limit | `RateLimitInterceptor` + `SlidingWindowRateLimiter` | Redis ZSET pipeline; class from `@RateLimit()`; key = user id, else IP; `auth` class also keys per-email |
 | 5 | Idempotency | `IdempotencyInterceptor` + SQL `IdempotencyStore` | only when `Idempotency-Key` present on non-GET; scoped to user+method+URL; fingerprint of body |

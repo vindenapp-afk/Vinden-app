@@ -4,7 +4,7 @@ import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
 import { createMockClerkService, createMockClerkUserId } from '../factories/token.factory';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -14,18 +14,18 @@ describe('Canary (Integration)', () => {
   let app: INestApplication;
   let containers: any;
   let prisma: PrismaService;
-  let clerkUserId: string;
+  let authSubject: string;
 
   beforeAll(async () => {
     containers = await setupTestContainers();
-    clerkUserId = createMockClerkUserId();
+    authSubject = createMockClerkUserId();
 
     const { AppModule } = await import('../../src/app.module');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(ClerkService)
-      .useValue(createMockClerkService(clerkUserId))
+      .overrideProvider(SessionTokenService)
+      .useValue(createMockClerkService(authSubject))
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -35,11 +35,11 @@ describe('Canary (Integration)', () => {
 
     prisma = app.get(PrismaService);
     
-    // Insert a test user so ClerkAuthGuard can find it
+    // Insert a test user so SessionAuthGuard can find it
     await prisma.user.create({
       data: {
         id: generateId(),
-        clerkId: clerkUserId,
+        authSubject: authSubject,
         primaryEmail: 'test@hatch.app',
         accountStatus: 'active',
         isOnboardingComplete: true,
@@ -51,7 +51,7 @@ describe('Canary (Integration)', () => {
 
   afterAll(async () => {
     if (prisma) {
-      await prisma.user.deleteMany({ where: { clerkId: clerkUserId } });
+      await prisma.user.deleteMany({ where: { authSubject: authSubject } });
     }
     if (app) await app.close();
     if (containers) {

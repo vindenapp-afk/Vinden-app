@@ -1,7 +1,7 @@
 /**
  * Stage 10 (WS6.1) — provision the fixture the k6 load suite drives.
  *
- * Creates N onboarded users whose clerk ids are `loadtest_0 … loadtest_N-1`, so
+ * Creates N onboarded users whose auth subjects are `loadtest_0 … loadtest_N-1`, so
  * a k6 VU can authenticate as `Bearer loadtest:loadtest_<n>` (requires
  * LOAD_TEST_AUTH_BYPASS=true on the isolated target API — see docs/DEVELOPMENT.md).
  * Also builds the objects the read scenarios need: a connection mesh, a pool of
@@ -21,7 +21,7 @@ import { uuidv7 } from 'uuidv7';
 
 const prisma = new PrismaClient();
 
-const CLERK_PREFIX = 'loadtest_';
+const SUBJECT_PREFIX = 'loadtest_';
 const CONVERSATION_TITLE = 'Load test room';
 
 function parseArgs() {
@@ -40,7 +40,7 @@ function parseArgs() {
 
 async function purge() {
   const users = await prisma.user.findMany({
-    where: { clerkId: { startsWith: CLERK_PREFIX } },
+    where: { authSubject: { startsWith: SUBJECT_PREFIX } },
     select: { id: true },
   });
   const ids = users.map((u) => u.id);
@@ -72,23 +72,23 @@ async function main() {
 
   // ---- users ------------------------------------------------------------
   const existing = await prisma.user.findMany({
-    where: { clerkId: { startsWith: CLERK_PREFIX } },
-    select: { id: true, clerkId: true },
-    orderBy: { clerkId: 'asc' },
+    where: { authSubject: { startsWith: SUBJECT_PREFIX } },
+    select: { id: true, authSubject: true },
+    orderBy: { authSubject: 'asc' },
   });
-  const have = new Set(existing.map((u) => u.clerkId));
-  const userIds = new Map(existing.map((u) => [u.clerkId, u.id]));
+  const have = new Set(existing.map((u) => u.authSubject));
+  const userIds = new Map(existing.map((u) => [u.authSubject, u.id]));
 
   for (let i = 0; i < targetUsers; i++) {
-    const clerkId = `${CLERK_PREFIX}${i}`;
-    if (have.has(clerkId)) continue;
+    const authSubject = `${SUBJECT_PREFIX}${i}`;
+    if (have.has(authSubject)) continue;
     const id = uuidv7();
     await prisma.user.create({
       data: {
         id,
-        clerkId,
-        primaryEmail: `${clerkId}@loadtest.local`,
-        username: clerkId,
+        authSubject,
+        primaryEmail: `${authSubject}@loadtest.local`,
+        username: authSubject,
         firstName: 'Load',
         lastName: `Tester ${i}`,
         headline: 'Synthetic load-test account',
@@ -97,9 +97,9 @@ async function main() {
         onboardingStep: 99,
       },
     });
-    userIds.set(clerkId, id);
+    userIds.set(authSubject, id);
   }
-  const ids = Array.from({ length: targetUsers }, (_, i) => userIds.get(`${CLERK_PREFIX}${i}`)!);
+  const ids = Array.from({ length: targetUsers }, (_, i) => userIds.get(`${SUBJECT_PREFIX}${i}`)!);
   console.log(`Users: ${ids.length}`);
 
   // ---- connection mesh --------------------------------------------------

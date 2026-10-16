@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 
   # bucket and lock table are supplied at init time (-backend-config), because
@@ -29,14 +33,28 @@ provider "aws" {
   }
 }
 
+# CloudFront certificates and WAF (scope CLOUDFRONT) must live in us-east-1.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  default_tags {
+    tags = {
+      Project     = "hatch"
+      Environment = "staging"
+      ManagedBy   = "terraform"
+    }
+  }
+}
+
 variable "aws_region" {
   default = "ap-south-1"
 }
 
 variable "ses_domain" {
-  description = "Sending domain to verify in SES (e.g. hatch.co.in). Empty = no SES resources; set SMTP_URL by hand."
+  description = "Sending domain to verify in SES. Empty = no SES resources; set SMTP_URL by hand."
   type        = string
-  default     = ""
+  default     = "vindenapp.com"
 }
 
 variable "llm_provider" {
@@ -52,8 +70,9 @@ variable "embed_provider" {
 }
 
 variable "acm_certificate_arn" {
-  description = "ACM certificate ARN for the API ALB"
+  description = "ACM certificate ARN for the API ALB (ignored when custom_domain_enabled; the certs module supplies it)"
   type        = string
+  default     = ""
 }
 
 variable "api_image_digest" {
@@ -106,6 +125,87 @@ variable "bootstrap_admin_enabled" {
   default     = true
 }
 
+# ── Custom domain (DNS at GoDaddy) ───────────────────────────────────────────
+# Phase A (custom_domain_enabled = false): certificates are requested and
+# `dns_records` lists every record to publish. Phase B, once ACM shows ISSUED:
+# custom_domain_enabled = true switches the ALB to HTTPS, CloudFront to the
+# custom name, and CloudFront -> ALB to HTTPS.
+variable "app_domain" {
+  description = "Public name of the web app + API (CloudFront)"
+  type        = string
+  default     = "app-staging.vindenapp.com"
+}
+
+variable "api_domain" {
+  description = "ALB name CloudFront uses as the API origin (TLS); clients never call it"
+  type        = string
+  default     = "api-staging.vindenapp.com"
+}
+
+variable "media_domain" {
+  description = "Uploads CDN name (media URLs; CLOUDFRONT_DOMAIN in the app secret after phase B)"
+  type        = string
+  default     = "media-staging.vindenapp.com"
+}
+
+variable "custom_domain_enabled" {
+  description = "Use the validated certificates and custom names (phase B)"
+  type        = bool
+  default     = false
+}
+
+variable "origin_verify_enforced" {
+  description = "ALB rejects requests that did not come through CloudFront. Turn on one apply AFTER the header is live"
+  type        = bool
+  default     = false
+}
+
+variable "waf_common_rules_block" {
+  description = "Enforce the AWS Common rule set (false = count only while its hits are reviewed)"
+  type        = bool
+  default     = false
+}
+
+locals {
+  api_certificate_arn = var.custom_domain_enabled ? module.certs.api_certificate_arn : var.acm_certificate_arn
+  api_origin_domain   = var.custom_domain_enabled ? var.api_domain : var.api_origin_domain
+  web_domain          = var.custom_domain_enabled ? var.app_domain : var.web_domain
+  web_certificate_arn = var.custom_domain_enabled ? module.certs.web_certificate_arn : var.web_certificate_arn
+  media_domain        = var.custom_domain_enabled ? var.media_domain : ""
+  media_cert_arn      = var.custom_domain_enabled ? module.certs.cdn_certificate_arn : ""
+  public_origin       = "https://${local.web_domain != "" ? local.web_domain : module.web.domain_name}"
+}
+
+module "certs" {
+  source              = "../../modules/certs"
+  api_domain          = var.api_domain
+  web_domain          = var.app_domain
+  cdn_domain          = var.media_domain
+  wait_for_validation = var.custom_domain_enabled
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+}
+
+# Shared secret CloudFront sends to the ALB (X-Origin-Verify). Lives only in
+# state and in the two resources that use it.
+resource "random_password" "origin_verify" {
+  length  = 48
+  special = false
+}
+
+module "waf" {
+  source             = "../../modules/waf"
+  environment        = "staging"
+  common_rules_block = var.waf_common_rules_block
+
+  providers = {
+    aws = aws.us_east_1
+  }
+}
+
 module "vpc" {
   source      = "../../modules/vpc"
   environment = "staging"
@@ -133,10 +233,11 @@ module "rds" {
 }
 
 module "ses" {
-  count       = var.ses_domain != "" ? 1 : 0
-  source      = "../../modules/ses"
-  environment = "staging"
-  domain      = var.ses_domain
+  count               = var.ses_domain != "" ? 1 : 0
+  source              = "../../modules/ses"
+  environment         = "staging"
+  domain              = var.ses_domain
+  mail_from_subdomain = "mail-staging"
 }
 
 module "elasticache" {
@@ -150,8 +251,10 @@ module "elasticache" {
 }
 
 module "s3" {
-  source      = "../../modules/s3"
-  environment = "staging"
+  source              = "../../modules/s3"
+  environment         = "staging"
+  cdn_domain          = local.media_domain
+  cdn_certificate_arn = local.media_cert_arn
 
   # Browsers PUT uploads straight to the bucket at a presigned URL
   # (packages/api client.putBinary), cross-origin from the web app, so the
@@ -159,7 +262,7 @@ module "s3" {
   # CloudFront domain, plus web_domain once one is configured.
   cors_origins = compact([
     "https://${module.web.domain_name}",
-    var.web_domain != "" ? "https://${var.web_domain}" : "",
+    local.web_domain != "" ? "https://${local.web_domain}" : "",
   ])
 }
 
@@ -179,7 +282,11 @@ module "ecs" {
   ai_image_digest       = var.ai_image_digest
   secrets_arn           = module.secrets.secret_arn
   s3_bucket_arn         = module.s3.bucket_arn
-  acm_certificate_arn   = var.acm_certificate_arn
+  acm_certificate_arn   = local.api_certificate_arn
+  https_enabled         = var.custom_domain_enabled || var.acm_certificate_arn != ""
+
+  origin_verify_secret   = random_password.origin_verify.result
+  origin_verify_enforced = var.origin_verify_enforced
 
   bootstrap_admin_enabled = var.bootstrap_admin_enabled
 
@@ -211,12 +318,14 @@ output "cloudfront_domain" {
 # Static web client: S3 + CloudFront, same-origin with the API (/api/* and
 # /socket.io/* are routed to the ALB), so the SPA bundle needs no API URL.
 module "web" {
-  source              = "../../modules/web"
-  environment         = "staging"
-  api_origin_domain   = var.api_origin_domain != "" ? var.api_origin_domain : module.ecs.alb_dns_name
-  api_origin_https    = module.ecs.https_enabled
-  web_domain          = var.web_domain
-  web_certificate_arn = var.web_certificate_arn
+  source               = "../../modules/web"
+  environment          = "staging"
+  api_origin_domain    = local.api_origin_domain != "" ? local.api_origin_domain : module.ecs.alb_dns_name
+  api_origin_https     = module.ecs.https_enabled
+  web_domain           = local.web_domain
+  web_certificate_arn  = local.web_certificate_arn
+  web_acl_arn          = module.waf.web_acl_arn
+  origin_verify_secret = random_password.origin_verify.result
 }
 
 # CloudWatch alarms (ALB, ECS, queue backlog, Redis) -> one SNS topic.
@@ -234,6 +343,58 @@ module "alarms" {
   db_instance_id              = module.rds.instance_id
   db_connections_threshold    = 60 # db.t4g.micro max_connections is ~80-100
   notification_email          = var.alarm_email
+}
+
+# CI/CD on AWS (modules/cicd). This account also runs pull-request CI.
+variable "cicd_pr_webhook_enabled" {
+  description = "Create the GitHub webhook for pull-request CI (turn on after the connection handshake)"
+  type        = bool
+  default     = false
+}
+
+module "cicd" {
+  source             = "../../modules/cicd"
+  environment        = "staging"
+  github_repository  = "vindenapp-afk/Vinden-app"
+  deploy_branch      = "main"
+  require_approval   = true
+  enable_pr_ci       = true
+  pr_webhook_enabled = var.cicd_pr_webhook_enabled
+
+  cluster_name           = module.ecs.cluster_name
+  api_service_name       = module.ecs.api_service_name
+  worker_service_name    = module.ecs.worker_service_name
+  ai_service_name        = module.ecs.ai_service_name
+  ecr_api_repository_url = module.ecr.api_repository_url
+  ecr_ai_repository_url  = module.ecr.ai_repository_url
+  private_subnet_ids     = module.vpc.private_subnet_ids
+  app_security_group_id  = module.vpc.app_security_group_id
+  web_bucket_name        = module.web.bucket_name
+  web_distribution_id    = module.web.distribution_id
+  api_base_url           = local.public_origin
+
+  notifications_enabled  = true
+  notification_topic_arn = module.alarms.topic_arn
+}
+
+output "cicd_github_connection_status" {
+  description = "PENDING until the GitHub handshake is completed in the console"
+  value       = module.cicd.github_connection_status
+}
+
+output "cicd_pipeline_name" {
+  value = module.cicd.pipeline_name
+}
+
+# Add this hook in GitHub (repo Settings > Webhooks): content type
+# application/json, events "Pull requests" and "Pushes".
+output "cicd_pr_webhook_payload_url" {
+  value = module.cicd.pr_webhook_payload_url
+}
+
+output "cicd_pr_webhook_secret" {
+  value     = module.cicd.pr_webhook_secret
+  sensitive = true
 }
 
 output "db_endpoint" {
@@ -267,12 +428,12 @@ output "ses_smtp_url" {
 }
 
 output "web_bucket" {
-  description = "Repository variable WEB_BUCKET for the CD workflow"
+  description = "Web bucket the deploy-web build syncs into"
   value       = module.web.bucket_name
 }
 
 output "web_distribution_id" {
-  description = "Repository variable CLOUDFRONT_DISTRIBUTION_ID for the CD workflow"
+  description = "Distribution the deploy-web build invalidates"
   value       = module.web.distribution_id
 }
 
@@ -283,4 +444,23 @@ output "web_domain_name" {
 
 output "alarm_topic_arn" {
   value = module.alarms.topic_arn
+}
+
+# Every record to publish at GoDaddy (DNS for vindenapp.com stays there).
+# Publish all of them in phase A; the app/api CNAMEs are harmless until phase B.
+output "dns_records" {
+  value = concat(
+    module.certs.validation_records,
+    length(module.ses) > 0 ? module.ses[0].dns_records : [],
+    [
+      { type = "CNAME", name = var.app_domain, value = module.web.domain_name },
+      { type = "CNAME", name = var.api_domain, value = module.ecs.alb_dns_name },
+      { type = "CNAME", name = var.media_domain, value = module.s3.cloudfront_domain },
+    ],
+  )
+}
+
+output "public_origin" {
+  description = "Origin the web app, the mobile app and CORS_ORIGINS use"
+  value       = local.public_origin
 }

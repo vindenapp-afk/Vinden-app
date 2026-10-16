@@ -98,13 +98,15 @@ resource "aws_cloudwatch_log_group" "app" {
 }
 
 locals {
+  prefix = var.name_prefix != "" ? var.name_prefix : var.project
+
   # Bootstrap-admin login keys: injected into the api task only. Worker,
   # migrate and ai never authenticate users, so they never get the hash.
   api_only_secret_keys = var.bootstrap_admin_enabled ? ["ADMIN_EMAIL", "ADMIN_PASSWORD_HASH"] : []
 }
 
 resource "aws_ecs_task_definition" "api" {
-  family                   = "${var.project}-api"
+  family                   = "${local.prefix}-api"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = var.api_cpu
@@ -187,7 +189,7 @@ resource "aws_ecs_task_definition" "api" {
 }
 
 resource "aws_ecs_task_definition" "worker" {
-  family                   = "${var.project}-worker"
+  family                   = "${local.prefix}-worker"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = var.worker_cpu
@@ -271,7 +273,7 @@ resource "aws_ecs_task_definition" "worker" {
 }
 
 resource "aws_ecs_task_definition" "migrate" {
-  family                   = "${var.project}-migrate"
+  family                   = "${local.prefix}-migrate"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = 256
@@ -346,7 +348,7 @@ resource "aws_service_discovery_private_dns_namespace" "main" {
 }
 
 resource "aws_service_discovery_service" "ai" {
-  name = "${var.project}-ai"
+  name = "${local.prefix}-ai"
 
   dns_config {
     namespace_id = aws_service_discovery_private_dns_namespace.main.id
@@ -365,7 +367,7 @@ resource "aws_service_discovery_service" "ai" {
 }
 
 resource "aws_ecs_task_definition" "ai" {
-  family                   = "${var.project}-ai"
+  family                   = "${local.prefix}-ai"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = var.ai_cpu
@@ -418,7 +420,7 @@ resource "aws_ecs_task_definition" "ai" {
 }
 
 resource "aws_ecs_service" "ai" {
-  name            = "${var.project}-ai"
+  name            = "${local.prefix}-ai"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.ai.arn
   desired_count   = var.ai_desired_count
@@ -439,7 +441,8 @@ resource "aws_ecs_service" "ai" {
     registry_arn = aws_service_discovery_service.ai.arn
   }
 
-  # CD registers a new revision on every deploy (cd.yml rolls api+worker+ai);
+  # CD registers a new revision on every deploy (scripts/aws/deploy-api.sh
+  # rolls api+worker+ai);
   # without this a later apply would revert to the revision in state.
   lifecycle {
     ignore_changes = [task_definition]
@@ -461,6 +464,14 @@ resource "aws_lb" "main" {
   # Reject malformed header names instead of passing them to the app (request
   # smuggling / header-injection hardening).
   drop_invalid_header_fields = true
+
+  access_logs {
+    bucket  = aws_s3_bucket.alb_logs.id
+    prefix  = "alb"
+    enabled = true
+  }
+
+  depends_on = [aws_s3_bucket_policy.alb_logs]
 
   tags = {
     Environment = var.environment
@@ -489,8 +500,34 @@ resource "aws_lb_target_group" "api" {
   }
 }
 
+# Origin verify: CloudFront adds X-Origin-Verify (modules/web) and, once
+# enforced, the ALB answers 403 to anything without it, so the API is reachable
+# only through CloudFront (and its WAF). Roll out in two applies: first the
+# header (enforce off), then enforcement, so no request is caught in between.
+locals {
+  # A plain bool, never the secret: a generated secret is unknown until apply,
+  # and count/for_each cannot depend on an unknown value.
+  enforce_origin_verify = var.origin_verify_enforced
+
+  # Listener shape from a known bool: a certificate created in the same apply
+  # has an unknown ARN at plan time, which count cannot depend on.
+  https = var.https_enabled != null ? var.https_enabled : var.acm_certificate_arn != ""
+}
+
+# Enforcing without a header to match would lock CloudFront out too.
+resource "terraform_data" "origin_verify_guard" {
+  count = var.origin_verify_enforced ? 1 : 0
+
+  lifecycle {
+    precondition {
+      condition     = nonsensitive(var.origin_verify_secret != "")
+      error_message = "origin_verify_enforced needs origin_verify_secret (the header CloudFront sends)."
+    }
+  }
+}
+
 resource "aws_lb_listener" "https" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
+  count = local.https ? 1 : 0
 
   load_balancer_arn = aws_lb.main.arn
   port              = 443
@@ -498,14 +535,48 @@ resource "aws_lb_listener" "https" {
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   certificate_arn   = var.acm_certificate_arn
 
-  default_action {
+  dynamic "default_action" {
+    for_each = local.enforce_origin_verify ? [] : [1]
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.api.arn
+    }
+  }
+
+  dynamic "default_action" {
+    for_each = local.enforce_origin_verify ? [1] : []
+    content {
+      type = "fixed-response"
+      fixed_response {
+        content_type = "text/plain"
+        message_body = "Forbidden"
+        status_code  = "403"
+      }
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "origin_verified" {
+  count = local.enforce_origin_verify ? 1 : 0
+
+  listener_arn = local.https ? aws_lb_listener.https[0].arn : aws_lb_listener.http_forward[0].arn
+  priority     = 1
+
+  condition {
+    http_header {
+      http_header_name = "X-Origin-Verify"
+      values           = [var.origin_verify_secret]
+    }
+  }
+
+  action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.api.arn
   }
 }
 
 resource "aws_lb_listener" "http_redirect" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
+  count = local.https ? 1 : 0
 
   load_balancer_arn = aws_lb.main.arn
   port              = 80
@@ -523,20 +594,35 @@ resource "aws_lb_listener" "http_redirect" {
 
 # HTTP-only mode (no certificate): the ALB forwards port 80 straight to the API.
 resource "aws_lb_listener" "http_forward" {
-  count = var.acm_certificate_arn == "" ? 1 : 0
+  count = local.https ? 0 : 1
 
   load_balancer_arn = aws_lb.main.arn
   port              = 80
   protocol          = "HTTP"
 
-  default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.api.arn
+  dynamic "default_action" {
+    for_each = local.enforce_origin_verify ? [] : [1]
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.api.arn
+    }
+  }
+
+  dynamic "default_action" {
+    for_each = local.enforce_origin_verify ? [1] : []
+    content {
+      type = "fixed-response"
+      fixed_response {
+        content_type = "text/plain"
+        message_body = "Forbidden"
+        status_code  = "403"
+      }
+    }
   }
 }
 
 resource "aws_ecs_service" "api" {
-  name            = "${var.project}-api"
+  name            = "${local.prefix}-api"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.api.arn
   desired_count   = var.api_desired_count
@@ -571,7 +657,7 @@ resource "aws_ecs_service" "api" {
 }
 
 resource "aws_ecs_service" "worker" {
-  name            = "${var.project}-worker"
+  name            = "${local.prefix}-worker"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.worker.arn
   desired_count   = var.worker_desired_count
@@ -602,7 +688,7 @@ resource "aws_appautoscaling_target" "api" {
 }
 
 resource "aws_appautoscaling_policy" "api_cpu" {
-  name               = "${var.project}-api-cpu"
+  name               = "${local.prefix}-api-cpu"
   policy_type        = "TargetTrackingScaling"
   resource_id        = aws_appautoscaling_target.api.resource_id
   scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
@@ -631,7 +717,7 @@ resource "aws_appautoscaling_target" "worker" {
 }
 
 resource "aws_appautoscaling_policy" "worker_backlog" {
-  name               = "${var.project}-worker-backlog"
+  name               = "${local.prefix}-worker-backlog"
   policy_type        = "TargetTrackingScaling"
   resource_id        = aws_appautoscaling_target.worker.resource_id
   scalable_dimension = aws_appautoscaling_target.worker.scalable_dimension
@@ -689,7 +775,7 @@ resource "aws_appautoscaling_policy" "worker_backlog" {
 }
 
 resource "aws_appautoscaling_policy" "worker_cpu" {
-  name               = "${var.project}-worker-cpu"
+  name               = "${local.prefix}-worker-cpu"
   policy_type        = "TargetTrackingScaling"
   resource_id        = aws_appautoscaling_target.worker.resource_id
   scalable_dimension = aws_appautoscaling_target.worker.scalable_dimension
@@ -703,4 +789,87 @@ resource "aws_appautoscaling_policy" "worker_cpu" {
     scale_in_cooldown  = 600
     scale_out_cooldown = 60
   }
+}
+
+# ── ALB access logs ──────────────────────────────────────────────────────────
+# ELB log delivery supports SSE-S3 only (not KMS).
+data "aws_caller_identity" "current" {}
+data "aws_elb_service_account" "current" {}
+
+#tfsec:ignore:aws-s3-enable-bucket-logging
+resource "aws_s3_bucket" "alb_logs" {
+  bucket        = "${var.project}-${var.environment}-alb-logs-${data.aws_caller_identity.current.account_id}"
+  force_destroy = var.environment != "production"
+}
+
+resource "aws_s3_bucket_public_access_block" "alb_logs" {
+  bucket                  = aws_s3_bucket.alb_logs.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "alb_logs" {
+  bucket = aws_s3_bucket.alb_logs.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_versioning" "alb_logs" {
+  bucket = aws_s3_bucket.alb_logs.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "alb_logs" {
+  bucket = aws_s3_bucket.alb_logs.id
+  rule {
+    id     = "expire"
+    status = "Enabled"
+    filter {}
+    expiration {
+      days = var.alb_log_retention_days
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 7
+    }
+  }
+}
+
+data "aws_iam_policy_document" "alb_logs" {
+  statement {
+    sid       = "ElbLogDelivery"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.alb_logs.arn}/alb/AWSLogs/${data.aws_caller_identity.current.account_id}/*"]
+    principals {
+      type        = "AWS"
+      identifiers = [data.aws_elb_service_account.current.arn]
+    }
+  }
+
+  statement {
+    sid       = "DenyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [aws_s3_bucket.alb_logs.arn, "${aws_s3_bucket.alb_logs.arn}/*"]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "alb_logs" {
+  bucket = aws_s3_bucket.alb_logs.id
+  policy = data.aws_iam_policy_document.alb_logs.json
 }

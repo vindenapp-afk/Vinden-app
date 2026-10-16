@@ -22,7 +22,7 @@ output "ai_service_url" {
 
 output "https_enabled" {
   description = "Whether the ALB terminates HTTPS (a certificate was supplied)"
-  value       = var.acm_certificate_arn != ""
+  value       = local.https
 }
 
 output "alb_dns_name" {
@@ -41,4 +41,8 @@ output "alb_arn_suffix" {
 
 output "api_target_group_arn_suffix" {
   value = aws_lb_target_group.api.arn_suffix
+}
+
+output "migrate_task_family" {
+  value = aws_ecs_task_definition.migrate.family
 }

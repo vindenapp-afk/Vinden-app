@@ -216,7 +216,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 
 | Concern | Production (Terraform, `infra/terraform`) | Dev stack (`infra/docker`) |
 |---|---|---|
-| Edge | CloudFront + ALB | nginx `edge` (DNS-based round-robin, WS upgrade) |
+| Edge | CloudFront (custom domain, WAF) → ALB over HTTPS; the ALB answers 403 to requests without CloudFront's `X-Origin-Verify` header | nginx `edge` (DNS-based round-robin, WS upgrade) |
 | `api` / `worker` | ECS Fargate services, autoscaling, circuit-breaker | compose services, `--scale`, healthchecks, read-only rootfs, no-new-privileges |
 | `migrate` | one-off ECS task before deploy | `migrate` job, `service_completed_successfully` gate |
 | DB | RDS PostgreSQL 16 (pooled-by-Prisma + direct URLs) | pgvector Postgres + PgBouncer (pooled + direct URLs) |
@@ -225,7 +225,8 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 | AI | ECS service, Cloud Map DNS | compose service |
 | Secrets | Secrets Manager | env defaults (dev-only values) |
 | Observability | Prometheus/Grafana/Tempo or managed | same containers, `--profile observability` |
-| Deploy | immutable image digest, migrate → api+worker+ai | `stack up` builds the same Dockerfile |
+| Deploy | CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
+| Email | SES (DKIM, custom MAIL FROM) over SMTP | MailHog |
 
 Intentional differences: single AZ, no TLS in dev, MinIO instead of S3 (so `NODE_ENV=staging`, not `production`, because production refuses a custom S3 endpoint), no WAF/CDN.
 
@@ -246,4 +247,4 @@ Intentional differences: single AZ, no TLS in dev, MinIO instead of S3 (so `NODE
 3. Outbox batch relay not implemented (§6.3); retention is implemented.
 4. **Media is not malware-scanned or re-encoded** (the post-processing worker is a stub) — required before serving user uploads to other users in production.
 5. Provider dependence (Groq, Pinecone): degraded modes exist, but no second provider.
-6. Production topology is infrastructure **source**; it has not been applied and drilled (backup/restore, regional failover, load/soak at target scale).
+6. The production topology is infrastructure **source**. Staging has applied it since 15 Oct 2026; production has not, and neither environment has been drilled (backup/restore, regional failover, load/soak at target scale).

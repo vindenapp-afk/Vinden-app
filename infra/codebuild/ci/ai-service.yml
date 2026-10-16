@@ -1,0 +1,27 @@
+# AI service: mocked-provider regression tests (no provider keys).
+version: 0.2
+env:
+  shell: bash
+  variables:
+    GROQ_API_KEY: ""
+    GOOGLE_API_KEY: ""
+    PINECONE_API_KEY: ""
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+  pre_build:
+    commands:
+      - cd backend/ai-service
+      - pip install -r requirements.txt
+  build:
+    commands:
+      - python -m pytest tests -q --junitxml=ai-test-results.xml
+reports:
+  ai-tests:
+    files:
+      - backend/ai-service/ai-test-results.xml
+    file-format: JUNITXML
+cache:
+  paths:
+    - /root/.cache/pip/**/*

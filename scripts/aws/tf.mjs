@@ -70,10 +70,12 @@ export const RUNNER_IMAGE = `hatch-tf-runner:${createHash('sha256').update(RUNNE
 export const TF_PROFILE = 'hatch-tf';
 const ENVS = ['staging', 'production'];
 
-// Identity each environment must be operated as. Production has no entry yet
-// (it needs its own account); set HATCH_TF_EXPECTED_ARN to run it.
+// Identity each environment must be operated as. Staging and production share
+// one account (production's account-wide names carry the hatch-prod prefix);
+// HATCH_TF_EXPECTED_ARN overrides this, e.g. for a dedicated account later.
 export const EXPECTED_IDENTITY = {
   staging: { account: '756148745844', arn: 'arn:aws:iam::756148745844:user/vinden-admin' },
+  production: { account: '756148745844', arn: 'arn:aws:iam::756148745844:user/vinden-admin' },
 };
 export const ENV_REGION = { staging: 'ap-south-1', production: 'ap-south-1' };
 

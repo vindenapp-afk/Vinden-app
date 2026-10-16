@@ -16,7 +16,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
 | `packages/api/src/` | Shared fetch clients, hooks and response mapping |
 | `design-system/` | Native UI source, tokens, specs and verification tools |
-| `infra/`, `.github/workflows/`, `scripts/` | Runtime source, active CI, QA/reliability tooling |
+| `infra/`, `scripts/` | Runtime source, CI/CD (`infra/codebuild/`, `infra/terraform/modules/cicd`), QA/reliability tooling |
 
 ## Environment setup
 
@@ -64,19 +64,62 @@ Use seed only with a local development DB. For a schema change, use `npm run pri
 
 Browser from root: `npm run dev --workspace frontend`. Open `http://localhost:5173`. Vite proxies `/api` and `/socket.io` to port 3000. If configuring an absolute API origin, configure backend CORS appropriately.
 
-For Expo, copy `mobile/.env.example` to `.env` when absent and set your PC LAN host. In `mobile/`:
+## Mobile: Expo Go on a physical phone (default)
 
-```sh
-npx expo start --go --lan --port 8082
-```
+Day-to-day mobile work runs in **Expo Go** on a physical Android phone. No emulator, Android Studio or Gradle build is needed. The app works in Expo Go because all of its native code ships inside Expo Go: Expo SDK 57 modules, `react-native-screens`, `react-native-gesture-handler`, `react-native-safe-area-context` and `react-native-svg`. There is no `expo-dev-client`, and there is no committed `android/` or `ios/` project. Verified on an Android phone on 12 October 2026.
 
-Use the printed `exp://<PC-LAN-IP>:8082` link on the same Wi-Fi. The phone cannot reach the PC through `localhost`. Verify `http://<PC-LAN-IP>:3000/api/v1/ready` from the phone. Configure backend storage hosts to reachable LAN addresses before generating upload signatures; replacing the hostname in an already signed URL invalidates the signature. Check firewall/router isolation if LAN access fails. Expo tunnels do not automatically expose the backend or storage.
+| Command (in `mobile/`) | What it does |
+|---|---|
+| `npm start` | `expo start --go`: Metro dev server for Expo Go; scan the QR code with Expo Go |
+| `npm run start:lan` | Same, bound to the LAN on port 8082. Use this for a phone on the same Wi-Fi |
+| `npm run web` | Expo web preview of the native screens. This is not the browser app on 5173 |
+| `npm run typecheck` | `tsc --noEmit` for the app and `@hatch/api` |
+| `npm run android:native` / `ios:native` | `expo run:<platform>`: a full native build (prebuild + Gradle/Xcode) that installs on an emulator or device. Only needed for release work or for a native module Expo Go does not contain |
 
-5173 and 8082 are **different clients**, not redirects to interchangeable pages. Browser uses a desktop-responsive shell; Expo web previews native screen code. An Expo Go session requires the PC/development server to remain available and is not a public production deployment. Verify installed Expo Go supports the repository's SDK when a version error appears.
+**Configuration.** Copy `mobile/.env.example` to `mobile/.env` when absent. `EXPO_PUBLIC_*` values are **inlined when Metro bundles**, so restart with `npx expo start --go --clear` after changing them.
+
+| Target | `EXPO_PUBLIC_API_URL` | `EXPO_PUBLIC_WS_URL` |
+|---|---|---|
+| Local stack (phone on the same Wi-Fi) | `http://<PC-LAN-IP>:8088/api/v1` (edge) or `:3000/api/v1` (API on the host) | the same host without `/api/v1` |
+| Staging | `https://drz54yqbiwoeg.cloudfront.net/api/v1` | `https://drz54yqbiwoeg.cloudfront.net` |
+
+**Phone connectivity.**
+- The phone cannot reach the PC through `localhost`.
+- Open `http://<PC-LAN-IP>:<port>/api/v1/ready` in the phone's browser first.
+- If it fails, allow Node/Docker through the Windows firewall on private networks and check that the router doesn't isolate Wi-Fi clients.
+- Socket.IO checks `Origin`. React Native sends the server URL as `Origin`, so add `http://<PC-LAN-IP>:<port>` to the backend's `CORS_ORIGINS` (see the table above).
+- Set the storage host (`S3_PUBLIC_HOST=<PC-LAN-IP>:9000` for the stack) **before** creating uploads. Rewriting the host of a signed URL invalidates the signature.
+- Expo tunnels expose Metro only, not the API or storage.
+- The LAN IP comes from DHCP and can change; update `.env` and `CORS_ORIGINS` when it does.
+
+**Expo Go limits.**
+- Expo Go only runs native code it already contains. Adding a library with custom native code means switching to a development build (`expo-dev-client` + `npm run android:native` or EAS).
+- Remote push notifications don't work in Expo Go on Android, so `src/state/PushRegistration.tsx` skips registration there.
+- Expo Go supports one SDK at a time. "Incompatible SDK version" means the installed Expo Go doesn't match SDK 57.
+
+**Development token.** `EXPO_PUBLIC_DEV_TOKEN` (mobile) and `VITE_DEV_TOKEN` (web) let a development build start signed in. Never set them when building a release.
+- **Mobile:** `mobile/src/utils/config.ts` reads the token only when `__DEV__` is true (`typeof __DEV__ !== 'undefined' && __DEV__`, so non-React-Native importers such as the frontend tests don't crash).
+- **Web:** `frontend/src/utils/config.js` reads it only when `import.meta.env.DEV` is true. Every variable is read as `import.meta.env.VITE_X`, never through a saved `import.meta.env` object, which would inline every `VITE_*` value into production bundles.
+- **CI:** guards both production bundles (see [QUALITY](QUALITY.md#release-bundle-guards)).
+
+Use only throwaway local tokens.
+
+**Native release builds.** These are not part of day-to-day work.
+- Pass the target URLs explicitly and clear Metro's cache: `npx expo export … --clear`, or `--reset-cache` for Gradle's `export:embed`. Otherwise Metro reuses previously inlined `EXPO_PUBLIC_*` values.
+- `npx expo prebuild --platform android` regenerates the git-ignored `android/` folder. Release signing needs EAS credentials or a real upload key; the generated project signs with a debug key.
+
+| Symptom | Fix |
+|---|---|
+| Expo Go: "Could not connect to the development server" | Same Wi-Fi, use `npm run start:lan`, check the firewall, use the `exp://<PC-LAN-IP>:8082` URL |
+| App loads, but API calls fail or time out | Check `EXPO_PUBLIC_API_URL` from the phone's browser; restart Metro with `--clear` after `.env` edits |
+| Realtime never connects, but HTTP works | Add the phone-facing origin to `CORS_ORIGINS` and check that `EXPO_PUBLIC_WS_URL` has no `/api/v1` |
+| Images fail to upload | `S3_PUBLIC_HOST` / storage host isn't reachable from the phone |
+| A release bundle shows an old API URL | Metro cache: re-export with `--clear` |
+
+Ports 5173 and 8082 are **different clients**, not interchangeable pages. The browser app uses a desktop-responsive shell; Expo web previews the native screen code. An Expo Go session needs the PC's dev server to stay running, and it isn't a deployment.
 
 ## Full local stack
 
-One command brings up the production topology at small scale: edge → 2× `api` → PgBouncer → PostgreSQL, 2× `worker`, two Redis, MinIO, AI sidecar and web, with optional Prometheus/Grafana/Tempo. Design rationale: [HLD](architecture/HLD.md); component detail: [LLD](architecture/LLD.md).
 One command brings up the production topology at small scale: edge → 2× `api` → PgBouncer → PostgreSQL, 2× `worker`, two Redis, MinIO, AI sidecar, web, with optional Prometheus/Grafana/Tempo. Design rationale: [HLD](architecture/HLD.md), component detail: [LLD](architecture/LLD.md).
 
 ### Quick start
@@ -231,7 +274,7 @@ Grafana 3001, Prometheus 9090, Alertmanager 9093, Tempo 3200/OTLP 4318. The defa
 
 ## Build, release and recovery workflow
 
-Active automation lives only in the root `.github/`: [`ci.yml`](../.github/workflows/ci.yml) (backend image/unit/integration, AI tests, browser lint/tests/build, mobile typecheck and exports, Terraform fmt/validate/tfsec, and a full-stack job that boots the compose stack, runs smoke, kills replicas under load, load-smokes and restore-drills), [`design-system.yml`](../.github/workflows/design-system.yml) and [`cd.yml`](../.github/workflows/cd.yml) (gated AWS deploy; see the [AWS runbook](deployment/aws.md)).
+CI/CD runs on AWS (CodeBuild + CodePipeline, Terraform module `infra/terraform/modules/cicd`), not GitHub Actions. [`infra/codebuild/ci.yml`](../infra/codebuild/ci.yml) is one batch build with an entry per job (backend image/unit/integration, AI tests, browser lint/tests/build, mobile typecheck and exports, design-system gates, Terraform fmt/validate/tfsec, secret scan, and a full-stack job that boots the compose stack, runs smoke, kills replicas under load, load-smokes and restore-drills). It runs on every pull request and on pushes to `main`/`development`, and reports one combined status to GitHub. The release pipeline re-runs it on the commit being released, waits for approval, then runs [`deploy-api.sh`](../scripts/aws/deploy-api.sh) and [`deploy-web.sh`](../scripts/aws/deploy-web.sh); see the [AWS runbook](deployment/aws.md#cicd-on-aws).
 
 The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 

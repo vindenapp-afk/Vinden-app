@@ -1,7 +1,8 @@
 # One-time bootstrap, applied once per AWS account with LOCAL state:
 #   node scripts/aws/tf.mjs bootstrap
 # Creates the remote-state bucket + lock table used by environments/*, the
-# GitHub OIDC provider and deploy role used by .github/workflows/cd.yml, and a
+# GitHub OIDC provider and deploy role (legacy: used by the removed GitHub
+# Actions cd.yml; CI/CD now runs in CodePipeline, modules/cicd), and a
 # budget alert. Keep the terraform.tfstate of this root somewhere safe (it holds
 # no secrets); it is small and can be re-imported if lost.
 
@@ -152,7 +153,8 @@ resource "aws_dynamodb_table" "locks" {
   }
 }
 
-# ── GitHub OIDC + deploy role (used by .github/workflows/cd.yml) ─────────────
+# ── GitHub OIDC + deploy role (legacy, unused since CI/CD moved to CodePipeline;
+# remove with a reviewed bootstrap apply) ─────────────────────────────────────
 resource "aws_iam_openid_connect_provider" "github" {
   count = var.create_github_oidc_provider ? 1 : 0
 

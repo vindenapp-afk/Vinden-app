@@ -464,15 +464,35 @@ describe('Verification (Integration)', () => {
   });
 
   it('rejects 409 while a verification is already processing', async () => {
-    await request(server())
-      .post(`/api/v1/works/${postId}/verification`)
-      .set('Authorization', auth('va'))
-      .expect(200);
+    // Deterministic: the in-process worker finishes a run as soon as the
+    // sidecar stub answers, so without control this raced both ways (the
+    // previous test's run still processing → 409 on the first request; this
+    // run already finished → 200 on the second). Let any earlier run settle,
+    // then hold the stub so the new run stays 'processing'.
+    const current = () => prisma.workVerification.findUnique({ where: { postId } });
+    await waitFor(current, (row) => row?.status !== 'processing');
 
-    await request(server())
-      .post(`/api/v1/works/${postId}/verification`)
-      .set('Authorization', auth('va'))
-      .expect(409);
+    let releaseVerification!: () => void;
+    verificationGate = new Promise<void>((resolve) => {
+      releaseVerification = resolve;
+    });
+    try {
+      await request(server())
+        .post(`/api/v1/works/${postId}/verification`)
+        .set('Authorization', auth('va'))
+        .expect(200);
+      expect((await current())?.status).toBe('processing');
+
+      await request(server())
+        .post(`/api/v1/works/${postId}/verification`)
+        .set('Authorization', auth('va'))
+        .expect(409);
+    } finally {
+      releaseVerification();
+      verificationGate = null;
+    }
+    // Leave no run in flight for the tests that follow.
+    await waitFor(current, (row) => row?.status !== 'processing');
   });
 
   it('rejects 403 when a non-owner tries to verify', async () => {

@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 
   # bucket and lock table are supplied at init time (-backend-config), because
@@ -29,14 +33,28 @@ provider "aws" {
   }
 }
 
+# CloudFront certificates and WAF (scope CLOUDFRONT) must live in us-east-1.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  default_tags {
+    tags = {
+      Project     = "hatch"
+      Environment = "production"
+      ManagedBy   = "terraform"
+    }
+  }
+}
+
 variable "aws_region" {
   default = "ap-south-1"
 }
 
 variable "ses_domain" {
-  description = "Sending domain to verify in SES (e.g. hatch.co.in). Empty = no SES resources; set SMTP_URL by hand."
+  description = "Sending domain to verify in SES. Empty = no SES resources; set SMTP_URL by hand."
   type        = string
-  default     = ""
+  default     = "vindenapp.com"
 }
 
 variable "db_instance_class" {
@@ -57,15 +75,6 @@ variable "embed_provider" {
   default     = "pinecone"
 }
 
-variable "acm_certificate_arn" {
-  description = "ACM certificate ARN for the API ALB (ap-south-1). Required in production"
-  type        = string
-
-  validation {
-    condition     = length(var.acm_certificate_arn) > 0
-    error_message = "Production must terminate HTTPS at the ALB: set acm_certificate_arn."
-  }
-}
 
 variable "api_image_digest" {
   description = "Digest of the published production API image (sha256:...)"
@@ -77,34 +86,44 @@ variable "ai_image_digest" {
   type        = string
 }
 
-variable "cdn_domain" {
-  description = "Custom CDN domain (e.g. cdn.hatch.co.in)"
+variable "media_domain" {
+  description = "Uploads CDN name (media URLs; CLOUDFRONT_DOMAIN in the app secret)"
   type        = string
-  default     = ""
+  default     = "media.vindenapp.com"
 }
 
-variable "cdn_certificate_arn" {
-  description = "ACM certificate ARN for CloudFront (must be us-east-1)"
+# ── Domain (DNS at GoDaddy) ──────────────────────────────────────────────────
+# First apply in a new account: certificates only, then publish `dns_records`:
+#   plan production -target=module.certs -var custom_domain_enabled=false
+# Once ACM shows ISSUED, plan/apply everything (custom_domain_enabled = true).
+variable "app_domain" {
+  description = "Public name of the web app + API (CloudFront)"
   type        = string
-  default     = ""
+  default     = "app.vindenapp.com"
 }
 
-variable "api_origin_domain" {
-  description = "DNS name of the API ALB covered by its ACM certificate (e.g. api.hatch.co.in). Empty = use the ALB DNS name (only valid without a certificate, i.e. HTTP-only staging)"
+variable "api_domain" {
+  description = "ALB name CloudFront uses as the API origin (TLS); clients never call it"
   type        = string
-  default     = ""
+  default     = "api.vindenapp.com"
 }
 
-variable "web_domain" {
-  description = "Custom domain for the web app (e.g. app.hatch.co.in). Empty = default cloudfront.net"
-  type        = string
-  default     = ""
+variable "custom_domain_enabled" {
+  description = "false only for the first, certificates-only targeted apply"
+  type        = bool
+  default     = true
 }
 
-variable "web_certificate_arn" {
-  description = "ACM certificate ARN for web_domain (must be in us-east-1)"
-  type        = string
-  default     = ""
+variable "origin_verify_enforced" {
+  description = "ALB rejects requests that did not come through CloudFront. Turn on one apply AFTER the header is live"
+  type        = bool
+  default     = false
+}
+
+variable "waf_common_rules_block" {
+  description = "Enforce the AWS Common rule set (false = count only while its hits are reviewed)"
+  type        = bool
+  default     = false
 }
 
 variable "alarm_email" {
@@ -119,14 +138,60 @@ variable "worker_desired_count" {
   default     = 2
 }
 
+module "certs" {
+  source              = "../../modules/certs"
+  api_domain          = var.api_domain
+  web_domain          = var.app_domain
+  cdn_domain          = var.media_domain
+  wait_for_validation = var.custom_domain_enabled
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+}
+
+# Production must terminate HTTPS at the ALB and serve its own domain.
+resource "terraform_data" "require_https" {
+  lifecycle {
+    precondition {
+      condition     = var.custom_domain_enabled && module.certs.api_certificate_arn != ""
+      error_message = "Production needs validated certificates: apply -target=module.certs first, publish dns_records, then apply with custom_domain_enabled = true."
+    }
+  }
+}
+
+resource "random_password" "origin_verify" {
+  length  = 48
+  special = false
+}
+
+module "waf" {
+  source             = "../../modules/waf"
+  environment        = "production"
+  common_rules_block = var.waf_common_rules_block
+
+  providers = {
+    aws = aws.us_east_1
+  }
+}
+
 module "vpc" {
   source      = "../../modules/vpc"
   environment = "production"
 }
 
+# Production shares the AWS account with staging, so its account-wide names
+# (ECR repositories, ECS cluster, task-definition families, services) carry
+# their own prefix; staging keeps the original hatch-* names.
+locals {
+  name_prefix = "hatch-prod"
+}
+
 module "ecr" {
   source      = "../../modules/ecr"
   environment = "production"
+  name_prefix = local.name_prefix
 }
 
 module "secrets" {
@@ -148,11 +213,14 @@ module "rds" {
   max_allocated_storage_gb = 500
 }
 
+# The vindenapp.com identity (DKIM, MAIL FROM) is created and owned by staging
+# in this account; production only gets its own SMTP user for it.
 module "ses" {
-  count       = var.ses_domain != "" ? 1 : 0
-  source      = "../../modules/ses"
-  environment = "production"
-  domain      = var.ses_domain
+  count           = var.ses_domain != "" ? 1 : 0
+  source          = "../../modules/ses"
+  environment     = "production"
+  domain          = var.ses_domain
+  create_identity = false
 }
 
 module "elasticache" {
@@ -172,8 +240,12 @@ module "elasticache" {
 module "s3" {
   source              = "../../modules/s3"
   environment         = "production"
-  cdn_domain          = var.cdn_domain
-  cdn_certificate_arn = var.cdn_certificate_arn
+  cdn_domain          = var.media_domain
+  cdn_certificate_arn = module.certs.cdn_certificate_arn
+
+  # Browsers PUT uploads straight to the bucket at a presigned URL, cross-origin
+  # from the web app, so the bucket's CORS rule must list the app origin.
+  cors_origins = ["https://${var.app_domain}"]
 }
 
 module "ecs" {
@@ -181,6 +253,8 @@ module "ecs" {
   llm_provider          = var.llm_provider
   embed_provider        = var.embed_provider
   environment           = "production"
+  name_prefix           = local.name_prefix
+  cluster_name          = local.name_prefix
   vpc_id                = module.vpc.vpc_id
   public_subnet_ids     = module.vpc.public_subnet_ids
   private_subnet_ids    = module.vpc.private_subnet_ids
@@ -192,7 +266,11 @@ module "ecs" {
   ai_image_digest       = var.ai_image_digest
   secrets_arn           = module.secrets.secret_arn
   s3_bucket_arn         = module.s3.bucket_arn
-  acm_certificate_arn   = var.acm_certificate_arn
+  acm_certificate_arn   = module.certs.api_certificate_arn
+  https_enabled         = true
+
+  origin_verify_secret   = random_password.origin_verify.result
+  origin_verify_enforced = var.origin_verify_enforced
 
   api_cpu           = 512
   api_memory        = 1024
@@ -254,12 +332,14 @@ output "ses_smtp_url" {
 # Static web client: S3 + CloudFront, same-origin with the API (/api/* and
 # /socket.io/* are routed to the ALB), so the SPA bundle needs no API URL.
 module "web" {
-  source              = "../../modules/web"
-  environment         = "production"
-  api_origin_domain   = var.api_origin_domain != "" ? var.api_origin_domain : module.ecs.alb_dns_name
-  api_origin_https    = module.ecs.https_enabled
-  web_domain          = var.web_domain
-  web_certificate_arn = var.web_certificate_arn
+  source               = "../../modules/web"
+  environment          = "production"
+  api_origin_domain    = var.api_domain
+  api_origin_https     = module.ecs.https_enabled
+  web_domain           = var.app_domain
+  web_certificate_arn  = module.certs.web_certificate_arn
+  web_acl_arn          = module.waf.web_acl_arn
+  origin_verify_secret = random_password.origin_verify.result
 }
 
 # CloudWatch alarms (ALB, ECS, queue backlog, Redis) -> one SNS topic.
@@ -280,12 +360,12 @@ module "alarms" {
 }
 
 output "web_bucket" {
-  description = "Repository variable WEB_BUCKET for the CD workflow"
+  description = "Web bucket the deploy-web build syncs into"
   value       = module.web.bucket_name
 }
 
 output "web_distribution_id" {
-  description = "Repository variable CLOUDFRONT_DISTRIBUTION_ID for the CD workflow"
+  description = "Distribution the deploy-web build invalidates"
   value       = module.web.distribution_id
 }
 
@@ -296,4 +376,53 @@ output "web_domain_name" {
 
 output "alarm_topic_arn" {
   value = module.alarms.topic_arn
+}
+
+# CI/CD on AWS (modules/cicd). A v* tag releases; pull-request CI runs in the
+# staging account only.
+module "cicd" {
+  source              = "../../modules/cicd"
+  environment         = "production"
+  github_repository   = "vindenapp-afk/Vinden-app"
+  deploy_branch       = "main"
+  deploy_tag_patterns = ["v*"]
+  require_approval    = true
+
+  cluster_name           = module.ecs.cluster_name
+  migrate_task_family    = module.ecs.migrate_task_family
+  api_service_name       = module.ecs.api_service_name
+  worker_service_name    = module.ecs.worker_service_name
+  ai_service_name        = module.ecs.ai_service_name
+  ecr_api_repository_url = module.ecr.api_repository_url
+  ecr_ai_repository_url  = module.ecr.ai_repository_url
+  private_subnet_ids     = module.vpc.private_subnet_ids
+  app_security_group_id  = module.vpc.app_security_group_id
+  web_bucket_name        = module.web.bucket_name
+  web_distribution_id    = module.web.distribution_id
+  api_base_url           = "https://${var.app_domain}"
+
+  notifications_enabled  = true
+  notification_topic_arn = module.alarms.topic_arn
+}
+
+output "cicd_github_connection_status" {
+  description = "PENDING until the GitHub handshake is completed in the console"
+  value       = module.cicd.github_connection_status
+}
+
+output "cicd_pipeline_name" {
+  value = module.cicd.pipeline_name
+}
+
+# Every record to publish at GoDaddy (DNS for vindenapp.com stays there).
+output "dns_records" {
+  value = concat(
+    module.certs.validation_records,
+    length(module.ses) > 0 ? module.ses[0].dns_records : [],
+    [
+      { type = "CNAME", name = var.app_domain, value = module.web.domain_name },
+      { type = "CNAME", name = var.api_domain, value = module.ecs.alb_dns_name },
+      { type = "CNAME", name = var.media_domain, value = module.s3.cloudfront_domain },
+    ],
+  )
 }

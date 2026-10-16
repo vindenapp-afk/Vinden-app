@@ -1,0 +1,17 @@
+# Deploy stage, step 2 (hatch-<env>-deploy-web): build the SPA, sync it to the
+# web bucket, invalidate the HTML shell. Logic: scripts/aws/deploy-web.sh.
+version: 0.2
+env:
+  shell: bash
+  variables:
+    HUSKY: "0"
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  build:
+    commands:
+      - bash scripts/aws/deploy-web.sh
+cache:
+  paths:
+    - /root/.npm/**/*

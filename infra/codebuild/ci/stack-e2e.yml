@@ -1,0 +1,46 @@
+# Full stack (compose): smoke, multi-user journeys, browser journeys, replica
+# kills under load, k6 load smoke, backup/restore drill. Same Dockerfiles and
+# topology as `npm run stack -- up` locally.
+version: 0.2
+env:
+  shell: bash
+  variables:
+    CI: "true"
+    HUSKY: "0"
+    E2E_BASE_URL: http://localhost:8080
+    E2E_API_URL: http://localhost:8080/api/v1
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  pre_build:
+    commands:
+      - bash scripts/ci/docker-login.sh
+      - npm ci
+  build:
+    commands:
+      # Presigned upload URLs are signed for one host that both the api
+      # container and this build must reach: the build container's address.
+      - export S3_PUBLIC_HOST="$(hostname -I | awk '{print $1}')"
+      - node scripts/stack/stack.mjs up
+      - node scripts/stack/stack.mjs smoke
+      - (cd backend && npx prisma generate)
+      - node scripts/stack/stack.mjs bypass on # seed identities (local-only auth bypass)
+      - node scripts/stack/e2e-pass.mjs
+      - (cd frontend && npx playwright install --with-deps chromium)
+      # Both specs use the single admin account and the per-user limiter is
+      # 100 req/min, so they run one after another with a reset in between.
+      - (cd frontend && npx playwright test e2e/smoke.spec.js --workers=1)
+      - sleep 65
+      - (cd frontend && npx playwright test e2e/routes.spec.js --workers=1)
+      - node scripts/stack/stack.mjs chaos api-kill --bypass
+      - node scripts/stack/stack.mjs chaos worker-kill --bypass
+      - node scripts/stack/stack.mjs load smoke
+      - node scripts/stack/stack.mjs restore-drill
+  post_build:
+    commands:
+      - if [ "$CODEBUILD_BUILD_SUCCEEDING" != "1" ]; then docker compose -f infra/docker/docker-compose.yml --profile app logs --tail 200 || true; fi
+      - node scripts/stack/stack.mjs down --volumes || true
+cache:
+  paths:
+    - /root/.npm/**/*

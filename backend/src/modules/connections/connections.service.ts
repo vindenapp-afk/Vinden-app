@@ -9,7 +9,6 @@ import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { generateId } from '../../lib/db/id.helper';
-import { ConnectionState } from '@prisma/client';
 import {
   CreateConnectionDto,
   UpdateConnectionDto,

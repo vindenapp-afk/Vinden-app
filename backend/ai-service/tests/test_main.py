@@ -1,10 +1,8 @@
 """Endpoint tests --- token gate, resume parse, and vinden GitHub/PDF paths.
 GitHub API mocked via respx, clone monkeypatched, Groq monkeypatched. No live
 calls anywhere."""
-import json
 
 import httpx
-import pytest
 import respx
 from fastapi.testclient import TestClient
 

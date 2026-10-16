@@ -61,7 +61,7 @@ it("preserves event artwork, speaker fields and attendee previews for detail and
 it("rolls back a failed RSVP and refreshes attendees after a successful retry", async () => {
   let fail = true,
     attending = false;
-  const { client, wrapper } = setup(async (url, opts) => {
+  const { client, wrapper } = setup(async (url) => {
     if (url.endsWith("/rsvp")) {
       if (fail) {
         fail = false;

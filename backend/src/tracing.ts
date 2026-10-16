@@ -1,6 +1,5 @@
-import { NodeSDK } from '@opentelemetry/sdk-node';
+import { NodeSDK, tracing } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
-import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 
 /**
@@ -17,7 +16,7 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 const traceExporter = process.env.OTEL_EXPORTER_OTLP_ENDPOINT
   ? new OTLPTraceExporter()
   : process.env.OTEL_TRACES_CONSOLE === 'true' && process.env.NODE_ENV !== 'production'
-    ? new ConsoleSpanExporter()
+    ? new tracing.ConsoleSpanExporter()
     : undefined;
 
 const sdk = new NodeSDK({

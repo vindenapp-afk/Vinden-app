@@ -103,4 +103,82 @@ describe('LocalAuthService.login', () => {
       user: { id: 'user-1', username: null, email: 'admin@hatch.local' },
     });
   });
+
+  describe('bootstrap admin safety', () => {
+    // Public local-dev fixture (docs/DEVELOPMENT.md, scripts/stack/stack.mjs), not a credential.
+    const DEV_PASSWORD = 'devpass123'; // ggignore
+    const configWith = (email: string | undefined, hash: string | undefined) =>
+      config.get.mockImplementation((key: string) =>
+        key === 'ADMIN_EMAIL' ? email : key === 'ADMIN_PASSWORD_HASH' ? hash : undefined,
+      );
+
+    it.each([
+      ['only ADMIN_EMAIL is set', 'admin@hatch.local', undefined],
+      ['only ADMIN_PASSWORD_HASH is set', undefined, 'HASH'],
+      ['the stored hash is malformed', 'admin@hatch.local', 'not-a-pbkdf2-hash'],
+    ])('never creates the admin when %s', async (_label, email, hash) => {
+      configWith(email, hash === 'HASH' ? passwordHash : hash);
+      await expect(
+        service.login({ email: 'admin@hatch.local', password: DEV_PASSWORD }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(prisma.user.upsert).not.toHaveBeenCalled();
+      expect(authTokenService.issue).not.toHaveBeenCalled();
+    });
+
+    it('does not touch the database on a wrong admin password', async () => {
+      await expect(
+        service.login({ email: 'admin@hatch.local', password: 'Wrong-pass-1!' }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(prisma.user.upsert).not.toHaveBeenCalled();
+    });
+
+    it('creates the admin as an ordinary active user and never updates an existing row', async () => {
+      prisma.user.upsert.mockResolvedValue({
+        id: 'user-1',
+        clerkId: 'local_admin',
+        primaryEmail: 'admin@hatch.local',
+        accountStatus: 'active',
+      });
+      await service.login({ email: 'admin@hatch.local', password: DEV_PASSWORD });
+
+      const args = prisma.user.upsert.mock.calls[0][0];
+      // update: {} — re-login can never rewrite, re-activate or promote the row.
+      expect(args.update).toEqual({});
+      // Only the fixed synthetic id: it cannot select another user's account.
+      expect(args.where).toEqual({ clerkId: 'local_admin' });
+      // No platform role or privilege field exists on the created user.
+      expect(Object.keys(args.create).sort()).toEqual(
+        [
+          'accountStatus',
+          'clerkId',
+          'firstName',
+          'id',
+          'isOnboardingComplete',
+          'onboardingStep',
+          'primaryEmail',
+          'username',
+        ].sort(),
+      );
+    });
+
+    it('leaves an email-signup account with the same address on its own password', async () => {
+      const memberHash = await hashPassword('Member-pass-1!');
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'member-1',
+        clerkId: 'email_admin@hatch.local',
+        primaryEmail: 'admin@hatch.local',
+        passwordHash: memberHash,
+        accountStatus: 'active',
+      });
+
+      await service.login({ email: 'admin@hatch.local', password: 'Member-pass-1!' });
+
+      // The admin path rejected the password, so it never upserted local_admin;
+      // the member's own row authenticated.
+      expect(prisma.user.upsert).not.toHaveBeenCalled();
+      expect(authTokenService.issue).toHaveBeenCalledWith(
+        expect.objectContaining({ sub: 'email_admin@hatch.local', uid: 'member-1' }),
+      );
+    }, 30_000);
+  });
 });

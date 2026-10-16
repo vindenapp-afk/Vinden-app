@@ -186,7 +186,7 @@ Classes: `default` 100/min · `auth` 5/15 min · `messaging` 30/min · `engageme
 | Client→server | `ping`, `CONVERSATION_OPEN/CLOSE`, `NEW_MESSAGE_SUBMIT` (shares REST limiter key), `MESSAGES_DELIVERED`, `TYPING_START/STOP` (membership cached 60 s, 1 frame/2 s) |
 | Server→client | `MESSAGE_NEW/UPDATED`, `CONVERSATION_NEW/UPDATED`, `NOTIFICATION_BADGE`, `UNREAD_COUNTS`, `TYPING`, `ERROR` |
 | Eviction | `RealtimeEmitter.disconnectUser(userId, sessionId?)` (cluster-wide via `fetchSockets`), `evictFromConversation` on member removal |
-| Client | bounded retry (5×, 5–30 s backoff) after a server-initiated disconnect; heartbeat bound to the connection; refetch on reconnect |
+| Client | connects only once signed in **and** onboarded (`route !== "onboarding"`), so the handshake is not rejected and the socket comes up when onboarding finishes; bounded retry (5×, 5–30 s backoff) after a server-initiated disconnect; heartbeat bound to the connection; refetch on reconnect |
 
 ## 9. Media and storage (`modules/media`, `lib/storage`)
 

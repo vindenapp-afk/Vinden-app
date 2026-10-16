@@ -1,6 +1,27 @@
 # AWS deployment — runbook and readiness
 
-Status as of 12 Oct 2026: **infrastructure is written, validated and security-scanned; it has never been applied.** The sections below are ordered as a first-deployment checklist. Everything below marked *(unproven)* needs a first real `terraform plan/apply` and deploy in a staging account. Design context: [HLD](../architecture/HLD.md) §10, local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
+## Status (15 Oct 2026)
+
+- **Staging is live** in `ap-south-1`. Terraform was applied, all three ECS services (`hatch-api`, `hatch-worker`, `hatch-ai` in cluster `hatch`) are running, migrations are applied, and the web app is served from CloudFront `https://drz54yqbiwoeg.cloudfront.net`. There is no custom domain, so the mobile app also uses that CloudFront origin (`/api/*` and `/socket.io/*` route to the ALB).
+- The smoke audit passed with known issues: `docs/deployment/staging-smoke-test-2026-10-15.md`.
+- **Production has never been planned or applied.**
+
+The sections below are still ordered as a first-deployment checklist. Items marked *(unproven)* have not yet been exercised on staging. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
+
+### Pending staging release: fail-closed CORS (`afbd32c`)
+
+Merged and built, **not deployed**. The `hatch-api` image is tagged with the full SHA of commit `afbd32c`, digest `sha256:050c6592…`, ECR scan clean. Until it rolls out, staging's HTTP CORS is restricted by the `CORS_ORIGINS` secret, but Socket.IO still accepts any `Origin`.
+
+Each step below needs separate approval:
+1. Register the recovery copies of the current api and worker task definitions (rollback targets).
+2. `tf.mjs plan staging` with the new `api_image_digest`. Expect 3 task-definition replacements (api, worker, migrate) and nothing else.
+3. Apply that exact plan file.
+4. Roll `hatch-api`, then `hatch-worker`. No migration is needed.
+5. Verify: an `evil.example` Socket.IO handshake gets 403 or is refused, the staging origin and Android-style (`Origin` = API origin) handshakes succeed, and the boot log shows the allowlist.
+
+Roll back with `update-service` to the registered recovery revisions. The current `hatch-api:3` is **not** a valid rollback target, because it lacks the bootstrap-admin keys. The recovery payloads and the full step-by-step are kept on the operator machine in `.local/staging-recovery/`. That folder isn't in git and holds no secret values.
+
+**iOS is unverified.** The WebSocket `Origin` behaviour has only been confirmed for React Native on Android (it sends `https://<API host>`). Confirm iOS before relying on the allowlist for iOS clients.
 
 ## Topology
 
@@ -64,6 +85,17 @@ credential_process = aws configure export-credentials --profile <AWS_PROFILE> --
 
 Terraform uses `hatch-tf`; whenever its credentials near expiry the AWS SDK runs the process again and the AWS CLI renews the login session (your `~/.aws` is mounted read-write for its login cache). `hatch-tf` calls your profile, never itself. In this mode exported `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_SESSION_TOKEN` are **ignored**, so stale keys in the terminal cannot override the profile.
 
+**Provider cache.** The wrapper keeps one shared Terraform provider cache at `~/.cache/hatch-terraform/plugin-cache`, mounted as `TF_PLUGIN_CACHE_DIR`. Each provider version is downloaded once for every environment directory and worktree; `hashicorp/aws` alone is about 675 MB. Each `.terraform/providers/…` entry is a link into that cache.
+- The lock files still decide versions and checksums: a cached package that doesn't match is rejected.
+- State, plans and the rest of `.terraform/` stay per directory.
+- `init` holds a lock in the cache, so concurrent inits wait.
+  - The lock is released on success, failure, early exit and Ctrl+C.
+  - A lock older than 30 minutes is treated as stale and taken over.
+  - A run only ever removes its own lock.
+- `HATCH_TF_CACHE_IT=1 node --test scripts/aws/tf.cache.integration.test.mjs` runs an opt-in check with real Terraform and no AWS access. It covers cache reuse, links, lock-file checksum enforcement and isolation.
+- `HATCH_TF_PLUGIN_CACHE=<dir>` moves the cache, and `HATCH_TF_PLUGIN_CACHE=off` disables it. After moving or disabling it, run `init` again, because existing links point into the old cache.
+- Directories initialised before this change keep their own provider copies until their next `init`.
+
 **Before every staging command** (`init`, `plan`, `apply`, `output`) the wrapper checks the caller through the same credential path: account `756148745844`, `arn:aws:iam::756148745844:user/vinden-admin`, region `ap-south-1`. Anything else stops the run before Terraform starts. Production has no expected identity yet (it needs its own account); set `HATCH_TF_EXPECTED_ARN` when it does.
 
 ```powershell
@@ -98,7 +130,7 @@ node scripts/aws/tf.mjs refresh-check       # read-only, ~21 min (see below)
    node scripts/aws/tf.mjs apply staging tfplan                      # after reading the plan
    ```
    Without a domain, leave `acm_certificate_arn` / `api_origin_domain` empty: the ALB serves HTTP, CloudFront terminates HTTPS for users and reaches the ALB over HTTP inside AWS (`https_enabled` output = false). That is acceptable for staging only; production refuses an empty certificate. Image digests (`api_image_digest`, `ai_image_digest`) need a pushed image first: apply once with the ECR module (`-target=module.ecr`), push, then apply the rest.
-4. **Secrets Manager JSON** — keys are listed in `modules/ecs/variables.tf: secret_keys` (the list was stale: it still named the removed Clerk keys and omitted `JWT_SECRET`, `SMTP_URL`, `MAIL_FROM`, so tasks would not have started). Every key must exist (ECS fails the task at start otherwise); optional ones hold an empty string. Required values: `DATABASE_URL` (= `module.rds.pooled_url`), `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`/`REDIS_QUEUE_URL` (`rediss://…`), `S3_BUCKET`, `S3_REGION`, `CLOUDFRONT_DOMAIN` (bare host), `JWT_SECRET` (≥ 32 random chars), `AI_SERVICE_URL` (module output), `AI_SERVICE_TOKEN` **and** `SERVICE_TOKEN` (same value), `SMTP_URL` (not localhost), `MAIL_FROM`, `PUSH_DRIVER` (`fcm` + `FCM_SERVICE_ACCOUNT_JSON` for real push; `log` silently drops pushes), plus `GROQ_API_KEY`, `PINECONE_API_KEY`, `GOOGLE_API_KEY` for the AI sidecar. Optional/empty: `CORS_ORIGINS`, `GOOGLE_CLIENT_ID`. The production config guard refuses dev defaults, localhost URLs and a custom S3 endpoint — a misconfigured secret fails at boot, not at runtime.
+4. **Secrets Manager JSON** — keys are listed in `modules/ecs/variables.tf: secret_keys` (the list was stale: it still named the removed Clerk keys and omitted `JWT_SECRET`, `SMTP_URL`, `MAIL_FROM`, so tasks would not have started). Every key must exist (ECS fails the task at start otherwise); optional ones hold an empty string. Required values: `DATABASE_URL` (= `module.rds.pooled_url`), `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`/`REDIS_QUEUE_URL` (`rediss://…`), `S3_BUCKET`, `S3_REGION`, `CLOUDFRONT_DOMAIN` (bare host), `JWT_SECRET` (≥ 32 random chars), `AI_SERVICE_URL` (module output), `AI_SERVICE_TOKEN` **and** `SERVICE_TOKEN` (same value), `SMTP_URL` (not localhost), `MAIL_FROM`, `PUSH_DRIVER` (`fcm` + `FCM_SERVICE_ACCOUNT_JSON` for real push; `log` silently drops pushes), plus `GROQ_API_KEY`, `PINECONE_API_KEY`, `GOOGLE_API_KEY` for the AI sidecar. `CORS_ORIGINS` (comma-separated exact origins, never `*`): **required in production**, where it must include the API's public origin (the mobile app's React Native WebSocket sends it as `Origin`, and realtime is websocket-only) plus any web origins; staging uses its CloudFront origin, which covers both. An empty or invalid list keeps CORS and browser/mobile socket handshakes closed (production refuses to boot). Optional/empty: `GOOGLE_CLIENT_ID`. The production config guard refuses dev defaults, localhost URLs and a custom S3 endpoint — a misconfigured secret fails at boot, not at runtime.
 5. **DNS**: `api.<domain>` → ALB; `app.<domain>` → CloudFront (`web_domain_name` output).
 6. **Deploy**: run the CD workflow (`workflow_dispatch`, choose `staging` or `production`; a `v*` tag always targets `production`). It first runs the whole CI workflow on that commit (incl. the compose stack, multi-user journeys and Playwright), then: build/push → register task definitions (sha-tagged) → run migration task → roll api+worker+ai (circuit breaker) → smoke-check `/health` version == sha. Web is a separate job. Per-environment variables (`AWS_DEPLOY_ROLE_ARN`, `API_BASE_URL`, `PRIVATE_SUBNET_IDS`, `APP_SECURITY_GROUP_ID`, `WEB_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`) live on the GitHub environment; `AWS_DEPLOY_ENABLED` stays `false` until the stack exists.
 7. **Verify**: `STACK_URL=https://app.<domain> node scripts/stack/stack.mjs smoke` (the CLI works against any base URL; the presign/PUT step requires the storage host to be reachable from where it runs).
@@ -154,3 +186,15 @@ Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tf
 ## Hibernating an environment
 
 `node scripts/aws/hibernate.mjs staging stop` scales the three ECS services to zero (autoscaling floors included), mutes alarm actions and stops the RDS instance; `start` restores the saved bounds and waits for the database. RDS auto-restarts after 7 stopped days, so repeat `stop` weekly if you stay hibernated. The ALB, NAT gateway and ElastiCache keep billing (no pause); destroy them with Terraform for the lowest floor, and `apply` recreates them. `production` requires `--yes-production`.
+
+## Staging sign-in: the bootstrap admin
+
+Staging has no other way to sign in: email OTP is off (no SES) and Google Sign-In is not configured. QA signs in as the **bootstrap admin** (`backend/src/modules/identity/local-auth.service.ts`).
+
+- **What it is.** Login is enabled only when `ADMIN_EMAIL` **and** `ADMIN_PASSWORD_HASH` are both set and the email matches. The first successful login creates one ordinary, active user with the fixed id `clerk_id = local_admin` (`username: admin`). It has no platform-wide privileges (every `admin` role in the code is per community, company or chat), it is never updated by later logins (`update: {}`), and it cannot take over another account: signup refuses `ADMIN_EMAIL`, and an existing email account with that address keeps its own password. A blank value means unset; a malformed hash fails boot.
+- **Where it is injected.** `modules/ecs` adds the two keys to the **api** task only, and only when `bootstrap_admin_enabled = true` (staging sets it; the module refuses it in production). Worker, migrate and ai never receive them, and `secret_keys` rejects `ADMIN_*` names. `infra/terraform/modules/ecs/tests/secrets.tftest.hcl` checks all of this in CI. The execution role can still read the whole secret JSON, as it can for every key; the split is per container.
+- **Provisioning, in order.** ECS cannot start an api task whose secret lacks a referenced key, so the secret comes first:
+  1. `node scripts/aws/staging-admin.mjs --email <qa-address> --dry-run` (read-only: identity, current secret, what would change).
+  2. `node scripts/aws/staging-admin.mjs --email <qa-address>`. It prompts for the password twice (hidden; 14+ characters with upper, lower, number and symbol), hashes it exactly like `password.util.ts`, adds only the two keys, reads the secret back and verifies the password against the stored hash. It prints neither the password nor the hash, and refuses to replace an existing admin unless you pass `--rotate`.
+  3. Plan and apply staging (the api task definition gains the two secret references), then the api service rolls onto the new revision.
+- **Rotating or removing.** `--rotate` replaces the password (re-roll the api service afterwards; existing sessions stay valid until they expire or are revoked). To remove the login, apply with `-var bootstrap_admin_enabled=false` first, then delete the two keys from the secret.

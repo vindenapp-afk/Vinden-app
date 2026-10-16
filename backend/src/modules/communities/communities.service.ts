@@ -1,11 +1,10 @@
 import {
   Injectable,
   NotFoundException,
-  ForbiddenException,
   BadRequestException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, CommunityMemberRole } from '@prisma/client';
+import { CommunityMemberRole } from '@prisma/client';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { withTransaction } from '../../lib/db/transaction.helper';
 import { ROLE_CAPS } from '../../lib/db/community-lock.helper';

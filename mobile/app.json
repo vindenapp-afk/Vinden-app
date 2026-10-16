@@ -20,6 +20,8 @@
       [
         "expo-splash-screen",
         {
+          "image": "./assets/auth/hatch-logo.png",
+          "imageWidth": 120,
           "backgroundColor": "#ffffff"
         }
       ],

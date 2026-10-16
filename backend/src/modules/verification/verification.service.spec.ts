@@ -8,7 +8,6 @@ import {
   createMockEventDispatcher,
   MockEventDispatcher,
 } from '../../../test/factories/event-dispatcher-mock.factory';
-import { DomainException } from '../../common/exceptions/domain.exception';
 import * as workAccess from '../works/work-access.helper';
 
 describe('VerificationService', () => {

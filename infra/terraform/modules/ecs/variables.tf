@@ -113,6 +113,12 @@ variable "secret_keys" {
     CORS_ORIGINS     = ""
     GOOGLE_CLIENT_ID = ""
   }
+
+  # These reach worker and migrate too; the admin login keys go to api only.
+  validation {
+    condition     = length([for k in keys(var.secret_keys) : k if startswith(k, "ADMIN_")]) == 0
+    error_message = "ADMIN_* keys must not be in secret_keys (shared with worker and migrate); use bootstrap_admin_enabled (api only)."
+  }
 }
 
 # hatch-ai reads its own env names (pydantic-settings lowercases them):
@@ -221,4 +227,20 @@ variable "bedrock_model_patterns" {
   description = "Bedrock foundation-model id patterns the task role may invoke (any region, for cross-region inference)"
   type        = list(string)
   default     = ["meta.llama*", "amazon.titan-embed-text-v2*", "amazon.nova-*"]
+}
+
+# Bootstrap-admin login (backend LocalAuthService.tryAdminLogin). Only the api
+# task authenticates users, so only it receives ADMIN_EMAIL/ADMIN_PASSWORD_HASH;
+# worker, migrate and ai never see the hash. ECS fails a task whose secret JSON
+# lacks a referenced key, so write both keys to the secret BEFORE an apply turns
+# this on (scripts/aws/staging-admin.mjs).
+variable "bootstrap_admin_enabled" {
+  description = "Inject ADMIN_EMAIL and ADMIN_PASSWORD_HASH into the api task only (staging QA login)"
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !(var.bootstrap_admin_enabled && var.environment == "production")
+    error_message = "bootstrap_admin_enabled is staging-only; production has no bootstrap admin."
+  }
 }

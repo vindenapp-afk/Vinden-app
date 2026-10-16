@@ -96,3 +96,29 @@ describe('SocketProvider — reconnect and heartbeat', () => {
     expect(s.connect).not.toHaveBeenCalled()
   })
 })
+
+describe('SocketProvider — onboarding gate', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    sockets.length = 0
+  })
+  afterEach(() => {
+    delete auth.route
+    vi.useRealTimers()
+  })
+
+  // The gateway rejects users who have not finished onboarding. Connecting
+  // before then burned the bounded retries, leaving a freshly onboarded user
+  // with no realtime until a reload.
+  it('waits for onboarding to finish, then connects', async () => {
+    auth.route = 'onboarding'
+    const { rerender } = render(<SocketProvider><span /></SocketProvider>)
+    await flush()
+    expect(sockets).toHaveLength(0)
+
+    auth.route = 'home'
+    rerender(<SocketProvider><span /></SocketProvider>)
+    await flush()
+    expect(sockets).toHaveLength(1)
+  })
+})

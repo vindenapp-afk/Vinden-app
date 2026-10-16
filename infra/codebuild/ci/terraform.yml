@@ -23,6 +23,14 @@ phases:
         done
       # Which task definitions get which secret keys. Mock provider: no AWS.
       - (cd infra/terraform/modules/ecs && terraform init -backend=false -input=false && terraform test)
-      - node --test scripts/aws/staging-admin.test.mjs
+      - node --test scripts/aws/staging-admin.test.mjs scripts/aws/secret-set.test.mjs
       - node --test scripts/aws/tf.test.mjs
-      - (cd infra/terraform && tfsec . --minimum-severity HIGH)
+      # One scan per root: tfsec does not descend into sibling roots, so a scan
+      # of infra/terraform alone checked almost nothing. A root's
+      # tfsec-target.hcl holds the variable values of its intended state.
+      - >-
+        for root in bootstrap environments/staging environments/production; do
+        echo "--- tfsec $root";
+        extra=(); [ -f "infra/terraform/$root/tfsec-target.hcl" ] && extra=(--tfvars-file "infra/terraform/$root/tfsec-target.hcl");
+        tfsec "infra/terraform/$root" --minimum-severity HIGH --config-file infra/terraform/.tfsec/config.yml "${extra[@]}" || exit 1;
+        done

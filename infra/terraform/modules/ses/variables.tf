@@ -11,3 +11,9 @@ variable "domain" {
   description = "Sending domain to verify (e.g. hatch.co.in). Mail is sent from addresses at this domain."
   type        = string
 }
+
+variable "mail_from_subdomain" {
+  description = "Custom MAIL FROM subdomain label (e.g. bounce -> bounce.<domain>), so SPF aligns without touching the root domain's SPF/MX. Empty = SES default (amazonses.com)"
+  type        = string
+  default     = ""
+}

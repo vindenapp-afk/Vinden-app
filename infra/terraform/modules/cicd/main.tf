@@ -733,3 +733,21 @@ resource "aws_codepipeline" "release" {
     }
   }
 }
+
+# ── Release notifications ────────────────────────────────────────────────────
+resource "aws_codestarnotifications_notification_rule" "release" {
+  count = var.notifications_enabled ? 1 : 0
+
+  name        = "${local.name}-release"
+  resource    = aws_codepipeline.release.arn
+  detail_type = "BASIC"
+  event_type_ids = [
+    "codepipeline-pipeline-pipeline-execution-failed",
+    "codepipeline-pipeline-pipeline-execution-succeeded",
+    "codepipeline-pipeline-manual-approval-needed",
+  ]
+
+  target {
+    address = var.notification_topic_arn
+  }
+}

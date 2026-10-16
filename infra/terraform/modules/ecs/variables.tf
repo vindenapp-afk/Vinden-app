@@ -244,3 +244,21 @@ variable "bootstrap_admin_enabled" {
     error_message = "bootstrap_admin_enabled is staging-only; production has no bootstrap admin."
   }
 }
+
+variable "origin_verify_secret" {
+  description = "Shared secret CloudFront sends as X-Origin-Verify (same value as modules/web). Empty = no origin check"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "origin_verify_enforced" {
+  description = "Answer 403 to requests without the X-Origin-Verify header. Turn on only after CloudFront already sends it"
+  type        = bool
+  default     = false
+}
+
+variable "alb_log_retention_days" {
+  type    = number
+  default = 90
+}

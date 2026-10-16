@@ -51,3 +51,14 @@ resource "aws_iam_user_policy" "send" {
 resource "aws_iam_access_key" "smtp" {
   user = aws_iam_user.smtp.name
 }
+
+# Custom MAIL FROM: bounces go to <sub>.<domain>, whose MX + SPF point at SES,
+# so SPF passes *and* aligns for DMARC. The root domain's own MX/SPF (another
+# mail provider) are left alone; DKIM above aligns on its own as well.
+resource "aws_ses_domain_mail_from" "main" {
+  count = var.mail_from_subdomain != "" ? 1 : 0
+
+  domain                 = aws_ses_domain_identity.main.domain
+  mail_from_domain       = "${var.mail_from_subdomain}.${var.domain}"
+  behavior_on_mx_failure = "UseDefaultValue"
+}

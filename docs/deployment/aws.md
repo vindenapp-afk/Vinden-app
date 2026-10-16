@@ -4,7 +4,8 @@
 
 - **Staging is live** in `ap-south-1`. Terraform was applied, all three ECS services (`hatch-api`, `hatch-worker`, `hatch-ai` in cluster `hatch`) are running, migrations are applied, and the web app is served from CloudFront `https://drz54yqbiwoeg.cloudfront.net`. There is no custom domain, so the mobile app also uses that CloudFront origin (`/api/*` and `/socket.io/*` route to the ALB).
 - The smoke audit passed with known issues: `docs/deployment/staging-smoke-test-2026-10-15.md`.
-- **Production has never been planned or applied.**
+- **Production has never been planned or applied.** Its configuration is ready (custom domain, WAF, SES, CI/CD) and validates; it needs a second AWS account first (see [Production: first apply](#production-first-apply)).
+- **In code, not yet applied (16 Oct):** custom domain `app-staging.vindenapp.com`, ACM certificates, WAF, origin verify, SES on `vindenapp.com`, flow/ALB logs, CodeBuild/CodePipeline. Roll out with [Staging rollout](#staging-rollout-domain-email-edge-security).
 
 The sections below are still ordered as a first-deployment checklist. Items marked *(unproven)* have not yet been exercised on staging. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
 
@@ -26,13 +27,16 @@ Roll back with `update-service` to the registered recovery revisions. The curren
 ## Topology
 
 ```
-Browser ──HTTPS──▶ CloudFront ─┬─ /            ─▶ S3 (private, OAC)   [modules/web]
-                               ├─ /api/*       ─▶ ALB ─▶ ECS api ×N   [modules/ecs]
-                               └─ /socket.io/* ─▶ ALB ─▶ ECS api ×N
-Mobile ─────────HTTPS/WSS────▶ ALB (api.<domain>)
+Browser, Mobile ─HTTPS/WSS─▶ CloudFront app.<domain> + WAF [modules/web, modules/waf]
+                               ├─ /            ─▶ S3 (private, OAC)
+                               ├─ /api/*       ─HTTPS + X-Origin-Verify─▶ ALB api.<domain> ─▶ ECS api ×N   [modules/ecs]
+                               └─ /socket.io/* ─HTTPS + X-Origin-Verify─▶ ALB ─▶ ECS api ×N
+                                  (ALB: anything without the header ─▶ 403)
 ECS worker ×N ─▶ ECS ai (Cloud Map DNS) ─▶ Groq / Pinecone  (or Bedrock via the task role: LLM_PROVIDER / EMBED_PROVIDER)
 api, worker ─▶ RDS PostgreSQL 16 (TLS) ─▶ ElastiCache cache / queue (TLS)
-Media: client ─▶ S3 presigned PUT;  reads via CloudFront OAC            [modules/s3]
+Media: client ─▶ S3 presigned PUT;  reads via CloudFront media.<domain> (OAC)   [modules/s3]
+Email: SES <domain> (DKIM) + MAIL FROM mail.<domain>                   [modules/ses]
+Certificates: ACM, DNS-validated at GoDaddy                            [modules/certs]
 Alarms: CloudWatch ─▶ SNS                                              [modules/alarms]
 ```
 
@@ -160,6 +164,46 @@ CodeBuild and CodePipeline replace GitHub Actions (`infra/terraform/modules/cicd
 
 **Cost:** CodeBuild bills per build-minute by compute size. A full CI batch is about 11 builds, and the three LARGE ones (integration, mobile, compose stack) take the most time; check the first runs in Cost Explorer.
 
+## Staging rollout: domain, email, edge security
+DNS for `vindenapp.com` stays at GoDaddy (the mailbox MX/SPF/DMARC and the Vercel `www` site are untouched). Every record comes from `terraform output dns_records`.
+
+| Name | Purpose |
+|---|---|
+| `app-staging.vindenapp.com` | web app **and** API for browsers and the mobile app (CloudFront, WAF) |
+| `api-staging.vindenapp.com` | ALB; CloudFront's TLS origin only, clients never call it |
+| `media-staging.vindenapp.com` | uploads CDN (`CLOUDFRONT_DOMAIN`) |
+| `vindenapp.com` (SES) + `mail-staging.vindenapp.com` | DKIM-signed mail from `no-reply@vindenapp.com`; MAIL FROM with its own MX/SPF so SPF aligns without touching the root SPF |
+
+**Phase A: request certificates, SES, WAF, logs, CI/CD.** No user-visible change: the ALB still accepts direct traffic and CloudFront still serves `*.cloudfront.net`; CloudFront already starts sending `X-Origin-Verify`.
+1. `node scripts/aws/tf.mjs plan staging -out=tfplan`, read it (creates only, plus in-place updates to the ALB access logs, CloudFront web ACL and origin header), `apply staging tfplan`, back up the state.
+2. `node scripts/aws/tf.mjs output staging` → publish every `dns_records` entry at GoDaddy (CNAME/TXT/MX; GoDaddy appends the zone, so enter the name without `.vindenapp.com`).
+3. SES console → request production access (sandbox mail reaches verified addresses only). Confirm the SNS subscription emails.
+4. Developer Tools → Connections → `hatch-staging-github` → **Update pending connection**.
+
+**Phase B: switch on** (ACM shows all three certificates ISSUED; `dig` resolves the CNAMEs):
+1. `plan staging -var custom_domain_enabled=true -var cicd_pr_webhook_enabled=true -out=tfplan`: HTTPS listener (+ HTTP→HTTPS redirect), CloudFront aliases and certificates, CloudFront → ALB over HTTPS, uploads CORS gains the app origin, PR webhook. Apply.
+2. App secret (then roll api and worker):
+   ```sh
+   node scripts/aws/tf.mjs output staging -raw ses_smtp_url     # copy; paste at the hidden prompt below
+   node scripts/aws/secret-set.mjs --dry-run CORS_ORIGINS=https://app-staging.vindenapp.com,https://drz54yqbiwoeg.cloudfront.net MAIL_FROM="Vinden <no-reply@vindenapp.com>" CLOUDFRONT_DOMAIN=media-staging.vindenapp.com SMTP_URL
+   node scripts/aws/secret-set.mjs CORS_ORIGINS=https://app-staging.vindenapp.com,https://drz54yqbiwoeg.cloudfront.net MAIL_FROM="Vinden <no-reply@vindenapp.com>" CLOUDFRONT_DOMAIN=media-staging.vindenapp.com SMTP_URL
+   ```
+3. Verify through `https://app-staging.vindenapp.com` (health, smoke, sign-in by email).
+4. **Phase C, enforce origin verify:** `plan staging -var custom_domain_enabled=true -var cicd_pr_webhook_enabled=true -var origin_verify_enforced=true`. Apply. A direct request to the ALB now gets 403.
+5. After that, set those three variables' defaults to `true` in `environments/staging/main.tf` so later plans need no flags.
+
+**WAF:** rate limit, IP reputation and known-bad-inputs block from phase A; the Common rule set only counts. Review its hits after a week (WAF console → sampled requests, or the `aws-waf-logs-hatch-staging-web` log group in us-east-1) and enforce with `-var waf_common_rules_block=true`.
+
+**tfsec** scans staging with `environments/staging/tfsec-target.hcl` (the phase-C values), so CI checks the intended state, not the phase-A defaults.
+
+## Production: first apply
+Production needs its own AWS account (cluster, ECR and service names are fixed per account and region):
+1. AWS Organizations → create an account; an IAM Identity Center or IAM admin user with MFA; `aws login` profile; add its ARN to `EXPECTED_IDENTITY` in `scripts/aws/tf.mjs`.
+2. Bootstrap that account (state bucket, lock table, budget).
+3. Certificates first: `plan production -target=module.certs -var custom_domain_enabled=false -out=tfplan`, apply, publish `dns_records` (`app`, `api`, `media` validation CNAMEs).
+4. Once ISSUED: push the first images to the new ECR (or apply `-target=module.ecr` first), then a full plan/apply with the image digests. Publish the remaining `dns_records` (SES, MAIL FROM, `app`/`api`/`media` CNAMEs).
+5. Secret JSON (all keys, see step 4 above), the connection handshake, SES production access, then the first release by tagging `v*` (pipeline approval required). Enforce origin verify one apply later, as in staging.
+
 ## Queue durability — decision taken: option A (ElastiCache now, MemoryDB if it proves necessary)
 ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that were already handed to Redis. The SQL outbox keeps the record of every event, which makes the loss **recoverable**:
 
@@ -183,10 +227,10 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 | `terraform plan/apply` never executed | needs your AWS credentials; first plan will surface account-specific issues |
 | TLS from CloudFront to ALB | HTTPS mode needs `api_origin_domain` with a matching ACM certificate; without a certificate staging runs HTTP between CloudFront and the ALB (unencrypted inside AWS) — production enforces a certificate |
 | Staging and production in one account | not possible: cluster/ECR/service names are fixed per account+region |
-| WAF | module accepts `web_acl_arn`; the ACL (rate rules, managed rule sets) is not defined |
-| Route 53 records, ACM certificates | not in Terraform |
-| VPC flow logs, S3/CloudFront access logs | tfsec MEDIUM; add before an audit |
-| ALB accepts direct traffic | `origin_verify_secret` header exists in `web`; the matching ALB listener rule is not written |
+| WAF | `modules/waf` (rate limit, IP reputation, bad inputs; Common rules count-only until reviewed) — not applied yet |
+| DNS records | at GoDaddy, published by hand from `dns_records`; ACM certificates are in Terraform (`modules/certs`) |
+| VPC flow logs, ALB access logs | in code (rejected-traffic flow logs, ALB logs to S3); CloudFront access logs still off |
+| ALB accepts direct traffic | origin verify in code (`origin_verify_enforced`, phase C of the staging rollout); not applied yet |
 | Media malware scanning | worker is a stub (see LLD §10) |
 | `rediss://` with BullMQ/ioredis | TLS is standard in ioredis; **never exercised against ElastiCache** |
 | Load / soak on Fargate sizes | laptop numbers are not capacity (p95 332 ms vs 300 ms target) |

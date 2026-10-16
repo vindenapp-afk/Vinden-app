@@ -72,7 +72,11 @@ export const KEYS = {
   },
   GOOGLE_CLIENT_ID: {
     secret: false,
-    check: (v) => (v === '' || /\.apps\.googleusercontent\.com$/.test(v) ? '' : 'expected <id>.apps.googleusercontent.com (or empty)'),
+    // One id or several, comma-separated (web client first, then Android/iOS).
+    check: (v) =>
+      v === '' || v.split(',').every((id) => /^[\w.-]+\.apps\.googleusercontent\.com$/.test(id.trim()))
+        ? ''
+        : 'expected <id>.apps.googleusercontent.com[,<id>…] (or empty)',
   },
   SMTP_URL: {
     secret: true,

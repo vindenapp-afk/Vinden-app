@@ -14,3 +14,8 @@ variable "vpc_cidr" {
   type        = string
   default     = "10.0.0.0/16"
 }
+
+variable "flow_log_retention_days" {
+  type    = number
+  default = 30
+}

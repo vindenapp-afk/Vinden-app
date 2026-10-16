@@ -111,3 +111,16 @@ variable "log_retention_days" {
   type    = number
   default = 30
 }
+
+variable "notification_topic_arn" {
+  description = "SNS topic for release failed / succeeded / approval needed (its policy must allow codestar-notifications)"
+  type        = string
+  default     = ""
+}
+
+# A bool, not "topic ARN != empty": the ARN is unknown until the topic exists,
+# and count cannot depend on an unknown value.
+variable "notifications_enabled" {
+  type    = bool
+  default = false
+}

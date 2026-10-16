@@ -17,3 +17,15 @@ output "smtp_url" {
   value       = "smtp://${aws_iam_access_key.smtp.id}:${aws_iam_access_key.smtp.ses_smtp_password_v4}@email-smtp.${data.aws_region.current.name}.amazonaws.com:587"
   sensitive   = true
 }
+
+output "dns_records" {
+  description = "Every record to publish at the DNS host for this identity"
+  value = concat(
+    [{ type = "TXT", name = "_amazonses.${var.domain}", value = aws_ses_domain_identity.main.verification_token }],
+    [for t in aws_ses_domain_dkim.main.dkim_tokens : { type = "CNAME", name = "${t}._domainkey.${var.domain}", value = "${t}.dkim.amazonses.com" }],
+    var.mail_from_subdomain == "" ? [] : [
+      { type = "MX", name = "${var.mail_from_subdomain}.${var.domain}", value = "10 feedback-smtp.${data.aws_region.current.name}.amazonses.com" },
+      { type = "TXT", name = "${var.mail_from_subdomain}.${var.domain}", value = "v=spf1 include:amazonses.com ~all" },
+    ],
+  )
+}

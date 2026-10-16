@@ -105,7 +105,7 @@ export function changedKeys(before, after) {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => before[k] !== after[k]).sort();
 }
 
-function defaultAws(args) {
+export function defaultAws(args) {
   return spawnSync('aws', [...args, '--region', ENV_REGION.staging, '--output', 'json'], {
     encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, AWS_PAGER: '' },
   });
@@ -113,14 +113,14 @@ function defaultAws(args) {
 
 // Owner-only temp file: POSIX mode 0600; on Windows drop inherited ACEs and
 // grant only the current user.
-function defaultRestrict(file) {
+export function defaultRestrict(file) {
   if (process.platform !== 'win32') return;
   const who = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
   const r = spawnSync('icacls', [file, '/inheritance:r', '/grant:r', `${who}:F`], { encoding: 'utf8' });
   if (r.status !== 0) throw new AdminError('could not restrict the temp file permissions; nothing written');
 }
 
-function defaultHiddenPrompt(question) {
+export function defaultHiddenPrompt(question) {
   if (!process.stdin.isTTY) throw new AdminError('the password prompt needs an interactive terminal');
   return new Promise((resolveP, rejectP) => {
     process.stdout.write(question);

@@ -7,6 +7,51 @@ resource "aws_sns_topic" "alarms" {
   name = "${var.project}-${var.environment}-alarms"
 }
 
+# The SNS default policy (account owner only) plus CodeStar Notifications, so
+# the release pipeline can report failures and pending approvals here too.
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "alarms_topic" {
+  statement {
+    sid = "AccountOwner"
+    actions = [
+      "SNS:GetTopicAttributes", "SNS:SetTopicAttributes", "SNS:AddPermission",
+      "SNS:RemovePermission", "SNS:DeleteTopic", "SNS:Subscribe",
+      "SNS:ListSubscriptionsByTopic", "SNS:Publish",
+    ]
+    resources = [aws_sns_topic.alarms.arn]
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceOwner"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+
+  statement {
+    sid       = "CodeStarNotifications"
+    actions   = ["SNS:Publish"]
+    resources = [aws_sns_topic.alarms.arn]
+    principals {
+      type        = "Service"
+      identifiers = ["codestar-notifications.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+}
+
+resource "aws_sns_topic_policy" "alarms" {
+  arn    = aws_sns_topic.alarms.arn
+  policy = data.aws_iam_policy_document.alarms_topic.json
+}
+
 resource "aws_sns_topic_subscription" "email" {
   count     = var.notification_email != "" ? 1 : 0
   topic_arn = aws_sns_topic.alarms.arn

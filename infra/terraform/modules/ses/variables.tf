@@ -17,3 +17,9 @@ variable "mail_from_subdomain" {
   type        = string
   default     = ""
 }
+
+variable "create_identity" {
+  description = "false = reuse the domain identity another environment in this account already created (only the SMTP user is made here)"
+  type        = bool
+  default     = true
+}

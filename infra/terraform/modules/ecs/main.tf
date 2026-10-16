@@ -98,13 +98,15 @@ resource "aws_cloudwatch_log_group" "app" {
 }
 
 locals {
+  prefix = var.name_prefix != "" ? var.name_prefix : var.project
+
   # Bootstrap-admin login keys: injected into the api task only. Worker,
   # migrate and ai never authenticate users, so they never get the hash.
   api_only_secret_keys = var.bootstrap_admin_enabled ? ["ADMIN_EMAIL", "ADMIN_PASSWORD_HASH"] : []
 }
 
 resource "aws_ecs_task_definition" "api" {
-  family                   = "${var.project}-api"
+  family                   = "${local.prefix}-api"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = var.api_cpu
@@ -187,7 +189,7 @@ resource "aws_ecs_task_definition" "api" {
 }
 
 resource "aws_ecs_task_definition" "worker" {
-  family                   = "${var.project}-worker"
+  family                   = "${local.prefix}-worker"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = var.worker_cpu
@@ -271,7 +273,7 @@ resource "aws_ecs_task_definition" "worker" {
 }
 
 resource "aws_ecs_task_definition" "migrate" {
-  family                   = "${var.project}-migrate"
+  family                   = "${local.prefix}-migrate"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = 256
@@ -346,7 +348,7 @@ resource "aws_service_discovery_private_dns_namespace" "main" {
 }
 
 resource "aws_service_discovery_service" "ai" {
-  name = "${var.project}-ai"
+  name = "${local.prefix}-ai"
 
   dns_config {
     namespace_id = aws_service_discovery_private_dns_namespace.main.id
@@ -365,7 +367,7 @@ resource "aws_service_discovery_service" "ai" {
 }
 
 resource "aws_ecs_task_definition" "ai" {
-  family                   = "${var.project}-ai"
+  family                   = "${local.prefix}-ai"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = var.ai_cpu
@@ -418,7 +420,7 @@ resource "aws_ecs_task_definition" "ai" {
 }
 
 resource "aws_ecs_service" "ai" {
-  name            = "${var.project}-ai"
+  name            = "${local.prefix}-ai"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.ai.arn
   desired_count   = var.ai_desired_count
@@ -506,6 +508,10 @@ locals {
   # A plain bool, never the secret: a generated secret is unknown until apply,
   # and count/for_each cannot depend on an unknown value.
   enforce_origin_verify = var.origin_verify_enforced
+
+  # Listener shape from a known bool: a certificate created in the same apply
+  # has an unknown ARN at plan time, which count cannot depend on.
+  https = var.https_enabled != null ? var.https_enabled : var.acm_certificate_arn != ""
 }
 
 # Enforcing without a header to match would lock CloudFront out too.
@@ -521,7 +527,7 @@ resource "terraform_data" "origin_verify_guard" {
 }
 
 resource "aws_lb_listener" "https" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
+  count = local.https ? 1 : 0
 
   load_balancer_arn = aws_lb.main.arn
   port              = 443
@@ -553,7 +559,7 @@ resource "aws_lb_listener" "https" {
 resource "aws_lb_listener_rule" "origin_verified" {
   count = local.enforce_origin_verify ? 1 : 0
 
-  listener_arn = var.acm_certificate_arn != "" ? aws_lb_listener.https[0].arn : aws_lb_listener.http_forward[0].arn
+  listener_arn = local.https ? aws_lb_listener.https[0].arn : aws_lb_listener.http_forward[0].arn
   priority     = 1
 
   condition {
@@ -570,7 +576,7 @@ resource "aws_lb_listener_rule" "origin_verified" {
 }
 
 resource "aws_lb_listener" "http_redirect" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
+  count = local.https ? 1 : 0
 
   load_balancer_arn = aws_lb.main.arn
   port              = 80
@@ -588,7 +594,7 @@ resource "aws_lb_listener" "http_redirect" {
 
 # HTTP-only mode (no certificate): the ALB forwards port 80 straight to the API.
 resource "aws_lb_listener" "http_forward" {
-  count = var.acm_certificate_arn == "" ? 1 : 0
+  count = local.https ? 0 : 1
 
   load_balancer_arn = aws_lb.main.arn
   port              = 80
@@ -616,7 +622,7 @@ resource "aws_lb_listener" "http_forward" {
 }
 
 resource "aws_ecs_service" "api" {
-  name            = "${var.project}-api"
+  name            = "${local.prefix}-api"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.api.arn
   desired_count   = var.api_desired_count
@@ -651,7 +657,7 @@ resource "aws_ecs_service" "api" {
 }
 
 resource "aws_ecs_service" "worker" {
-  name            = "${var.project}-worker"
+  name            = "${local.prefix}-worker"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.worker.arn
   desired_count   = var.worker_desired_count
@@ -682,7 +688,7 @@ resource "aws_appautoscaling_target" "api" {
 }
 
 resource "aws_appautoscaling_policy" "api_cpu" {
-  name               = "${var.project}-api-cpu"
+  name               = "${local.prefix}-api-cpu"
   policy_type        = "TargetTrackingScaling"
   resource_id        = aws_appautoscaling_target.api.resource_id
   scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
@@ -711,7 +717,7 @@ resource "aws_appautoscaling_target" "worker" {
 }
 
 resource "aws_appautoscaling_policy" "worker_backlog" {
-  name               = "${var.project}-worker-backlog"
+  name               = "${local.prefix}-worker-backlog"
   policy_type        = "TargetTrackingScaling"
   resource_id        = aws_appautoscaling_target.worker.resource_id
   scalable_dimension = aws_appautoscaling_target.worker.scalable_dimension
@@ -769,7 +775,7 @@ resource "aws_appautoscaling_policy" "worker_backlog" {
 }
 
 resource "aws_appautoscaling_policy" "worker_cpu" {
-  name               = "${var.project}-worker-cpu"
+  name               = "${local.prefix}-worker-cpu"
   policy_type        = "TargetTrackingScaling"
   resource_id        = aws_appautoscaling_target.worker.resource_id
   scalable_dimension = aws_appautoscaling_target.worker.scalable_dimension

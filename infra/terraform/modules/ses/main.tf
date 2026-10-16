@@ -20,13 +20,33 @@ terraform {
 }
 
 data "aws_region" "current" {}
+data "aws_caller_identity" "current" {}
 
+# One SES identity per domain per account and region: a second environment in
+# the same account (create_identity = false) reuses it and only gets its own
+# SMTP user. The environment that creates it owns its DNS records.
 resource "aws_ses_domain_identity" "main" {
+  count  = var.create_identity ? 1 : 0
   domain = var.domain
 }
 
 resource "aws_ses_domain_dkim" "main" {
-  domain = aws_ses_domain_identity.main.domain
+  count  = var.create_identity ? 1 : 0
+  domain = aws_ses_domain_identity.main[0].domain
+}
+
+moved {
+  from = aws_ses_domain_identity.main
+  to   = aws_ses_domain_identity.main[0]
+}
+
+moved {
+  from = aws_ses_domain_dkim.main
+  to   = aws_ses_domain_dkim.main[0]
+}
+
+locals {
+  identity_arn = var.create_identity ? aws_ses_domain_identity.main[0].arn : "arn:aws:ses:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:identity/${var.domain}"
 }
 
 resource "aws_iam_user" "smtp" {
@@ -38,7 +58,7 @@ data "aws_iam_policy_document" "send" {
   statement {
     effect    = "Allow"
     actions   = ["ses:SendRawEmail"]
-    resources = [aws_ses_domain_identity.main.arn]
+    resources = [local.identity_arn]
   }
 }
 
@@ -56,9 +76,9 @@ resource "aws_iam_access_key" "smtp" {
 # so SPF passes *and* aligns for DMARC. The root domain's own MX/SPF (another
 # mail provider) are left alone; DKIM above aligns on its own as well.
 resource "aws_ses_domain_mail_from" "main" {
-  count = var.mail_from_subdomain != "" ? 1 : 0
+  count = var.create_identity && var.mail_from_subdomain != "" ? 1 : 0
 
-  domain                 = aws_ses_domain_identity.main.domain
+  domain                 = aws_ses_domain_identity.main[0].domain
   mail_from_domain       = "${var.mail_from_subdomain}.${var.domain}"
   behavior_on_mx_failure = "UseDefaultValue"
 }

@@ -181,9 +181,17 @@ module "vpc" {
   environment = "production"
 }
 
+# Production shares the AWS account with staging, so its account-wide names
+# (ECR repositories, ECS cluster, task-definition families, services) carry
+# their own prefix; staging keeps the original hatch-* names.
+locals {
+  name_prefix = "hatch-prod"
+}
+
 module "ecr" {
   source      = "../../modules/ecr"
   environment = "production"
+  name_prefix = local.name_prefix
 }
 
 module "secrets" {
@@ -205,12 +213,14 @@ module "rds" {
   max_allocated_storage_gb = 500
 }
 
+# The vindenapp.com identity (DKIM, MAIL FROM) is created and owned by staging
+# in this account; production only gets its own SMTP user for it.
 module "ses" {
-  count               = var.ses_domain != "" ? 1 : 0
-  source              = "../../modules/ses"
-  environment         = "production"
-  domain              = var.ses_domain
-  mail_from_subdomain = "mail"
+  count           = var.ses_domain != "" ? 1 : 0
+  source          = "../../modules/ses"
+  environment     = "production"
+  domain          = var.ses_domain
+  create_identity = false
 }
 
 module "elasticache" {
@@ -243,6 +253,8 @@ module "ecs" {
   llm_provider          = var.llm_provider
   embed_provider        = var.embed_provider
   environment           = "production"
+  name_prefix           = local.name_prefix
+  cluster_name          = local.name_prefix
   vpc_id                = module.vpc.vpc_id
   public_subnet_ids     = module.vpc.public_subnet_ids
   private_subnet_ids    = module.vpc.private_subnet_ids
@@ -255,6 +267,7 @@ module "ecs" {
   secrets_arn           = module.secrets.secret_arn
   s3_bucket_arn         = module.s3.bucket_arn
   acm_certificate_arn   = module.certs.api_certificate_arn
+  https_enabled         = true
 
   origin_verify_secret   = random_password.origin_verify.result
   origin_verify_enforced = var.origin_verify_enforced
@@ -376,6 +389,7 @@ module "cicd" {
   require_approval    = true
 
   cluster_name           = module.ecs.cluster_name
+  migrate_task_family    = module.ecs.migrate_task_family
   api_service_name       = module.ecs.api_service_name
   worker_service_name    = module.ecs.worker_service_name
   ai_service_name        = module.ecs.ai_service_name

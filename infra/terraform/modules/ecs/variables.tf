@@ -262,3 +262,18 @@ variable "alb_log_retention_days" {
   type    = number
   default = 90
 }
+
+# Account-wide names (ECR repositories, task-definition families, ECS services)
+# get this prefix. Empty = var.project, the names staging has always used. A
+# second environment in the same account sets its own (production: "hatch-prod").
+variable "name_prefix" {
+  description = "Prefix for account-wide names; empty = project"
+  type        = string
+  default     = ""
+}
+
+variable "https_enabled" {
+  description = "Terminate HTTPS at the ALB. null = decide from acm_certificate_arn (only works when that ARN is known at plan time)"
+  type        = bool
+  default     = null
+}

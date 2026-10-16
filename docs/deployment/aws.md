@@ -4,7 +4,7 @@
 
 - **Staging is live** in `ap-south-1`. Terraform was applied, all three ECS services (`hatch-api`, `hatch-worker`, `hatch-ai` in cluster `hatch`) are running, migrations are applied, and the web app is served from CloudFront `https://drz54yqbiwoeg.cloudfront.net`. There is no custom domain, so the mobile app also uses that CloudFront origin (`/api/*` and `/socket.io/*` route to the ALB).
 - The smoke audit passed with known issues: `docs/deployment/staging-smoke-test-2026-10-15.md`.
-- **Production has never been planned or applied.** Its configuration is ready (custom domain, WAF, SES, CI/CD) and validates; it needs a second AWS account first (see [Production: first apply](#production-first-apply)).
+- **Production has never been applied.** It runs in the same account as staging under `hatch-prod-*` names; its plan (144 resources) is clean. See [Production: first apply](#production-first-apply).
 - **In code, not yet applied (16 Oct):** custom domain `app-staging.vindenapp.com`, ACM certificates, WAF, origin verify, SES on `vindenapp.com`, flow/ALB logs, CodeBuild/CodePipeline. Roll out with [Staging rollout](#staging-rollout-domain-email-edge-security).
 
 The sections below are still ordered as a first-deployment checklist. Items marked *(unproven)* have not yet been exercised on staging. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
@@ -118,7 +118,7 @@ node scripts/aws/tf.mjs refresh-check       # read-only, ~21 min (see below)
 
 **Saved plans.** Apply only a plan you reviewed, from the same state and configuration. Never apply an old or stale plan file: if anything changed since it was made, Terraform refuses it ("Saved plan is stale"); if it was made from different inputs (an earlier image digest, say), it still applies those. Re-plan instead.
 
-**Constraint:** cluster, ECR repositories and service names are fixed (`hatch`, `hatch-api`, …), so **one environment per AWS account and region**. Use `staging` first; production needs a second account (or renamed resources).
+**Naming:** ECR repositories, the ECS cluster and task-definition families are account-wide names. Staging uses `hatch`, `hatch-api`, …; production, in the same account, uses `hatch-prod`, `hatch-prod-api`, … (`name_prefix` in `modules/ecr` and `modules/ecs`). Use `staging` first.
 
 1. **Credentials.** `aws login --profile <profile>`, then `export AWS_PROFILE=<profile>` (PowerShell: `$env:AWS_PROFILE`); see **Authentication** above. Confirm the account: `node scripts/aws/tf.mjs whoami`. There is no third-party database or API key to create for the data layer: Postgres is RDS in the same account. Set `TF_VAR_ses_domain` if you want Terraform to create the SES sending identity.
 2. **Bootstrap once per account** (state bucket `hatch-tfstate-<account-id>`, lock table, GitHub OIDC provider and least-privilege deploy role, monthly budget alerts):
@@ -197,12 +197,23 @@ DNS for `vindenapp.com` stays at GoDaddy (the mailbox MX/SPF/DMARC and the Verce
 **tfsec** scans staging with `environments/staging/tfsec-target.hcl` (the phase-C values), so CI checks the intended state, not the phase-A defaults.
 
 ## Production: first apply
-Production needs its own AWS account (cluster, ECR and service names are fixed per account and region):
-1. AWS Organizations → create an account; an IAM Identity Center or IAM admin user with MFA; `aws login` profile; add its ARN to `EXPECTED_IDENTITY` in `scripts/aws/tf.mjs`.
-2. Bootstrap that account (state bucket, lock table, budget).
-3. Certificates first: `plan production -target=module.certs -var custom_domain_enabled=false -out=tfplan`, apply, publish `dns_records` (`app`, `api`, `media` validation CNAMEs).
-4. Once ISSUED: push the first images to the new ECR (or apply `-target=module.ecr` first), then a full plan/apply with the image digests. Publish the remaining `dns_records` (SES, MAIL FROM, `app`/`api`/`media` CNAMEs).
-5. Secret JSON (all keys, see step 4 above), the connection handshake, SES production access, then the first release by tagging `v*` (pipeline approval required). Enforce origin verify one apply later, as in staging.
+Production runs in the **same AWS account** as staging (`756148745844`). Its account-wide names carry the `hatch-prod` prefix (ECR `hatch-prod-api`/`-ai`, cluster `hatch-prod`, families and services `hatch-prod-*`); everything else is already named `hatch-production-*`. Staging keeps its `hatch-*` names. Production reuses the `vindenapp.com` SES identity that staging created (its own SMTP user only), so **destroying staging would break production mail**.
+
+Trade-off accepted: one account means one blast radius (an admin or a leaked staging deploy credential can reach production) and one budget. Separate accounts remain the stronger option later (`HATCH_TF_EXPECTED_ARN`).
+
+1. Certificates only, then publish their three validation CNAMEs at GoDaddy (`app`, `api`, `media`):
+   ```sh
+   node scripts/aws/tf.mjs init production
+   node scripts/aws/tf.mjs plan production -target=module.certs -var custom_domain_enabled=false -out=tfplan.certs
+   node scripts/aws/tf.mjs apply production tfplan.certs
+   node scripts/aws/tf.mjs output production   # dns_records
+   ```
+2. ECR first, then copy the release images into it (same digests as staging's current release):
+   `plan production -target=module.ecr -out=tfplan.ecr`, apply; `docker pull` the staging `hatch-api`/`hatch-ai` images by digest, tag them for `hatch-prod-api`/`hatch-prod-ai` with the commit sha, push.
+3. Once ACM shows ISSUED: full `plan production -out=tfplan` with `TF_VAR_api_image_digest` / `TF_VAR_ai_image_digest` set to the pushed digests and `TF_VAR_alarm_email`; read it; apply. Then publish the `app`/`api`/`media` CNAMEs from `dns_records`.
+4. Secret `hatch/production/app`: every key (see step 4 of the first deployment): new `JWT_SECRET`, `AI_SERVICE_TOKEN` = `SERVICE_TOKEN`, DB/Redis URLs from the outputs, `SMTP_URL` from `ses_smtp_url`, `MAIL_FROM`, `CORS_ORIGINS=https://app.vindenapp.com`, `CLOUDFRONT_DOMAIN=media.vindenapp.com`, `AI_SERVICE_URL` output, provider keys. Run the migration task, then roll the services.
+5. Approve the `hatch-production-github` connection (same steps as staging). Releases: push a `v*` tag; the pipeline runs CI, waits for approval, deploys.
+6. One apply later: `-var origin_verify_enforced=true`.
 
 ## Queue durability — decision taken: option A (ElastiCache now, MemoryDB if it proves necessary)
 ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that were already handed to Redis. The SQL outbox keeps the record of every event, which makes the loss **recoverable**:
@@ -226,7 +237,7 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 |---|---|
 | `terraform plan/apply` never executed | needs your AWS credentials; first plan will surface account-specific issues |
 | TLS from CloudFront to ALB | HTTPS mode needs `api_origin_domain` with a matching ACM certificate; without a certificate staging runs HTTP between CloudFront and the ALB (unencrypted inside AWS) — production enforces a certificate |
-| Staging and production in one account | not possible: cluster/ECR/service names are fixed per account+region |
+| Staging and production in one account | supported via `name_prefix` (production = `hatch-prod`); shared blast radius and budget, shared SES identity owned by staging |
 | WAF | `modules/waf` (rate limit, IP reputation, bad inputs; Common rules count-only until reviewed) — not applied yet |
 | DNS records | at GoDaddy, published by hand from `dns_records`; ACM certificates are in Terraform (`modules/certs`) |
 | VPC flow logs, ALB access logs | in code (rejected-traffic flow logs, ALB logs to S3); CloudFront access logs still off |

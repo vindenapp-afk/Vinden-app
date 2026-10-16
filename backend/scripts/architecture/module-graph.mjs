@@ -15,7 +15,10 @@
  *   - lib/ folders it uses (cross-cutting infra vs domain logic living in lib/)
  *   - Prisma models it reads/writes (`this.prisma.<model>`, `tx.<model>`, ...)
  *   - BullMQ queues it produces to (@InjectQueue) and consumes (@Processor)
- *   - routes (HTTP decorators), providers, lines of code, spec files
+ *   - routes (HTTP decorators) and providers
+ *
+ * Only structural facts: no line or test counts, which change with every
+ * commit and would make parallel branches conflict on the generated file.
  *
  * It also lists lib/ folders that hold domain logic and which modules use them,
  * and any import cycles between modules. Uses the TypeScript compiler API, so it
@@ -198,13 +201,13 @@ function render({ modules, libUse, cycles, modelOwners }) {
   }
   L.push('```', '');
   L.push('## Modules', '');
-  L.push('| Module | LoC | Specs | Routes | Providers | Depends on (barrel) | Deep imports | lib/ used | Queues produced / consumed |');
-  L.push('|---|---:|---:|---:|---:|---|---|---|---|');
+  L.push('| Module | Routes | Providers | Depends on (barrel) | Deep imports | lib/ used | Queues produced / consumed |');
+  L.push('|---|---:|---:|---|---|---|---|');
   for (const m of list) {
     const deep = [...m.deepDeps.keys()].sort().map((k) => `\`${k}\``).join('<br>') || '—';
     const lib = [...m.lib].sort().map((l) => (INFRA_LIB.has(l) ? l : `**${l}**`)).join(', ') || '—';
     const q = `${[...m.produces].sort().join(', ') || '—'} / ${[...m.consumes].sort().join(', ') || '—'}`;
-    L.push(`| ${m.name} | ${m.loc} | ${m.specs} | ${m.routes} | ${m.providers.size} | ${[...m.barrelDeps].sort().join(', ') || '—'} | ${deep} | ${lib} | ${q} |`);
+    L.push(`| ${m.name} | ${m.routes} | ${m.providers.size} | ${[...m.barrelDeps].sort().join(', ') || '—'} | ${deep} | ${lib} | ${q} |`);
   }
   L.push('', 'Bold lib/ entries are domain logic living in `lib/` (see below).', '');
   L.push('## Domain logic in lib/', '');

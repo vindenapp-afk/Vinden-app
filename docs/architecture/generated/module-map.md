@@ -39,28 +39,28 @@ flowchart LR
 
 ## Modules
 
-| Module | LoC | Specs | Routes | Providers | Depends on (barrel) | Deep imports | lib/ used | Queues produced / consumed |
-|---|---:|---:|---:|---:|---|---|---|---|
-| canary | 36 | 0 | 1 | 0 | — | — | db, domain, queue | — / — |
-| communities | 2210 | 2 | 32 | 5 | content, events, feed, messaging | `feed/schemas/feed.schema` | db, domain, queue, **reports**, storage | — / — |
-| company | 2080 | 6 | 29 | 6 | connections, content, events, jobs, profile | `jobs/schemas/job.schema` | **community**, **company-access**, db, domain, queue, **reports**, storage | — / — |
-| connections | 417 | 3 | 6 | 1 | — | — | db, domain, queue | — / — |
-| content | 2327 | 1 | 26 | 4 | — | — | **community**, **connections**, **content**, db, domain, events, queue, **reports**, storage, **verification**, **work**, **work-card** | — / — |
-| events | 1487 | 2 | 13 | 3 | content, identity, works | — | **community**, **company-access**, db, domain, events, queue, **reports** | — / — |
-| feed | 425 | 0 | 1 | 1 | content | — | **connections**, **content**, db, events, **privacy**, storage, **work-card** | — / — |
-| health | 106 | 1 | 2 | 0 | — | — | db, redis | — / — |
-| identity | 934 | 2 | 11 | 4 | — | `realtime/realtime-emitter.service` | auth, config, db, domain, mail, queue | — / — |
-| jobs | 2805 | 6 | 12 | 8 | — | — | config, db, domain, **matching**, queue, **reports**, storage, **verification** | — / — |
-| media | 296 | 1 | 2 | 1 | — | — | db, domain, queue, storage | — / — |
-| messaging | 1745 | 4 | 18 | 3 | connections | `realtime/realtime-emitter.service` | **community**, config, db, domain, queue, redis | LINK_PREVIEW / — |
-| notifications | 154 | 0 | 3 | 1 | — | — | db, notifications | — / — |
-| onboarding | 347 | 3 | 5 | 1 | communities | — | db, domain, queue | — / — |
-| profile | 762 | 4 | 12 | 1 | feed, works | — | db, domain, **privacy**, queue | — / ACTIVITY_LOG |
-| realtime | 482 | 2 | 0 | 2 | messaging | `messaging/schemas/message.schema` | clerk, config, db, http, metrics, redis | — / — |
-| search | 352 | 0 | 3 | 1 | — | — | **content**, db, events, **privacy**, queue | — / — |
-| settings | 502 | 3 | 14 | 1 | — | `realtime/realtime-emitter.service` | db, domain, queue, redis | — / — |
-| verification | 342 | 1 | 2 | 1 | works | — | db, domain, queue, **verification** | — / — |
-| works | 1447 | 0 | 15 | 6 | content | — | **community**, **content**, db, domain, queue, redis, **work**, **work-card**, **work-feed** | — / — |
+| Module | Routes | Providers | Depends on (barrel) | Deep imports | lib/ used | Queues produced / consumed |
+|---|---:|---:|---|---|---|---|
+| canary | 1 | 0 | — | — | db, domain, queue | — / — |
+| communities | 32 | 5 | content, events, feed, messaging | `feed/schemas/feed.schema` | db, domain, queue, **reports**, storage | — / — |
+| company | 29 | 6 | connections, content, events, jobs, profile | `jobs/schemas/job.schema` | **community**, **company-access**, db, domain, queue, **reports**, storage | — / — |
+| connections | 6 | 1 | — | — | db, domain, queue | — / — |
+| content | 26 | 4 | — | — | **community**, **connections**, **content**, db, domain, events, queue, **reports**, storage, **verification**, **work**, **work-card** | — / — |
+| events | 13 | 3 | content, identity, works | — | **community**, **company-access**, db, domain, events, queue, **reports** | — / — |
+| feed | 1 | 1 | content | — | **connections**, **content**, db, events, **privacy**, storage, **work-card** | — / — |
+| health | 2 | 0 | — | — | db, redis | — / — |
+| identity | 11 | 4 | — | `realtime/realtime-emitter.service` | auth, config, db, domain, mail, queue | — / — |
+| jobs | 12 | 8 | — | — | config, db, domain, **matching**, queue, **reports**, storage, **verification** | — / — |
+| media | 2 | 1 | — | — | db, domain, queue, storage | — / — |
+| messaging | 18 | 3 | connections | `realtime/realtime-emitter.service` | **community**, config, db, domain, queue, redis | LINK_PREVIEW / — |
+| notifications | 3 | 1 | — | — | db, notifications | — / — |
+| onboarding | 5 | 1 | communities | — | db, domain, queue | — / — |
+| profile | 12 | 1 | feed, works | — | db, domain, **privacy**, queue | — / ACTIVITY_LOG |
+| realtime | 0 | 2 | messaging | `messaging/schemas/message.schema` | clerk, config, db, http, metrics, redis | — / — |
+| search | 3 | 1 | — | — | **content**, db, events, **privacy**, queue | — / — |
+| settings | 14 | 1 | — | `realtime/realtime-emitter.service` | db, domain, queue, redis | — / — |
+| verification | 2 | 1 | works | — | db, domain, queue, **verification** | — / — |
+| works | 15 | 6 | content | — | **community**, **content**, db, domain, queue, redis, **work**, **work-card**, **work-feed** | — / — |
 
 Bold lib/ entries are domain logic living in `lib/` (see below).
 

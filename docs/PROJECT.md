@@ -45,7 +45,7 @@ There is no verified billing or payment journey in the reviewed application. Sub
 
 Two clients exist and are developed equally. The browser now has a fluid desktop shell; Expo remains the native/mobile client, with a separate web preview. Both use shared API hooks, but separate screen implementations can diverge. Expo's root uses the light reference theme. The current web reference pass restored the logo and exported SVG paths and corrected selected authentication, home, work, event and settings layouts. It is **not** a complete screen-by-screen design sign-off.
 
-Automated suites pass (backend unit and integration, AI, frontend, mobile typecheck); the full local stack passes its end-to-end smoke and fault drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)). No environment is deployed: AWS infrastructure is written and validated but never applied ([AWS runbook](deployment/aws.md)). Physical Android testing, all-control acceptance, staging operations, production-size load and live provider journeys remain incomplete.
+Automated suites pass (backend unit and integration, AI, frontend, mobile typecheck); the full local stack passes its end-to-end smoke and fault drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)). Staging has run on AWS since 15 October 2026. Production has never been applied ([AWS runbook](deployment/aws.md)). Physical Android testing, all-control acceptance, staging operations, production-size load and live provider journeys remain incomplete.
 
 ## Product choices and next direction
 

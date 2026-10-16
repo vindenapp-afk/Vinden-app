@@ -4,9 +4,10 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "start": "expo start --go",
+    "start:lan": "expo start --go --lan --port 8082",
+    "android:native": "expo run:android",
+    "ios:native": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit"
   },

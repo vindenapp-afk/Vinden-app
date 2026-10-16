@@ -246,4 +246,4 @@ Intentional differences: single AZ, no TLS in dev, MinIO instead of S3 (so `NODE
 3. Outbox batch relay not implemented (§6.3); retention is implemented.
 4. **Media is not malware-scanned or re-encoded** (the post-processing worker is a stub) — required before serving user uploads to other users in production.
 5. Provider dependence (Groq, Pinecone): degraded modes exist, but no second provider.
-6. Production topology is infrastructure **source**; it has not been applied and drilled (backup/restore, regional failover, load/soak at target scale).
+6. The production topology is infrastructure **source**. Staging has applied it since 15 Oct 2026; production has not, and neither environment has been drilled (backup/restore, regional failover, load/soak at target scale).

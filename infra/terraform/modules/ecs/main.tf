@@ -503,8 +503,21 @@ resource "aws_lb_target_group" "api" {
 # only through CloudFront (and its WAF). Roll out in two applies: first the
 # header (enforce off), then enforcement, so no request is caught in between.
 locals {
-  # nonsensitive(): only whether enforcement is on decides the resource shape.
-  enforce_origin_verify = nonsensitive(var.origin_verify_enforced && var.origin_verify_secret != "")
+  # A plain bool, never the secret: a generated secret is unknown until apply,
+  # and count/for_each cannot depend on an unknown value.
+  enforce_origin_verify = var.origin_verify_enforced
+}
+
+# Enforcing without a header to match would lock CloudFront out too.
+resource "terraform_data" "origin_verify_guard" {
+  count = var.origin_verify_enforced ? 1 : 0
+
+  lifecycle {
+    precondition {
+      condition     = nonsensitive(var.origin_verify_secret != "")
+      error_message = "origin_verify_enforced needs origin_verify_secret (the header CloudFront sends)."
+    }
+  }
 }
 
 resource "aws_lb_listener" "https" {

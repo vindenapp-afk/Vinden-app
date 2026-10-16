@@ -554,7 +554,7 @@ enum DevicePlatform {
 
 model User {
   id                   String        @id @db.Uuid
-  authSubject              String        @unique @map("clerk_id")
+  authSubject          String        @unique @map("clerk_id")
   primaryEmail         String?       @map("primary_email") @db.Citext
   username             String?       @unique @db.Citext
   firstName            String?       @map("first_name") @db.VarChar(50)
@@ -655,11 +655,11 @@ model Identity {
 }
 
 model UserSession {
-  id           String    @id @db.Uuid
-  userId       String    @map("user_id") @db.Uuid
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  expiresAt    DateTime  @map("expires_at") @db.Timestamptz()
-  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz()
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz()
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -738,7 +738,7 @@ model UserPrivacySettings {
   postsVisibility     PostsVisibility            @default(everyone) @map("posts_visibility")
   communityVisibility ProfileCommunityVisibility @default(everyone) @map("community_visibility")
   contactVisibility   ContactVisibility          @default(connections) @map("contact_visibility")
-  updatedAt           DateTime                   @updatedAt @map("updated_at") @db.Timestamptz()
+  updatedAt           DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -2021,8 +2021,8 @@ model IdempotencyRecord {
 
 // Receipts must outlive every possible event replay; do not expire independently.
 model EventConsumerReceipt {
-  consumer String @db.VarChar(100)
-  eventId String @map("event_id") @db.VarChar(300)
+  consumer    String   @db.VarChar(100)
+  eventId     String   @map("event_id") @db.VarChar(300)
   completedAt DateTime @default(now()) @map("completed_at") @db.Timestamptz()
 
   @@id([consumer, eventId])

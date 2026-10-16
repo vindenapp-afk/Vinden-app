@@ -17,31 +17,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * address to the Login screen (password), which also links to Create Account.
  */
 export default function WelcomeScreen() {
-  const { signInWithGoogle } = useAuth()
   const [email, setEmail] = useState('')
   const [touched, setTouched] = useState(false)
-  const [googleBusy, setGoogleBusy] = useState(false)
-  const requestGoogleIdToken = useGoogleIdToken()
   const valid = EMAIL_RE.test(email.trim())
   // Error frame: shown once the field is left, or as soon as the text clearly is not an address.
   const showError = email.trim().length > 0 && !valid && (touched || (!email.includes('@') && email.trim().length >= 6))
 
   const onContinue = () => {
     if (valid) router.push({ pathname: '/login', params: { email: email.trim() } })
-  }
-
-  const onGoogle = async () => {
-    if (!isGoogleSignInConfigured()) {
-      Alert.alert('Google sign-in', 'Google sign-in is not set up for this build yet.')
-      return
-    }
-    setGoogleBusy(true)
-    try {
-      await signInWithGoogle(await requestGoogleIdToken())
-    } catch (err: any) {
-      Alert.alert('Google sign-in failed', err?.message || 'Try again.')
-      setGoogleBusy(false)
-    }
   }
 
   return (
@@ -67,7 +50,7 @@ export default function WelcomeScreen() {
       <Text style={{ textAlign: 'center', fontSize: 15, lineHeight: 24, marginTop: 22 }}>or</Text>
 
       <Box style={{ marginTop: 23, gap: 13 }}>
-        <ProviderButton label="Sign in with Google" icon={<GoogleGlyph size={AUTH.controlHeight - 15} />} disabled={googleBusy} onPress={onGoogle} />
+        {isGoogleSignInConfigured() && <GoogleSignInButton />}
         <ProviderButton
           label="Sign in with Apple"
           icon={<AppleGlyph size={24} />}
@@ -76,4 +59,23 @@ export default function WelcomeScreen() {
       </Box>
     </AuthScreen>
   )
+}
+
+// Mount the OAuth hook only when this build has a Google client configured.
+function GoogleSignInButton() {
+  const { signInWithGoogle } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const requestGoogleIdToken = useGoogleIdToken()
+
+  const onPress = async () => {
+    setBusy(true)
+    try {
+      await signInWithGoogle(await requestGoogleIdToken())
+    } catch (err: any) {
+      Alert.alert('Google sign-in failed', err?.message || 'Try again.')
+      setBusy(false)
+    }
+  }
+
+  return <ProviderButton label="Sign in with Google" icon={<GoogleGlyph size={AUTH.controlHeight - 15} />} disabled={busy} onPress={onPress} />
 }

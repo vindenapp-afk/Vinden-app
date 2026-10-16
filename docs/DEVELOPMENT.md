@@ -16,7 +16,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
 | `packages/api/src/` | Shared fetch clients, hooks and response mapping |
 | `design-system/` | Native UI source, tokens, specs and verification tools |
-| `infra/`, `.github/workflows/`, `scripts/` | Runtime source, active CI, QA/reliability tooling |
+| `infra/`, `scripts/` | Runtime source, CI/CD (`infra/codebuild/`, `infra/terraform/modules/cicd`), QA/reliability tooling |
 
 ## Environment setup
 
@@ -274,7 +274,7 @@ Grafana 3001, Prometheus 9090, Alertmanager 9093, Tempo 3200/OTLP 4318. The defa
 
 ## Build, release and recovery workflow
 
-Active automation lives only in the root `.github/`: [`ci.yml`](../.github/workflows/ci.yml) (backend image/unit/integration, AI tests, browser lint/tests/build, mobile typecheck and exports, Terraform fmt/validate/tfsec, and a full-stack job that boots the compose stack, runs smoke, kills replicas under load, load-smokes and restore-drills), [`design-system.yml`](../.github/workflows/design-system.yml) and [`cd.yml`](../.github/workflows/cd.yml) (gated AWS deploy; see the [AWS runbook](deployment/aws.md)).
+CI/CD runs on AWS (CodeBuild + CodePipeline, Terraform module `infra/terraform/modules/cicd`), not GitHub Actions. [`infra/codebuild/ci.yml`](../infra/codebuild/ci.yml) is one batch build with an entry per job (backend image/unit/integration, AI tests, browser lint/tests/build, mobile typecheck and exports, design-system gates, Terraform fmt/validate/tfsec, secret scan, and a full-stack job that boots the compose stack, runs smoke, kills replicas under load, load-smokes and restore-drills). It runs on every pull request and on pushes to `main`/`development`, and reports one combined status to GitHub. The release pipeline re-runs it on the commit being released, waits for approval, then runs [`deploy-api.sh`](../scripts/aws/deploy-api.sh) and [`deploy-web.sh`](../scripts/aws/deploy-web.sh); see the [AWS runbook](deployment/aws.md#cicd-on-aws).
 
 The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 

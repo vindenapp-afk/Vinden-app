@@ -1,10 +1,10 @@
 output "bucket_name" {
-  description = "S3 bucket the CD pipeline syncs the SPA build into (repository variable WEB_BUCKET)"
+  description = "S3 bucket the CD pipeline syncs the SPA build into"
   value       = aws_s3_bucket.web.bucket
 }
 
 output "distribution_id" {
-  description = "CloudFront distribution id (repository variable CLOUDFRONT_DISTRIBUTION_ID)"
+  description = "CloudFront distribution id"
   value       = aws_cloudfront_distribution.web.id
 }
 

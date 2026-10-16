@@ -1,0 +1,12 @@
+# Repository tooling: doc links, CI shell scripts (Node built-ins and bash only).
+version: 0.2
+env:
+  shell: bash
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  build:
+    commands:
+      - node scripts/docs/check-links.cjs
+      - for f in scripts/ci/*.sh scripts/aws/deploy-*.sh; do bash -n "$f" || exit 1; done

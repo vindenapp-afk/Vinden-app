@@ -439,7 +439,8 @@ resource "aws_ecs_service" "ai" {
     registry_arn = aws_service_discovery_service.ai.arn
   }
 
-  # CD registers a new revision on every deploy (cd.yml rolls api+worker+ai);
+  # CD registers a new revision on every deploy (scripts/aws/deploy-api.sh
+  # rolls api+worker+ai);
   # without this a later apply would revert to the revision in state.
   lifecycle {
     ignore_changes = [task_definition]

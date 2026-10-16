@@ -280,12 +280,12 @@ module "alarms" {
 }
 
 output "web_bucket" {
-  description = "Repository variable WEB_BUCKET for the CD workflow"
+  description = "Web bucket the deploy-web build syncs into"
   value       = module.web.bucket_name
 }
 
 output "web_distribution_id" {
-  description = "Repository variable CLOUDFRONT_DISTRIBUTION_ID for the CD workflow"
+  description = "Distribution the deploy-web build invalidates"
   value       = module.web.distribution_id
 }
 
@@ -296,4 +296,36 @@ output "web_domain_name" {
 
 output "alarm_topic_arn" {
   value = module.alarms.topic_arn
+}
+
+# CI/CD on AWS (modules/cicd). A v* tag releases; pull-request CI runs in the
+# staging account only.
+module "cicd" {
+  source              = "../../modules/cicd"
+  environment         = "production"
+  github_repository   = "vindenapp-afk/Vinden-app"
+  deploy_branch       = "main"
+  deploy_tag_patterns = ["v*"]
+  require_approval    = true
+
+  cluster_name           = module.ecs.cluster_name
+  api_service_name       = module.ecs.api_service_name
+  worker_service_name    = module.ecs.worker_service_name
+  ai_service_name        = module.ecs.ai_service_name
+  ecr_api_repository_url = module.ecr.api_repository_url
+  ecr_ai_repository_url  = module.ecr.ai_repository_url
+  private_subnet_ids     = module.vpc.private_subnet_ids
+  app_security_group_id  = module.vpc.app_security_group_id
+  web_bucket_name        = module.web.bucket_name
+  web_distribution_id    = module.web.distribution_id
+  api_base_url           = "https://${var.web_domain != "" ? var.web_domain : module.web.domain_name}"
+}
+
+output "cicd_github_connection_status" {
+  description = "PENDING until the GitHub handshake is completed in the console"
+  value       = module.cicd.github_connection_status
+}
+
+output "cicd_pipeline_name" {
+  value = module.cicd.pipeline_name
 }

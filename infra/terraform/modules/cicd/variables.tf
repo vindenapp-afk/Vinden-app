@@ -41,9 +41,9 @@ variable "pr_webhook_enabled" {
 }
 
 variable "pr_ci_branches" {
-  description = "Branches whose pushes also run CI (pull requests always do)"
+  description = "Branches whose pushes also run PR CI (pull requests always do). Default none: the release pipeline runs CI on its own branch"
   type        = list(string)
-  default     = ["main", "development"]
+  default     = []
 }
 
 variable "cluster_name" {

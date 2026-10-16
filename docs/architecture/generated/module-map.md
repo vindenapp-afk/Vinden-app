@@ -44,7 +44,7 @@ flowchart LR
 | feed | 1 | 1 | content | — | **connections**, **content**, db, events, **privacy**, storage, **work-card** | — / — |
 | health | 2 | 0 | — | — | db, redis | — / — |
 | identity | 11 | 4 | — | — | auth, config, db, domain, mail, queue, **realtime** | — / — |
-| jobs | 12 | 8 | — | — | config, db, domain, **matching**, queue, **reports**, storage, **verification** | — / MATCH_INDEX |
+| jobs | 12 | 8 | — | — | config, db, domain, queue, **reports**, storage, **verification** | — / MATCH_INDEX |
 | media | 2 | 1 | — | — | db, domain, queue, storage | — / — |
 | messaging | 18 | 3 | connections | — | **community**, config, db, domain, queue, **realtime**, redis | LINK_PREVIEW / — |
 | notifications | 3 | 1 | — | — | db, notifications | — / — |
@@ -54,7 +54,7 @@ flowchart LR
 | search | 3 | 1 | — | — | **content**, db, events, **privacy**, queue | — / — |
 | settings | 14 | 1 | — | — | db, domain, queue, **realtime**, redis | — / — |
 | verification | 2 | 1 | works | — | db, domain, queue, **verification** | — / — |
-| works | 15 | 6 | content | — | **community**, **content**, db, domain, queue, redis, **work**, **work-card**, **work-feed** | — / — |
+| works | 15 | 6 | content | — | **community**, **content**, db, domain, queue, redis, **work**, **work-card** | — / — |
 
 Bold lib/ entries are domain logic living in `lib/` (see below).
 
@@ -67,14 +67,14 @@ Bold lib/ entries are domain logic living in `lib/` (see below).
 | company-access | modules/company, modules/events |
 | connections | modules/content, modules/feed |
 | content | modules/content, modules/feed, modules/search, modules/works |
-| matching | modules/jobs |
 | privacy | modules/feed, modules/profile, modules/search |
 | realtime | app.module.ts, modules/identity, modules/messaging, modules/realtime, modules/settings, workers |
 | reports | modules/communities, modules/company, modules/content, modules/events, modules/jobs |
-| verification | lib/matching, lib/work-card, modules/content, modules/jobs, modules/verification, workers |
+| verification | lib/work-card, modules/content, modules/jobs, modules/verification, workers |
 | work | modules/content, modules/works, workers |
 | work-card | modules/content, modules/feed, modules/works |
-| work-feed | modules/works |
+
+lib/ folders imported by nothing in src/: `matching`, `work-feed`
 
 ## Import cycles between modules
 

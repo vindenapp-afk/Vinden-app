@@ -1,7 +1,7 @@
 /**
  * Prints WHY a seeker gets the job feed they get: their weighted skill profile,
  * their family distribution, and every active job scored with its component
- * breakdown. The weights in src/lib/matching/ are starting values that want
+ * breakdown. The weights in src/modules/jobs/matching/ are starting values that want
  * tuning against real data — this is how you see the effect of a change.
  *
  * Ranks the same way the feed does, EXCEPT it ignores job_preferences (which
@@ -13,8 +13,8 @@
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
-import { scoreJob, WeightedSkill } from '../src/lib/matching/match-scoring';
-import { Family } from '../src/lib/matching/skill-families';
+import { scoreJob, WeightedSkill } from '../src/modules/jobs/matching/match-scoring';
+import { Family } from '../src/modules/jobs/matching/skill-families';
 
 const prisma = new PrismaClient();
 const RESPONSIVE_DAYS = 7;

@@ -167,7 +167,9 @@ data "aws_iam_policy_document" "build_common" {
     actions   = ["codeconnections:UseConnection"]
     resources = [aws_codeconnections_connection.github.arn]
     condition {
-      test     = "StringEquals"
+      # IfExists: some calls (CodePipeline's permission pre-check) carry no
+      # repository; StringEquals denied those. Other repositories stay denied.
+      test     = "StringEqualsIfExists"
       variable = "codeconnections:FullRepositoryId"
       values   = [var.github_repository]
     }
@@ -343,7 +345,9 @@ data "aws_iam_policy_document" "pipeline" {
     actions   = ["codeconnections:UseConnection"]
     resources = [aws_codeconnections_connection.github.arn]
     condition {
-      test     = "StringEquals"
+      # IfExists: some calls (CodePipeline's permission pre-check) carry no
+      # repository; StringEquals denied those. Other repositories stay denied.
+      test     = "StringEqualsIfExists"
       variable = "codeconnections:FullRepositoryId"
       values   = [var.github_repository]
     }
@@ -440,8 +444,22 @@ resource "aws_codebuild_project" "pr_ci" {
   }
 }
 
+# CodeBuild's account-level GitHub credential = this connection. Webhooks are
+# created through it (a project-level CODECONNECTIONS auth alone was refused by
+# GitHub with OAuthProviderException). One per account and server type, so only
+# the environment that runs PR CI (staging) sets it.
+resource "aws_codebuild_source_credential" "github" {
+  count = var.enable_pr_ci ? 1 : 0
+
+  auth_type   = "CODECONNECTIONS"
+  server_type = "GITHUB"
+  token       = aws_codeconnections_connection.github.arn
+}
+
 resource "aws_codebuild_webhook" "pr_ci" {
   count = var.enable_pr_ci && var.pr_webhook_enabled ? 1 : 0
+
+  depends_on = [aws_codebuild_source_credential.github]
 
   project_name = aws_codebuild_project.pr_ci[0].name
   build_type   = "BUILD_BATCH"

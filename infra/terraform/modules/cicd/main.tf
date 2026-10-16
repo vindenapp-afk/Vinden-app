@@ -398,6 +398,13 @@ resource "aws_codebuild_project" "pr_ci" {
   build_batch_config {
     service_role    = aws_iam_role.ci.arn
     timeout_in_mins = 90
+
+    # Explicit, or AWS fills in its defaults and every plan shows a diff. The
+    # CI batch has 11 entries; the cap stops a runaway buildspec from fanning out.
+    restrictions {
+      maximum_builds_allowed = 20
+      compute_types_allowed  = ["BUILD_GENERAL1_SMALL", "BUILD_GENERAL1_MEDIUM", "BUILD_GENERAL1_LARGE"]
+    }
   }
 
   artifacts {
@@ -472,6 +479,13 @@ resource "aws_codebuild_project" "ci" {
   build_batch_config {
     service_role    = aws_iam_role.ci.arn
     timeout_in_mins = 90
+
+    # Explicit, or AWS fills in its defaults and every plan shows a diff. The
+    # CI batch has 11 entries; the cap stops a runaway buildspec from fanning out.
+    restrictions {
+      maximum_builds_allowed = 20
+      compute_types_allowed  = ["BUILD_GENERAL1_SMALL", "BUILD_GENERAL1_MEDIUM", "BUILD_GENERAL1_LARGE"]
+    }
   }
 
   artifacts {

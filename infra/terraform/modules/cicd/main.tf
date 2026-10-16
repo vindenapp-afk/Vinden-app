@@ -477,14 +477,20 @@ resource "aws_codebuild_webhook" "pr_ci" {
     }
   }
 
-  filter_group {
-    filter {
-      type    = "EVENT"
-      pattern = "PUSH"
-    }
-    filter {
-      type    = "HEAD_REF"
-      pattern = "^refs/heads/(${join("|", var.pr_ci_branches)})$"
+  # Pushes too, only for the branches listed (default none): a push to the
+  # release branch already runs the full batch inside the release pipeline,
+  # and duplicate batches exhausted the account's 15-build queue.
+  dynamic "filter_group" {
+    for_each = length(var.pr_ci_branches) > 0 ? [1] : []
+    content {
+      filter {
+        type    = "EVENT"
+        pattern = "PUSH"
+      }
+      filter {
+        type    = "HEAD_REF"
+        pattern = "^refs/heads/(${join("|", var.pr_ci_branches)})$"
+      }
     }
   }
 }

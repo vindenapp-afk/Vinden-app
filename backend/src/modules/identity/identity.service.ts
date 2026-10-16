@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { RealtimeEmitter } from '../realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../../lib/realtime';
 
 export interface RoutingDecision {
   route: 'onboarding' | 'home';

@@ -18,7 +18,7 @@ import { CACHE_REDIS } from '../../lib/redis/redis.provider';
 import { QUEUES } from '../../lib/queue/queues';
 import { LINK_PREVIEW_FETCH_JOB } from '../../lib/queue/job-names';
 import { HatchConfigService } from '../../lib/config/config.service';
-import { RealtimeEmitter } from '../realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../../lib/realtime';
 import { MessagingService } from './messaging.service';
 import { SendMessageInput } from './schemas/message.schema';
 

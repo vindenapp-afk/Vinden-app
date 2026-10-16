@@ -13,7 +13,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
-import { RealtimeEmitterModule } from './modules/realtime/realtime-emitter.module';
+import { RealtimeEmitterModule } from './lib/realtime';
 import { OnboardingModule } from './modules/onboarding';
 import { ProfileModule } from './modules/profile';
 import { ConnectionsModule } from './modules/connections';

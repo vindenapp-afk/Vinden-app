@@ -1,5 +1,5 @@
 import { SchedulerWorker } from './scheduler.worker';
-import { ACCOUNT_PURGE_RECONCILE_JOB, OUTBOX_RETENTION_JOB } from '../lib/queue/job-names';
+import { ACCOUNT_PURGE_RECONCILE_JOB, OUTBOX_RETENTION_JOB } from '../../lib/queue/job-names';
 
 describe('SchedulerWorker account deletion recovery', () => {
   it('purges overdue SQL requests when their delayed Redis job is missing', async () => {

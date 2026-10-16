@@ -8,7 +8,7 @@ import { createDomainEvent } from '../../src/lib/domain';
 import { NotificationFanOutWorker } from '../../src/workers/notification-fan-out.worker';
 import { NotificationsService } from '../../src/modules/notifications';
 import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
-import { RealtimeEmitter } from '../../src/modules/realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../../src/lib/realtime';
 
 describe('NotificationFanOutWorker idempotency (Integration)', () => {
   let app: INestApplication;

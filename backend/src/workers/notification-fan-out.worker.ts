@@ -8,7 +8,7 @@ import { NotificationCategory } from '@prisma/client';
 import { Job } from 'bullmq';
 import { unreadCounts } from '../lib/notifications/unread-counts';
 import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
-import { RealtimeEmitter } from '../modules/realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../lib/realtime';
 
 /**
  * Worker that processes domain events and fans them out into notifications.

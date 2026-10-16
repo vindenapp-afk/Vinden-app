@@ -14,7 +14,7 @@ import { DelayedJobHelper } from '../../lib/queue/delayed-job.helper';
 import { ACCOUNT_PURGE_JOB } from '../../lib/queue/job-names';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
-import { RealtimeEmitter } from '../realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../../lib/realtime';
 
 /** 30-day grace window before the purge job fires (dev plan §C5). */
 export const ACCOUNT_PURGE_DELAY_MS = 30 * 24 * 60 * 60 * 1000;

@@ -10,7 +10,7 @@ The sections below are still ordered as a first-deployment checklist. Items mark
 
 ### Pending staging release: fail-closed CORS (`afbd32c`)
 
-Merged and built, **not deployed**. The image is `hatch-api:afbd32ca8b4ca1812a9aeda43c34a276d56ee5be`, digest `sha256:050c6592…`, ECR scan clean. Until it rolls out, staging's HTTP CORS is restricted by the `CORS_ORIGINS` secret, but Socket.IO still accepts any `Origin`.
+Merged and built, **not deployed**. The `hatch-api` image is tagged with the full SHA of commit `afbd32c`, digest `sha256:050c6592…`, ECR scan clean. Until it rolls out, staging's HTTP CORS is restricted by the `CORS_ORIGINS` secret, but Socket.IO still accepts any `Origin`.
 
 Each step below needs separate approval:
 1. Register the recovery copies of the current api and worker task definitions (rollback targets).

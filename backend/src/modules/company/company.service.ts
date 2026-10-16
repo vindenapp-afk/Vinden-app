@@ -16,6 +16,12 @@ import { getCompanyRole, assertAdmin } from '../../lib/company-access';
 import { PeopleService } from './people.service';
 import { CreateCompanyDto, ReportCompanyDto, UpdateCompanyDto } from './schemas/company.schema';
 
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_MY_COMPANIES = 100;
+
 const VISUAL_KINDS: MediaKind[] = ['company_logo', 'company_banner', 'post_media', 'cover_image'];
 
 /**
@@ -100,6 +106,7 @@ export class CompanyService {
     const rows = await this.prisma.company.findMany({
       where: { deletedAt: null, members: { some: { userId, role: 'admin' } } },
       orderBy: { createdAt: 'desc' },
+      take: MAX_MY_COMPANIES,
       select: {
         id: true,
         name: true,

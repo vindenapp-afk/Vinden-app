@@ -16,6 +16,12 @@ import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
 import { RealtimeEmitter } from '../../lib/realtime';
 
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_LISTED_BLOCKS = 500;
+
 /** 30-day grace window before the purge job fires (dev plan §C5). */
 export const ACCOUNT_PURGE_DELAY_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -200,6 +206,7 @@ export class SettingsService {
       where: { state: 'blocked', requestedBy: userId },
       select: { userId: true, connectionId: true },
       orderBy: { updatedAt: 'desc' },
+      take: MAX_LISTED_BLOCKS,
     });
     const blockedIds = rows.map((r) => (r.userId === userId ? r.connectionId : r.userId));
     if (blockedIds.length === 0) return { items: [] };

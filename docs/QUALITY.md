@@ -26,9 +26,42 @@ Separate source implementation, unit/component assertions, fixture-browser inter
 | Mobile | typecheck clean; web/Android exports pass |
 | Full stack (`stack smoke`) | 13/13 end-to-end checks |
 | Fault drills | api kill, worker kill, cache/queue Redis, MinIO, AI, Postgres, queue loss + replay, backup→restore: all as recorded in the audit |
-| Terraform | `fmt`, `validate` (both environments), tfsec HIGH+ clean — **never planned or applied** |
+| Terraform | `fmt`, `validate` (both environments) and tfsec HIGH+ clean. **Staging** was planned and applied on 15 Oct 2026; **production** has never been planned or applied |
 
 UI evidence from 5 October (108 registry icons at 320/393/430 px, home/comments fixtures, typography weights, name editor) stands for the code paths it covered; the intermittent Expo Go icon report is **not** confirmed fixed on a physical Android device.
+
+## Mobile release-bundle guard
+
+`EXPO_PUBLIC_*` values are compiled into the JavaScript bundle, so a release built on a machine with a dev token or a LAN API URL in its environment ships them. The development-only token guard is included in this branch. The separate pending bundle-inspection work in `.local/wt-android` (not merged; see [DEVELOPMENT](DEVELOPMENT.md#mobile-expo-go-on-a-physical-phone-default)) adds export inspection:
+
+- `mobile/src/utils/config.ts` reads `EXPO_PUBLIC_DEV_TOKEN` only in development builds (`__DEV__`).
+- `scripts/mobile/check-release-bundle.mjs` (7 `node --test` cases) runs in the CI Mobile job. It makes a production Android export (`--no-bytecode --clear`) with a **sentinel** token and a CI API URL, then fails if any of these hold:
+  - the sentinel is present;
+  - the URL is missing;
+  - `http://localhost:<port>` (React Native's own `:8081` constant excepted), `10.0.2.2` or a plain-HTTP private-LAN host appears;
+  - only Hermes bytecode is present, since its strings aren't reliably searchable.
+
+Evidence, 15 Oct 2026:
+- The guard **fails** on a pre-fix export and **passes** on the fixed one.
+- A Gradle release build of the fix runs on an emulator, and its Hermes bundle contains the staging host but not the sentinel.
+
+Never use a real token for this check.
+
+## Manual QA and reliability tools
+
+These scripts are run by hand; CI does not use them. They record evidence in `.local/` and need the services they test (a stack, a browser, Docker).
+
+| Script | Purpose |
+|---|---|
+| `scripts/qa/audit-controls.cjs` | Inventory of interactive controls (coverage list, not test evidence) |
+| `scripts/qa/{home,comments,settings,performance}-browser.cjs` | Playwright fixture checks (layout, interactions, injected failures, paint timings); not live persistence |
+| `scripts/qa/icons-browser.cjs` | Playwright check of the real mobile SVG icons in the Expo web development gallery |
+| `scripts/qa/screen-inventory.cjs`, `design-reference-inventory.cjs` | Static route/overlay discovery and design-reference inventory (source evidence, not visual QA) |
+| `scripts/qa/web-reference-icons.cjs` | Regenerates the browser icon set from the Expo icon paths (browser-used icons only) |
+| `scripts/qa/predeployment-evidence.cjs` | Read-only source/test evidence collection; never reads environment values |
+| `scripts/qa/release-image.cjs` | Production-mode boot gate for the API image against disposable Postgres/Redis |
+| `scripts/qa/compress-web-fonts.py` | Rebuilds lossless WOFF font assets (needs `fonttools`) |
+| `scripts/reliability/{inventory,build-rollback,check-docker-image}.cjs` | Reliability inventory, rollback-build and Docker-image checks |
 
 ## Release blockers
 
@@ -36,7 +69,7 @@ UI evidence from 5 October (108 registry icons at 320/393/430 px, home/comments 
 |---|---|
 | High | **Legal content:** terms/privacy/guideline routes contain unavailable content. Approved legal text, account-data/journal retention and complete deletion acceptance are required |
 | High | **Real devices and providers:** physical Android acceptance, live provider flows (Groq, Pinecone, FCM, SMTP), screen-reader testing |
-| High | **AWS is unproven:** infrastructure is written and validated but has never been applied; staging deploy, RDS snapshot/PITR restore, rollback and alarm-delivery drills outstanding ([AWS runbook](deployment/aws.md)) |
+| High | **AWS is only partly proven:** staging has run since 15 Oct 2026 (smoke audit: pass with known issues, `docs/deployment/staging-smoke-test-2026-10-15.md`). The fail-closed CORS fix (`afbd32c`) is built but **not yet deployed** to staging, so its Socket.IO still accepts any `Origin`. Production has never been applied. RDS snapshot/PITR restore, rollback and alarm-delivery drills are outstanding ([AWS runbook](deployment/aws.md)) |
 | High | **Capacity:** no load/soak on production-size compute; laptop p95 332 ms vs the 300 ms target |
 | Medium | **Media safety:** uploads are type/size checked but not malware-scanned or re-encoded (post-processing worker is a stub) |
 | Medium | **Coverage:** every screen/control/state is not tested; notifications, works vouches/shares, moderation actions and event attendee lists were not authorization-swept; native/browser parity unaccepted |

@@ -27,10 +27,13 @@ coverage/
 # Expo (mobile/)
 .expo/
 *.jks
+*.keystore
+credentials.json
 *.p8
 *.p12
 *.key
 *.mobileprovision
+keystore.properties
 
 # Terraform (infra/terraform) — provider plugins (large), local state, crash
 # logs, tfvars secrets. NOTE: .terraform.lock.hcl is deliberately NOT ignored —

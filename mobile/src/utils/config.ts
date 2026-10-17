@@ -9,8 +9,22 @@ export const WS_URL =
   process.env.EXPO_PUBLIC_WS_URL || API_URL.replace(/\/api\/v1\/?$/, '')
 
 // Optional bearer token for local development before signing in manually.
-export const DEV_TOKEN = process.env.EXPO_PUBLIC_DEV_TOKEN || ''
+export const DEV_TOKEN =
+  typeof __DEV__ !== 'undefined' && __DEV__ ? process.env.EXPO_PUBLIC_DEV_TOKEN || '' : ''
 
 // Google Sign-In OAuth client id (must match the backend's GOOGLE_CLIENT_ID).
 // See src/utils/googleSignIn.ts + AuthProvider.signInWithGoogle.
 export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || ''
+
+const publicHttpsUrl = (value: string | undefined) => {
+  try {
+    const url = new URL(value || '')
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : ''
+  } catch { return '' }
+}
+
+export const PRIVACY_POLICY_URL = publicHttpsUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL)
+export const TERMS_URL = publicHttpsUrl(process.env.EXPO_PUBLIC_TERMS_URL)
+export const ACCOUNT_DELETION_URL = publicHttpsUrl(process.env.EXPO_PUBLIC_ACCOUNT_DELETION_URL)
+const supportEmail = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || ''
+export const SUPPORT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail) ? supportEmail : ''

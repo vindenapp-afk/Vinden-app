@@ -225,8 +225,10 @@ export class MessageFlowService {
 
     let nextCursor: string | undefined;
     if (participations.length > opts.limit) {
-      const extra = participations.pop();
-      nextCursor = extra?.conversationId;
+      // Last returned row as cursor: the next page skips the cursor row itself
+      // (skip: 1), so using the popped extra row dropped one conversation per page.
+      participations.pop();
+      nextCursor = participations[participations.length - 1].conversationId;
     }
 
     const unread = (await this.getUnreadCounts(userId)).conversations;

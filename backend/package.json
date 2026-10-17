@@ -20,6 +20,7 @@
     "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "jest",
+    "openapi:export": "ts-node --transpile-only scripts/api/export-openapi.ts",
     "test:integration": "jest --config jest.integration.config.ts",
     "typecheck": "tsc --noEmit",
     "prisma:migrate": "npx prisma migrate dev",

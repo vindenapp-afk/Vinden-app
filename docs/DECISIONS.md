@@ -104,13 +104,23 @@ Use this file for choices with lasting product or technical consequences. Record
 
 ## D9 — AWS topology and deployment path
 
-**Status:** written and validated; **not applied**.
+**Status:** staging applied and released through the pipeline (16 Oct 2026); production written, validated and not applied (it shares the staging account under `hatch-prod-*` names).
 
-**Decision:** CloudFront serves the SPA from private S3 and routes `/api/*` and `/socket.io/*` to the ALB (same-origin, no CORS); ECS Fargate runs `api`, `worker`, `ai` and a one-shot `migrate`; RDS PostgreSQL 16 (pooled-by-Prisma + direct URLs; Neon was replaced to keep everything in AWS), two ElastiCache groups, S3 + CloudFront for media. GitHub Actions (OIDC, no stored keys) builds, pushes by digest, migrates, rolls with the circuit breaker and syncs the web bundle. Workers autoscale on backlog per task (CloudWatch EMF) and CPU; alarms feed one SNS topic. Queue durability: ElastiCache + failover notifications + outbox replay now; MemoryDB only if failovers prove costly (it is cluster-mode only and needs a BullMQ cluster connection and hash-tagged prefix first).
+**Decision:** CloudFront serves the SPA from private S3 and routes `/api/*` and `/socket.io/*` to the ALB (same-origin, no CORS); ECS Fargate runs `api`, `worker`, `ai` and a one-shot `migrate`; RDS PostgreSQL 16 (pooled-by-Prisma + direct URLs; Neon was replaced to keep everything in AWS), two ElastiCache groups, S3 + CloudFront for media. AWS CodeBuild + CodePipeline (`modules/cicd`; GitHub Actions was dropped on 16 Oct 2026) runs CI on pull requests and, on pushes to `main` (staging) or `v*` tags (production), CI → manual approval → build/push `:<sha>` images, migrate, roll with the circuit breaker, then sync the web bundle. Workers autoscale on backlog per task (CloudWatch EMF) and CPU; alarms feed one SNS topic. Queue durability: ElastiCache + failover notifications + outbox replay now; MemoryDB only if failovers prove costly (it is cluster-mode only and needs a BullMQ cluster connection and hash-tagged prefix first).
 
 **Reasoning/alternatives:** one image for api/worker/migrate keeps deploys atomic. RDS/Aurora and a dedicated vector store were not chosen at this scale; the two-URL DB pattern keeps a later switch code-free.
 
 **Consequences:** see the [AWS runbook](deployment/aws.md) for prerequisites, the secrets contract and the list of unproven items.
+
+## D10 — Module boundaries and data ownership in the backend
+
+**Status:** decided 17 Oct 2026; cleanup in progress (see [ARCHITECTURE.md](architecture/ARCHITECTURE.md)).
+
+**Decision:** feature modules depend on each other only through their barrels, without cycles; `lib/` holds infrastructure only; every Prisma model has one owning module that writes it; services throw domain errors with stable codes that the global filter maps to the same HTTP statuses as today. The module map is generated from the code and checked in CI.
+
+**Reasoning/alternatives:** a repository layer over Prisma was considered and rejected (it duplicates Prisma's typed client without adding a boundary); enforcing ownership per module gives the boundary without the indirection. Splitting into separate services was rejected at this scale.
+
+**Consequences:** domain folders move out of `lib/` one PR at a time; cross-module writes move behind owner services or domain events; behaviour and the API stay unchanged.
 
 ## Open decisions
 

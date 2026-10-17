@@ -25,7 +25,7 @@ The fetch client takes token access by injection rather than owning storage (web
 | Messaging / realtime / notifications | conversation access, message persistence, sockets, delivery, unread state |
 | Media / health / canary | upload lifecycle, operational probes, diagnostics |
 
-Domain services must perform object-level ownership and membership checks themselves; the global guards authenticate but do not authorise resources. Cross-module imports go through the module's public barrel.
+Domain services must perform object-level ownership and membership checks themselves; the global guards authenticate but do not authorise resources. Cross-module imports should go through the module's public barrel; the remaining deep imports, the one module cycle and the domain code still in `lib/` are listed in [ARCHITECTURE.md](ARCHITECTURE.md) with the cleanup order.
 
 Data families (authoritative schema: `backend/prisma/schema.prisma`, 80 models, plus `migrations/`): account/social (users, sessions, role profiles, preferences, connections/blocks) · content/evidence (posts, blogs, portfolios, media, reactions/comments/saves/reposts, vouches, verification results/skills) · groups (communities, members, invites, moderation, events, attendees, waitlists) · recruiting (companies, jobs, preferences, applications, résumés, interviews) · communications (conversations, participants, messages, notifications, devices) · operational (domain outbox, idempotency records, consumer receipts, dead-letter records, search/vector projections). pgvector holds job/candidate vectors; Pinecone Inference only produces embeddings and is not the vector store.
 
@@ -39,10 +39,11 @@ backend/
                                  Swagger (non-prod), private /metrics server on METRICS_PORT
   src/app.module.ts              global guards + interceptors (order matters), module graph
   src/common/{guards,interceptors,filters,decorators}
-  src/lib/                       infrastructure (config, db, redis, queue, storage, auth, metrics, domain, verification…)
+  src/lib/                       infrastructure (config, db, redis, queue, storage, auth, metrics, domain…) plus, today,
+                                 domain folders (content, community, work, verification…) that ARCHITECTURE.md moves into modules
   src/modules/<domain>/          controllers, services, Zod schemas, per-module specs
   src/workers/                   BullMQ consumers (+ modules/profile/activity-log.worker.ts)
-  prisma/                        schema.prisma (80 models), migrations/ (27 applied)
+  prisma/                        schema.prisma (80 models), migrations/ (28 applied)
   ai-service/                    FastAPI sidecar (Python 3.12)
 frontend/ (web)   mobile/ (Expo)   packages/api (shared client + hooks)   design-system/
 infra/{docker,edge,observability,terraform}   scripts/stack/stack.mjs

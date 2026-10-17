@@ -19,6 +19,17 @@ export const configSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     PORT: z.coerce.number().default(3000),
+    INTEGRATIONS_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
+    GITHUB_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
+    GITHUB_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
+    FIGMA_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
+    FIGMA_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
+    LINKEDIN_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
+    LINKEDIN_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
+    BILLING_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
+    STRIPE_SECRET_KEY: z.preprocess(blankAsUnset, z.string().min(1).optional()),
+    STRIPE_PRICE_ID: z.preprocess(blankAsUnset, z.string().startsWith('price_').optional()),
+    STRIPE_WEBHOOK_SECRET: z.preprocess(blankAsUnset, z.string().startsWith('whsec_').optional()),
 
     // Stage 10: one image, two ECS services. `api` serves HTTP/WS and registers
     // NO BullMQ workers; `worker` runs the workers (+ health/metrics) and no

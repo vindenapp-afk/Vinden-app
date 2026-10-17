@@ -41,7 +41,7 @@ Desktop screens now have persistent navigation for Home, Community, Events, Work
 
 ## Functional boundaries
 
-The inventory maps reference areas to code; it does **not** certify pixel parity for every exported modal, state or role. Existing unsupported capabilities remain unsupported: podcast/product publishing, Apple sign-in, remote integration OAuth, billing, campus representative services, and published legal documents require their respective services or content. They are not enabled with simulated success. Advanced settings has no specified design in the source export. Existing email-code and EAS verification limitations are documented in the [staging report](../deployment/staging-client-validation-2026-10-16.md).
+The inventory maps reference areas to code; it does **not** certify pixel parity for every exported modal, state or role. Podcast/product publishing now has client composers and additive backend persistence. Web billing and profile integrations have real server adapters and honest unconfigured states; their provider activation is deferred. Apple sign-in, campus representative services, and published legal documents still require services or approved content. They are not enabled with simulated success. Advanced settings has no specified design in the source export. Existing email-code and EAS verification limitations are documented in the [staging report](../deployment/staging-client-validation-2026-10-16.md).
 
 ## Validation
 
@@ -49,4 +49,21 @@ The local web preview uses a temporary, uncommitted proxy to the live staging AP
 
 All 58 route checks passed: 29 authenticated routes at both 393×852 and 1440×1000, with no horizontal overflow, failed API responses or unhandled page errors. Work library switching and anonymous auth layouts were also checked. All 158 frontend tests across 38 files passed, including My Work/Saved separation, search and pagination. Mobile type checking, the Android JS export and staging release-bundle checks passed. Frontend lint completed with existing warnings and the production build passed. Native Sunrise artwork, the Vinden feed icon, main tabs, profile, settings and sign-out were inspected on the API 36 Android emulator. Startup required a cold boot after the emulator crash reporter failed; Metro also needed an IPv4-reachable listener for the adb reverse tunnel. These were local emulator/server issues, not backend changes.
 
-No backend, database schema, AWS service, infrastructure or deployment configuration is changed by this UI branch. Launcher/splash changes take effect in the next native build; Expo Go does not replace its own launcher icon.
+The follow-up scope explicitly authorizes backend/schema changes: additive publication metadata, billing records and verified profile links. This document?s earlier route audit predates those follow-up changes and is not proof of their live deployment. Launcher/splash changes take effect in the next native build; Expo Go does not replace its own launcher icon.
+
+## Follow-up validation (2026-10-17)
+
+The existing Play package is `com.hatch.android.app`, per the owner. Expo login,
+project creation/linking and preview endpoint configuration succeeded; see the
+[Android runbook](../deployment/android.md). Play signing verification is deferred
+by the owner. Billing activation/prices and legal publication are also deferred.
+OAuth provider configuration is handed off in the [Claude prompt](../deployment/claude-integrations-handoff.md).
+
+Backend publication/billing/integration unit tests: 16 passed. Web regression
+suite: 158 passed; production web build and backend/mobile typechecks passed.
+Podcast/product publish/detail/feed/delete integration tests previously passed;
+the full additive migration set applied successfully against isolated PostgreSQL/Redis, with all 11 content lifecycle integration tests passing.
+
+The reference inventory remains a coverage map, not a certification that every
+screenshot/state matches visually. Real inbox OTP/password-reset completion and
+final PR merge/deployment must be reported separately from local validation.

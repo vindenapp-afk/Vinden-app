@@ -165,6 +165,9 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
     } else if (post.portfolio) {
       title = post.portfolio.title;
       body = post.portfolio.shortDescription;
+    } else if (post.publication && typeof post.publication === 'object' && !Array.isArray(post.publication)) {
+      title = typeof post.publication.title === 'string' ? post.publication.title : null;
+      body = [post.publication.subtitle, post.contentText].filter((value) => typeof value === 'string').join(' ');
     } else {
       body = post.contentText;
     }

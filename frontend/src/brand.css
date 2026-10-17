@@ -82,3 +82,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .desktop-nav-link, .desktop-create, .auth-continue { transition: background-color 150ms, color 150ms; }
 }
+
+.publication-link { display: inline-flex; align-items: center; margin: 10px 0; padding: 9px 16px; border-radius: 999px; background: #edf4ff; color: #1054b7; text-decoration: none; font-size: 14px; font-weight: 500; }

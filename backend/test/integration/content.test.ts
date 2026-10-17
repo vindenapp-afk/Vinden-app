@@ -289,4 +289,16 @@ describe('Content lifecycle (Integration)', () => {
     );
     expect((found.results ?? []).some((x: any) => x.entityId === post.body.id)).toBe(true);
   });
+  it.each(['podcast', 'product'])('publishes a %s with readable detail, feed metadata and normal deletion', async (kind) => {
+    const publication = { kind, title: 'Publication lifecycle', url: 'https://vindenapp.com/demo', subtitle: 'Built with peers' };
+    const created = await auth(request(app.getHttpServer()).post('/api/v1/posts').set('Idempotency-Key', generateId()).send({ postType: kind, publication })).expect(201);
+    expect(created.body.publication).toEqual(publication);
+    const detail = await auth(request(app.getHttpServer()).get(`/api/v1/posts/${created.body.id}`)).expect(200);
+    expect(detail.body.title).toBe(publication.title);
+    const feed = await auth(request(app.getHttpServer()).get('/api/v1/feed/home')).expect(200);
+    expect(feed.body.items.find((p: any) => p.id === created.body.id)?.publication).toEqual(publication);
+    await auth(request(app.getHttpServer()).delete(`/api/v1/posts/${created.body.id}`)).expect(200);
+    await auth(request(app.getHttpServer()).get(`/api/v1/posts/${created.body.id}`)).expect(404);
+  });
+
 });

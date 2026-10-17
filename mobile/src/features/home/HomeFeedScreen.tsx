@@ -483,6 +483,8 @@ export default function HomeFeedScreen() {
     else if (choice === "work") router.push("/work/new");
     else if (choice === "blog") router.push("/blogs/new" as any);
     else if (choice === "event") router.push("/events/new");
+    else if (choice === "podcast") router.push("/podcasts/new" as any);
+    else if (choice === "product") router.push("/products/new" as any);
     else setUnavailableChoice(SOON[choice] + " is not available yet");
   };
   const unreadMessages = useTotalUnreadMessages(useSocketEvent);

@@ -303,6 +303,8 @@ enum CommunityJoinRequestStatus {
 enum PostType {
   text
   media
+  podcast
+  product
   article // blog (Markdown)
   work // portfolio (block-based)
   event // reserved: body table built in Stage 6; surfaced as a card only
@@ -997,6 +999,7 @@ model Post {
   authorId     String         @map("author_id") @db.Uuid
   postType     PostType       @map("post_type")
   contentText  String?        @map("content_text") @db.VarChar(10000) // ≤10,000 chars
+  publication  Json?         @db.JsonB
   visibility   PostVisibility @default(everyone)
   communityId  String?        @map("community_id") @db.Uuid // single community per post (V1)
   location     String?
@@ -1042,6 +1045,21 @@ model Post {
   @@index([companyId, createdAt(sort: Desc)]) // Stage 8 — Overview rails
   @@index([status, scheduledFor])
   @@map("posts")
+}
+
+model BillingAccount {
+  userId           String @id @map("user_id") @db.Uuid
+  stripeCustomerId String @unique @map("stripe_customer_id")
+  subscriptionId   String? @map("subscription_id")
+  status           String @default("free")
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  @@map("billing_accounts")
+}
+
+model BillingWebhookReceipt {
+  id          String @id
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz()
+  @@map("billing_webhook_receipts")
 }
 
 model PostMedia {
@@ -2026,4 +2044,17 @@ model EventConsumerReceipt {
 
   @@id([consumer, eventId])
   @@map("event_consumer_receipts")
+}
+
+// Only verified profile identity is retained. OAuth access tokens are not stored.
+model LinkedProfile {
+  userId String @map("user_id") @db.Uuid
+  provider String @db.VarChar(20)
+  externalId String @map("external_id") @db.VarChar(200)
+  displayName String @map("display_name") @db.VarChar(200)
+  connectedAt DateTime @default(now()) @map("connected_at") @db.Timestamptz()
+
+  @@id([userId, provider])
+  @@unique([provider, externalId])
+  @@map("linked_profiles")
 }

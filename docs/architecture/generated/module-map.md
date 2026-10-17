@@ -74,8 +74,6 @@ Bold lib/ entries are domain logic living in `lib/` (see below).
 | work | modules/content, modules/works, workers |
 | work-card | modules/content, modules/feed, modules/works |
 
-lib/ folders imported by nothing in src/: `matching`, `work-feed`
-
 ## Import cycles between modules
 
 None.

@@ -26,7 +26,7 @@ const googleClaims = (sub: string, email: string) => ({
 
 describe('Google sign-in and account linking (Integration)', () => {
   let app: INestApplication;
-  let containers: any;
+  let containers: Awaited<ReturnType<typeof setupTestContainers>> | undefined;
   let prisma: PrismaService;
 
   beforeAll(async () => {

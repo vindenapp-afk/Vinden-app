@@ -12,7 +12,7 @@ import { Server, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { Logger, Inject, OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
-import { ClerkService } from '../../lib/clerk/clerk.service';
+import { SessionTokenService } from '../../lib/auth/session-token.service';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { isInfrastructureError } from '../../lib/db/infrastructure-error';
 import { HatchConfigService } from '../../lib/config/config.service';
@@ -26,12 +26,12 @@ import { RealtimeEmitter } from './realtime-emitter.service';
 
 /**
  * Strongly-typed data we attach to every authenticated socket. Keyed by the
- * *internal* user id (mirrors ClerkAuthGuard) so rooms/presence share the key
+ * *internal* user id (mirrors SessionAuthGuard) so rooms/presence share the key
  * space every other subsystem uses.
  */
 export interface RealtimeSocketData {
   userId: string;
-  clerkUserId: string;
+  authSubject: string;
   /** Session the handshake token belongs to — lets logout/revoke drop this socket. */
   sessionId?: string;
 }
@@ -71,7 +71,7 @@ export class RealtimeGateway
   private adapterSub?: Redis;
 
   constructor(
-    private clerkService: ClerkService,
+    private sessionTokens: SessionTokenService,
     private prisma: PrismaService,
     private config: HatchConfigService,
     private emitter: RealtimeEmitter,
@@ -118,16 +118,16 @@ export class RealtimeGateway
       }
 
       // 1. Verify the Clerk session token.
-      const { sub: clerkUserId, sessionId } = await this.clerkService.verifySessionToken(token);
+      const { sub: authSubject, sessionId } = await this.sessionTokens.verifySessionToken(token);
 
       // 2. Resolve to the internal user and apply the gated-surface rules.
       const user = await this.prisma.user.findUnique({
-        where: { clerkId: clerkUserId },
+        where: { authSubject: authSubject },
         select: { id: true, accountStatus: true, isOnboardingComplete: true },
       });
 
       if (!user) {
-        this.logger.warn(`Connection rejected: no user for clerkId=${clerkUserId} (webhook race)`);
+        this.logger.warn(`Connection rejected: no user for authSubject=${authSubject} (webhook race)`);
         client.disconnect(true);
         return;
       }
@@ -144,7 +144,7 @@ export class RealtimeGateway
 
       // 3. Store typed identity, join the per-user room, register presence.
       client.data.userId = user.id;
-      client.data.clerkUserId = clerkUserId;
+      client.data.authSubject = authSubject;
       client.data.sessionId = sessionId;
       client.join(`user:${user.id}`);
       await this.redis.set(`presence:${user.id}`, 'online', 'EX', PRESENCE_TTL_SECONDS);

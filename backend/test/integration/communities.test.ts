@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -13,8 +13,8 @@ import { createDomainEvent } from '../../src/lib/domain/events/event-factory';
 
 /**
  * Stage 5 flagship lifecycle over real Postgres + Redis. Multi-user auth trick
- * (same as messaging.test): the mocked ClerkService returns `sub === token`, so
- * a Bearer token *is* the caller's clerkId; identity switches with the token.
+ * (same as messaging.test): the mocked SessionTokenService returns `sub === token`, so
+ * a Bearer token *is* the caller's authSubject; identity switches with the token.
  */
 describe('Communities (Integration)', () => {
   let app: INestApplication;
@@ -22,7 +22,7 @@ describe('Communities (Integration)', () => {
   let prisma: PrismaService;
   let redis: any;
 
-  // tokens == clerkIds; users seeded with matching clerkId
+  // tokens == clerkIds; users seeded with matching authSubject
   const TOKENS = ['ua', 'ub', 'uc', 'ud', 'ue', 'uf', 'ug'];
   const ids: Record<string, string> = {};
   const auth = (t: string) => `Bearer ${t}`;
@@ -56,7 +56,7 @@ describe('Communities (Integration)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(ClerkService)
+      .overrideProvider(SessionTokenService)
       .useValue(clerkMock)
       .compile();
 
@@ -95,7 +95,7 @@ describe('Communities (Integration)', () => {
       await prisma.user.create({
         data: {
           id: ids[t],
-          clerkId: t,
+          authSubject: t,
           primaryEmail: `${t}@hatch.app`,
           username: t,
           firstName: t.toUpperCase(),

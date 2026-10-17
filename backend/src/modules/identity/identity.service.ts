@@ -77,9 +77,9 @@ export class IdentityService {
   }
 
   /** Powers Settings → Security → Active Sessions. */
-  async listSessions(clerkUserId: string) {
+  async listSessions(authSubject: string) {
     const user = await this.prisma.user.findUnique({
-      where: { clerkId: clerkUserId },
+      where: { authSubject: authSubject },
       select: { id: true },
     });
     if (!user) throw new NotFoundException('Account not found');
@@ -146,7 +146,7 @@ export class IdentityService {
       await tx.user.update({
         where: { id: userId },
         data: {
-          clerkId: `deleted_${userId}`,
+          authSubject: `deleted_${userId}`,
           firstName: 'Deleted',
           lastName: 'User',
           username: null,
@@ -180,9 +180,9 @@ export class IdentityService {
   }
 
   /** Revoke only a session belonging to the authenticated account. */
-  async revokeSession(sessionId: string, clerkUserId: string) {
+  async revokeSession(sessionId: string, authSubject: string) {
     const user = await this.prisma.user.findUnique({
-      where: { clerkId: clerkUserId },
+      where: { authSubject: authSubject },
       select: { id: true },
     });
     if (!user) throw new NotFoundException('Account not found');

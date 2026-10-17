@@ -4,7 +4,7 @@ import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
 import { createMockClerkService, createMockClerkUserId } from '../factories/token.factory';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -14,13 +14,13 @@ describe('Connections (Integration)', () => {
   let app: INestApplication;
   let containers: any;
   let prisma: PrismaService;
-  let clerkUserId: string;
+  let authSubject: string;
   let userId1: string;
   let userId2: string;
 
   beforeAll(async () => {
     containers = await setupTestContainers();
-    clerkUserId = createMockClerkUserId();
+    authSubject = createMockClerkUserId();
     userId1 = generateId();
     userId2 = generateId();
 
@@ -28,8 +28,8 @@ describe('Connections (Integration)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(ClerkService)
-      .useValue(createMockClerkService(clerkUserId))
+      .overrideProvider(SessionTokenService)
+      .useValue(createMockClerkService(authSubject))
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -57,14 +57,14 @@ describe('Connections (Integration)', () => {
       data: [
         {
           id: userId1,
-          clerkId: clerkUserId, // Mock token represents user1
+          authSubject: authSubject, // Mock token represents user1
           primaryEmail: 'user1@hatch.app',
           accountStatus: 'active',
           isOnboardingComplete: true,
         },
         {
           id: userId2,
-          clerkId: `clerk_${generateId()}`,
+          authSubject: `clerk_${generateId()}`,
           primaryEmail: 'user2@hatch.app',
           accountStatus: 'active',
           isOnboardingComplete: true,

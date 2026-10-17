@@ -63,7 +63,7 @@ describe('Messaging events (Integration)', () => {
       data: [
         {
           id: userA,
-          clerkId: `c_${userA}`,
+          authSubject: `c_${userA}`,
           primaryEmail: 'a@h.app',
           accountStatus: 'active',
           isOnboardingComplete: true,
@@ -71,7 +71,7 @@ describe('Messaging events (Integration)', () => {
         },
         {
           id: userB,
-          clerkId: `c_${userB}`,
+          authSubject: `c_${userB}`,
           primaryEmail: 'b@h.app',
           accountStatus: 'active',
           isOnboardingComplete: true,

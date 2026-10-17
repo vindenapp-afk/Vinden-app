@@ -1,7 +1,7 @@
 import { RealtimeGateway, RealtimeSocketData } from './realtime.gateway';
 
 function makeMocks() {
-  const clerkService = {
+  const sessionTokens = {
     verifySessionToken: jest.fn(),
   };
   const prisma: any = {
@@ -33,7 +33,7 @@ function makeMocks() {
   };
 
   const gateway = new RealtimeGateway(
-    clerkService as any,
+    sessionTokens as any,
     prisma,
     config as any,
     emitter as any,
@@ -52,7 +52,7 @@ function makeMocks() {
 
   return {
     gateway,
-    clerkService,
+    sessionTokens,
     prisma,
     config,
     emitter,
@@ -89,8 +89,8 @@ describe('RealtimeGateway.handleConnection', () => {
   });
 
   it('rejects when Clerk token is invalid', async () => {
-    const { gateway, clerkService } = makeMocks();
-    clerkService.verifySessionToken.mockRejectedValue(new Error('bad'));
+    const { gateway, sessionTokens } = makeMocks();
+    sessionTokens.verifySessionToken.mockRejectedValue(new Error('bad'));
     const client = makeSocket();
     await gateway.handleConnection(client);
     expect(client.disconnect).toHaveBeenCalledWith(true);
@@ -98,8 +98,8 @@ describe('RealtimeGateway.handleConnection', () => {
 
   it('tells the client a dependency is down (not "invalid token") when the user lookup cannot reach the database', async () => {
     const { Prisma } = jest.requireActual('@prisma/client');
-    const { gateway, clerkService, prisma } = makeMocks();
-    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1', sessionId: 's1' });
+    const { gateway, sessionTokens, prisma } = makeMocks();
+    sessionTokens.verifySessionToken.mockResolvedValue({ sub: 'clerk_1', sessionId: 's1' });
     prisma.user.findUnique.mockRejectedValue(
       new Prisma.PrismaClientInitializationError("Can't reach database server", '6.0.0', 'P1001'),
     );
@@ -112,8 +112,8 @@ describe('RealtimeGateway.handleConnection', () => {
   });
 
   it('records the session id on an admitted socket (so logout can evict it)', async () => {
-    const { gateway, clerkService, prisma } = makeMocks();
-    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1', sessionId: 'sess-7' });
+    const { gateway, sessionTokens, prisma } = makeMocks();
+    sessionTokens.verifySessionToken.mockResolvedValue({ sub: 'clerk_1', sessionId: 'sess-7' });
     prisma.user.findUnique.mockResolvedValue({
       id: 'u1',
       accountStatus: 'active',
@@ -127,8 +127,8 @@ describe('RealtimeGateway.handleConnection', () => {
   });
 
   it('rejects when no user found (webhook race)', async () => {
-    const { gateway, clerkService, prisma } = makeMocks();
-    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
+    const { gateway, sessionTokens, prisma } = makeMocks();
+    sessionTokens.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
     prisma.user.findUnique.mockResolvedValue(null);
     const client = makeSocket();
     await gateway.handleConnection(client);
@@ -136,8 +136,8 @@ describe('RealtimeGateway.handleConnection', () => {
   });
 
   it('rejects a pending_deletion user', async () => {
-    const { gateway, clerkService, prisma } = makeMocks();
-    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
+    const { gateway, sessionTokens, prisma } = makeMocks();
+    sessionTokens.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
     prisma.user.findUnique.mockResolvedValue({
       id: 'u1',
       accountStatus: 'pending_deletion',
@@ -149,8 +149,8 @@ describe('RealtimeGateway.handleConnection', () => {
   });
 
   it('rejects a suspended user', async () => {
-    const { gateway, clerkService, prisma } = makeMocks();
-    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
+    const { gateway, sessionTokens, prisma } = makeMocks();
+    sessionTokens.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
     prisma.user.findUnique.mockResolvedValue({
       id: 'u1',
       accountStatus: 'suspended',
@@ -162,8 +162,8 @@ describe('RealtimeGateway.handleConnection', () => {
   });
 
   it('rejects a user who has not completed onboarding', async () => {
-    const { gateway, clerkService, prisma } = makeMocks();
-    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
+    const { gateway, sessionTokens, prisma } = makeMocks();
+    sessionTokens.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
     prisma.user.findUnique.mockResolvedValue({
       id: 'u1',
       accountStatus: 'active',
@@ -175,8 +175,8 @@ describe('RealtimeGateway.handleConnection', () => {
   });
 
   it('admits an active, onboarded user: joins user room and sets presence', async () => {
-    const { gateway, clerkService, prisma, redis } = makeMocks();
-    clerkService.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
+    const { gateway, sessionTokens, prisma, redis } = makeMocks();
+    sessionTokens.verifySessionToken.mockResolvedValue({ sub: 'clerk_1' });
     prisma.user.findUnique.mockResolvedValue({
       id: 'u1',
       accountStatus: 'active',

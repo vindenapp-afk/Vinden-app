@@ -79,6 +79,8 @@ test('MAIL_FROM, CLOUDFRONT_DOMAIN, GOOGLE_CLIENT_ID and SMTP_URL formats', () =
   assert.notEqual(KEYS.CLOUDFRONT_DOMAIN.check('https://media-staging.vindenapp.com'), '');
   assert.equal(KEYS.GOOGLE_CLIENT_ID.check(''), '');
   assert.notEqual(KEYS.GOOGLE_CLIENT_ID.check('abc'), '');
+  assert.equal(KEYS.GOOGLE_CLIENT_ID.check('1-web.apps.googleusercontent.com, 1-android.apps.googleusercontent.com'), '');
+  assert.notEqual(KEYS.GOOGLE_CLIENT_ID.check('1-web.apps.googleusercontent.com,evil.example'), '');
   assert.equal(KEYS.SMTP_URL.check(SMTP), '');
   assert.notEqual(KEYS.SMTP_URL.check('smtp://smtp.invalid:587'), '');
   assert.notEqual(KEYS.SMTP_URL.check('smtp://localhost:1025'), '');

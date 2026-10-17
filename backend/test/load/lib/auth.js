@@ -3,7 +3,7 @@
 // A load run cannot mint real Clerk session JWTs at thousands of VUs — the run
 // would measure Clerk's rate limiter rather than ours, and every token would
 // expire mid-test. Instead the API is started with LOAD_TEST_AUTH_BYPASS=true,
-// which teaches ClerkService to accept `Bearer loadtest:<clerk_id>` for the
+// which teaches SessionTokenService to accept `Bearer loadtest:<clerk_id>` for the
 // synthetic users created by scripts/seed-load-users.ts.
 //
 // That flag is refused at boot when NODE_ENV=production (see

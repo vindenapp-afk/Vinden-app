@@ -38,7 +38,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Update (12 Oct 2026):** sessions last `SESSION_TTL_DAYS` (default 7, was a fixed 30) and **slide**: a request in the last quarter of the lifetime returns a fresh token in `X-Session-Token` and extends the server session, re-signing the *same* session id so logout, session list and socket eviction keep working. Renewal is HTTP-only (only a response can deliver the token), guarded against shortening, revoked and concurrent renewals, and the header is exposed to browsers and redacted from logs. Live sockets are disconnected on logout, revoke and deletion.
 
-**Consequences:** legacy `ClerkService`/`clerkId` names remain but do not imply Clerk SDK use. The application owns OTP abuse protection, session security and credential recovery. Browser storage has XSS exposure; the sliding renewal is the token rotation.
+**Consequences:** the Clerk-era names were removed on 17 Oct 2026 (`SessionTokenService`, `SessionAuthGuard`, Prisma field `authSubject`); only the database column keeps its old name, `users.clerk_id`. The application owns OTP abuse protection, session security and credential recovery. Browser storage has XSS exposure; the sliding renewal is the token rotation.
 
 ## D4 — Separate cache/queue Redis, durable SQL journals and effect-specific recovery
 
@@ -104,13 +104,33 @@ Use this file for choices with lasting product or technical consequences. Record
 
 ## D9 — AWS topology and deployment path
 
-**Status:** written and validated; **not applied**.
+**Status:** staging applied and released through the pipeline (16 Oct 2026); production written, validated and not applied (it shares the staging account under `hatch-prod-*` names).
 
-**Decision:** CloudFront serves the SPA from private S3 and routes `/api/*` and `/socket.io/*` to the ALB (same-origin, no CORS); ECS Fargate runs `api`, `worker`, `ai` and a one-shot `migrate`; RDS PostgreSQL 16 (pooled-by-Prisma + direct URLs; Neon was replaced to keep everything in AWS), two ElastiCache groups, S3 + CloudFront for media. GitHub Actions (OIDC, no stored keys) builds, pushes by digest, migrates, rolls with the circuit breaker and syncs the web bundle. Workers autoscale on backlog per task (CloudWatch EMF) and CPU; alarms feed one SNS topic. Queue durability: ElastiCache + failover notifications + outbox replay now; MemoryDB only if failovers prove costly (it is cluster-mode only and needs a BullMQ cluster connection and hash-tagged prefix first).
+**Decision:** CloudFront serves the SPA from private S3 and routes `/api/*` and `/socket.io/*` to the ALB (same-origin, no CORS); ECS Fargate runs `api`, `worker`, `ai` and a one-shot `migrate`; RDS PostgreSQL 16 (pooled-by-Prisma + direct URLs; Neon was replaced to keep everything in AWS), two ElastiCache groups, S3 + CloudFront for media. AWS CodeBuild + CodePipeline (`modules/cicd`; GitHub Actions was dropped on 16 Oct 2026) runs CI on pull requests and, on pushes to `main` (staging) or `v*` tags (production), CI → manual approval → build/push `:<sha>` images, migrate, roll with the circuit breaker, then sync the web bundle. Workers autoscale on backlog per task (CloudWatch EMF) and CPU; alarms feed one SNS topic. Queue durability: ElastiCache + failover notifications + outbox replay now; MemoryDB only if failovers prove costly (it is cluster-mode only and needs a BullMQ cluster connection and hash-tagged prefix first).
 
 **Reasoning/alternatives:** one image for api/worker/migrate keeps deploys atomic. RDS/Aurora and a dedicated vector store were not chosen at this scale; the two-URL DB pattern keeps a later switch code-free.
 
 **Consequences:** see the [AWS runbook](deployment/aws.md) for prerequisites, the secrets contract and the list of unproven items.
+
+## D10 — Module boundaries and data ownership in the backend
+
+**Status:** decided 17 Oct 2026; cleanup in progress (see [ARCHITECTURE.md](architecture/ARCHITECTURE.md)).
+
+**Decision:** feature modules depend on each other only through their barrels, without cycles; `lib/` holds infrastructure only; every Prisma model has one owning module that writes it; services throw domain errors with stable codes that the global filter maps to the same HTTP statuses as today. The module map is generated from the code and checked in CI.
+
+**Reasoning/alternatives:** a repository layer over Prisma was considered and rejected (it duplicates Prisma's typed client without adding a boundary); enforcing ownership per module gives the boundary without the indirection. Splitting into separate services was rejected at this scale.
+
+**Consequences:** domain folders move out of `lib/` one PR at a time; cross-module writes move behind owner services or domain events; behaviour and the API stay unchanged.
+
+## D11 — Login identities and Google account linking
+
+**Status:** decided 17 Oct 2026; implemented (see [Google sign-in runbook](deployment/google-oauth.md)).
+
+**Decision:** every login method is a row in `identities` (provider + provider subject); a migration backfilled existing email and Google accounts. Google sign-in resolves by identity first, then links to an existing account only when that account's email is **verified** and equal to the Google email; a suspended or deactivated owner blocks the sign-in. Email sign-up refuses an address a verified account already owns. Session tokens keep using `users.clerk_id` as subject, so no session is invalidated. `GOOGLE_CLIENT_ID` takes one or more client ids (web, Android, iOS) without a new configuration key.
+
+**Reasoning/alternatives:** linking on unverified addresses would let anyone pre-register another person's email and capture their account when they first use Google, so it is refused. Merging two existing accounts automatically was rejected (data ownership and privacy settings conflict); it stays a support action.
+
+**Consequences:** one person, one account across providers; adding Apple later is another provider value, not another column.
 
 ## Open decisions
 

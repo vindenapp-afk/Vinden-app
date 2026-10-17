@@ -52,7 +52,7 @@ describe('ProfileService', () => {
 
       const select = prisma.user.findUnique.mock.calls[0][0].select;
       expect(select).toBeDefined();
-      for (const column of ['clerkId', 'primaryEmail', 'accountStatus', 'lastActiveAt']) {
+      for (const column of ['authSubject', 'primaryEmail', 'accountStatus', 'lastActiveAt']) {
         expect(select[column]).toBeUndefined();
       }
     });

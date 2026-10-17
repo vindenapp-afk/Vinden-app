@@ -1,9 +1,9 @@
 /**
  * Hard-deletes a user and all their data from the dev DB by email, so signing
- * in again with the same Clerk account restarts onboarding (the auth guard
+ * in again with the same login restarts onboarding (the auth guard
  * JIT-provisions a fresh pending_onboarding row on the next request).
  *
- * DB-only — the Clerk account itself is untouched.
+ * DB-only.
  *
  * Most child tables cascade off users.id; this script also sweeps the raw-id
  * projection tables that have no FK (user_connections, activity_log,
@@ -30,7 +30,7 @@ async function main() {
         { identities: { some: { email: { equals: email, mode: 'insensitive' } } } },
       ],
     },
-    select: { id: true, clerkId: true, primaryEmail: true, username: true },
+    select: { id: true, authSubject: true, primaryEmail: true, username: true },
   });
 
   if (!user) {
@@ -38,7 +38,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`Found user ${user.id} (clerkId=${user.clerkId}, username=${user.username})`);
+  console.log(`Found user ${user.id} (authSubject=${user.authSubject}, username=${user.username})`);
 
   // These FKs have no ON DELETE CASCADE — a user owning either blocks the delete.
   const [companiesCreated, jobsAsContact] = await Promise.all([
@@ -80,7 +80,7 @@ async function main() {
 
   const swept = results.slice(0, -1).reduce((n, r) => n + (r as { count: number }).count, 0);
   console.log(`Deleted user ${user.primaryEmail} (+ ${swept} projection-table rows swept).`);
-  console.log('Next sign-in with this Clerk account will restart onboarding.');
+  console.log('Next sign-in with this login will restart onboarding.');
 }
 
 main()

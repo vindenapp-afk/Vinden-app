@@ -127,5 +127,21 @@ describe('AuthTokenService durable sessions', () => {
 
       expect([a, b].filter((t) => t !== null)).toHaveLength(1);
     });
+
+    it('does not renew twice when the second request lands a millisecond later', async () => {
+      // The old guard compared against each request's own new expiry, so a
+      // request 1 ms later (later newExpiry) renewed again.
+      const token = await issue();
+      record!.expiresAt = new Date(Date.now() + 1 * DAY);
+      const claims = (await service.verify(token))!;
+      const t0 = Date.now();
+      const now = jest.spyOn(Date, 'now').mockReturnValue(t0);
+      const first = await service.renewIfDue(claims);
+      now.mockReturnValue(t0 + 1);
+      const second = await service.renewIfDue(claims);
+      now.mockRestore();
+      expect(first).not.toBeNull();
+      expect(second).toBeNull();
+    });
   });
 });

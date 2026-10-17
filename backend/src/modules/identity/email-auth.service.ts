@@ -20,7 +20,7 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function clerkIdFor(email: string): string {
+function emailSubject(email: string): string {
   return `email_${email}`;
 }
 
@@ -56,9 +56,19 @@ export class EmailAuthService {
       throw new ConflictException('An account with this email already exists.');
     }
 
-    const clerkId = clerkIdFor(email);
-    const existing = await this.prisma.user.findUnique({ where: { clerkId } });
+    const authSubject = emailSubject(email);
+    const existing = await this.prisma.user.findUnique({ where: { authSubject } });
     if (existing && existing.accountStatus !== 'pending_verification') {
+      throw new ConflictException('An account with this email already exists.');
+    }
+    // A verified account that owns this address through another login (e.g.
+    // Google) gets the same answer: a second account for one address would
+    // split the person's data. They sign in with that provider instead.
+    const otherOwner = await this.prisma.user.findFirst({
+      where: { primaryEmail: email, emailVerifiedAt: { not: null }, deletedAt: null, NOT: { authSubject } },
+      select: { id: true },
+    });
+    if (otherOwner) {
       throw new ConflictException('An account with this email already exists.');
     }
 
@@ -68,10 +78,10 @@ export class EmailAuthService {
     const now = new Date();
 
     await this.prisma.user.upsert({
-      where: { clerkId },
+      where: { authSubject },
       create: {
         id: generateId(),
-        clerkId,
+        authSubject,
         primaryEmail: email,
         accountStatus: 'pending_verification',
         isOnboardingComplete: false,
@@ -96,7 +106,7 @@ export class EmailAuthService {
 
   async verifyOtp(body: { email: string; code: string }) {
     const email = normalizeEmail(body.email);
-    const user = await this.prisma.user.findUnique({ where: { clerkId: clerkIdFor(email) } });
+    const user = await this.prisma.user.findUnique({ where: { authSubject: emailSubject(email) } });
 
     if (!user || user.accountStatus !== 'pending_verification' || !this.hasValidOtp(user)) {
       throw new UnauthorizedException('Invalid OTP, please re-enter the OTP.');
@@ -105,19 +115,28 @@ export class EmailAuthService {
       throw new UnauthorizedException('Invalid OTP, please re-enter the OTP.');
     }
 
-    const verified = await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        accountStatus: 'pending_onboarding',
-        emailVerifiedAt: new Date(),
-        otpCodeHash: null,
-        otpExpiresAt: null,
-        otpSentAt: null,
-      },
+    const verified = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          accountStatus: 'pending_onboarding',
+          emailVerifiedAt: new Date(),
+          otpCodeHash: null,
+          otpExpiresAt: null,
+          otpSentAt: null,
+        },
+      });
+      // The verified address is this account's email login identity.
+      await tx.identity.upsert({
+        where: { provider_providerSub: { provider: 'email', providerSub: email } },
+        create: { id: generateId(), userId: updated.id, provider: 'email', providerSub: email, email },
+        update: { userId: updated.id },
+      });
+      return updated;
     });
 
     const token = await this.authTokenService.issue({
-      sub: verified.clerkId,
+      sub: verified.authSubject,
       uid: verified.id,
       email: verified.primaryEmail ?? email,
     });
@@ -134,7 +153,7 @@ export class EmailAuthService {
    */
   async resendOtp(body: { email: string }): Promise<{ sentAt: string }> {
     const email = normalizeEmail(body.email);
-    const user = await this.prisma.user.findUnique({ where: { clerkId: clerkIdFor(email) } });
+    const user = await this.prisma.user.findUnique({ where: { authSubject: emailSubject(email) } });
     if (!user || !user.otpCodeHash) {
       throw new NotFoundException('No verification in progress for this email.');
     }
@@ -152,7 +171,7 @@ export class EmailAuthService {
    */
   async forgotPassword(body: { email: string }): Promise<{ email: string }> {
     const email = normalizeEmail(body.email);
-    const user = await this.prisma.user.findUnique({ where: { clerkId: clerkIdFor(email) } });
+    const user = await this.prisma.user.findUnique({ where: { authSubject: emailSubject(email) } });
     if (!user || !user.passwordHash || user.accountStatus === 'pending_verification') {
       throw new NotFoundException('No account found for this email.');
     }
@@ -175,7 +194,7 @@ export class EmailAuthService {
     newPassword: string;
   }): Promise<{ ok: true }> {
     const email = normalizeEmail(body.email);
-    const user = await this.prisma.user.findUnique({ where: { clerkId: clerkIdFor(email) } });
+    const user = await this.prisma.user.findUnique({ where: { authSubject: emailSubject(email) } });
 
     if (
       !user ||

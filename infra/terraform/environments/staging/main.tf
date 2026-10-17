@@ -371,6 +371,7 @@ module "cicd" {
   app_security_group_id  = module.vpc.app_security_group_id
   web_bucket_name        = module.web.bucket_name
   web_distribution_id    = module.web.distribution_id
+  google_web_client_id   = var.google_web_client_id
   api_base_url           = local.public_origin
 
   notifications_enabled  = true
@@ -463,4 +464,10 @@ output "dns_records" {
 output "public_origin" {
   description = "Origin the web app, the mobile app and CORS_ORIGINS use"
   value       = local.public_origin
+}
+
+variable "google_web_client_id" {
+  description = "Google OAuth web client id baked into the web build (public). The backend's GOOGLE_CLIENT_ID secret lists it too"
+  type        = string
+  default     = ""
 }

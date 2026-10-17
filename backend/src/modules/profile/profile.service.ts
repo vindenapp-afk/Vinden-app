@@ -34,7 +34,7 @@ export class ProfileService {
 
   async getProfileByUsername(username: string, viewerUserId: string) {
     // Explicit select — the profile is public to any signed-in viewer, so the
-    // account-private columns (clerkId, primaryEmail, accountStatus, onboarding
+    // account-private columns (authSubject, primaryEmail, accountStatus, onboarding
     // state, lastActiveAt) must never ride along on the row.
     const user = await this.prisma.user.findUnique({
       where: { username, deletedAt: null },

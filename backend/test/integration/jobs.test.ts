@@ -4,7 +4,7 @@ import http from 'http';
 import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
 import { JobsService } from '../../src/modules/jobs';
@@ -78,7 +78,7 @@ describe('Jobs (Integration)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(ClerkService)
+      .overrideProvider(SessionTokenService)
       .useValue(clerkMock)
       .compile();
 
@@ -126,7 +126,7 @@ describe('Jobs (Integration)', () => {
       await prisma.user.create({
         data: {
           id: ids[t],
-          clerkId: t,
+          authSubject: t,
           primaryEmail: `${t}@hatch.app`,
           username: t,
           firstName: t.toUpperCase(),

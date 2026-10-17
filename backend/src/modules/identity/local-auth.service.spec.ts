@@ -69,7 +69,7 @@ describe('LocalAuthService.login', () => {
     async (accountStatus) => {
       prisma.user.findUnique.mockResolvedValue({
         id: 'user-1',
-        clerkId: 'email_member@example.com',
+        authSubject: 'email_member@example.com',
         primaryEmail: 'member@example.com',
         passwordHash,
         accountStatus,
@@ -84,7 +84,7 @@ describe('LocalAuthService.login', () => {
   it('upserts the admin user and returns { token, route, user } on valid creds', async () => {
     prisma.user.upsert.mockResolvedValue({
       id: 'user-1',
-      clerkId: 'local_admin',
+      authSubject: 'local_admin',
       primaryEmail: 'admin@hatch.local',
       accountStatus: 'active',
     });
@@ -92,7 +92,7 @@ describe('LocalAuthService.login', () => {
     const result = await service.login({ email: 'Admin@Hatch.local ', password: 'devpass123' });
 
     expect(prisma.user.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { clerkId: 'local_admin' } }),
+      expect.objectContaining({ where: { authSubject: 'local_admin' } }),
     );
     expect(authTokenService.issue).toHaveBeenCalledWith(
       expect.objectContaining({ sub: 'local_admin', uid: 'user-1' }),
@@ -135,7 +135,7 @@ describe('LocalAuthService.login', () => {
     it('creates the admin as an ordinary active user and never updates an existing row', async () => {
       prisma.user.upsert.mockResolvedValue({
         id: 'user-1',
-        clerkId: 'local_admin',
+        authSubject: 'local_admin',
         primaryEmail: 'admin@hatch.local',
         accountStatus: 'active',
       });
@@ -145,12 +145,12 @@ describe('LocalAuthService.login', () => {
       // update: {} — re-login can never rewrite, re-activate or promote the row.
       expect(args.update).toEqual({});
       // Only the fixed synthetic id: it cannot select another user's account.
-      expect(args.where).toEqual({ clerkId: 'local_admin' });
+      expect(args.where).toEqual({ authSubject: 'local_admin' });
       // No platform role or privilege field exists on the created user.
       expect(Object.keys(args.create).sort()).toEqual(
         [
           'accountStatus',
-          'clerkId',
+          'authSubject',
           'firstName',
           'id',
           'isOnboardingComplete',
@@ -165,7 +165,7 @@ describe('LocalAuthService.login', () => {
       const memberHash = await hashPassword('Member-pass-1!');
       prisma.user.findUnique.mockResolvedValue({
         id: 'member-1',
-        clerkId: 'email_admin@hatch.local',
+        authSubject: 'email_admin@hatch.local',
         primaryEmail: 'admin@hatch.local',
         passwordHash: memberHash,
         accountStatus: 'active',

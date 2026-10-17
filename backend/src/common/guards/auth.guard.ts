@@ -9,7 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ALLOW_PENDING_DELETION_KEY } from '../decorators/allow-pending-deletion.decorator';
-import { ClerkService } from '../../lib/clerk/clerk.service';
+import { SessionTokenService } from '../../lib/auth/session-token.service';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { isInfrastructureError } from '../../lib/db/infrastructure-error';
 import { Request, Response } from 'express';
@@ -17,23 +17,23 @@ import { Request, Response } from 'express';
 export interface Principal {
   /** Our internal UUID (from users table) */
   userId: string;
-  /** Clerk's user ID (e.g., "user_2abc...") */
-  clerkUserId: string;
+  /** Auth subject the session token carries (`users.clerk_id`: `email_<addr>`, `google_<sub>`, `local_admin`) */
+  authSubject: string;
   /** User's primary email */
   email: string;
   /** Account lifecycle status */
   accountStatus: string;
-  /** Clerk session ID */
+  /** Durable session id (`user_sessions`) */
   sessionId: string;
 }
 
 @Injectable()
-export class ClerkAuthGuard implements CanActivate {
-  private readonly logger = new Logger(ClerkAuthGuard.name);
+export class SessionAuthGuard implements CanActivate {
+  private readonly logger = new Logger(SessionAuthGuard.name);
 
   constructor(
     private reflector: Reflector,
-    private clerkService: ClerkService,
+    private sessionTokens: SessionTokenService,
     private prisma: PrismaService,
   ) {}
 
@@ -55,22 +55,22 @@ export class ClerkAuthGuard implements CanActivate {
 
     const token = authHeader.substring(7);
     try {
-      // 1. Verify the session token (local JWT — see lib/clerk/clerk.service.ts).
+      // 1. Verify the session token (local JWT — see lib/auth/session-token.service.ts).
       const {
-        sub: clerkUserId,
+        sub: authSubject,
         email,
         sessionId,
         renewedToken,
-      } = await this.clerkService.verifySessionToken(token, { renew: true });
+      } = await this.sessionTokens.verifySessionToken(token, { renew: true });
 
       // 2. Look up our internal user by clerk_id. The row is created up front by
       //    the auth path that mints the token (LocalAuthService.login now; the
       //    Google handler later), so a verified token with no row is a real error.
       const user = await this.prisma.user.findUnique({
-        where: { clerkId: clerkUserId },
+        where: { authSubject: authSubject },
         select: {
           id: true,
-          clerkId: true,
+          authSubject: true,
           primaryEmail: true,
           accountStatus: true,
         },
@@ -99,7 +99,7 @@ export class ClerkAuthGuard implements CanActivate {
       // 4. Inject principal into request
       const principal: Principal = {
         userId: user.id,
-        clerkUserId: user.clerkId,
+        authSubject: user.authSubject,
         email: user.primaryEmail || email || '',
         accountStatus: user.accountStatus,
         sessionId,

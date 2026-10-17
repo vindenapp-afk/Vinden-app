@@ -195,7 +195,7 @@ function Thread({ conversationId }: { conversationId: string }) {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined}
     >
       <Box flex={1} backgroundColor="bg" style={{ paddingTop: insets.top }}>
         <Box

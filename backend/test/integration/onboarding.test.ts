@@ -4,7 +4,7 @@ import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
 import { createMockClerkService, createMockClerkUserId } from '../factories/token.factory';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -14,20 +14,20 @@ describe('Onboarding (Integration)', () => {
   let app: INestApplication;
   let containers: any;
   let prisma: PrismaService;
-  let clerkUserId: string;
+  let authSubject: string;
   let userId: string;
 
   beforeAll(async () => {
     containers = await setupTestContainers();
-    clerkUserId = createMockClerkUserId();
+    authSubject = createMockClerkUserId();
     userId = generateId();
 
     const { AppModule } = await import('../../src/app.module');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(ClerkService)
-      .useValue(createMockClerkService(clerkUserId))
+      .overrideProvider(SessionTokenService)
+      .useValue(createMockClerkService(authSubject))
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -40,7 +40,7 @@ describe('Onboarding (Integration)', () => {
   }, 60000);
 
   afterAll(async () => {
-    if (prisma) await prisma.user.deleteMany({ where: { clerkId: clerkUserId } });
+    if (prisma) await prisma.user.deleteMany({ where: { authSubject: authSubject } });
     if (app) await app.close();
     if (containers) {
       await containers.pg.stop();
@@ -50,11 +50,11 @@ describe('Onboarding (Integration)', () => {
   });
 
   beforeEach(async () => {
-    await prisma.user.deleteMany({ where: { clerkId: clerkUserId } });
+    await prisma.user.deleteMany({ where: { authSubject: authSubject } });
     await prisma.user.create({
       data: {
         id: userId,
-        clerkId: clerkUserId,
+        authSubject: authSubject,
         primaryEmail: 'onboard@hatch.app',
         accountStatus: 'pending_onboarding',
         isOnboardingComplete: false,

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import RouteFallback from './components/RouteFallback.jsx'
+import PhoneShell from './components/PhoneShell.jsx'
+import EmptyState from './components/EmptyState.jsx'
 import usePersistedState from './hooks/usePersistedState.js'
 import { useAuth } from './state/AuthProvider.jsx'
 
@@ -85,7 +87,7 @@ export default function App() {
   }
 
   if (status === 'unavailable') {
-    return <main style={{padding: 24}}><h1>Could not connect</h1><p>{sessionError || 'Your saved session is kept. Check your connection.'}</p><button onClick={() => { void refresh().catch(() => {}); }}>Try again</button><button onClick={signOut}>Sign out</button></main>
+    return <PhoneShell><EmptyState title="Could not connect" action="Try again" onAction={() => { void refresh().catch(() => {}); }} secondaryAction="Sign out" onSecondaryAction={signOut}>{sessionError || 'Your saved session is kept. Check your connection and try again.'}</EmptyState></PhoneShell>
   }
 
   if (status === 'anonymous') {

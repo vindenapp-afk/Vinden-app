@@ -27,6 +27,7 @@ import { useNotificationCount } from '../../services/notifications.hooks.js'
 import { useSocketEvent } from '../../realtime/SocketProvider.jsx'
 import { useConnectionActions } from '../../services/connections.hooks.js'
 import { useToast } from '../../state/ToastProvider.jsx'
+import EmptyState from '../../components/EmptyState.jsx'
 
 const ADD_NEW_OPTIONS = [
   { key: 'post', label: 'New Post', icon: FileEdit, path: '/posts/new', color: 'var(--accent-9)', variant: 'solid' },
@@ -68,10 +69,10 @@ function FeedList({ filter, viewerId }) {
 
   if (data.isEmpty) {
     return (
-      <Flex direction="column" align="center" justify="center" gap="2" style={{ flex: 1, minHeight: 220 }}>
-        <Text size="2" color="gray">No posts yet.</Text>
-        <Text size="1" color="gray">Follow people or join communities to see posts.</Text>
-      </Flex>
+      <EmptyState title="Make yourself at home" action="Create your first post" onAction={() => navigate('/posts/new')}
+        secondaryAction="Explore communities" onSecondaryAction={() => navigate('/community')}>
+        Share what you’re working on, connect with people, or find a community that feels like you.
+      </EmptyState>
     )
   }
 

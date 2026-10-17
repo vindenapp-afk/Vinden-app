@@ -8,7 +8,7 @@ import PhoneShell from './PhoneShell.jsx'
 export default function RouteFallback() {
   return (
     <PhoneShell>
-      <Box style={{ flex: 1 }} />
+      <Box role="status" aria-label="Loading screen" className="route-loading" style={{ flex: 1 }}><span className="route-loading-mark" /><span>Loading…</span></Box>
     </PhoneShell>
   )
 }

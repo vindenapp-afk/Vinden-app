@@ -307,7 +307,7 @@ function ProfileView({ username }) {
       return
     }
     try {
-      await navigator.share({ title: `${name} on Hatch`, url: profileUrl })
+      await navigator.share({ title: `${name} on Vinden`, url: profileUrl })
     } catch (error) {
       if (error?.name !== 'AbortError') {
         toast('Could not share this profile. Try copying the link.', { tone: 'error' })

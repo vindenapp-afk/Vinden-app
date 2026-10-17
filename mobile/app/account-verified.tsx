@@ -32,7 +32,7 @@ export default function AccountVerifiedScreen() {
     <AuthScreen
       title="Account Successfully Created"
       compactSubtitle
-      subtitle={'Your account has been created successfully.\nWelcome to Hatch'}
+      subtitle={'Your account has been created successfully.\nWelcome to Vinden'}
       footer={<PillButton label="Let’s Get Started" tone="success" onPress={() => router.replace('/')} />}
     >
       <Box alignItems="center" style={{ marginTop: 44 }}>

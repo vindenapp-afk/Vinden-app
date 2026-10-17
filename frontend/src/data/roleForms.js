@@ -34,7 +34,7 @@ export const ROLE_FORMS = {
     title: 'Tell us about your startup',
     subtitle: 'Connect with fellow founders and like-minded people to grow together.',
     fields: [
-      { id: 'startupName', label: 'Startup name', type: 'text', placeholder: 'Hatch Inc' },
+      { id: 'startupName', label: 'Startup name', type: 'text', placeholder: 'Vinden Inc' },
       { id: 'description', label: 'One-line Description', type: 'textarea', placeholder: 'About company' },
       {
         row: [
@@ -57,7 +57,7 @@ export const ROLE_FORMS = {
     subtitle: 'Help us personalize your feed with relevant content.',
     fields: [
       { id: 'jobTitle', label: 'Job Title', type: 'text', placeholder: 'UX Architect' },
-      { id: 'company', label: 'Company', type: 'text', placeholder: 'Hatch Inc' },
+      { id: 'company', label: 'Company', type: 'text', placeholder: 'Vinden Inc' },
       {
         row: [
           { id: 'industry', label: 'Industry', type: 'select', placeholder: 'Select industry', options: ['Technology', 'Finance', 'Healthcare', 'Education', 'Other'] },

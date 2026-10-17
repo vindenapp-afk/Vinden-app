@@ -6,7 +6,7 @@ import { CircleAvatar, HOME } from "./homeUi";
 import { FEED_FILTERS } from "./FeedFilterSheet";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const FILTER_LOGO = require("../../../assets/home/filter-logo.png");
+const FILTER_LOGO = require("../../../assets/brand/vinden-sunrise.png");
 
 function HeaderIcon({
   name,
@@ -118,9 +118,9 @@ export function FilterBar({
         style={({ pressed }) => [styles.filter, pressed && styles.pressed]}
       >
         <Image
-          accessibilityLabel="Hatch feed"
+          accessibilityLabel="Vinden feed"
           source={FILTER_LOGO}
-          style={{ width: 22, height: 22 }}
+          style={{ width: 22, height: 22, borderRadius: 6 }}
           resizeMode="contain"
         />
         <Text numberOfLines={1} style={styles.filterLabel}>

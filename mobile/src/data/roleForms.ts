@@ -48,7 +48,7 @@ export const ROLE_FORMS: Record<string, RoleFormConfig> = {
     title: 'Tell us about your startup',
     subtitle: 'Connect with fellow founders and grow together.',
     fields: [
-      { id: 'startupName', label: 'Startup name', type: 'text', placeholder: 'Hatch inc' },
+      { id: 'startupName', label: 'Startup name', type: 'text', placeholder: 'Vinden inc' },
       { id: 'description', label: 'One-line Description', type: 'textarea', placeholder: 'About company' },
       {
         row: [
@@ -71,7 +71,7 @@ export const ROLE_FORMS: Record<string, RoleFormConfig> = {
     subtitle: 'Help us personalize your feed',
     fields: [
       { id: 'jobTitle', label: 'Job Title', type: 'text', placeholder: 'UX Architect' },
-      { id: 'company', label: 'Company', type: 'text', placeholder: 'Hatch Inc' },
+      { id: 'company', label: 'Company', type: 'text', placeholder: 'Vinden Inc' },
       {
         row: [
           { id: 'industry', label: 'Industry', type: 'select', placeholder: 'Select industry', options: ['Technology', 'Finance', 'Healthcare', 'Education', 'Other'] },

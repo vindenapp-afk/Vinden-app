@@ -6,7 +6,7 @@ import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { FONT_SOURCES } from "../src/utils/fonts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HatchProvider } from "@hatch/ui";
+import { VindenProvider as HatchProvider } from "../src/brand/VindenProvider";
 import { AuthProvider, useAuth } from "../src/state/AuthProvider";
 import { ApiProvider } from "../src/state/ApiProvider";
 import { SocketProvider } from "../src/realtime/SocketProvider";

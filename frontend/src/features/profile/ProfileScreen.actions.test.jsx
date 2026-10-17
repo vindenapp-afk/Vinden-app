@@ -49,7 +49,7 @@ describe('profile actions', () => {
     await user.click(screen.getByRole('button', { name: 'More' }))
     await user.click(screen.getByRole('menuitem', { name: 'Share Profile' }))
     await waitFor(() => expect(share).toHaveBeenCalledWith({
-      title: 'Grace Hopper on Hatch', url: `${window.location.origin}/profile/grace`,
+      title: 'Grace Hopper on Vinden', url: `${window.location.origin}/profile/grace`,
     }))
   })
 

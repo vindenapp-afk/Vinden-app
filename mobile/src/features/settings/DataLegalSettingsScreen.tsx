@@ -44,7 +44,7 @@ export default function DataLegalSettingsScreen() {
         <SettingsHint>
           {exportRequested
             ? "You will receive a notification when your export is ready."
-            : "Request a copy of your Hatch account data."}
+            : "Request a copy of your Vinden account data."}
         </SettingsHint>
       </SettingsSection>
       <SettingsSection title="Delete account">

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, Button, VisuallyHidden } from '@radix-ui/themes'
 import { PlusIcon } from '@radix-ui/react-icons'
-import { CalendarX } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomNav from '../../components/BottomNav.jsx'
 import EventCard from '../../components/EventCard.jsx'
@@ -10,6 +9,7 @@ import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useEventList } from '../../services/events.hooks.js'
 import { EVENT_CHIPS, EVENT_CHIP_LABELS } from '../../services/events.js'
+import emptyEvents from '../../assets/illustrations/empty-events.png'
 
 function EventList({ scope, chip }) {
   const navigate = useNavigate()
@@ -18,7 +18,7 @@ function EventList({ scope, chip }) {
   if (data.events.length === 0) {
     return (
       <Flex direction="column" align="center" justify="center" gap="3" py="9" px="5">
-        <CalendarX size={36} color="var(--gray-7)" />
+        <img src={emptyEvents} width="240" height="200" alt="" style={{ objectFit: 'contain', maxWidth: '100%' }} />
         <Text size="3" weight="bold" align="center">
           {scope === 'mine' ? 'Nothing here yet' : 'No events to show'}
         </Text>
@@ -44,9 +44,9 @@ function EventList({ scope, chip }) {
       {scope === 'discover' ? ['hatch', 'community'].map((section) => {
         const events = data.events.filter((event) => event.section === section)
         if (!events.length) return null
-        return <section key={section} aria-label={section === 'hatch' ? 'Hatch Events' : 'Community Events'}>
+        return <section key={section} aria-label={section === 'hatch' ? 'Vinden Events' : 'Community Events'}>
           <Flex align="center" justify="between" mb="3">
-            <Heading as="h2" size="3">{section === 'hatch' ? 'Hatch Events' : 'Community Events'}</Heading>
+            <Heading as="h2" size="3">{section === 'hatch' ? 'Vinden Events' : 'Community Events'}</Heading>
             <Button variant="ghost" size="2" onClick={() => navigate(`/events/all/${section}`)}>View All</Button>
           </Flex>
           <Flex gap="3" style={{ overflowX: 'auto', paddingBottom: 8 }}>

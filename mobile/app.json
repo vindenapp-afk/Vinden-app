@@ -11,7 +11,11 @@
       "bundleIdentifier": "com.vindenapp.app"
     },
     "android": {
-      "package": "com.vindenapp.app"
+      "package": "com.vindenapp.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/vinden-sunrise.png",
+        "backgroundColor": "#07142F"
+      }
     },
     "plugins": [
       "expo-router",
@@ -20,13 +24,14 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/auth/hatch-logo.png",
+          "image": "./assets/brand/vinden-sunrise.png",
           "imageWidth": 120,
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#FDFBF6"
         }
       ],
       "expo-status-bar",
       "expo-web-browser"
-    ]
+    ],
+    "icon": "./assets/brand/vinden-sunrise.png"
   }
 }

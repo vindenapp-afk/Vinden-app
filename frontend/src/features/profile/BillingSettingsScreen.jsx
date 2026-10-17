@@ -46,13 +46,13 @@ export default function BillingSettingsScreen() {
           <Flex direction="column" gap="3">
             <Flex align="center" justify="between">
               <Heading as="h2" size="4">Subscription</Heading>
-              {isPro && <Badge color="indigo" variant="soft">Hatch Pro</Badge>}
+              {isPro && <Badge color="indigo" variant="soft">Vinden Pro</Badge>}
             </Flex>
             <Text size="2" color="gray">
-              {isPro ? 'You&apos;re on Hatch Pro — unlimited posts, analytics, and priority job matching.' : 'You&apos;re on the free plan.'}
+              {isPro ? 'You&apos;re on Vinden Pro — unlimited posts, analytics, and priority job matching.' : 'You&apos;re on the free plan.'}
             </Text>
             <Button size="3" variant="soft" color={isPro ? 'red' : undefined} onClick={() => setIsPro((v) => !v)}>
-              {isPro ? 'Downgrade to Free' : 'Upgrade to Hatch Pro'}
+              {isPro ? 'Downgrade to Free' : 'Upgrade to Vinden Pro'}
             </Button>
           </Flex>
 

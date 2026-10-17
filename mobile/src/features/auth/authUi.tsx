@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@shopify/restyle'
-import { Box, Text, HatchProvider } from '@hatch/ui'
+import { Box, Text } from '@hatch/ui'
+import { VindenProvider as HatchProvider } from '../../brand/VindenProvider'
+import { BRAND } from '../../brand/palette'
 import type { Theme } from '@hatch/ui'
 
 /**
@@ -22,7 +24,7 @@ export const AUTH = {
 export const AUTH_COLORS = {
   subtitle: '#60646c',
   subtle: '#80838d',
-  link: '#3e63dd',
+  link: BRAND.blue,
   errorText: '#e5484d',
   errorBorder: '#f1a5a8',
   filledBg: '#fafafa',
@@ -59,7 +61,7 @@ export function AuthScreen({ title, subtitle, large, compactSubtitle, children, 
           }}
         >
           <Box alignItems="center">
-            <Image source={require('../../../assets/auth/hatch-logo.png')} style={{ width: AUTH.logo, height: AUTH.logo }} />
+            <Image source={require('../../../assets/brand/vinden-sunrise.png')} accessibilityLabel="Vinden Sunrise" style={{ width: AUTH.logo, height: AUTH.logo, borderRadius: 16 }} />
             <Text
               style={{
                 fontSize: large ? 24 : 20,

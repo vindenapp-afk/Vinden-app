@@ -1,3 +1,4 @@
+import { BRAND } from "../../src/brand/palette";
 ﻿import type { ComponentProps } from "react";
 import { Pressable, useWindowDimensions } from "react-native";
 import { Text } from "@hatch/ui";
@@ -33,8 +34,8 @@ const TABS: {
   { name: "jobs", title: "Jobs", icon: "jobs", activeIcon: "jobsActive" },
 ];
 
-const ACTIVE = "#2979ff";
-const INACTIVE = "#8b8d98";
+const ACTIVE = BRAND.blue;
+const INACTIVE = "#6b6e7a";
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();

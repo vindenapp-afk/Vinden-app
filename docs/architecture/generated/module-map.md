@@ -41,6 +41,7 @@ flowchart LR
 
 | Module | Routes | Providers | Depends on (barrel) | Deep imports | lib/ used | Queues produced / consumed |
 |---|---:|---:|---|---|---|---|
+| billing | 4 | 1 | — | — | config, db | — / — |
 | canary | 1 | 0 | — | — | db, domain, queue | — / — |
 | communities | 32 | 5 | content, events, feed, messaging | `feed/schemas/feed.schema` | db, domain, queue, **reports**, storage | — / — |
 | company | 29 | 6 | connections, content, events, jobs, profile | `jobs/schemas/job.schema` | **community**, **company-access**, db, domain, queue, **reports**, storage | — / — |
@@ -50,6 +51,7 @@ flowchart LR
 | feed | 1 | 1 | content | — | **connections**, **content**, db, events, **privacy**, storage, **work-card** | — / — |
 | health | 2 | 0 | — | — | db, redis | — / — |
 | identity | 11 | 4 | — | `realtime/realtime-emitter.service` | auth, config, db, domain, mail, queue | — / — |
+| integrations | 4 | 1 | — | — | config, db, redis | — / — |
 | jobs | 12 | 8 | — | — | config, db, domain, **matching**, queue, **reports**, storage, **verification** | — / — |
 | media | 2 | 1 | — | — | db, domain, queue, storage | — / — |
 | messaging | 18 | 3 | connections | `realtime/realtime-emitter.service` | **community**, config, db, domain, queue, redis | LINK_PREVIEW / — |
@@ -106,7 +108,7 @@ Bold lib/ entries are domain logic living in `lib/` (see below).
 | post | communities, content, verification, works |
 | postMedia | content, feed |
 | postSave | content, identity |
-| user | communities, company, connections, content, events, identity, jobs, messaging, onboarding, profile, realtime, settings |
+| user | billing, communities, company, connections, content, events, identity, jobs, messaging, onboarding, profile, realtime, settings |
 | userConnection | connections, identity, settings |
 | userDevice | identity, messaging |
 | userExperience | jobs, profile |

@@ -1,7 +1,7 @@
 # Terraform bootstrap (once per AWS account)
 
 This root creates what every environment depends on: the remote-state bucket
-and lock table, the GitHub deploy role, the budget alert, and the account
+and lock table, the budget alert, and the account
 security baseline (`baseline.tf`). It uses **local state**
 (`terraform.tfstate` in this folder) because the remote-state bucket does not
 exist until this root has been applied.
@@ -227,9 +227,6 @@ documentation before running):
 |---|---|
 | `aws_s3_bucket.state` (and its `_versioning`, `_server_side_encryption_configuration`, `_public_access_block`, `_policy`) | `hatch-tfstate-<ACCOUNT_ID>` |
 | `aws_dynamodb_table.locks` | `hatch-terraform-locks` |
-| `aws_iam_openid_connect_provider.github[0]` | the provider ARN |
-| `aws_iam_role.deploy` | `hatch-github-deploy` |
-| `aws_iam_role_policy.deploy` | `hatch-github-deploy:deploy` |
 | `aws_budgets_budget.monthly` | `<ACCOUNT_ID>:hatch-monthly` |
 | `aws_iam_group.admins` | `hatch-admins` |
 | `aws_iam_group_policy_attachment.admins` | `hatch-admins/arn:aws:iam::aws:policy/AdministratorAccess` |

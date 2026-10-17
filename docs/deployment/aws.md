@@ -121,12 +121,12 @@ node scripts/aws/tf.mjs refresh-check       # read-only, ~21 min (see below)
 **Naming:** ECR repositories, the ECS cluster and task-definition families are account-wide names. Staging uses `hatch`, `hatch-api`, …; production, in the same account, uses `hatch-prod`, `hatch-prod-api`, … (`name_prefix` in `modules/ecr` and `modules/ecs`). Use `staging` first.
 
 1. **Credentials.** `aws login --profile <profile>`, then `export AWS_PROFILE=<profile>` (PowerShell: `$env:AWS_PROFILE`); see **Authentication** above. Confirm the account: `node scripts/aws/tf.mjs whoami`. There is no third-party database or API key to create for the data layer: Postgres is RDS in the same account. Set `TF_VAR_ses_domain` if you want Terraform to create the SES sending identity.
-2. **Bootstrap once per account** (state bucket `hatch-tfstate-<account-id>`, lock table, GitHub OIDC provider and least-privilege deploy role, monthly budget alerts):
+2. **Bootstrap once per account** (state bucket `hatch-tfstate-<account-id>`, lock table, monthly budget alerts, account security baseline):
    ```sh
    node scripts/aws/tf.mjs bootstrap plan  --var budget_email=you@example.com
    node scripts/aws/tf.mjs bootstrap apply --var budget_email=you@example.com   # reads the plan first
    ```
-   The GitHub OIDC provider and `hatch-github-deploy` role are legacy (they served the removed GitHub Actions deploy) and can be dropped in a later reviewed bootstrap apply. If the account already has a GitHub OIDC provider, add `--var create_github_oidc_provider=false`. Keep `infra/terraform/bootstrap/terraform.tfstate` (git-ignored, no secrets).
+   CI/CD roles are created per environment by `modules/cicd` (the old GitHub OIDC provider and `hatch-github-deploy` role were removed on 17 Oct 2026). Keep `infra/terraform/bootstrap/terraform.tfstate` (git-ignored, no secrets).
 3. **Staging environment.**
    ```sh
    node scripts/aws/tf.mjs init staging

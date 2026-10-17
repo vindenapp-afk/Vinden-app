@@ -36,7 +36,7 @@ describe('NotificationFanOutWorker idempotency (Integration)', () => {
     await prisma.user.create({
       data: {
         id: userId,
-        clerkId: `user_${userId}`,
+        authSubject: `user_${userId}`,
         primaryEmail: 'notif-idempotency@hatch.app',
         accountStatus: 'active',
         isOnboardingComplete: true,
@@ -46,7 +46,7 @@ describe('NotificationFanOutWorker idempotency (Integration)', () => {
     await prisma.user.create({
       data: {
         id: peerId,
-        clerkId: `user_${peerId}`,
+        authSubject: `user_${peerId}`,
         primaryEmail: 'notif-peer@hatch.app',
         accountStatus: 'active',
         isOnboardingComplete: true,

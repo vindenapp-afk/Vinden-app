@@ -38,7 +38,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Update (12 Oct 2026):** sessions last `SESSION_TTL_DAYS` (default 7, was a fixed 30) and **slide**: a request in the last quarter of the lifetime returns a fresh token in `X-Session-Token` and extends the server session, re-signing the *same* session id so logout, session list and socket eviction keep working. Renewal is HTTP-only (only a response can deliver the token), guarded against shortening, revoked and concurrent renewals, and the header is exposed to browsers and redacted from logs. Live sockets are disconnected on logout, revoke and deletion.
 
-**Consequences:** legacy `ClerkService`/`clerkId` names remain but do not imply Clerk SDK use. The application owns OTP abuse protection, session security and credential recovery. Browser storage has XSS exposure; the sliding renewal is the token rotation.
+**Consequences:** the Clerk-era names were removed on 17 Oct 2026 (`SessionTokenService`, `SessionAuthGuard`, Prisma field `authSubject`); only the database column keeps its old name, `users.clerk_id`. The application owns OTP abuse protection, session security and credential recovery. Browser storage has XSS exposure; the sliding renewal is the token rotation.
 
 ## D4 — Separate cache/queue Redis, durable SQL journals and effect-specific recovery
 
@@ -121,6 +121,16 @@ Use this file for choices with lasting product or technical consequences. Record
 **Reasoning/alternatives:** a repository layer over Prisma was considered and rejected (it duplicates Prisma's typed client without adding a boundary); enforcing ownership per module gives the boundary without the indirection. Splitting into separate services was rejected at this scale.
 
 **Consequences:** domain folders move out of `lib/` one PR at a time; cross-module writes move behind owner services or domain events; behaviour and the API stay unchanged.
+
+## D11 — Login identities and Google account linking
+
+**Status:** decided 17 Oct 2026; implemented (see [Google sign-in runbook](deployment/google-oauth.md)).
+
+**Decision:** every login method is a row in `identities` (provider + provider subject); a migration backfilled existing email and Google accounts. Google sign-in resolves by identity first, then links to an existing account only when that account's email is **verified** and equal to the Google email; a suspended or deactivated owner blocks the sign-in. Email sign-up refuses an address a verified account already owns. Session tokens keep using `users.clerk_id` as subject, so no session is invalidated. `GOOGLE_CLIENT_ID` takes one or more client ids (web, Android, iOS) without a new configuration key.
+
+**Reasoning/alternatives:** linking on unverified addresses would let anyone pre-register another person's email and capture their account when they first use Google, so it is refused. Merging two existing accounts automatically was rejected (data ownership and privacy settings conflict); it stays a support action.
+
+**Consequences:** one person, one account across providers; adding Apple later is another provider value, not another column.
 
 ## Open decisions
 

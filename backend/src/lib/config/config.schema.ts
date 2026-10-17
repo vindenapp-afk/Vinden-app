@@ -116,10 +116,9 @@ export const configSchema = z
     // only alongside a plan for the extra vector reads.
     MATCH_POOL_SIZE: z.coerce.number().int().min(50).max(2000).default(400),
 
-    // Stage 10 (WS6.1): lets the k6 suite authenticate without a live Clerk
-    // instance — `Bearer loadtest:<clerk_id>` resolves straight to that user.
-    // A load test cannot mint real Clerk session JWTs at 5k VU without turning
-    // the run into a test of Clerk's rate limits instead of ours.
+    // Stage 10 (WS6.1): lets the k6 suite authenticate without minting real
+    // session tokens — `Bearer loadtest:<auth subject>` resolves straight to
+    // that user, so a 5k-VU run measures the API, not token issuance.
     //
     // This is a genuine authentication bypass. The superRefine below makes
     // NODE_ENV=production + this flag a BOOT FAILURE, so the one image we ship

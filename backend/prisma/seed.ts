@@ -321,7 +321,7 @@ function demoUser(
 ) {
   return {
     id,
-    clerkId: `demo_${username}`,
+    authSubject: `demo_${username}`,
     primaryEmail: `${username}@hatch.demo`,
     username,
     firstName,

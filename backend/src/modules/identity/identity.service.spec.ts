@@ -57,7 +57,7 @@ describe('IdentityService — purgeAccount (Stage 10)', () => {
     const update = prisma.user.update.mock.calls[0][0];
     expect(update.where).toEqual({ id: 'user-1' });
     expect(update.data.firstName).toBe('Deleted');
-    expect(update.data.clerkId).toBe('deleted_user-1');
+    expect(update.data.authSubject).toBe('deleted_user-1');
     expect(update.data.passwordHash).toBeNull();
     expect(update.data.mobile).toBeNull();
     expect(prisma.user.updateMany).toHaveBeenCalledWith(

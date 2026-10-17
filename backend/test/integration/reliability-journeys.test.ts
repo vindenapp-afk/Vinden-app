@@ -877,7 +877,7 @@ describe('Reliability journeys (isolated real services)', () => {
     const row = await prisma.user.findUnique({ where: { id: actor.user.id } });
     expect(row?.accountStatus).toBe('deleted');
     expect(row?.passwordHash).toBeNull();
-    expect(row?.clerkId).toBe(`deleted_${actor.user.id}`);
+    expect(row?.authSubject).toBe(`deleted_${actor.user.id}`);
     expect(await prisma.userSession.count({ where: { userId: actor.user.id } })).toBe(0);
     await call('get', '/auth/me', actor.token).expect(401);
     await call('post', '/settings/account/delete/cancel', actor.token).expect(401);

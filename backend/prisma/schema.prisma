@@ -554,7 +554,7 @@ enum DevicePlatform {
 
 model User {
   id                   String        @id @db.Uuid
-  clerkId              String        @unique @map("clerk_id")
+  authSubject              String        @unique @map("clerk_id")
   primaryEmail         String?       @map("primary_email") @db.Citext
   username             String?       @unique @db.Citext
   firstName            String?       @map("first_name") @db.VarChar(50)
@@ -650,6 +650,7 @@ model Identity {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerSub])
+  @@index([userId])
   @@map("identities")
 }
 

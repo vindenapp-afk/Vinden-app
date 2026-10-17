@@ -74,10 +74,15 @@ export class AuthTokenService {
     if (claims.expiresAt.getTime() - now >= ttlMs * RENEW_BELOW_FRACTION) return null;
 
     const newExpiry = new Date(now + ttlMs);
-    // Guarded: never shorten, never resurrect a revoked session, and let only
-    // one of several concurrent requests perform the extension.
+    // Guarded: never resurrect a revoked session, and let only one of several
+    // concurrent requests perform the extension. The condition is "still due
+    // for renewal", not "expires before my new expiry": a second request a
+    // millisecond later has a later newExpiry and would renew again, whereas
+    // after the first renewal the session is no longer due. (Never shortens:
+    // newExpiry is always past the due threshold.)
+    const dueBefore = new Date(now + ttlMs * RENEW_BELOW_FRACTION);
     const updated = await this.prisma.userSession.updateMany({
-      where: { id: claims.sessionId, revokedAt: null, expiresAt: { lt: newExpiry } },
+      where: { id: claims.sessionId, revokedAt: null, expiresAt: { lt: dueBefore } },
       data: { expiresAt: newExpiry },
     });
     if (updated.count !== 1) return null;

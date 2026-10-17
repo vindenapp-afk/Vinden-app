@@ -16,7 +16,7 @@ import { Principal } from './auth.guard';
  * returning 403 with a redirect payload to the onboarding flow.
  * Also blocks `suspended` users.
  *
- * Applied as a second global guard AFTER ClerkAuthGuard.
+ * Applied as a second global guard AFTER SessionAuthGuard.
  * Routes can opt out with @SkipOnboardingCheck() or @Public().
  */
 @Injectable()

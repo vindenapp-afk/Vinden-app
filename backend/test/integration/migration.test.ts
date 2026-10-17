@@ -322,7 +322,7 @@ describe('Database Migration', () => {
     // one → the name is reusable.
     const owner = generateId();
     await prisma.user.create({
-      data: { id: owner, clerkId: `mig-${owner}`, accountStatus: 'active' },
+      data: { id: owner, authSubject: `mig-${owner}`, accountStatus: 'active' },
     });
     const c1 = generateId();
     await prisma.company.create({ data: { id: c1, name: 'DupCo', createdBy: owner } });

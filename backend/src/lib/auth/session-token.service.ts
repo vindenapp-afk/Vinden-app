@@ -1,22 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HatchConfigService } from '../config/config.service';
-import { AuthTokenService } from '../auth';
+import { AuthTokenService } from './auth-token.service';
 
 /**
  * Session-token verification for the HTTP guard and the realtime gateway.
  *
- * Historically this wrapped Clerk; Clerk was replaced by local JWT auth
- * (ADR 0008). The class + method names are kept so the guard, the gateway and
- * the integration-test mocks (`test/factories/token.factory.ts`) need no
- * changes. It now verifies:
+ * Clerk was replaced by local JWT auth (ADR 0008); this service (formerly
+ * `ClerkService` in lib/clerk) verifies:
  *   1. `loadtest:<user_id>` bearer tokens when LOAD_TEST_AUTH_BYPASS is on, and
  *   2. local JWTs minted by `src/lib/auth` (email/password admin now, Google
  *      sign-in later — both mint the same token).
  */
 export const LOAD_TEST_PREFIX = 'loadtest:';
 
-export interface ClerkTokenPayload {
-  /** The user's `clerk_id` column value — what the guard/gateway resolve users by. */
+export interface SessionTokenPayload {
+  /** The user's auth subject (`users.clerk_id` column) — what the guard/gateway resolve users by. */
   sub: string;
   /** Email from the verified token, when present. */
   email?: string;
@@ -31,8 +29,8 @@ export interface ClerkTokenPayload {
 }
 
 @Injectable()
-export class ClerkService {
-  private readonly logger = new Logger(ClerkService.name);
+export class SessionTokenService {
+  private readonly logger = new Logger(SessionTokenService.name);
   private readonly loadTestBypass: boolean;
 
   constructor(
@@ -52,7 +50,7 @@ export class ClerkService {
   async verifySessionToken(
     token: string,
     opts: { renew?: boolean } = {},
-  ): Promise<ClerkTokenPayload> {
+  ): Promise<SessionTokenPayload> {
     // Load-test escape hatch — shared by the REST guard and the WS gateway so
     // there is one code path and one kill switch. A production boot with it on
     // fails config validation.

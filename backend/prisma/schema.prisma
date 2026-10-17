@@ -650,6 +650,7 @@ model Identity {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerSub])
+  @@index([userId])
   @@map("identities")
 }
 

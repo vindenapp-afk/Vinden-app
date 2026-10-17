@@ -650,6 +650,12 @@ resource "aws_codebuild_project" "deploy_web" {
       name  = "CLOUDFRONT_DISTRIBUTION_ID"
       value = var.web_distribution_id
     }
+    # Public OAuth client id baked into the SPA (Vite inlines VITE_*); empty
+    # hides the "Continue with Google" button.
+    environment_variable {
+      name  = "VITE_GOOGLE_CLIENT_ID"
+      value = var.google_web_client_id
+    }
   }
 
   logs_config {

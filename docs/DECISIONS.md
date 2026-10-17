@@ -122,6 +122,16 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Consequences:** domain folders move out of `lib/` one PR at a time; cross-module writes move behind owner services or domain events; behaviour and the API stay unchanged.
 
+## D11 — Login identities and Google account linking
+
+**Status:** decided 17 Oct 2026; implemented (see [Google sign-in runbook](deployment/google-oauth.md)).
+
+**Decision:** every login method is a row in `identities` (provider + provider subject); a migration backfilled existing email and Google accounts. Google sign-in resolves by identity first, then links to an existing account only when that account's email is **verified** and equal to the Google email; a suspended or deactivated owner blocks the sign-in. Email sign-up refuses an address a verified account already owns. Session tokens keep using `users.clerk_id` as subject, so no session is invalidated. `GOOGLE_CLIENT_ID` takes one or more client ids (web, Android, iOS) without a new configuration key.
+
+**Reasoning/alternatives:** linking on unverified addresses would let anyone pre-register another person's email and capture their account when they first use Google, so it is refused. Merging two existing accounts automatically was rejected (data ownership and privacy settings conflict); it stays a support action.
+
+**Consequences:** one person, one account across providers; adding Apple later is another provider value, not another column.
+
 ## Open decisions
 
 Low priority; none blocks a staging deploy.

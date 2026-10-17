@@ -61,6 +61,16 @@ export class EmailAuthService {
     if (existing && existing.accountStatus !== 'pending_verification') {
       throw new ConflictException('An account with this email already exists.');
     }
+    // A verified account that owns this address through another login (e.g.
+    // Google) gets the same answer: a second account for one address would
+    // split the person's data. They sign in with that provider instead.
+    const otherOwner = await this.prisma.user.findFirst({
+      where: { primaryEmail: email, emailVerifiedAt: { not: null }, deletedAt: null, NOT: { authSubject } },
+      select: { id: true },
+    });
+    if (otherOwner) {
+      throw new ConflictException('An account with this email already exists.');
+    }
 
     const passwordHash = await hashPassword(body.password);
     const code = generateOtp();
@@ -105,15 +115,24 @@ export class EmailAuthService {
       throw new UnauthorizedException('Invalid OTP, please re-enter the OTP.');
     }
 
-    const verified = await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        accountStatus: 'pending_onboarding',
-        emailVerifiedAt: new Date(),
-        otpCodeHash: null,
-        otpExpiresAt: null,
-        otpSentAt: null,
-      },
+    const verified = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          accountStatus: 'pending_onboarding',
+          emailVerifiedAt: new Date(),
+          otpCodeHash: null,
+          otpExpiresAt: null,
+          otpSentAt: null,
+        },
+      });
+      // The verified address is this account's email login identity.
+      await tx.identity.upsert({
+        where: { provider_providerSub: { provider: 'email', providerSub: email } },
+        create: { id: generateId(), userId: updated.id, provider: 'email', providerSub: email, email },
+        update: { userId: updated.id },
+      });
+      return updated;
     });
 
     const token = await this.authTokenService.issue({

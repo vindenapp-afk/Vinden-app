@@ -130,3 +130,9 @@ variable "pr_webhook_manual" {
   type        = bool
   default     = true
 }
+
+variable "google_web_client_id" {
+  description = "Google OAuth WEB client id for the web build (public value; empty = no Google button)"
+  type        = string
+  default     = ""
+}

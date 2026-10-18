@@ -93,6 +93,7 @@ export function createMockPrismaService() {
       create: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       delete: jest.fn(),
       findMany: jest.fn(),
       deleteMany: jest.fn(),

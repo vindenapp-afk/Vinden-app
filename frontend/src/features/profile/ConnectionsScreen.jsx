@@ -55,8 +55,25 @@ function Row({ c, children }) {
   )
 }
 
+function LoadMore({ query }) {
+  if (!query.hasNextPage) return null
+  return (
+    <Flex justify="center" py="3">
+      <Button size="1" variant="soft" color="gray" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
+        {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
+      </Button>
+    </Flex>
+  )
+}
+
+function ActionError({ error }) {
+  if (!error) return null
+  return <Text size="1" color="red" as="p" mt="2">{error.message || 'Something went wrong. Try again.'}</Text>
+}
+
 function PendingList() {
-  const { data } = useConnections('pending')
+  const query = useConnections('pending')
+  const { data } = query
   const actions = useConnectionActions()
   const busy = actions.respond.isPending
 
@@ -65,6 +82,7 @@ function PendingList() {
   }
   return (
     <Flex direction="column">
+      <ActionError error={actions.respond.error} />
       {data.connections.map((c) => (
         <Row key={c.id} c={c}>
           {c.direction === 'incoming' ? (
@@ -83,13 +101,15 @@ function PendingList() {
           )}
         </Row>
       ))}
+      <LoadMore query={query} />
     </Flex>
   )
 }
 
 function AcceptedList() {
   const navigate = useNavigate()
-  const { data } = useConnections('accepted')
+  const query = useConnections('accepted')
+  const { data } = query
   const actions = useConnectionActions()
 
   if (data.connections.length === 0) {
@@ -97,6 +117,7 @@ function AcceptedList() {
   }
   return (
     <Flex direction="column">
+      <ActionError error={actions.remove.error} />
       {data.connections.map((c) => (
         <Row key={c.id} c={c}>
           <Button size="1" variant="soft" onClick={() => navigate('/messages')}>Message</Button>
@@ -105,6 +126,7 @@ function AcceptedList() {
           </Button>
         </Row>
       ))}
+      <LoadMore query={query} />
     </Flex>
   )
 }

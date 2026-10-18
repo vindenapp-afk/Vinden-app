@@ -1,3 +1,4 @@
+import { PublicationLink } from "./PublicationLink";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -335,7 +336,7 @@ export function FeedPostCard({
                 ? "EVENT"
                 : card.postType === "article"
                   ? "ARTICLE"
-                  : "POST"}
+                  : card.postType === "podcast" ? "PODCAST" : card.postType === "product" ? "PRODUCT" : "POST"}
           </Text>
           <Text style={styles.title}>{title}</Text>
           {card.summary && card.summary !== card.text ? (
@@ -349,6 +350,7 @@ export function FeedPostCard({
       {images.length > 0 ? (
         <FeedMedia key={images.join("|")} uris={images} onOpen={onOpen} />
       ) : null}
+      <PublicationLink publication={card.publication} />
       {event ? (
         <Pressable
           onPress={onOpen}

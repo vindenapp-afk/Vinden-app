@@ -21,8 +21,8 @@ import { MetricsService } from '../../lib/metrics/metrics.service';
 import { SlidingWindowRateLimiter } from '../../lib/redis/rate-limiter';
 import { socketIoCorsOptions } from '../../lib/http/cors';
 import { MessagingService, MessageFlowService } from '../messaging';
-import { sendMessageSchema } from '../messaging/schemas/message.schema';
-import { RealtimeEmitter } from './realtime-emitter.service';
+import { sendMessageSchema } from '../messaging';
+import { RealtimeEmitter } from '../../lib/realtime';
 
 /**
  * Strongly-typed data we attach to every authenticated socket. Keyed by the

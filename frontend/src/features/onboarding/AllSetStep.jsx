@@ -14,7 +14,7 @@ export default function AllSetStep({ onBack, onFinish }) {
           Welcome to Your New Beginning
         </Heading>
         <Text size="2" color="gray" align="center">
-          Start exploring communities, events, and opportunities made just for you. Hatch your journey now.
+          Start exploring communities, events, and opportunities made just for you. Your journey starts here.
         </Text>
       </Flex>
       <Flex px="5" pb="5">

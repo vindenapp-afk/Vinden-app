@@ -73,7 +73,7 @@ export default function DataLegalSettingsScreen() {
 
           <Flex direction="column" gap="3">
             <Heading as="h2" size="4">Your Data</Heading>
-            <Text size="2" color="gray">Download a copy of everything you&apos;ve posted and shared on Hatch.</Text>
+            <Text size="2" color="gray">Download a copy of everything you&apos;ve posted and shared on Vinden.</Text>
             <Button size="3" variant="soft" disabled={exportData.isPending} onClick={requestExport}>
               {exportRequested ? 'Export requested — check Notifications when ready' : exportData.isPending ? 'Requesting…' : 'Request Data Export'}
             </Button>

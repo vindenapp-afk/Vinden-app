@@ -75,7 +75,7 @@ export default function LoginScreen() {
             if (error) setError('')
           }}
           onBlur={() => setEmailTouched(true)}
-          placeholder="you@hatch.com"
+          placeholder="you@example.com"
           accessibilityLabel="Email"
           autoCapitalize="none"
           autoComplete="username"

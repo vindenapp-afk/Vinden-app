@@ -29,6 +29,26 @@ describe('CommunitiesService', () => {
     service = new CommunitiesService(prisma, dispatcher as any, membership as any, storage as any);
   });
 
+  describe('list bounds (API-AUDIT A3)', () => {
+    // These lists are returned whole in v1; the cap keeps one request from
+    // loading an unbounded table.
+    beforeEach(() => {
+      prisma.community.findMany = jest.fn().mockResolvedValue([]);
+      prisma.communityMember = { findMany: jest.fn().mockResolvedValue([]) };
+      prisma.mediaAsset.findMany = jest.fn().mockResolvedValue([]);
+    });
+
+    it('caps recommended communities at 100', async () => {
+      await service.listRecommended(U);
+      expect(prisma.community.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 100 }));
+    });
+
+    it('caps my communities at 500', async () => {
+      await service.listMine(U);
+      expect(prisma.communityMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 500 }));
+    });
+  });
+
   const refuseRole = () =>
     membership.assertCommunityRole.mockRejectedValue(new ForbiddenException('Requires admin role'));
 

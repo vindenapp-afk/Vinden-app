@@ -24,7 +24,7 @@ export default function AllSetStep({ onBack, onFinish }: { onBack?: () => void; 
         Welcome to Your New Beginning
       </Text>
       <Text style={{ fontSize: 14, lineHeight: 20, color: ONB.dark, textAlign: 'center', marginTop: 11.5, paddingHorizontal: 4 }}>
-        Start exploring communities, events, and opportunities made just for you. Hatch your journey now.
+        Start exploring communities, events, and opportunities made just for you. Your journey starts here.
       </Text>
     </OnbScreen>
   )

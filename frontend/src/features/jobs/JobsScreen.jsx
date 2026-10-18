@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, IconButton, TextField, Button, Box } from '@radix-ui/themes'
-import { MagnifyingGlassIcon, Pencil1Icon, RocketIcon, Cross1Icon } from '@radix-ui/react-icons'
+import { MagnifyingGlassIcon, Pencil1Icon, Cross1Icon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomNav from '../../components/BottomNav.jsx'
 import JobCard from '../../components/JobCard.jsx'
@@ -15,6 +15,7 @@ import {
   useToggleSaveJob,
 } from '../../services/jobs.hooks.js'
 import { EMPLOYMENT_LABELS, WORK_MODE_LABELS } from '../../services/jobs.js'
+import emptyJobs from '../../assets/illustrations/empty-jobs.png'
 
 const TABS = ['Discover', 'Saved', 'Applied']
 
@@ -83,9 +84,7 @@ function JobsView() {
   if (!prefs.preferencesSet) {
     return (
       <Flex direction="column" px="5" pt="6" gap="5" align="center">
-        <Flex align="center" justify="center" style={{ width: 120, height: 120, borderRadius: '50%', background: 'var(--accent-3)' }}>
-          <RocketIcon width="48" height="48" style={{ color: 'var(--accent-9)' }} />
-        </Flex>
+        <img src={emptyJobs} width="280" height="240" alt="" style={{ objectFit: 'contain', maxWidth: '100%' }} />
         <Flex direction="column" align="center" gap="2">
           <Heading size="6" align="center">Your next role is out there</Heading>
           <Text size="2" color="gray" align="center">

@@ -8,7 +8,7 @@ import { MembershipService } from './membership.service';
 import { InvitesService } from './invites.service';
 import { ModerationService } from './moderation.service';
 import { FeedService } from '../feed';
-import { HomeFeedQueryDto } from '../feed/schemas/feed.schema';
+import { HomeFeedQueryDto } from '../feed';
 import {
   createCommunitySchema,
   CreateCommunityInput,

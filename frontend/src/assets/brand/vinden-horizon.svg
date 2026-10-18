@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <title>Vinden Horizon</title>
+  <defs>
+    <linearGradient id="sun" x1="40" y1="45" x2="113" y2="21" gradientUnits="userSpaceOnUse"><stop stop-color="#F7841E"/><stop offset="1" stop-color="#FFD23F"/></linearGradient>
+    <linearGradient id="reflection" x1="24" y1="64" x2="118" y2="112" gradientUnits="userSpaceOnUse"><stop stop-color="#78D7ED"/><stop offset=".47" stop-color="#8DA7EA"/><stop offset="1" stop-color="#B7A4F2"/></linearGradient>
+  </defs>
+  <path d="M39 62a41 41 0 0 1 82 0H39Z" fill="url(#sun)"/>
+  <path d="M5 63h150c-40 2-44 35-75 35S45 65 5 63Z" fill="url(#reflection)"/>
+</svg>

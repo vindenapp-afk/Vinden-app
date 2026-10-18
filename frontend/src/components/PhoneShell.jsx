@@ -1,10 +1,14 @@
 import { Box } from '@radix-ui/themes'
 import StatusBar from './StatusBar.jsx'
+import { useInRouterContext } from 'react-router-dom'
+import DesktopNav from './DesktopNav.jsx'
 
 // Responsive browser shell; device chrome belongs to Expo, not the web app.
 export default function PhoneShell({ children, scroll = true, footer = null }) {
+  const signedInLayout = useInRouterContext()
   return (
-    <div className="app-viewport">
+    <div className={`app-viewport${signedInLayout ? ' app-viewport-signed-in' : ''}`}>
+      {signedInLayout && <DesktopNav />}
       <div className="app-screen">
         {/* Mock iOS-style chrome, not real app content — hidden from assistive
             tech so it doesn't get announced as unlabelled floating content. */}

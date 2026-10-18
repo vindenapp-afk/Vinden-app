@@ -45,6 +45,7 @@ export function avatarColorFor(id = '') {
 export type FeedCard = {
   id: string
   postType: string
+  publication?: { kind: 'podcast' | 'product'; title: string; url: string; subtitle?: string; durationMinutes?: number } | null
   name: string
   role: string
   time: string
@@ -80,6 +81,7 @@ export function mapFeedItemToCard(item: any): FeedCard {
   return {
     id: item.id,
     postType: item.postType,
+    publication: item.publication ?? null,
     name: authorName(item.author),
     role: item.author?.headline ?? '',
     time: timeAgo(item.createdAt),

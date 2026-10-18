@@ -1,7 +1,13 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Alert, Linking, View } from "react-native";
 import { BottomSheet } from "../../components/BottomSheet";
 import { useAccountLifecycle } from "../../services/settings.hooks";
+import {
+  ACCOUNT_DELETION_URL,
+  PRIVACY_POLICY_URL,
+  SUPPORT_EMAIL,
+  TERMS_URL,
+} from "../../utils/config";
 import {
   SettingsPage,
   SettingsSection,
@@ -9,6 +15,9 @@ import {
   SettingsAction,
 } from "./settingsUi";
 export default function DataLegalSettingsScreen() {
+  const openLink = (url: string) => {
+    void Linking.openURL(url).catch(() => Alert.alert('Could not open link', 'Please try again later.'));
+  };
   const { exportData, requestDeletion, cancelDeletion } = useAccountLifecycle();
   const [exportRequested, setExportRequested] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -16,14 +25,23 @@ export default function DataLegalSettingsScreen() {
   return (
     <SettingsPage title="Data & Legal" busy={requestDeletion.isPending}>
       <SettingsSection title="Privacy policy & Terms">
-        <SettingsHint>
-          Published policy documents have not been provided yet.
-        </SettingsHint>
-        <SettingsAction label="Read again" disabled onPress={() => {}} />
+        <SettingsAction
+          label="Privacy policy"
+          disabled={!PRIVACY_POLICY_URL}
+          onPress={() => openLink(PRIVACY_POLICY_URL)}
+        />
+        <SettingsAction
+          label="Terms of service"
+          disabled={!TERMS_URL}
+          onPress={() => openLink(TERMS_URL)}
+        />
       </SettingsSection>
-      <SettingsSection title="Attached Agreements">
-        <SettingsHint>Attached agreements are not available yet.</SettingsHint>
-        <SettingsAction label="Read again" disabled onPress={() => {}} />
+      <SettingsSection title="Support">
+        <SettingsAction
+          label="Contact support"
+          disabled={!SUPPORT_EMAIL}
+          onPress={() => openLink(`mailto:${SUPPORT_EMAIL}`)}
+        />
       </SettingsSection>
       <SettingsSection title="Download my data">
         <SettingsAction
@@ -44,10 +62,15 @@ export default function DataLegalSettingsScreen() {
         <SettingsHint>
           {exportRequested
             ? "You will receive a notification when your export is ready."
-            : "Request a copy of your Hatch account data."}
+            : "Request a copy of your Vinden account data."}
         </SettingsHint>
       </SettingsSection>
       <SettingsSection title="Delete account">
+        <SettingsAction
+          label="Account deletion information"
+          disabled={!ACCOUNT_DELETION_URL}
+          onPress={() => openLink(ACCOUNT_DELETION_URL)}
+        />
         {deleted ? (
           <>
             <SettingsHint>

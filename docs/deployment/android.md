@@ -1,7 +1,7 @@
 # Android (Google Play) release
 
 The mobile app (`mobile/`, Expo) ships to Google Play as **Vinden**, package
-`com.vindenapp.app`. The package name is permanent once the first build is
+`com.hatch.android.app`. The package name is permanent once the first build is
 uploaded to Play; do not change it afterwards.
 
 ## Build profiles (`mobile/eas.json`)
@@ -44,9 +44,9 @@ npx eas-cli@latest env:list --environment preview
 If `project:info` reports that this checkout is unlinked, run
 `npx eas-cli@latest init` and select the existing Vinden project before setting
 variables. Confirm its owner/project with the team; keep the Android package
-`com.vindenapp.app`. EAS authentication and project access are required.
+`com.hatch.android.app`. EAS authentication and project access are required.
 
-Current EAS CLI uses `env:set` to create or update a variable (older releases
+Some EAS CLI releases use `env:set` to create or update a variable (older releases
 call creation `env:create`). See the [EAS environment documentation](https://docs.expo.dev/eas/environment-variables/manage/).
 Remove any `EXPO_PUBLIC_DEV_TOKEN` and `EXPO_PUBLIC_GOOGLE_CLIENT_ID` values
 from `preview`, including inherited account variables: staging has no Google
@@ -113,3 +113,17 @@ EAS, never in this repository).
 The deep-link scheme is still `hatch://` (`app.json` `scheme`). The backend
 creates `hatch://` links for invites and event sharing, so renaming it means
 changing the backend, the app and their tests together.
+
+## Linked Vinden project (2026-10-17)
+
+Expo owner: `piyush_soni123`; project: `vinden`; project ID:
+`3ca9e8b9-d93d-422a-8a09-ee275db7fe3e`. The preview API and WebSocket
+variables are configured remotely. This updates the existing Hatch Play identity
+`com.hatch.android.app` with Vinden branding.
+
+The first cloud AAB build is [build 7b4003c1](https://expo.dev/accounts/piyush_soni123/projects/vinden/builds/7b4003c1-5875-4dfa-b6ab-184ec7f94fb1),
+version 1.0.7, remote version code 10. EAS generated a new project keystore.
+Before Play submission, compare its upload certificate with the existing Play
+listing and import the existing upload key if they differ. Do not submit an
+update with an unverified signing identity. Build success and Play acceptance
+are separate checks.

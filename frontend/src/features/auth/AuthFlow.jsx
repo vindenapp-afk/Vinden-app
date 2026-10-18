@@ -62,6 +62,12 @@ export default function AuthFlow() {
   }
 
   return <PhoneShell>
+    <aside className="auth-brand-story" aria-label="Welcome to Vinden">
+      <Logo size={46} wordmark />
+      <div className="auth-brand-copy"><p className="journey-eyebrow">A NEW DAY. YOUR NEXT CHAPTER.</p><h2>A journey into<br />the new horizon.</h2><p>Find your people. Build something real.<br />Show the world who you’re becoming.</p></div>
+      <div className="auth-dawn" aria-hidden="true"><div className="auth-sun" /><div className="auth-horizon" /></div>
+      <p className="auth-brand-caption">A living network for the years when everything begins.</p>
+    </aside>
     <form className="auth-reference" onSubmit={submit} aria-busy={busy}>
       {step !== 'welcome' && <button type="button" className="auth-back" aria-label="Back" disabled={busy} onClick={() => move(step === 'verify' ? 'signup' : 'welcome')}><ArrowLeft size={20} /></button>}
       <header className="auth-reference-header"><Logo /><h1>{titles[step]}</h1>

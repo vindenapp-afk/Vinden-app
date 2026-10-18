@@ -110,7 +110,7 @@ export function EventPoster({
       <Text
         style={{ color: "#fff", fontSize: 24, fontFamily: "Graphik-Medium" }}
       >
-        Hatch
+        Vinden
       </Text>
       <Text
         numberOfLines={5}

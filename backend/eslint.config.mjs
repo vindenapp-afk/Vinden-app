@@ -17,16 +17,42 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
+  // Module boundaries (docs/architecture/ARCHITECTURE.md R1): another module
+  // is imported only through its barrel (`../content`, `../modules/content`),
+  // never its files. The previous glob form (`../*/!(index)`) matched nothing,
+  // which is how deep imports crept in; these regexes match exactly.
   {
     files: ['src/modules/**/*.ts'],
+    ignores: ['src/modules/**/*.spec.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
-              group: ['../*/!(index)', '../../modules/*/!(index)'],
-              message: 'Cross-module imports must go through the module barrel (index.ts).',
+              regex: '^\.\./[a-z-]+/(?!index$)[^/].*$',
+              message: 'Import another module through its barrel: ../<module> (ARCHITECTURE.md R1).',
+            },
+            {
+              regex: '^(\.\./)+modules/[a-z-]+/.+$',
+              message: 'Import another module through its barrel: ../<module> (ARCHITECTURE.md R1).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/workers/**/*.ts', 'src/lib/**/*.ts', 'src/common/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(\.\./)+modules/[a-z-]+/.+$',
+              message: 'Import a module through its barrel: ../modules/<module> (ARCHITECTURE.md R1).',
             },
           ],
         },

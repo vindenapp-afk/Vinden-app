@@ -1,6 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { requestRedaction } from './common/logging/request-redaction';
 import { ConfigModule } from './lib/config/config.module';
+import { IntegrationsModule } from './modules/integrations';
+import { BillingModule } from './modules/billing';
 import { HealthModule } from './modules/health/health.module';
 import { DbModule } from './lib/db/db.module';
 import { RedisModule } from './lib/redis/redis.module';
@@ -13,7 +15,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
-import { RealtimeEmitterModule } from './modules/realtime/realtime-emitter.module';
+import { RealtimeEmitterModule } from './lib/realtime';
 import { OnboardingModule } from './modules/onboarding';
 import { ProfileModule } from './modules/profile';
 import { ConnectionsModule } from './modules/connections';
@@ -75,6 +77,8 @@ import { MetricsModule } from './lib/metrics';
     ProfileModule,
     ConnectionsModule,
     SettingsModule,
+    BillingModule,
+    IntegrationsModule,
     ContentModule,
     FeedModule,
     SearchModule,

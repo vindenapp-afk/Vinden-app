@@ -15,10 +15,23 @@ export const MAX_POST_TAGS = 10;
 export const MAX_POST_MEDIA = 10;
 
 const tag = z.string().trim().min(1).max(50);
+const publicationUrl = z.string().url().max(2048).refine((value) => {
+  const url = new URL(value);
+  return url.protocol === 'https:' && !url.username && !url.password;
+}, 'Use an HTTPS link without embedded credentials');
+
+export const publicationSchema = z.object({
+  kind: z.enum(['podcast', 'product']),
+  title: z.string().trim().min(1).max(200),
+  url: publicationUrl,
+  subtitle: z.string().trim().max(300).optional(),
+  durationMinutes: z.number().int().min(1).max(1440).optional(),
+}).strict();
 
 export const createPostSchema = z
   .object({
-    postType: z.enum(['text', 'media']),
+    postType: z.enum(['text', 'media', 'podcast', 'product']),
+    publication: publicationSchema.optional(),
     contentText: z.string().max(MAX_POST_CONTENT).optional(),
     visibility: z.enum(['everyone', 'connections']).default('everyone'),
     communityId: z.string().uuid().optional(),
@@ -33,12 +46,19 @@ export const createPostSchema = z
     const hasMedia = !!val.mediaIds && val.mediaIds.length > 0;
 
     // A published post must carry text or media (empty-publish edge case).
-    if (val.status === 'published' && !hasText && !hasMedia) {
+    if (val.status === 'published' && !hasText && !hasMedia && !val.publication) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'A post must contain text or at least one image',
         path: ['contentText'],
       });
+    }
+    const isPublication = val.postType === 'podcast' || val.postType === 'product';
+    if (isPublication !== !!val.publication || (val.publication && val.publication.kind !== val.postType)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Publication details must match the post type', path: ['publication'] });
+    }
+    if (val.postType === 'product' && val.publication?.durationMinutes) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Duration applies only to podcasts', path: ['publication', 'durationMinutes'] });
     }
     // media posts must include media; text posts must not.
     if (val.postType === 'media' && !hasMedia) {

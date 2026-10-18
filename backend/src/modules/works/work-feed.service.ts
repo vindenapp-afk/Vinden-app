@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { postVisibilityPredicate } from '../../lib/content/visibility';
-import { scoreWork } from '../../lib/work-feed/scoring';
+import { scoreWork } from './work-feed/scoring';
 import { buildWorkMeta, loadWorkMetaParts, WorkMeta } from '../../lib/work-card/work-card.helper';
 import { WorkFeedQueryDto } from './schemas/work-feed.schema';
 

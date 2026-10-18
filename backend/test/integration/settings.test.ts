@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
-import { createMockClerkService, createMockClerkUserId } from '../factories/token.factory';
+import { createMockSessionTokenService, createMockAuthSubject } from '../factories/token.factory';
 import { generateId } from '../../src/lib/db/id.helper';
 import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
@@ -20,7 +20,7 @@ describe('Settings (Integration)', () => {
 
   beforeAll(async () => {
     containers = await setupTestContainers();
-    authSubject = createMockClerkUserId();
+    authSubject = createMockAuthSubject();
     userId = generateId();
 
     const { AppModule } = await import('../../src/app.module');
@@ -28,7 +28,7 @@ describe('Settings (Integration)', () => {
       imports: [AppModule],
     })
       .overrideProvider(SessionTokenService)
-      .useValue(createMockClerkService(authSubject))
+      .useValue(createMockSessionTokenService(authSubject))
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -283,7 +283,7 @@ describe('Settings (Integration)', () => {
     await prisma.user.create({
       data: {
         id: blockedId,
-        authSubject: createMockClerkUserId(),
+        authSubject: createMockAuthSubject(),
         primaryEmail: 'blocked@hatch.app',
         firstName: 'Blocked',
         lastName: 'Person',

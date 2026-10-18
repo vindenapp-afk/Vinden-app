@@ -367,7 +367,7 @@ export default function PortfolioComposerScreen({
               />
             ) : null}
             <Copy muted>
-              Supported links can be reviewed by Hatch verification after
+              Supported links can be reviewed by Vinden verification after
               publishing.
             </Copy>
           </>

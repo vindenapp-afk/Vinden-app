@@ -12,7 +12,7 @@ import { assertCanPostInCommunity } from '../../lib/community/membership';
 import { JobsService, RecruiterJobsService } from '../jobs';
 import { ContentService } from '../content';
 import { ProfileService } from '../profile';
-import type { CreateJobBodyInput, UpdateJobInput } from '../jobs/schemas/job.schema';
+import type { CreateJobBodyInput, UpdateJobInput } from '../jobs';
 import { MembersService } from './members.service';
 import { ApplicantListDto, PanelListDto, ShareJobDto } from './schemas/company.schema';
 

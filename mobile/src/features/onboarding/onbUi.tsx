@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react'
 import { Modal, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { Box, Text, HatchProvider } from '@hatch/ui'
+import { Box, Text } from '@hatch/ui'
+import { VindenProvider as HatchProvider } from '../../brand/VindenProvider'
+import { BRAND } from '../../brand/palette'
 import { PillButton } from '../auth/authUi'
 
 /**
@@ -17,8 +19,8 @@ export const ONB = {
   side: 16,
   control: 39,
   ctaHeight: 40,
-  blue: '#3e63dd',
-  dark: '#1c2024',
+  blue: BRAND.blue,
+  dark: BRAND.navy,
   muted: '#60646c',
   subtle: '#8b8d98',
   border: '#e0e1e6',
@@ -235,7 +237,7 @@ export function Checkbox15({ checked }: { checked: boolean }) {
         borderColor: '#c4c6cd',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: checked ? '#2979ff' : '#ffffff',
+        backgroundColor: checked ? BRAND.blue : '#ffffff',
       }}
     >
       {checked ? <CheckGlyph size={12} /> : null}

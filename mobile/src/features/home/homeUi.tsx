@@ -1,3 +1,4 @@
+import { BRAND } from "../../brand/palette";
 import { useState } from "react";
 import { Image, View } from "react-native";
 import { Text } from "@hatch/ui";
@@ -5,11 +6,11 @@ import { Text } from "@hatch/ui";
 /** Colours/measures shared by the Home screens (Figma: Home/* frames, 393pt wide @2x). */
 export const HOME = {
   side: 16,
-  dark: "#1c2024",
+  dark: BRAND.navy,
   muted: "#8b8d98",
-  blue: "#2979ff",
-  blueText: "#3e63dd",
-  chipBlueBg: "#e9eefd",
+  blue: BRAND.blue,
+  blueText: BRAND.blue,
+  chipBlueBg: BRAND.blueSoft,
   chipGrayBg: "#eeeff2",
   line: "#e6e6ea",
 } as const;

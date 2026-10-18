@@ -18,7 +18,7 @@ import { CACHE_REDIS } from '../../lib/redis/redis.provider';
 import { QUEUES } from '../../lib/queue/queues';
 import { LINK_PREVIEW_FETCH_JOB } from '../../lib/queue/job-names';
 import { HatchConfigService } from '../../lib/config/config.service';
-import { RealtimeEmitter } from '../realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../../lib/realtime';
 import { MessagingService } from './messaging.service';
 import { SendMessageInput } from './schemas/message.schema';
 
@@ -225,8 +225,10 @@ export class MessageFlowService {
 
     let nextCursor: string | undefined;
     if (participations.length > opts.limit) {
-      const extra = participations.pop();
-      nextCursor = extra?.conversationId;
+      // Last returned row as cursor: the next page skips the cursor row itself
+      // (skip: 1), so using the popped extra row dropped one conversation per page.
+      participations.pop();
+      nextCursor = participations[participations.length - 1].conversationId;
     }
 
     const unread = (await this.getUnreadCounts(userId)).conversations;

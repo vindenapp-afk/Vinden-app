@@ -46,7 +46,7 @@ import {
   SetJobStatusDto,
   updateJobSchema,
   UpdateJobDto,
-} from '../jobs/schemas/job.schema';
+} from '../jobs';
 
 /**
  * Stage 8 — Company & Recruiter Panel REST surface (all behind global auth +

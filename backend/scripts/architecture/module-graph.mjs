@@ -215,7 +215,11 @@ function render({ modules, libUse, cycles, modelOwners }) {
   for (const name of Object.keys(libUse).filter((n) => !INFRA_LIB.has(n)).sort()) {
     L.push(`| ${name} | ${[...libUse[name]].sort().join(', ')} |`);
   }
-  const unused = readdirSync(LIB).filter((d) => statSync(join(LIB, d)).isDirectory() && !libUse[d]);
+  // Folders with no source files are ignored: `git mv` leaves empty directories
+  // behind locally that a fresh checkout (CI) does not have.
+  const unused = readdirSync(LIB).filter(
+    (d) => statSync(join(LIB, d)).isDirectory() && walk(join(LIB, d)).length > 0 && !libUse[d],
+  );
   if (unused.length) L.push('', `lib/ folders imported by nothing in src/: ${unused.sort().map((u) => `\`${u}\``).join(', ')}`);
   L.push('', '## Import cycles between modules', '');
   L.push(cycles.length ? cycles.map((c) => `- ${c}`).join('\n') : 'None.');

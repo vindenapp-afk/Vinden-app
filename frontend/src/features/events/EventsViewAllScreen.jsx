@@ -46,7 +46,7 @@ export default function EventsViewAllScreen() {
   const { section } = useParams()
   const [chip, setChip] = useState('all')
   const isCommunity = section === 'community'
-  const title = isCommunity ? 'Community Events' : 'Hatch Events'
+  const title = isCommunity ? 'Community Events' : 'Vinden Events'
 
   return (
     <PhoneShell>

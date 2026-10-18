@@ -1,0 +1,86 @@
+/* Layout from the supplied Hatch screen exports; identity from Vinden Brand Pitch. */
+:root {
+  --vinden-navy: #07142f;
+  --vinden-blue: #1565d8;
+  --vinden-orange: #f7841e;
+  --vinden-gold: #ffd23f;
+  --vinden-lavender: #b7a4f2;
+  --vinden-cream: #fdfbf6;
+}
+.radix-themes, [data-accent-color='indigo'], [data-accent-color='blue'] {
+  --indigo-9: #1565d8; --indigo-10: #1054b7; --indigo-11: #1054b7; --indigo-12: #07142f;
+  --indigo-3: #edf4ff; --indigo-a3: #1565d812; --indigo-a9: #1565d8; --indigo-a11: #1054b7;
+  --blue-9: #1565d8; --blue-10: #1054b7; --blue-11: #1054b7; --blue-12: #07142f;
+  --blue-3: #edf4ff; --blue-a3: #1565d812; --blue-a9: #1565d8; --blue-a11: #1054b7;
+  --gray-12: #07142f;
+}
+.vinden-logo { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; vertical-align: middle; }
+.vinden-logo img { object-fit: contain; display: block; }
+.vinden-logo-lockup { gap: 9px; }
+.vinden-logo-lockup > span { font-size: 33px; line-height: 1; letter-spacing: -1.6px; font-weight: 700; color: var(--vinden-navy); }
+.auth-reference { color: var(--vinden-navy); }
+.auth-reference input:focus-visible { outline-color: var(--vinden-blue); }
+.auth-continue { background: var(--vinden-blue); }
+.auth-continue:not(:disabled):hover { background: #1054b7; }
+.auth-link strong { color: var(--vinden-blue); }
+.desktop-sidebar, .auth-brand-story { display: none; }
+.journey-eyebrow { font-size: 10px; font-weight: 600; letter-spacing: 1.8px; line-height: 1.6; }
+.work-library-tabs { border-bottom: 1px solid #e4e7ed; }
+.work-library-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: #626b7b; font: inherit; font-size: 15px; font-weight: 500; padding: 14px 0; cursor: pointer; white-space: nowrap; }
+.work-library-tabs button[aria-pressed='true'] { color: var(--vinden-blue); border-bottom-color: var(--vinden-blue); }
+.reference-empty-state { min-height: 360px; }
+.route-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #626b7b; font-size: 13px; min-height: 180px; }
+.route-loading-mark { width: 42px; height: 21px; border-radius: 42px 42px 0 0; background: linear-gradient(120deg,var(--vinden-orange),var(--vinden-gold)); border-bottom: 3px solid var(--vinden-blue); }
+.app-screen > footer { background: #fff; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.app-screen button:focus-visible, .desktop-sidebar a:focus-visible { outline: 2px solid var(--vinden-blue); outline-offset: 4px; }
+.app-screen-scroll { scrollbar-width: thin; scrollbar-color: #d9dfe9 transparent; }
+.app-screen-scroll::-webkit-scrollbar { display: block; width: 5px; }
+.app-screen-scroll::-webkit-scrollbar-thumb { background: #d9dfe9; border-radius: 8px; }
+.auth-brand-story + .auth-reference .vinden-logo-lockup { display: none; }
+
+@media (min-width: 1024px) {
+  .app-viewport { background: var(--vinden-cream); padding: 0 32px; }
+  .app-viewport-signed-in { display: grid; grid-template-columns: 248px minmax(0, 800px); gap: 32px; justify-content: center; }
+  .app-viewport-signed-in > .app-screen { border-inline: 1px solid #e4e7ed; }
+  .desktop-sidebar { display: flex; flex-direction: column; height: 100dvh; overflow-y: auto; position: sticky; top: 0; padding: 28px 4px 20px; }
+  .desktop-brand { text-decoration: none; margin: 0 12px 32px; align-self: flex-start; }
+  .desktop-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+  .desktop-nav-link { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 10px 16px; border-radius: 12px; text-decoration: none; color: #596578; font-size: 15px; font-weight: 500; }
+  .desktop-nav-link:hover { background: #f0f2f6; color: var(--vinden-navy); }
+  .desktop-nav-link.is-active { background: #e9f1ff; color: var(--vinden-blue); font-weight: 600; }
+  .desktop-create { display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 999px; padding: 13px; background: var(--vinden-blue); color: #fff; text-decoration: none; font-size: 14px; font-weight: 600; margin: 24px 4px; }
+  .desktop-create:hover { background: #1054b7; }
+  .desktop-journey { position: relative; overflow: hidden; border: 1px solid #e5e7ee; border-radius: 16px; padding: 20px; margin: 0 4px 20px; background: linear-gradient(140deg, #fff 20%, #f1edff); color: var(--vinden-navy); }
+  .desktop-journey::after { content: ''; position: absolute; width: 76px; height: 38px; border-radius: 76px 76px 0 0; right: -14px; bottom: 0; background: linear-gradient(120deg,var(--vinden-orange),var(--vinden-gold)); opacity: .7; }
+  .desktop-journey .journey-eyebrow { color: #626b7b; font-size: 9px; }
+  .desktop-journey p { font-size: 22px; font-weight: 600; letter-spacing: -.7px; line-height: 1.3; margin: 10px 0 16px; }
+  .desktop-journey a { display: inline-flex; align-items: center; gap: 6px; color: var(--vinden-blue); text-decoration: none; font-size: 12px; font-weight: 600; position: relative; z-index: 1; }
+  .desktop-account { margin-top: auto; border-top: 1px solid #e5e7ee; padding-top: 12px; }
+  .app-viewport-signed-in > .app-screen > footer { display: none; }
+  .app-viewport-signed-in .app-screen-scroll { padding-top: 20px; }
+  .app-viewport:not(.app-viewport-signed-in):has(.auth-reference) { padding: 32px; align-items: center; min-height: 100dvh; }
+  .app-screen:has(.auth-reference) { max-width: 1180px; min-height: 720px; height: calc(100dvh - 64px); max-height: 960px; border: 1px solid #e4e7ed; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 80px #07142f0a; }
+  .app-screen-scroll:has(.auth-reference) { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .app-screen-scroll > .auth-brand-story { display: flex; flex-direction: column; position: relative; max-width: none; margin: 0; padding: 40px; background: var(--vinden-navy); color: #fff; overflow: hidden; }
+  .auth-brand-story .vinden-logo-lockup > span { color: #fff; }
+  .auth-brand-story .vinden-logo { justify-content: flex-start; }
+  .auth-brand-copy { position: relative; z-index: 1; margin-top: 88px; }
+  .auth-brand-copy .journey-eyebrow { color: var(--vinden-gold); font-size: 9px; }
+  .auth-brand-copy h2 { font-size: clamp(36px,3.5vw,48px); line-height: 1.12; font-weight: 500; letter-spacing: -2px; margin: 20px 0; }
+  .auth-brand-copy > p:last-child { color: #c9d6ee; font-size: 14px; line-height: 1.9; }
+  .auth-dawn { position: absolute; bottom: 75px; left: 0; right: 0; height: 180px; background: radial-gradient(ellipse at 50% 110%,#1565d8aa,transparent 70%); }
+  .auth-sun { width: 156px; height: 78px; position: absolute; left: calc(50% - 78px); bottom: 44px; border-radius: 156px 156px 0 0; background: linear-gradient(120deg,var(--vinden-orange),var(--vinden-gold)); box-shadow: 0 -10px 80px #f7841e45; }
+  .auth-horizon { position: absolute; bottom: 0; width: 100%; height: 44px; background: linear-gradient(#237fea,#092761); border-top: 2px solid #87c8ff; }
+  .auth-brand-caption { font-size: 10px; color: #c0cce3; margin: auto 0 0; z-index: 1; }
+  .app-screen-scroll > .auth-reference { align-self: center; width: 100%; max-width: 420px; padding: 48px 32px; margin: 0 auto; }
+  .auth-reference-header { margin-bottom: 32px; }
+  .auth-reference-header h1 { font-size: 24px; margin-top: 16px; letter-spacing: -.7px; }
+  .auth-reference input, .auth-continue, .auth-provider { height: 46px; }
+  .auth-password button { height: 46px; }
+  .auth-back { top: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-nav-link, .desktop-create, .auth-continue { transition: background-color 150ms, color 150ms; }
+}
+
+.publication-link { display: inline-flex; align-items: center; margin: 10px 0; padding: 9px 16px; border-radius: 999px; background: #edf4ff; color: #1054b7; text-decoration: none; font-size: 14px; font-weight: 500; }

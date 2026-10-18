@@ -64,7 +64,7 @@ describe('Company & Recruiter Panel (Integration)', () => {
     process.env.LINK_PREVIEW_ENABLED = 'false';
     containers = await setupTestContainers();
 
-    const clerkMock = {
+    const sessionTokensMock = {
       verifySessionToken: jest.fn(async (token: string) => ({
         sub: token,
         email: `${token}@hatch.app`,
@@ -78,7 +78,7 @@ describe('Company & Recruiter Panel (Integration)', () => {
     const { AppModule } = await import('../../src/app.module');
     const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SessionTokenService)
-      .useValue(clerkMock)
+      .useValue(sessionTokensMock)
       .compile();
 
     app = moduleFixture.createNestApplication();

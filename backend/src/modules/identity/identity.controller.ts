@@ -170,7 +170,7 @@ export class IdentityController {
    */
   @Get('sessions')
   async listSessions(@CurrentUser() user: Principal) {
-    return this.identityService.listSessions(user.clerkUserId);
+    return this.identityService.listSessions(user.authSubject);
   }
 
   /**
@@ -181,7 +181,7 @@ export class IdentityController {
    */
   @Delete('sessions/:sessionId')
   async revokeSession(@Param('sessionId') sessionId: string, @CurrentUser() user: Principal) {
-    return this.identityService.revokeSession(sessionId, user.clerkUserId);
+    return this.identityService.revokeSession(sessionId, user.authSubject);
   }
 
   @Post('logout')
@@ -189,6 +189,6 @@ export class IdentityController {
   @SkipOnboardingCheck()
   @AllowPendingDeletion()
   async logout(@CurrentUser() user: Principal) {
-    return this.identityService.revokeSession(user.sessionId, user.clerkUserId);
+    return this.identityService.revokeSession(user.sessionId, user.authSubject);
   }
 }

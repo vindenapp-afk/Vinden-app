@@ -3,11 +3,12 @@
  * keys) with **Web Crypto** — no `google-auth-library` / `jose`, so this runs
  * unchanged on Node 22 and Cloudflare Workers alongside the rest of `lib/auth`.
  *
- *   const claims = await verifyGoogleIdToken(idToken, GOOGLE_CLIENT_ID);
+ *   const claims = await verifyGoogleIdToken(idToken, googleAudiences(GOOGLE_CLIENT_ID));
  *   // claims: { sub, email, emailVerified, name?, picture? } | null
  *
  * Checks: RS256 signature against the JWKS key named by the token's `kid`,
- * `iss ∈ {accounts.google.com, https://accounts.google.com}`, `aud === clientId`,
+ * `iss ∈ {accounts.google.com, https://accounts.google.com}`, `aud` ∈ the accepted
+ * client ids (web, Android, iOS clients of the same project),
  * and `exp` (with a small clock-skew allowance). Returns null on any failure.
  */
 import { b64urlDecode } from './base64url';
@@ -72,11 +73,21 @@ function importRsaKey(jwk: Jwk): Promise<CryptoKey> {
   );
 }
 
+/**
+ * The OAuth client ids whose tokens we accept. `GOOGLE_CLIENT_ID` holds one id
+ * or several, comma-separated (web client first, then Android/iOS clients), so
+ * adding a platform needs no new configuration key. Empty → Google sign-in off.
+ */
+export function googleAudiences(raw: string | undefined | null): string[] {
+  return [...new Set((raw ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
+}
+
 export async function verifyGoogleIdToken(
   idToken: string,
-  clientId: string,
+  clientIds: string | readonly string[],
 ): Promise<GoogleIdClaims | null> {
-  if (!idToken || !clientId) return null;
+  const audiences = typeof clientIds === 'string' ? googleAudiences(clientIds) : clientIds;
+  if (!idToken || audiences.length === 0) return null;
 
   const parts = idToken.split('.');
   if (parts.length !== 3) return null;
@@ -111,7 +122,7 @@ export async function verifyGoogleIdToken(
 
   const now = Math.floor(Date.now() / 1000);
   if (!VALID_ISS.has(String(payload.iss))) return null;
-  if (payload.aud !== clientId) return null;
+  if (typeof payload.aud !== 'string' || !audiences.includes(payload.aud)) return null;
   if (typeof payload.exp !== 'number' || payload.exp + CLOCK_SKEW_SEC < now) return null;
   if (typeof payload.sub !== 'string' || !payload.sub) return null;
   const email = typeof payload.email === 'string' ? payload.email : '';

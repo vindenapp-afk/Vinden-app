@@ -8,7 +8,6 @@ import { DbModule } from './lib/db/db.module';
 import { RedisModule } from './lib/redis/redis.module';
 import { QueueModule } from './lib/queue/queue.module';
 import { StorageModule } from './lib/storage/storage.module';
-import { ClerkModule } from './lib/clerk/clerk.module';
 import { AuthModule } from './lib/auth';
 import { MailModule } from './lib/mail';
 import { CanaryModule } from './modules/canary/canary.module';
@@ -34,7 +33,7 @@ import { VerificationModule } from './modules/verification';
 import { LoggerModule } from 'nestjs-pino';
 import { RequestIdMiddleware, requestContext } from './common/middleware/request-id.middleware';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ClerkAuthGuard } from './common/guards/auth.guard';
+import { SessionAuthGuard } from './common/guards/auth.guard';
 import { OnboardingGuard } from './common/guards/onboarding.guard';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
 import { RateLimitInterceptor } from './common/interceptors/rate-limit.interceptor';
@@ -66,7 +65,6 @@ import { MetricsModule } from './lib/metrics';
     MetricsModule,
     QueueModule,
     StorageModule,
-    ClerkModule,
     AuthModule,
     MailModule,
     CanaryModule,
@@ -93,10 +91,10 @@ import { MetricsModule } from './lib/metrics';
     VerificationModule,
   ],
   providers: [
-    // Guard order matters: ClerkAuthGuard runs first, OnboardingGuard second
+    // Guard order matters: SessionAuthGuard runs first, OnboardingGuard second
     {
       provide: APP_GUARD,
-      useClass: ClerkAuthGuard,
+      useClass: SessionAuthGuard,
     },
     {
       provide: APP_GUARD,

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
 import { createMockClerkService, createMockClerkUserId } from '../factories/token.factory';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
@@ -21,7 +21,7 @@ describe('Content lifecycle (Integration)', () => {
   let app: INestApplication;
   let containers: any;
   let prisma: PrismaService;
-  let clerkUserId: string;
+  let authSubject: string;
   let viewerId: string; // the authenticated caller
   let otherId: string; // a second, non-connected user
   const token = 'mock-clerk-token';
@@ -103,7 +103,7 @@ describe('Content lifecycle (Integration)', () => {
 
   beforeAll(async () => {
     containers = await setupTestContainers();
-    clerkUserId = createMockClerkUserId();
+    authSubject = createMockClerkUserId();
     viewerId = generateId();
     otherId = generateId();
 
@@ -111,8 +111,8 @@ describe('Content lifecycle (Integration)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(ClerkService)
-      .useValue(createMockClerkService(clerkUserId))
+      .overrideProvider(SessionTokenService)
+      .useValue(createMockClerkService(authSubject))
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -126,7 +126,7 @@ describe('Content lifecycle (Integration)', () => {
       data: [
         {
           id: viewerId,
-          clerkId: clerkUserId,
+          authSubject: authSubject,
           primaryEmail: 'viewer@hatch.app',
           username: 'viewer',
           accountStatus: 'active',
@@ -134,7 +134,7 @@ describe('Content lifecycle (Integration)', () => {
         },
         {
           id: otherId,
-          clerkId: `clerk_${generateId()}`,
+          authSubject: `clerk_${generateId()}`,
           primaryEmail: 'other@hatch.app',
           username: 'otheruser',
           accountStatus: 'active',

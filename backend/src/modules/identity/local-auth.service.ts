@@ -46,7 +46,7 @@ export class LocalAuthService {
     }
 
     const token = await this.authTokenService.issue({
-      sub: user.clerkId,
+      sub: user.authSubject,
       uid: user.id,
       email: user.primaryEmail ?? email,
     });
@@ -64,10 +64,10 @@ export class LocalAuthService {
     if (!(await verifyPassword(password, adminHash))) return null;
 
     return this.prisma.user.upsert({
-      where: { clerkId: ADMIN_CLERK_ID },
+      where: { authSubject: ADMIN_CLERK_ID },
       create: {
         id: generateId(),
-        clerkId: ADMIN_CLERK_ID,
+        authSubject: ADMIN_CLERK_ID,
         primaryEmail: email,
         username: 'admin',
         firstName: 'Admin',
@@ -80,7 +80,7 @@ export class LocalAuthService {
   }
 
   private async tryEmailLogin(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { clerkId: `email_${email}` } });
+    const user = await this.prisma.user.findUnique({ where: { authSubject: `email_${email}` } });
     if (
       !user ||
       !user.passwordHash ||

@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { setupTestContainers } from '../setup/test-containers';
 import { generateId } from '../../src/lib/db/id.helper';
-import { ClerkService } from '../../src/lib/clerk/clerk.service';
+import { SessionTokenService } from '../../src/lib/auth/session-token.service';
 import { PrismaService } from '../../src/lib/db/prisma.service';
 import { CACHE_REDIS } from '../../src/lib/redis/redis.provider';
 import { ZodValidationPipe } from 'nestjs-zod';
@@ -15,9 +15,9 @@ import { HttpExceptionFilter } from '../../src/common/filters/http-exception.fil
  * nonce/idempotency dedupe → delete windows → forward → blocking → group admin
  * rules → community membership derivation.
  *
- * Multi-user auth trick: the mocked ClerkService returns `sub === token`, so a
- * request's Bearer token *is* the caller's clerkId; we seed each user with a
- * matching clerkId and switch identity by switching the token.
+ * Multi-user auth trick: the mocked SessionTokenService returns `sub === token`, so a
+ * request's Bearer token *is* the caller's authSubject; we seed each user with a
+ * matching authSubject and switch identity by switching the token.
  */
 describe('Messaging (Integration)', () => {
   let app: INestApplication;
@@ -25,7 +25,7 @@ describe('Messaging (Integration)', () => {
   let prisma: PrismaService;
   let redis: any;
 
-  // token === clerkId for each seeded user
+  // token === authSubject for each seeded user
   const TA = 'clerk_user_a';
   const TB = 'clerk_user_b';
   const TC = 'clerk_user_c';
@@ -54,7 +54,7 @@ describe('Messaging (Integration)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
-      .overrideProvider(ClerkService)
+      .overrideProvider(SessionTokenService)
       .useValue(clerkMock)
       .compile();
 
@@ -95,7 +95,7 @@ describe('Messaging (Integration)', () => {
       data: [
         {
           id: userA,
-          clerkId: TA,
+          authSubject: TA,
           primaryEmail: 'a@hatch.app',
           accountStatus: 'active',
           isOnboardingComplete: true,
@@ -103,7 +103,7 @@ describe('Messaging (Integration)', () => {
         },
         {
           id: userB,
-          clerkId: TB,
+          authSubject: TB,
           primaryEmail: 'b@hatch.app',
           accountStatus: 'active',
           isOnboardingComplete: true,
@@ -111,7 +111,7 @@ describe('Messaging (Integration)', () => {
         },
         {
           id: userC,
-          clerkId: TC,
+          authSubject: TC,
           primaryEmail: 'c@hatch.app',
           accountStatus: 'active',
           isOnboardingComplete: true,

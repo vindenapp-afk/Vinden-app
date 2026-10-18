@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { ClerkAuthGuard } from './auth.guard';
+import { SessionAuthGuard } from './auth.guard';
 
 const ctx = (
   authorization?: string,
@@ -31,16 +31,16 @@ const make = (opts: { verify?: jest.Mock; findUnique?: jest.Mock; isPublic?: boo
         opts.findUnique ??
         jest.fn().mockResolvedValue({
           id: 'u1',
-          clerkId: 'c1',
+          authSubject: 'c1',
           primaryEmail: 'a@b.c',
           accountStatus: 'active',
         }),
     },
   };
-  return new ClerkAuthGuard(reflector as never, clerk as never, prisma as never);
+  return new SessionAuthGuard(reflector as never, clerk as never, prisma as never);
 };
 
-describe('ClerkAuthGuard — failure classification', () => {
+describe('SessionAuthGuard — failure classification', () => {
   it('authenticates a valid token', async () => {
     await expect(make({}).canActivate(ctx('Bearer t'))).resolves.toBe(true);
   });

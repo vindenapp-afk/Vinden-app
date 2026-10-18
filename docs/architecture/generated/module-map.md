@@ -58,7 +58,7 @@ flowchart LR
 | notifications | 3 | 1 | — | — | db, notifications | — / — |
 | onboarding | 5 | 1 | communities | — | db, domain, queue | — / — |
 | profile | 12 | 1 | feed, works | — | db, domain, **privacy**, queue | — / ACTIVITY_LOG |
-| realtime | 0 | 2 | messaging | `messaging/schemas/message.schema` | clerk, config, db, http, metrics, redis | — / — |
+| realtime | 0 | 2 | messaging | `messaging/schemas/message.schema` | auth, config, db, http, metrics, redis | — / — |
 | search | 3 | 1 | — | — | **content**, db, events, **privacy**, queue | — / — |
 | settings | 14 | 1 | — | `realtime/realtime-emitter.service` | db, domain, queue, redis | — / — |
 | verification | 2 | 1 | works | — | db, domain, queue, **verification** | — / — |

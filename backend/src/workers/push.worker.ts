@@ -4,7 +4,7 @@ import { QUEUES } from '../lib/queue/queues';
 import { DomainEvent } from '../lib/domain/events/event-envelope';
 import { PrismaService } from '../lib/db/prisma.service';
 import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
-import { RealtimeEmitter } from '../modules/realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../lib/realtime';
 import { PUSH_DRIVER, PushDriver } from '../lib/push/push-driver';
 
 interface MessageSentPayload {

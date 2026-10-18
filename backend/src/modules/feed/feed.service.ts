@@ -14,6 +14,8 @@ import {
 } from '../../lib/connections/viewer-connection.helper';
 import { HomeFeedQueryDto } from './schemas/feed.schema';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface FeedRow extends EventCardRow, ViewerConnectionRow {
   id: string;
   author_id: string;
@@ -367,7 +369,12 @@ export class FeedService {
     if (sep === -1) throw new BadRequestException('Invalid cursor');
     const createdAt = decoded.slice(0, sep);
     const id = decoded.slice(sep + 1);
-    if (!createdAt || !id) throw new BadRequestException('Invalid cursor');
+    // Both halves are cast in SQL (::timestamptz, ::uuid); a malformed value
+    // must be a 400 here, not a database error (an invalid timestamp is not one
+    // of the malformed-input codes the exception filter maps).
+    if (!createdAt || Number.isNaN(Date.parse(createdAt)) || !UUID.test(id)) {
+      throw new BadRequestException('Invalid cursor');
+    }
     return { createdAt, id };
   }
 }

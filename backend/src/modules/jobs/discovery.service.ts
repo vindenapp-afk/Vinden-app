@@ -5,7 +5,7 @@ import { StorageService } from '../../lib/storage/storage.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { fileReport } from '../../lib/reports/report.helper';
-import { expandSkillVariants } from '../../lib/matching/skill-aliases';
+import { expandSkillVariants } from './matching/skill-aliases';
 import { MatchFeedService } from './match-feed.service';
 import { ListJobsDto, ReportJobDto, PREF_TO_COMPANY_SIZE } from './schemas/job.schema';
 

@@ -11,6 +11,10 @@ import { SearchQueryDto } from './schemas/search.schema';
 const PAGE = 20;
 const BUCKET = 5; // per-type results in a `type=all` search
 const RECENT_CAP = 10;
+// Deepest result offset served (10 pages). OFFSET cost grows with depth, so
+// the cursor is bounded: no cursor is issued past it, and a forged deeper one
+// is rejected like any other invalid cursor.
+const MAX_OFFSET = PAGE * 9;
 
 /**
  * Stage 3 / WS8.2 — unified search. Content (posts/blogs/portfolios) hits the
@@ -269,7 +273,8 @@ export class SearchService {
   // ---- Cursor -------------------------------------------------------------
 
   private paged(type: string, results: unknown[], offset: number) {
-    const nextCursor = results.length === PAGE ? this.encodeCursor(offset + PAGE) : undefined;
+    const nextCursor =
+      results.length === PAGE && offset + PAGE <= MAX_OFFSET ? this.encodeCursor(offset + PAGE) : undefined;
     return { type, results, nextCursor };
   }
 
@@ -280,7 +285,7 @@ export class SearchService {
   private decodeCursor(raw: string | undefined): number {
     if (!raw) return 0;
     const n = Number(Buffer.from(raw, 'base64url').toString('utf8'));
-    if (!Number.isInteger(n) || n < 0) throw new BadRequestException('Invalid cursor');
+    if (!Number.isInteger(n) || n < 0 || n > MAX_OFFSET) throw new BadRequestException('Invalid cursor');
     return n;
   }
 }

@@ -7,6 +7,12 @@ import { DomainException } from '../../common/exceptions/domain.exception';
 import { assertCanPostInCommunity, getActiveCommunityRole } from '../../lib/community/membership';
 import { ShareWorkDto } from './schemas/share.schema';
 
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_LISTED_SHARES = 200;
+
 type ShareStatus = 'shared' | 'already_shared' | 'forbidden' | 'not_found';
 
 /**
@@ -60,6 +66,7 @@ export class SharesService {
     const shares = await this.prisma.workCommunityShare.findMany({
       where: { postId },
       orderBy: { createdAt: 'desc' },
+      take: MAX_LISTED_SHARES,
       include: { community: { select: { id: true, name: true } } },
     });
     return {

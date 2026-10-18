@@ -8,7 +8,7 @@ import { DiscoveryService } from './discovery.service';
 import { RecruiterJobsService } from './recruiter.service';
 import { MatchFeedService } from './match-feed.service';
 import { MatchIndexService } from './match-index.service';
-import { MatchIndexWorker } from '../../workers/match-index.worker';
+import { MatchIndexWorker } from './match-index.worker';
 import { workerProviders } from '../../lib/queue/process-role';
 
 /**

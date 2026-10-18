@@ -5,7 +5,7 @@ import { MessagingModule } from '../messaging';
 /**
  * Hosts the WS gateway. Imports MessagingModule so the gateway's socket
  * handlers can call MessagingService / MessageFlowService. RealtimeEmitter
- * lives in the separate, import-free RealtimeEmitterModule to avoid a cycle
+ * lives in lib/realtime (RealtimeEmitterModule, import-free) to avoid a cycle
  * (MessagingModule injects the emitter; this module imports MessagingModule).
  */
 @Module({

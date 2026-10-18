@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import type { Server } from 'socket.io';
 import Redis from 'ioredis';
-import { CACHE_REDIS } from '../../lib/redis/redis.provider';
+import { CACHE_REDIS } from '../redis/redis.provider';
 
 /**
  * The single injectable that owns all outbound WS emits (WS3.2). Exported

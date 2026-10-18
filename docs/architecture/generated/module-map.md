@@ -13,26 +13,20 @@ flowchart LR
   communities --> events
   communities --> feed
   communities --> messaging
-  communities -.-> feed
   company --> connections
   company --> content
   company --> events
   company --> jobs
   company --> profile
-  company -.-> jobs
   events --> content
   events --> identity
   events --> works
   feed --> content
-  identity -.-> realtime
   messaging --> connections
-  messaging -.-> realtime
   onboarding --> communities
   profile --> feed
   profile --> works
   realtime --> messaging
-  realtime -.-> messaging
-  settings -.-> realtime
   verification --> works
   works --> content
 ```
@@ -43,26 +37,26 @@ flowchart LR
 |---|---:|---:|---|---|---|---|
 | billing | 4 | 1 | — | — | config, db | — / — |
 | canary | 1 | 0 | — | — | db, domain, queue | — / — |
-| communities | 32 | 5 | content, events, feed, messaging | `feed/schemas/feed.schema` | db, domain, queue, **reports**, storage | — / — |
-| company | 29 | 6 | connections, content, events, jobs, profile | `jobs/schemas/job.schema` | **community**, **company-access**, db, domain, queue, **reports**, storage | — / — |
+| communities | 32 | 5 | content, events, feed, messaging | — | db, domain, queue, **reports**, storage | — / — |
+| company | 29 | 6 | connections, content, events, jobs, profile | — | **community**, **company-access**, db, domain, queue, **reports**, storage | — / — |
 | connections | 6 | 1 | — | — | db, domain, queue | — / — |
 | content | 26 | 4 | — | — | **community**, **connections**, **content**, db, domain, events, queue, **reports**, storage, **verification**, **work**, **work-card** | — / — |
-| events | 13 | 3 | content, identity, works | — | **community**, **company-access**, db, domain, events, queue, **reports** | — / — |
+| events | 13 | 3 | content, identity, works | — | **community**, **company-access**, db, domain, events, metrics, queue, **reports** | SCHEDULER / SCHEDULER |
 | feed | 1 | 1 | content | — | **connections**, **content**, db, events, **privacy**, storage, **work-card** | — / — |
 | health | 2 | 0 | — | — | db, redis | — / — |
-| identity | 11 | 4 | — | `realtime/realtime-emitter.service` | auth, config, db, domain, mail, queue | — / — |
+| identity | 11 | 4 | — | — | auth, config, db, domain, mail, queue, **realtime** | — / — |
 | integrations | 4 | 1 | — | — | config, db, redis | — / — |
-| jobs | 12 | 8 | — | — | config, db, domain, **matching**, queue, **reports**, storage, **verification** | — / — |
+| jobs | 12 | 8 | — | — | config, db, domain, queue, **reports**, storage, **verification** | — / MATCH_INDEX |
 | media | 2 | 1 | — | — | db, domain, queue, storage | — / — |
-| messaging | 18 | 3 | connections | `realtime/realtime-emitter.service` | **community**, config, db, domain, queue, redis | LINK_PREVIEW / — |
+| messaging | 18 | 3 | connections | — | **community**, config, db, domain, queue, **realtime**, redis | LINK_PREVIEW / — |
 | notifications | 3 | 1 | — | — | db, notifications | — / — |
 | onboarding | 5 | 1 | communities | — | db, domain, queue | — / — |
 | profile | 12 | 1 | feed, works | — | db, domain, **privacy**, queue | — / ACTIVITY_LOG |
-| realtime | 0 | 2 | messaging | `messaging/schemas/message.schema` | auth, config, db, http, metrics, redis | — / — |
+| realtime | 0 | 1 | messaging | — | auth, config, db, http, metrics, **realtime**, redis | — / — |
 | search | 3 | 1 | — | — | **content**, db, events, **privacy**, queue | — / — |
-| settings | 14 | 1 | — | `realtime/realtime-emitter.service` | db, domain, queue, redis | — / — |
+| settings | 14 | 1 | — | — | db, domain, queue, **realtime**, redis | — / — |
 | verification | 2 | 1 | works | — | db, domain, queue, **verification** | — / — |
-| works | 15 | 6 | content | — | **community**, **content**, db, domain, queue, redis, **work**, **work-card**, **work-feed** | — / — |
+| works | 15 | 6 | content | — | **community**, **content**, db, domain, queue, redis, **work**, **work-card** | — / — |
 
 Bold lib/ entries are domain logic living in `lib/` (see below).
 
@@ -75,17 +69,16 @@ Bold lib/ entries are domain logic living in `lib/` (see below).
 | company-access | modules/company, modules/events |
 | connections | modules/content, modules/feed |
 | content | modules/content, modules/feed, modules/search, modules/works |
-| matching | modules/jobs |
 | privacy | modules/feed, modules/profile, modules/search |
+| realtime | app.module.ts, modules/identity, modules/messaging, modules/realtime, modules/settings, workers |
 | reports | modules/communities, modules/company, modules/content, modules/events, modules/jobs |
-| verification | lib/matching, lib/work-card, modules/content, modules/jobs, modules/verification, workers |
+| verification | lib/work-card, modules/content, modules/jobs, modules/verification, workers |
 | work | modules/content, modules/works, workers |
 | work-card | modules/content, modules/feed, modules/works |
-| work-feed | modules/works |
 
 ## Import cycles between modules
 
-- messaging → realtime → messaging
+None.
 
 ## Prisma models used by more than one module
 

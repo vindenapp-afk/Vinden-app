@@ -254,7 +254,8 @@ export class ProfileService {
       },
       take: take + 1,
       cursor: cursor ? { id: cursor } : undefined,
-      orderBy: { createdAt: 'desc' },
+      // id breaks createdAt ties so the id cursor never skips or repeats a row.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
     let nextCursor: string | undefined = undefined;

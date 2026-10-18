@@ -22,7 +22,7 @@ describe('Communities (Integration)', () => {
   let prisma: PrismaService;
   let redis: any;
 
-  // tokens == clerkIds; users seeded with matching authSubject
+  // tokens == auth subjects; users seeded with matching authSubject
   const TOKENS = ['ua', 'ub', 'uc', 'ud', 'ue', 'uf', 'ug'];
   const ids: Record<string, string> = {};
   const auth = (t: string) => `Bearer ${t}`;
@@ -41,7 +41,7 @@ describe('Communities (Integration)', () => {
     process.env.LINK_PREVIEW_ENABLED = 'false';
     containers = await setupTestContainers();
 
-    const clerkMock = {
+    const sessionTokensMock = {
       verifySessionToken: jest.fn(async (token: string) => ({
         sub: token,
         email: `${token}@hatch.app`,
@@ -57,7 +57,7 @@ describe('Communities (Integration)', () => {
       imports: [AppModule],
     })
       .overrideProvider(SessionTokenService)
-      .useValue(clerkMock)
+      .useValue(sessionTokensMock)
       .compile();
 
     app = moduleFixture.createNestApplication();

@@ -2,7 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, OnModuleInit } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
-import { QUEUES } from '../lib/queue/queues';
+import { QUEUES } from '../../lib/queue/queues';
 import {
   SCHEDULED_POST_PUBLISH_JOB,
   COUNTER_RECONCILE_JOB,
@@ -13,16 +13,16 @@ import {
   ACCOUNT_PURGE_JOB,
   ACCOUNT_PURGE_RECONCILE_JOB,
   OUTBOX_RETENTION_JOB,
-} from '../lib/queue/job-names';
-import { PrismaService } from '../lib/db/prisma.service';
-import { MetricsService } from '../lib/metrics/metrics.service';
+} from '../../lib/queue/job-names';
+import { PrismaService } from '../../lib/db/prisma.service';
+import { MetricsService } from '../../lib/metrics/metrics.service';
 // Import from the service files, not the module barrels: a barrel re-exports its
 // module, which provides this worker — going through it forms an import cycle
 // that leaves the service undefined at injection time.
-import { ContentService } from '../modules/content/content.service';
-import { EventsService } from '../modules/events/events.service';
-import { WorkAnalyticsService } from '../modules/works/work-analytics.service';
-import { IdentityService } from '../modules/identity/identity.service';
+import { ContentService } from '../content';
+import { EventsService } from './events.service';
+import { WorkAnalyticsService } from '../works';
+import { IdentityService } from '../identity';
 
 /**
  * Stage 3 / WS7.2–7.3 — single consumer of the SCHEDULER queue. BullMQ binds one

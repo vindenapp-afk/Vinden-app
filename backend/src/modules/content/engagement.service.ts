@@ -154,7 +154,12 @@ export class EngagementService {
     });
 
     let nextCursor: string | undefined;
-    if (comments.length > COMMENTS_PAGE) nextCursor = comments.pop()!.id;
+    // The cursor is the last row returned: the next page skips the cursor row
+    // itself (skip: 1), so the popped extra row as cursor lost one per page.
+    if (comments.length > COMMENTS_PAGE) {
+      comments.pop();
+      nextCursor = comments[comments.length - 1].id;
+    }
 
     const likedIds = await this.likedCommentIds(
       userId,
@@ -276,7 +281,11 @@ export class EngagementService {
       select: { postId: true },
     });
     let nextCursor: string | undefined;
-    if (saves.length > SAVED_PAGE) nextCursor = saves.pop()!.postId;
+    // Last returned row as cursor (the next page skips it); see listComments.
+    if (saves.length > SAVED_PAGE) {
+      saves.pop();
+      nextCursor = saves[saves.length - 1].postId;
+    }
 
     const posts = await Promise.all(
       saves.map((s) => this.content.getPost(userId, s.postId).catch(() => null)),

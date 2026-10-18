@@ -285,7 +285,8 @@ export class ConnectionsService {
       where,
       take: take + 1,
       cursor: query.cursor ? { id: query.cursor } : undefined,
-      orderBy: { createdAt: 'desc' },
+      // id breaks createdAt ties so the id cursor never skips or repeats a row.
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
     let nextCursor: string | undefined = undefined;

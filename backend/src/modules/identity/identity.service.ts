@@ -2,7 +2,13 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { RealtimeEmitter } from '../realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../../lib/realtime';
+
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_LISTED_SESSIONS = 100;
 
 export interface RoutingDecision {
   route: 'onboarding' | 'home';
@@ -86,6 +92,7 @@ export class IdentityService {
     const sessions = await this.prisma.userSession.findMany({
       where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
+      take: MAX_LISTED_SESSIONS,
     });
     return {
       sessions: sessions.map((session) => ({

@@ -17,7 +17,7 @@ import {
   communityDiscussionSendAllowed,
 } from '../../lib/community/membership';
 import { ConnectionsService } from '../connections';
-import { RealtimeEmitter } from '../realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../../lib/realtime';
 import {
   CreateGroupInput,
   PatchConversationDto,

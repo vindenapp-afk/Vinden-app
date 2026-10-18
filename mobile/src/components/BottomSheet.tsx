@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HatchProvider } from "@hatch/ui";
+import { VindenProvider as HatchProvider } from "../brand/VindenProvider";
 
 /**
  * Modal bottom sheet in the Figma style (Home/Filter Feeds, + Add New, Post

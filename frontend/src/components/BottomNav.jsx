@@ -34,8 +34,8 @@ export default function BottomNav() {
         // Icons keep the Figma colours (graphics need 3:1). The 12px label is
         // text and needs 4.5:1 on white: #2979ff / #8b8d98 measure 3.98 / 3.30,
         // so the label uses the nearest hues that clear AA (4.80 / 5.08).
-        const color = active ? '#2979ff' : '#8b8d98'
-        const labelColor = active ? '#1f6af0' : '#6b6e7a'
+        const color = active ? '#1565d8' : '#8b8d98'
+        const labelColor = active ? '#1565d8' : '#6b6e7a'
         return (
           <Flex
             key={id}

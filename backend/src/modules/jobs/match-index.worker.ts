@@ -1,9 +1,9 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
-import { MatchIndexService } from '../modules/jobs/match-index.service';
+import { QUEUES } from '../../lib/queue/queues';
+import { DomainEvent } from '../../lib/domain/events/event-envelope';
+import { IdempotentEventHandler } from '../../lib/queue/idempotent-handler';
+import { MatchIndexService } from './match-index.service';
 
 /**
  * Keeps job-matching vectors current.

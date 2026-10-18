@@ -17,7 +17,7 @@
  * out-weigh a genuinely verified one.
  */
 
-import { VERIFIED_THRESHOLD } from '../verification/constants';
+import { VERIFIED_THRESHOLD } from '../../../lib/verification/constants';
 import { canonicalSkill } from './skill-aliases';
 import { Family, familyDistribution, familyFit, jobFamilies } from './skill-families';
 

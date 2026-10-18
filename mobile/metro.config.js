@@ -16,7 +16,6 @@ config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
 ];
-config.resolver.unstable_enableSymlinks = true;
 // @hatch/ui's package.json uses "exports" (not "main") to point consumers at
 // its TS source — "main" is reserved for its own `expo start` gallery entry.
 config.resolver.unstable_enablePackageExports = true;

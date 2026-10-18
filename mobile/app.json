@@ -3,7 +3,7 @@
     "name": "Vinden",
     "slug": "vinden",
     "scheme": "hatch",
-    "version": "0.0.1",
+    "version": "1.0.7",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -11,22 +11,36 @@
       "bundleIdentifier": "com.vindenapp.app"
     },
     "android": {
-      "package": "com.vindenapp.app"
+      "package": "com.hatch.android.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/vinden-sunrise.png",
+        "backgroundColor": "#07142F"
+      },
+      "versionCode": 9
     },
     "plugins": [
+      "./plugins/with-release-signing",
       "expo-router",
       "expo-secure-store",
       "expo-notifications",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/auth/hatch-logo.png",
+          "image": "./assets/brand/vinden-sunrise.png",
           "imageWidth": 120,
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#FDFBF6"
         }
       ],
       "expo-status-bar",
       "expo-web-browser"
-    ]
+    ],
+    "icon": "./assets/brand/vinden-sunrise.png",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "3ca9e8b9-d93d-422a-8a09-ee275db7fe3e"
+      }
+    },
+    "owner": "piyush_soni123"
   }
 }

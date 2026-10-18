@@ -11,7 +11,7 @@ import {
   seekerProfileText,
   SkillClaim,
   WeightedSkill,
-} from '../../lib/matching/match-scoring';
+} from './matching/match-scoring';
 
 const EMBED_TIMEOUT_MS = 20_000;
 /** Pinecone Inference's per-request cap for llama-text-embed-v2. */

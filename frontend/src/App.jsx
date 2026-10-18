@@ -1,6 +1,9 @@
+import LegalDocumentScreen from './features/profile/LegalDocumentScreen.jsx'
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import RouteFallback from './components/RouteFallback.jsx'
+import PhoneShell from './components/PhoneShell.jsx'
+import EmptyState from './components/EmptyState.jsx'
 import usePersistedState from './hooks/usePersistedState.js'
 import { useAuth } from './state/AuthProvider.jsx'
 
@@ -62,6 +65,7 @@ const ConversationScreen = lazy(() => import('./features/messages/ConversationSc
 const ComingSoonScreen = lazy(() => import('./features/app/ComingSoonScreen.jsx'))
 const PortfolioComposerScreen = lazy(() => import('./features/work/PortfolioComposerScreen.jsx'))
 const BlogComposerScreen = lazy(() => import('./features/content/BlogComposerScreen.jsx'))
+const PublicationComposerScreen = lazy(() => import('./features/content/PublicationComposerScreen.jsx'))
 const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen.jsx'))
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
@@ -85,7 +89,7 @@ export default function App() {
   }
 
   if (status === 'unavailable') {
-    return <main style={{padding: 24}}><h1>Could not connect</h1><p>{sessionError || 'Your saved session is kept. Check your connection.'}</p><button onClick={() => { void refresh().catch(() => {}); }}>Try again</button><button onClick={signOut}>Sign out</button></main>
+    return <PhoneShell><EmptyState title="Could not connect" action="Try again" onAction={() => { void refresh().catch(() => {}); }} secondaryAction="Sign out" onSecondaryAction={signOut}>{sessionError || 'Your saved session is kept. Check your connection and try again.'}</EmptyState></PhoneShell>
   }
 
   if (status === 'anonymous') {
@@ -158,9 +162,9 @@ export default function App() {
         <Route path="/settings/security" element={<SecuritySettingsScreen />} />
         <Route path="/settings/campus-representative" element={<CampusRepScreen />} />
         <Route path="/settings/data-legal" element={<DataLegalSettingsScreen />} />
-        <Route path="/settings/data-legal/terms" element={<ComingSoonScreen title="Terms of Service" description="The full Terms of Service document exists in Figma but wasn't built out this pass." withBack />} />
-        <Route path="/settings/data-legal/privacy" element={<ComingSoonScreen title="Privacy Policy" description="The full Privacy Policy document exists in Figma but wasn't built out this pass." withBack />} />
-        <Route path="/settings/data-legal/guidelines" element={<ComingSoonScreen title="Community Guidelines" description="The full Community Guidelines document exists in Figma but wasn't built out this pass." withBack />} />
+        <Route path="/settings/data-legal/terms" element={<LegalDocumentScreen kind="terms" />} />
+        <Route path="/settings/data-legal/privacy" element={<LegalDocumentScreen kind="privacy" />} />
+        <Route path="/settings/data-legal/guidelines" element={<LegalDocumentScreen kind="guidelines" />} />
         <Route path="/settings/billing" element={<BillingSettingsScreen />} />
         <Route path="/settings/:section" element={<SettingsSubScreen />} />
         <Route path="/company/new" element={<CreateCompanyIntroScreen />} />
@@ -180,8 +184,8 @@ export default function App() {
         <Route path="/posts/:id/comments" element={<CommentsScreen />} />
         <Route path="/posts/:id" element={<PostDetailScreen />} />
         <Route path="/write-a-blog" element={<BlogComposerScreen />} />
-        <Route path="/add-podcast" element={<ComingSoonScreen title="Add Podcast" description="The podcast upload flow exists in Figma but wasn't built out this pass." withBack />} />
-        <Route path="/launch-product" element={<ComingSoonScreen title="Launch Product" description="The product-launch flow exists in Figma but wasn't built out this pass." withBack />} />
+        <Route path="/add-podcast" element={<PublicationComposerScreen key="podcast" kind="podcast" />} />
+        <Route path="/launch-product" element={<PublicationComposerScreen key="product" kind="product" />} />
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
       </Suspense>

@@ -15,6 +15,13 @@ import { StorageService } from '../../lib/storage/storage.service';
 import { MembershipService } from './membership.service';
 import { CreateCommunityInput, UpdateCommunityInput } from './schemas/community.schema';
 
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_MY_COMMUNITIES = 500;
+const MAX_RECOMMENDED_COMMUNITIES = 100;
+
 @Injectable()
 export class CommunitiesService {
   constructor(
@@ -168,6 +175,7 @@ export class CommunitiesService {
     const rows = await this.prisma.community.findMany({
       where: { visibility: 'public', deletedAt: null },
       orderBy: [{ isRecommended: 'desc' }, { memberCount: 'desc' }, { createdAt: 'desc' }],
+      take: MAX_RECOMMENDED_COMMUNITIES,
     });
     const memberships = await this.prisma.communityMember.findMany({
       where: { userId, communityId: { in: rows.map((r) => r.id) }, status: 'active' },
@@ -199,6 +207,7 @@ export class CommunitiesService {
       where: { userId, status: 'active', community: { deletedAt: null } },
       include: { community: true },
       orderBy: { joinedAt: 'desc' },
+      take: MAX_MY_COMMUNITIES,
     });
     // Icon *and* cover — the viewer is an active member of every row here.
     const urls = await this.mediaUrls(

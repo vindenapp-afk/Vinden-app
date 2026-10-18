@@ -58,7 +58,7 @@ export default function EventCard({ event, variant = 'compact', onOpen }) {
         {!event.posterUrl && <>
         <Flex align="center" gap="1">
           <Text size="1" weight="bold" style={{ color: 'white' }}>
-            ◆ {event.section === 'hatch' ? 'Hatch' : 'Community'}
+            ◆ {event.section === 'hatch' ? 'Vinden' : 'Community'}
           </Text>
         </Flex>
 

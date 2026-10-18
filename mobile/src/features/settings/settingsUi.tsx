@@ -1,3 +1,4 @@
+import { BRAND } from "../../brand/palette";
 import type { ReactNode } from "react";
 import {
   Pressable,
@@ -42,9 +43,9 @@ export function SettingsBoundary({
   );
 }
 export const S = {
-  dark: "#202428",
+  dark: BRAND.navy,
   muted: "#777b87",
-  blue: "#3159d9",
+  blue: BRAND.blue,
   line: "#d9dbe4",
 };
 export function SettingsPage({

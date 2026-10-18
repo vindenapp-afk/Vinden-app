@@ -15,6 +15,12 @@ import { MessagingService } from '../messaging';
 import { MessageFlowService } from '../messaging';
 import { MembershipService } from './membership.service';
 
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_LISTED_INVITES = 200;
+
 type InviteResultStatus =
   'invited' | 'already_member' | 'already_invited' | 'banned' | 'not_messageable' | 'self';
 
@@ -137,6 +143,7 @@ export class InvitesService {
         community: { select: { id: true, name: true, description: true, memberCount: true } },
       },
       orderBy: { createdAt: 'desc' },
+      take: MAX_LISTED_INVITES,
     });
     return {
       invites: invites.map((i) => ({
@@ -225,6 +232,7 @@ export class InvitesService {
     const invites = await this.prisma.communityInvite.findMany({
       where: { communityId, status: 'pending' },
       orderBy: { createdAt: 'desc' },
+      take: MAX_LISTED_INVITES,
     });
     return {
       invites: invites.map((i) => ({

@@ -14,6 +14,12 @@ import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { generateId } from '../../lib/db/id.helper';
 
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_LISTED_JOIN_REQUESTS = 200;
+
 /** Admin ⊃ Moderator ⊃ Analyst ⊃ member — a linear rank makes the panel matrix a compare. */
 export const ROLE_RANK: Record<CommunityMemberRole, number> = {
   member: 0,
@@ -62,6 +68,7 @@ export class MembershipService {
     const requests = await this.prisma.communityJoinRequest.findMany({
       where: { communityId, status: 'pending' },
       orderBy: { createdAt: 'asc' },
+      take: MAX_LISTED_JOIN_REQUESTS,
     });
     return {
       requests: requests.map((r) => ({

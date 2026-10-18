@@ -573,7 +573,7 @@ function Profile({ username }: { username: string }) {
               >
                 <Label size={20}>{fullName(user)}</Label>
                 {user.isHatchPro ? (
-                  <View accessibilityLabel="Hatch Pro">
+                  <View accessibilityLabel="Vinden Pro">
                     <FIcon name="profilePro" size={22} color="#d2a521" />
                   </View>
                 ) : null}

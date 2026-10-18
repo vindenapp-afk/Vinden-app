@@ -24,8 +24,7 @@ const items: {
   {
     label: "Communities & Feed",
     icon: "people",
-    path: "/dev/settings?section=feed",
-    preview: true,
+    path: "/settings/communities-feed",
   },
   {
     label: "Security & Access",

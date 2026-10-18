@@ -14,11 +14,14 @@ import {
 } from '../../lib/connections/viewer-connection.helper';
 import { HomeFeedQueryDto } from './schemas/feed.schema';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface FeedRow extends EventCardRow, ViewerConnectionRow {
   id: string;
   author_id: string;
   post_type: string;
   content_text: string | null;
+  publication: { kind: string; title: string; url: string; subtitle?: string; durationMinutes?: number } | null;
   // Vinden V1: 'published' everywhere except the author's own profile feed,
   // which also carries their 'pending_verification' works.
   status: string;
@@ -80,7 +83,7 @@ export class FeedService {
 
     const rows = await this.prisma.$queryRaw<FeedRow[]>`
       SELECT
-        p.id, p.author_id, p.post_type, p.content_text, p.status::text AS status, p.visibility, p.community_id,
+        p.id, p.author_id, p.post_type, p.content_text, p.publication, p.status::text AS status, p.visibility, p.community_id,
         p.location, p.like_count, p.comment_count, p.repost_count, p.share_count,
         p.save_count, p.created_at, p.edited_at, p.is_repost_of,
         u.username, u.first_name, u.last_name, u.avatar_url, u.headline, u.is_verified,
@@ -140,7 +143,7 @@ export class FeedService {
 
     const rows = await this.prisma.$queryRaw<FeedRow[]>`
       SELECT
-        p.id, p.author_id, p.post_type, p.content_text, p.status::text AS status, p.visibility, p.community_id,
+        p.id, p.author_id, p.post_type, p.content_text, p.publication, p.status::text AS status, p.visibility, p.community_id,
         p.location, p.like_count, p.comment_count, p.repost_count, p.share_count,
         p.save_count, p.created_at, p.edited_at, p.is_repost_of,
         u.username, u.first_name, u.last_name, u.avatar_url, u.headline, u.is_verified,
@@ -195,7 +198,7 @@ export class FeedService {
 
     const rows = await this.prisma.$queryRaw<FeedRow[]>`
       SELECT
-        p.id, p.author_id, p.post_type, p.content_text, p.status::text AS status, p.visibility, p.community_id,
+        p.id, p.author_id, p.post_type, p.content_text, p.publication, p.status::text AS status, p.visibility, p.community_id,
         p.location, p.like_count, p.comment_count, p.repost_count, p.share_count,
         p.save_count, p.created_at, p.edited_at, p.is_repost_of,
         u.username, u.first_name, u.last_name, u.avatar_url, u.headline, u.is_verified,
@@ -238,7 +241,7 @@ export class FeedService {
       viewerId,
       rows.map((r) => r.id),
     );
-    const media = await this.mediaFor(rows.filter((r) => r.post_type === 'media').map((r) => r.id));
+    const media = await this.mediaFor(rows.filter((r) => ['media', 'podcast', 'product'].includes(r.post_type)).map((r) => r.id));
     // Stage 9 — batch-load work-card metadata for the page's work rows.
     const workMetaParts = await loadWorkMetaParts(
       this.prisma,
@@ -288,11 +291,12 @@ export class FeedService {
           isVerified: r.is_verified,
         },
         contentText: r.content_text,
+        publication: r.publication ?? null,
         // Always 'published' except on the author's own profile feed, where a
         // work awaiting verification comes back as 'pending_verification'.
         status: r.status,
-        title: r.blog_title ?? r.work_title ?? null,
-        summary: r.blog_description ?? r.work_description ?? null,
+        title: r.blog_title ?? r.work_title ?? r.publication?.title ?? null,
+        summary: r.blog_description ?? r.work_description ?? r.publication?.subtitle ?? null,
         visibility: r.visibility,
         communityId: r.community_id,
         location: r.location,
@@ -365,7 +369,12 @@ export class FeedService {
     if (sep === -1) throw new BadRequestException('Invalid cursor');
     const createdAt = decoded.slice(0, sep);
     const id = decoded.slice(sep + 1);
-    if (!createdAt || !id) throw new BadRequestException('Invalid cursor');
+    // Both halves are cast in SQL (::timestamptz, ::uuid); a malformed value
+    // must be a 400 here, not a database error (an invalid timestamp is not one
+    // of the malformed-input codes the exception filter maps).
+    if (!createdAt || Number.isNaN(Date.parse(createdAt)) || !UUID.test(id)) {
+      throw new BadRequestException('Invalid cursor');
+    }
     return { createdAt, id };
   }
 }

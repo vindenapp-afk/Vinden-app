@@ -94,7 +94,7 @@ function EventList({
                   }}
                 >
                   <Label size={20}>
-                    {group === "hatch" ? "Hatch Events" : "Community Events"}
+                    {group === "hatch" ? "Vinden Events" : "Community Events"}
                   </Label>
                   <Pill
                     label="View All"
@@ -192,7 +192,7 @@ export default function EventsScreen() {
             onPress={() => setSection("all")}
           />
           <Label size={20}>
-            {section === "hatch" ? "Hatch Events" : "Community Events"}
+            {section === "hatch" ? "Vinden Events" : "Community Events"}
           </Label>
           <GlyphButton
             name="search"

@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { QUEUES } from '../lib/queue/queues';
 import { PrismaService } from '../lib/db/prisma.service';
-import { RealtimeEmitter } from '../modules/realtime/realtime-emitter.service';
+import { RealtimeEmitter } from '../lib/realtime';
 import { assertPublicHttpUrl, guardedFetch } from '../lib/link-preview/ssrf';
 
 interface LinkPreviewJob {

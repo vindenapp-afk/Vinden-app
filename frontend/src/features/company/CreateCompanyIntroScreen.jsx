@@ -34,7 +34,7 @@ export default function CreateCompanyIntroScreen() {
           </Box>
           <Heading size="7" align="center">Start Small, Dream Big</Heading>
           <Text size="2" color="gray" align="center">
-            Companies deserve the spotlight too. Start by launching your product on Hatch and let the world experience what you&apos;ve built.
+            Companies deserve the spotlight too. Start by launching your product on Vinden and let the world experience what you&apos;ve built.
             Whether it&apos;s a tool, an app, or a service — this is your space to shine.
           </Text>
           <Button size="3" mt="4" onClick={() => navigate('/company/new/form')}>

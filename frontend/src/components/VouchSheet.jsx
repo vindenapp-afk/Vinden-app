@@ -105,7 +105,7 @@ export default function VouchSheet({ open, onClose, post, onSubmit }) {
             Thanks — your vouch helps recruiters find real talent.
           </Text>
           <Text size="2" color="gray" align="center">
-            This helps Hatch surface {post.author?.name || 'their'}&apos;s work to the right people.
+            This helps Vinden surface {post.author?.name || 'their'}&apos;s work to the right people.
           </Text>
           <Button size="3" style={{ width: '100%', marginTop: 8 }} onClick={onClose}>
             Done

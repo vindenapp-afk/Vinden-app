@@ -134,7 +134,7 @@ function Results({
                 ? "Share your projects, tell your story, and let your work speak for itself."
                 : tab === "saved"
                   ? "Save work you want to revisit."
-                  : "Discover work from people and communities on Hatch."}
+                  : "Discover work from people and communities on Vinden."}
           </Copy>
           <Pill
             label={tab === "saved" ? "Explore Work" : "Add Work"}

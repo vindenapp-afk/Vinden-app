@@ -1,3 +1,4 @@
+import { BRAND } from "../../brand/palette";
 ﻿import { Image, Pressable, View } from "react-native";
 import { Text } from "@hatch/ui";
 import { C, Label } from "../communities/communityUi";
@@ -26,7 +27,7 @@ export function JobButton({
 }) {
   const background =
     tone === "navy"
-      ? "#202e5e"
+      ? BRAND.navy
       : tone === "blue"
         ? C.blue
         : tone === "green"

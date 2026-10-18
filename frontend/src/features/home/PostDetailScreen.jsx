@@ -1,3 +1,4 @@
+import PublicationLink from '../../components/PublicationLink.jsx'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Box, IconButton, Button, Heading, VisuallyHidden } from '@radix-ui/themes'
@@ -94,6 +95,7 @@ function PostDetail() {
           </Flex>
         )}
 
+      <PublicationLink publication={post.publication} />
         {post.image && (
           <Box
             style={{

@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, Button, Box, Badge, VisuallyHidden } from '@radix-ui/themes'
+import { Flex, Text, Heading, Button, Box, Badge, VisuallyHidden, TextField } from '@radix-ui/themes'
 import { CheckCircledIcon, ChatBubbleIcon, EyeOpenIcon, ClockIcon } from '@radix-ui/react-icons'
 import { Handshake } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import BottomNav from '../../components/BottomNav.jsx'
 import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
-import { useWorkFeed } from '../../services/works.hooks.js'
+import { useWorkFeed, useWorkLibrary } from '../../services/works.hooks.js'
 import { WORK_SCOPES, WORK_SORTS, formatWorkCount } from '../../services/works.js'
+import { useAuth } from '../../state/AuthProvider.jsx'
+import EmptyState from '../../components/EmptyState.jsx'
+import emptyWork from '../../assets/illustrations/empty-work.png'
 
 export function WorkCard({ work, onOpen }) {
   return (
@@ -67,32 +70,31 @@ export function WorkCard({ work, onOpen }) {
   )
 }
 
-function WorkFeed({ scope, sort }) {
+function WorkFeed({ scope, sort, search }) {
   const navigate = useNavigate()
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useWorkFeed({ scope, sort })
 
-  if (data.isEmpty || data.works.length === 0) {
+  const works = data.works.filter((work) => `${work.title} ${work.authorName} ${work.skills.join(' ')}`.toLowerCase().includes(search.trim().toLowerCase()))
+  if (data.isEmpty || works.length === 0) {
     return (
-      <Flex direction="column" align="center" justify="center" gap="3" py="9" px="5">
-        <Heading as="h2" size="4" align="center">
-          {scope === 'following' ? "You're not following anyone yet" : scope === 'communities' ? 'No community work yet' : 'No work to show'}
-        </Heading>
-        <Text size="2" color="gray" align="center">
-          {scope === 'following'
+      <>
+      <EmptyState image={emptyWork} title={search.trim() ? 'No work found' : scope === 'following' ? "You're not following anyone yet" : scope === 'communities' ? 'No community work yet' : 'Let’s find work that matches you'}
+        action={scope === 'communities' ? 'Browse communities' : 'Add Work'} onAction={() => navigate(scope === 'communities' ? '/community' : '/work/new')}>
+          {search.trim() ? 'Try another title, person, or skill.' : scope === 'following'
             ? 'Follow people whose work you like and it will show up here.'
             : scope === 'communities'
               ? 'Join a community to see work its members share.'
-              : 'Check back soon.'}
-        </Text>
-        {scope === 'communities' && <Button size="2" onClick={() => navigate('/community')}>Browse communities</Button>}
-      </Flex>
+              : 'Share what you’re building. Discover projects, find collaborators, and grow alongside your peers.'}
+      </EmptyState>
+      {hasNextPage && <Button variant="soft" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>Load more work</Button>}
+      </>
     )
   }
 
   return (
     <Flex direction="column" gap="4" px="5" pb="6">
       {data.fallback && <Text size="1" color="gray">Showing popular work while we learn your interests.</Text>}
-      {data.works.map((w) => (
+      {works.map((w) => (
         <WorkCard key={w.id} work={w} onOpen={() => navigate(`/work/${w.id}`)} />
       ))}
       {hasNextPage && (
@@ -106,8 +108,25 @@ function WorkFeed({ scope, sort }) {
   )
 }
 
+function WorkLibrary({ tab, username, search, onExplore }) {
+  const navigate = useNavigate()
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useWorkLibrary(tab, username)
+  const works = data.works.filter((work) => `${work.title} ${work.authorName} ${work.skills.join(' ')}`.toLowerCase().includes(search.trim().toLowerCase()))
+  return <>
+    {works.length ? <Flex direction="column" gap="4" px="5" pb="6">{works.map((work) => <WorkCard key={work.id} work={work} onOpen={() => navigate(`/work/${work.id}`)} />)}</Flex>
+      : <EmptyState image={emptyWork} title={search.trim() ? 'No work found' : tab === 'mine' ? 'Show Your Work' : 'Your saved work'}
+        action={tab === 'mine' ? '+ Add Work' : 'Explore Work'} onAction={tab === 'mine' ? () => navigate('/work/new') : onExplore}>
+        {search.trim() ? 'Try another title, person, or skill.' : tab === 'mine' ? 'Your portfolio starts here. Share your projects, case studies, and creative work. Let your skills speak louder than your résumé.' : 'Save inspiring projects and work you want to revisit. You’ll find them here.'}
+      </EmptyState>}
+    {hasNextPage && <Flex justify="center" pb="5"><Button variant="soft" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>{isFetchingNextPage ? 'Loading…' : 'Load more'}</Button></Flex>}
+  </>
+}
+
 export default function WorkScreen() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const [tab, setTab] = useState('discover')
+  const [search, setSearch] = useState('')
   const [scope, setScope] = useState('discover')
   const [sort, setSort] = useState('recommended')
 
@@ -115,9 +134,13 @@ export default function WorkScreen() {
     <PhoneShell footer={<BottomNav />}>
       <VisuallyHidden><Heading>Work</Heading></VisuallyHidden>
       <Flex direction="column" pt="1" gap="4">
+        <Flex className="work-library-tabs" gap="4" px="5" align="center" role="group" aria-label="Work views">
+          {[['discover', 'Discover'], ['mine', 'My Work'], ['saved', 'Saved']].map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
+        </Flex>
+        <Box px="5"><TextField.Root aria-label="Search work" placeholder="Search titles, people, or skills" value={search} onChange={(event) => setSearch(event.target.value)} /></Box>
         <Flex align="center" justify="between" px="5">
           <Flex align="center" gap="4" style={{ overflowX: 'auto' }} className="no-scrollbar">
-            {WORK_SCOPES.map((s) => (
+            {tab === 'discover' ? WORK_SCOPES.map((s) => (
               <Text
                 key={s.key}
                 size="3"
@@ -128,7 +151,7 @@ export default function WorkScreen() {
               >
                 {s.label}
               </Text>
-            ))}
+            )) : <Text size="3" weight="bold">{tab === 'mine' ? 'My portfolio' : 'Saved work'}</Text>}
           </Flex>
           <Flex gap="2">
             <Button size="1" variant="soft" onClick={() => navigate('/work/analytics')}>Analytics</Button>
@@ -136,14 +159,14 @@ export default function WorkScreen() {
           </Flex>
         </Flex>
 
-        <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
+        {tab === 'discover' && <Flex gap="2" px="5" style={{ overflowX: 'auto' }} className="no-scrollbar">
           {WORK_SORTS.map((s) => (
             <Chip key={s.key} label={s.label} selected={sort === s.key} onClick={() => setSort(s.key)} />
           ))}
-        </Flex>
+        </Flex>}
 
-        <QueryBoundary key={`${scope}-${sort}`}>
-          <WorkFeed scope={scope} sort={sort} />
+        <QueryBoundary key={`${tab}-${scope}-${sort}`}>
+          {tab === 'discover' ? <WorkFeed scope={scope} sort={sort} search={search} /> : <WorkLibrary tab={tab} username={user?.username || user?.id || ''} search={search} onExplore={() => setTab('discover')} />}
         </QueryBoundary>
       </Flex>
     </PhoneShell>

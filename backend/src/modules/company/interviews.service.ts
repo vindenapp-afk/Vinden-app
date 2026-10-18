@@ -19,6 +19,12 @@ import {
   UpdateInterviewDto,
 } from './schemas/company.schema';
 
+// Safety caps for lists the v1 API returns whole (no cursor). Far above
+// realistic sizes, so responses are unchanged in practice; they stop one
+// request from loading an unbounded table. Paginating these is a breaking
+// change, proposed in docs/api/API-AUDIT.md (B4).
+const MAX_INTERVIEWS_PER_APPLICATION = 100;
+
 const INTERVIEW_RANK = 3; // applied<under_review<shortlisted<interview
 const APPLICATION_RANK: Record<string, number> = {
   applied: 0,
@@ -280,6 +286,7 @@ export class InterviewsService {
     return this.prisma.interview.findMany({
       where: { applicationId },
       orderBy: { scheduledAt: 'asc' },
+      take: MAX_INTERVIEWS_PER_APPLICATION,
     });
   }
 

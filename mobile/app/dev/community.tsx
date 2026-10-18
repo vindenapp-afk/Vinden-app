@@ -30,7 +30,7 @@ export default function CommunityDesignPreview() {
       <Header
         title={
           frame === "pro"
-            ? "Hatch Pro"
+            ? "Vinden Pro"
             : frame === "work"
               ? "React India"
               : "React India · Members"

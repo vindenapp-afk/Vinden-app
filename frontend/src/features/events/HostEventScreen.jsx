@@ -200,7 +200,7 @@ export default function HostEventScreen() {
               <Select.Root value={communityId} onValueChange={setCommunityId}>
                 <Select.Trigger aria-label="Host in a community" style={{ width: '100%' }} />
                 <Select.Content>
-                  <Select.Item value="none">Just me (Hatch event)</Select.Item>
+                  <Select.Item value="none">Just me (Vinden event)</Select.Item>
                   {joinedCommunities.map((c) => <Select.Item key={c.id} value={c.id}>{c.name}</Select.Item>)}
                 </Select.Content>
               </Select.Root>

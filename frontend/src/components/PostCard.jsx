@@ -1,3 +1,4 @@
+import PublicationLink from './PublicationLink.jsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Box, IconButton, Separator } from '@radix-ui/themes'
@@ -109,6 +110,7 @@ export default function PostCard({
         </Flex>
       )}
 
+      <PublicationLink publication={post.publication} />
       {post.image && (
         <Box mt="3" style={{ borderRadius: 6, overflow: 'hidden', background: 'var(--gray-3)' }}>
           {imageFailed ? <Text as="p" size="2" align="center">Image unavailable <button type="button" onClick={(e) => { e.stopPropagation(); setImageFailed(false) }}>Try again</button></Text>

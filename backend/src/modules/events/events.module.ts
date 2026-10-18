@@ -8,7 +8,7 @@ import { EventsController } from './events.controller';
 import { EventsService } from './events.service';
 import { RsvpService } from './rsvp.service';
 import { DiscoveryService } from './discovery.service';
-import { SchedulerWorker } from '../../workers/scheduler.worker';
+import { SchedulerWorker } from './scheduler.worker';
 import { workerProviders } from '../../lib/queue/process-role';
 
 /**

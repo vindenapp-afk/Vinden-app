@@ -1,80 +1,47 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Button, Box, Separator, Badge } from '@radix-ui/themes'
-import { ArrowLeftIcon, DownloadIcon } from '@radix-ui/react-icons'
-import { CreditCard } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { useApi } from '@hatch/api/ApiProvider'
+import { Button, Flex, Heading, Text } from '@radix-ui/themes'
 import PhoneShell from '../../components/PhoneShell.jsx'
-import { INVOICES } from '../../data/settingsData.js'
+import SettingsHeader from '../../components/SettingsHeader.jsx'
 
+const money = (amount, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount / 100)
 export default function BillingSettingsScreen() {
-  const navigate = useNavigate()
-  const [isPro, setIsPro] = useState(true)
-  const [downloadedId, setDownloadedId] = useState(null)
-
-  const handleDownload = (id) => {
-    setDownloadedId(id)
-    setTimeout(() => setDownloadedId(null), 2000)
+  const api = useApi()
+  const billing = useQuery({ queryKey: ['billing'], queryFn: () => api.get('/billing') })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function openBilling(action) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await api.post(`/billing/${action}`)
+      const url = new URL(result.url)
+      if (url.protocol !== 'https:' || !['checkout.stripe.com', 'billing.stripe.com'].includes(url.hostname)) throw new Error('Invalid billing destination.')
+      window.location.assign(url.href)
+    } catch (e) { setError(e.message || 'Could not open billing. Please try again.'); setBusy(false) }
   }
-
-  return (
-    <PhoneShell>
-      <Flex direction="column" pb="6">
-        <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-            <ArrowLeftIcon width="20" height="20" />
-          </IconButton>
-          <Heading size="5">Billing & Payments</Heading>
-        </Flex>
-
-        <Flex direction="column" px="5" gap="6">
-          <Flex direction="column" gap="3">
-            <Heading as="h2" size="4">Payment Method</Heading>
-            <Flex align="center" justify="between" style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-3)', padding: 14 }}>
-              <Flex align="center" gap="3">
-                <CreditCard size={20} style={{ color: 'var(--gray-11)' }} />
-                <Box>
-                  <Text size="2" weight="bold" style={{ display: 'block' }}>Visa •••• 4242</Text>
-                  <Text size="1" color="gray">Expires 08/28</Text>
-                </Box>
-              </Flex>
-              <Text size="2" color="accent" weight="medium" className="tap-target">Update</Text>
-            </Flex>
-          </Flex>
-
-          <Separator size="4" my="1" />
-
-          <Flex direction="column" gap="3">
-            <Flex align="center" justify="between">
-              <Heading as="h2" size="4">Subscription</Heading>
-              {isPro && <Badge color="indigo" variant="soft">Hatch Pro</Badge>}
-            </Flex>
-            <Text size="2" color="gray">
-              {isPro ? 'You&apos;re on Hatch Pro — unlimited posts, analytics, and priority job matching.' : 'You&apos;re on the free plan.'}
-            </Text>
-            <Button size="3" variant="soft" color={isPro ? 'red' : undefined} onClick={() => setIsPro((v) => !v)}>
-              {isPro ? 'Downgrade to Free' : 'Upgrade to Hatch Pro'}
-            </Button>
-          </Flex>
-
-          <Separator size="4" my="1" />
-
-          <Flex direction="column" gap="3">
-            <Heading as="h2" size="4">Invoices</Heading>
-            {INVOICES.length === 0 ? (
-              <Text size="2" color="gray">No invoices yet.</Text>
-            ) : (
-              INVOICES.map((inv) => (
-                <Flex key={inv.id} align="center" justify="between">
-                  <Text size="2">{inv.date}</Text>
-                  <Button size="2" variant="soft" onClick={() => handleDownload(inv.id)}>
-                    <DownloadIcon /> {downloadedId === inv.id ? 'Downloaded' : 'Download'}
-                  </Button>
-                </Flex>
-              ))
-            )}
-          </Flex>
-        </Flex>
-      </Flex>
-    </PhoneShell>
-  )
+  const data = billing.data
+  const subscribed = ['active', 'trialing'].includes(data?.status)
+  return <PhoneShell><SettingsHeader title="Billing & Payments" /><Flex direction="column" px="5" pb="6" gap="5">
+    {billing.isPending && <Text role="status">Loading billing details…</Text>}
+    {billing.isError && <><Text role="alert">Could not load billing details.</Text><Button onClick={() => billing.refetch()}>Try again</Button></>}
+    {error && <Text color="red" role="alert">{error}</Text>}
+    {data && <>
+      <Heading as="h2" size="4">Subscription</Heading>
+      <Text>{subscribed ? data.plan?.name || 'Vinden Pro' : 'Free plan'} · {data.status}</Text>
+      {!data.configured && <Text color="gray">Billing is not available yet.</Text>}
+      {data.configured && <>
+        {data.plan?.amount != null && <Text>{money(data.plan.amount, data.plan.currency)}{data.plan.interval ? ` / ${data.plan.interval}` : ''}</Text>}
+        <Button disabled={busy} onClick={() => openBilling(subscribed ? 'portal' : 'checkout')}>{busy ? 'Opening…' : subscribed ? 'Manage subscription' : 'Upgrade'}</Button>
+      </>}
+      <Heading as="h2" size="4">Payment method</Heading>
+      <Text>{data.paymentMethod ? `${data.paymentMethod.brand} •••• ${data.paymentMethod.last4} · Expires ${data.paymentMethod.expMonth}/${data.paymentMethod.expYear}` : 'No saved payment method.'}</Text>
+      {data.paymentMethod && <Button variant="soft" disabled={busy} onClick={() => openBilling('portal')}>Update payment method</Button>}
+      <Heading as="h2" size="4">Invoices</Heading>
+      {!data.invoices.length && <Text color="gray">No invoices yet.</Text>}
+      {data.invoices.map(invoice => <Flex key={invoice.id} justify="between" align="center" gap="3"><Text>{new Date(invoice.date * 1000).toLocaleDateString()} · {money(invoice.amount, invoice.currency)} · {invoice.status}</Text>{invoice.url?.startsWith('https://') && <a href={invoice.url} target="_blank" rel="noopener noreferrer">Download invoice</a>}</Flex>)}
+    </>}
+  </Flex></PhoneShell>
 }

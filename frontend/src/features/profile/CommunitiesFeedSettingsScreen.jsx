@@ -4,20 +4,31 @@ import { Flex, Text, Heading, IconButton, Separator, Button } from '@radix-ui/th
 import { ArrowLeftIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
-import ToggleSection from '../../components/ToggleSection.jsx'
-import { JOURNEY_POINT_OPTIONS, INTEREST_OPTIONS, FEED_ALGORITHM_ITEMS } from '../../data/settingsData.js'
+import { useInterestsSettings } from '@hatch/api/settings.hooks'
+import { JOURNEY_POINT_OPTIONS, INTEREST_OPTIONS } from '../../data/settingsData.js'
 
 export default function CommunitiesFeedSettingsScreen() {
   const navigate = useNavigate()
-  const [journeyPoint, setJourneyPoint] = useState(JOURNEY_POINT_OPTIONS[0])
-  const [interests, setInterests] = useState(INTEREST_OPTIONS.slice(0, 3))
+  const settings = useInterestsSettings()
+  const [journeyPoint, setJourneyPoint] = useState(settings.data.journeyPoint || '')
+  const [interests, setInterests] = useState(settings.data.topics || [])
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const toggleInterest = (i) => setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]))
 
-  const handleSave = () => {
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+  const handleSave = async () => {
+    if (saving) return
+    setSaving(true)
+    setSaved(false)
+    setError('')
+    try {
+      await settings.setTopics.mutateAsync(interests)
+      if (journeyPoint) await settings.setJourney.mutateAsync(journeyPoint)
+      setSaved(true)
+    } catch (e) { setError(e.message || 'Could not save your preferences. Please try again.') }
+    finally { setSaving(false) }
   }
 
   return (
@@ -43,7 +54,7 @@ export default function CommunitiesFeedSettingsScreen() {
           <Flex direction="column" gap="3">
             <Heading as="h2" size="4">Interests</Heading>
             <Flex gap="2" wrap="wrap">
-              {INTEREST_OPTIONS.map((o) => (
+              {[...new Set([...INTEREST_OPTIONS, ...interests])].map((o) => (
                 <Chip key={o} label={o} selected={interests.includes(o)} onClick={() => toggleInterest(o)} />
               ))}
             </Flex>
@@ -51,13 +62,9 @@ export default function CommunitiesFeedSettingsScreen() {
 
           <Separator size="4" my="1" />
 
-          <ToggleSection label="Feed Algorithm" items={FEED_ALGORITHM_ITEMS} />
-
-          <Text size="1" color="gray">
-            These control which posts and suggestions surface in your Home feed — turning an item off means it&apos;s weighted less, not hidden entirely.
-          </Text>
-
-          <Button size="3" mt="1" onClick={handleSave}>{saved ? 'Saved!' : 'Save Changes'}</Button>
+          {error && <Text role="alert" color="red">{error}</Text>}
+          {saved && <Text role="status">Preferences saved.</Text>}
+          <Button size="3" mt="1" disabled={saving} onClick={handleSave}>{saving ? 'Saving?' : 'Save Changes'}</Button>
         </Flex>
       </Flex>
     </PhoneShell>

@@ -47,9 +47,9 @@ export default function CampusRepScreen() {
           <Flex align="center" justify="center" style={{ width: 88, height: 88, borderRadius: 'var(--radius-5)', background: 'linear-gradient(135deg,#4338CA,#7C3AED)' }}>
             <GraduationCap size={40} style={{ color: 'white' }} />
           </Flex>
-          <Heading size="5" align="center">Become a Hatch Campus Rep</Heading>
+          <Heading size="5" align="center">Become a Vinden Campus Rep</Heading>
           <Text size="2" color="gray" align="center">
-            Represent Hatch at your college, host events, and help other students discover the community — all while building your own leadership story.
+            Represent Vinden at your college, host events, and help other students discover the community — all while building your own leadership story.
           </Text>
         </Flex>
 

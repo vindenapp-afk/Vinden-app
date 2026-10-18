@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.vindenapp.app"
     },
     "android": {
-      "package": "com.hatch.android.app",
+      "package": "com.vindenapp.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/vinden-sunrise.png",
         "backgroundColor": "#07142F"

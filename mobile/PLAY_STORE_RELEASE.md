@@ -1,15 +1,16 @@
 # Google Play release
 
-This project updates the existing Hatch Play application.
+Vinden ships as a **new** Play application. The older Hatch listing
+(`com.hatch.android.app`) is not updated by these builds.
 
-- Android package: `com.hatch.android.app`
-- Local version baseline: `1.0.7` (`versionCode` 9); increase the code beyond the latest uploaded Play release before building. The separate Vinden EAS project manages version codes remotely.
+- Android package: `com.vindenapp.app` (same as the iOS bundle id; permanent after the first upload)
+- Version: `1.0.7`. The Vinden EAS project manages `versionCode` remotely.
 - Required target API: 36
 
 ## One-time signing setup
 
-1. Obtain the existing upload `.jks`/`.keystore`, alias, and passwords from the previous developer.
-2. Verify its SHA-1 fingerprint with `keytool -list -v -keystore <path>` against the Upload key certificate in Play Console.
+1. Create the app in Play Console with package `com.vindenapp.app` and enrol in Play App Signing.
+2. EAS cloud builds use the EAS-managed keystore as the upload key; for local builds, export it (`eas credentials`) and verify its SHA-1 with `keytool -list -v -keystore <path>` against the Upload key certificate in Play Console.
 3. Copy `keystore.properties.example` to `android/keystore.properties`.
 4. Enter the absolute keystore path and credentials in that ignored local file.
 

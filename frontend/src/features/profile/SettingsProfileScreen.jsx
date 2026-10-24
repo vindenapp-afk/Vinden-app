@@ -1,25 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, IconButton, TextField, Button } from '@radix-ui/themes'
 import { ArrowLeftIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
-import { SELF_PROFILE } from '../../data/profileData.js'
+import { useAuth } from '../../state/AuthProvider.jsx'
+import { useProfileMutations } from '../../services/profile.hooks.js'
 
 // Settings > Profile in Figma is its own simple screen (First Name / Last
-// Name / Pronounce as) — distinct from the fuller Edit Profile form reached
-// from the profile page's pencil icon, which stays untouched at /profile/edit.
-export default function SettingsProfileScreen({ profile, setProfile }) {
+// Name) — distinct from the fuller Edit Profile form reached from the profile
+// page's pencil icon, which stays untouched at /profile/edit. Both save through
+// the same PATCH /profiles/me mutation and refresh the signed-in user.
+export default function SettingsProfileScreen() {
   const navigate = useNavigate()
-  const [firstName, lastFallback] = SELF_PROFILE.name.split(' ')
-  const [firstNameVal, setFirstNameVal] = useState(profile?.firstName || firstName)
-  const [lastNameVal, setLastNameVal] = useState(profile?.lastName || lastFallback || '')
-  const [pronounceAs, setPronounceAs] = useState(profile?.pronounceAs || '')
+  const { user, refresh } = useAuth()
+  const { update } = useProfileMutations(user?.username ?? undefined)
+  const [firstName, setFirstName] = useState(user?.firstName ?? '')
+  const [lastName, setLastName] = useState(user?.lastName ?? '')
+  const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const savedTimer = useRef(null)
+  useEffect(() => () => clearTimeout(savedTimer.current), [])
+
+  const edit = (setter) => (e) => { setter(e.target.value); setError(''); setSaved(false) }
 
   const handleSave = () => {
-    setProfile?.((p) => ({ ...p, firstName: firstNameVal.trim() || p?.firstName, lastName: lastNameVal.trim(), pronounceAs: pronounceAs.trim() }))
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    const first = firstName.trim()
+    if (!first) { setError('Enter your first name.'); setSaved(false); return }
+    setError('')
+    setSaved(false)
+    update.mutate(
+      { firstName: first, lastName: lastName.trim() },
+      {
+        onSuccess: async () => {
+          await refresh().catch(() => {})
+          setSaved(true)
+          clearTimeout(savedTimer.current)
+          savedTimer.current = setTimeout(() => setSaved(false), 2000)
+        },
+        onError: (err) => setError(err?.message || 'Could not save your profile. Please try again.'),
+      },
+    )
   }
 
   return (
@@ -35,17 +55,17 @@ export default function SettingsProfileScreen({ profile, setProfile }) {
         <Flex direction="column" px="5" gap="5">
           <Flex direction="column" gap="2">
             <Text size="2" weight="bold">First Name</Text>
-            <TextField.Root size="3" value={firstNameVal} onChange={(e) => setFirstNameVal(e.target.value)} aria-label="First Name" />
+            <TextField.Root size="3" value={firstName} maxLength={100} onChange={edit(setFirstName)} aria-label="First Name" />
           </Flex>
           <Flex direction="column" gap="2">
             <Text size="2" weight="bold">Last Name</Text>
-            <TextField.Root size="3" value={lastNameVal} onChange={(e) => setLastNameVal(e.target.value)} aria-label="Last Name" />
+            <TextField.Root size="3" value={lastName} maxLength={100} onChange={edit(setLastName)} aria-label="Last Name" />
           </Flex>
-          <Flex direction="column" gap="2">
-            <Text size="2" weight="bold">Pronounce as</Text>
-            <TextField.Root size="3" value={pronounceAs} onChange={(e) => setPronounceAs(e.target.value)} placeholder="e.g. jee-zahn" aria-label="Pronounce as" />
-          </Flex>
-          <Button size="3" mt="2" onClick={handleSave}>{saved ? 'Saved!' : 'Save Changes'}</Button>
+          {error && <Text color="red" size="2" role="alert">{error}</Text>}
+          {saved && <Text color="green" size="2" role="status">Profile saved.</Text>}
+          <Button size="3" mt="2" disabled={update.isPending} onClick={handleSave}>
+            {update.isPending ? 'Saving…' : saved ? 'Saved!' : 'Save Changes'}
+          </Button>
         </Flex>
       </Flex>
     </PhoneShell>

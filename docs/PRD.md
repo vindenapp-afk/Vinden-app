@@ -1,172 +1,429 @@
-# Vinden — Product Requirements Document (reverse-engineered)
+# Vinden — Product Requirements Document
 
-**Status:** Draft v1, 24 October 2026. **Owner:** Piyush Soni.
+**Status:** Draft v2, 24 October 2026. **Owner:** Piyush Soni. **Format:** AI-prototyping-ready PRD (JTBD, stories, components, data, API, acceptance criteria).
 
-## 0. How to read this document
+> **Reverse-engineered.** Vinden was built before this PRD. Everything below was reconstructed from the code (`backend/prisma/schema.prisma`, `docs/api/routes.md`, `frontend/`, `mobile/`, `infra/`), the repo docs, the staging QA report of 18 Oct 2026 and live health checks on 24 Oct 2026. Where the repo gives no answer (business targets, pricing, legal text) the section says **Not defined** or marks a value **Proposed**. Jobs-to-be-done and metrics are inferred and need owner sign-off.
+>
+> Status tags: **Built** (source exists and is connected) · **Fixed** (fixed 24 Oct, retest pending) · **Partial** · **Deferred** (deliberately not built) · **Unverified** (built, not accepted end-to-end). "Hatch" is the old codename: `hatch-*` AWS resources, `@hatch/ui` and `@hatch/api` still use it.
 
-This PRD was written **after** the product was built. It was reconstructed from the repository (source, tests, Terraform), the existing docs (the old `PROJECT.md`, now replaced by this file and kept in git history, plus `DECISIONS.md`, `HLD.md`, `QUALITY.md`, `design/vinden-reference-ui.md`), the staging QA report of 18 October 2026, and live health checks on 24 October 2026.
+---
 
-- **It describes what the product does and what is still missing. It is not an approved business spec.** Where the repo contains no answer (pricing, growth targets, legal text), this document says *Not defined* instead of guessing.
-- Each requirement has a status: **Built** (source exists and is connected), **Partial** (works with known gaps), **Deferred** (deliberately not built), **Unverified** (built but not accepted end-to-end).
-- "Hatch" is the original codename. Code identifiers, AWS resources (`hatch-*`) and package names (`@hatch/ui`, `@hatch/api`) still use it. The product name users see is **Vinden**.
+## 1. Overview
 
-## 1. Product summary
+**Feature / Project Name:** Vinden — a professional network built on proof of work.
 
-**Vinden is a professional network where people prove what they can do through real work, not only through a résumé.** A member builds a profile, publishes work with portfolio evidence, collects peer vouches and automated verification signals, joins communities and events, and connects to jobs and recruiters.
+**Problem Statement:**
+Résumés and profiles are self-claimed, so employers cannot tell real ability from claims, and early-career people have no easy way to show evidence of what they built or to find peers and opportunities. Existing networks reward claims and connections, not demonstrated work.
 
-Tagline in the app: *"a living professional network. Find your community, share your work, and grow together."*
+**Proposed Solution:**
+A network where members publish work with portfolio evidence, collect peer vouches and automated verification scores, and use that evidence inside communities, events and a jobs marketplace with a lightweight applicant tracker.
 
-Clients: a responsive **web app** (React 19) and an **Android/mobile app** (Expo / React Native, package `com.vindenapp.app`, new Play listing). Both use one NestJS API.
+**AI Build Summary:**
+> Build a mobile-first professional network with a React 19 + Vite web app and an Expo / React Native app sharing one API client (`@hatch/api`). Backend is a NestJS 11 modular monolith (Prisma 6, PostgreSQL 16 with pgvector, Zod validation, Socket.IO, BullMQ on Redis) split by process role (`api`, `worker`) with a stateless FastAPI AI sidecar for work verification and résumé parsing. Every write commits the domain row and an outbox record in one transaction; side effects run in idempotent workers. Auth is local HS256 JWT bound to a revocable server session. Deploy on AWS ECS Fargate (ap-south-1) behind CloudFront + WAF, with RDS, ElastiCache, S3 and SES, managed by Terraform. Hard constraints: no billing at launch, WCAG 2.2 AA target, object-level authorisation on every read and write, and no secrets outside Secrets Manager.
 
-## 2. Problem and goals
+---
 
-**Problem (inferred from the product design).** Résumés and profiles are self-claimed. Employers cannot tell real ability from claims, and early-career people have no easy way to show evidence or find peers.
+## 2. Goals & Success Metrics
 
-**Goals the product is built around**
-1. Let members show capability with **evidence** (projects, vouches, verification scores).
-2. Give that evidence a **social context** (connections, communities, events).
-3. Connect it to **opportunities** (jobs, company recruiting with a lightweight applicant tracker).
+**Primary Goal:** A member can prove a skill with real work and turn that proof into a connection, an event seat or a job application.
 
-**Success metrics:** *Not defined.* The repo contains no activation, retention, revenue or scale targets. Section 8 lists the engineering targets that do exist.
+**Success Metrics** *(Proposed. The repo defines none; owner to confirm.)*
+- Activation: share of new accounts that finish onboarding and publish a first post or work within 7 days.
+- Evidence rate: share of active members with at least one verified work item or received vouch.
+- Opportunity conversion: job applications per active job seeker per month.
 
-## 3. Users
+**Engineering targets** *(Proposed in `HLD.md`, not yet measured)*
+- API availability 99.9% monthly; read p95 ≤ 300 ms, write p95 ≤ 500 ms.
+- Outbox to consumer p95 ≤ 5 s; RPO ≤ 5 min; RTO ≤ 30 min for single-AZ loss (unproven).
 
-| User | What they want |
-|---|---|
-| Student / early-career professional | Build a profile, publish work, find peers, attend events, apply for jobs |
-| Working professional / freelancer | Share projects, get feedback and vouches, find opportunities |
-| Founder / community organiser | Run a community or event and grow a network |
-| Company recruiter / admin | Manage a company, publish jobs, review applicants, schedule interviews |
+**Anti-goals:**
+- Not a payments or subscription product at launch. Older pricing plans are history, not commitments.
+- Not a guarantee of authorship or competence. A verification score is a signal.
+- Not a general social network. Content serves work, communities, events and jobs.
 
-## 4. Functional requirements
+---
 
-### 4.1 Account and access
-| ID | Requirement | Status |
-|---|---|---|
-| FR-1 | Sign up with email and password, verify by email code (OTP), resend code | Built (email flows not tested in QA) |
-| FR-2 | Log in, reset password, 7-day sliding session, revoke a session, sign out | Built |
-| FR-3 | Google sign-in via ID-token exchange | Partial: needs provider configuration |
-| FR-4 | Onboarding: name and profile, role, interests, username, communities | Built |
-| FR-5 | Sessions list shows which one is **this device** | Built (24 Oct). Device name and location are **not stored** |
-| FR-6 | Change password from settings | Deferred |
+## 3. Scope & Constraints
 
-### 4.2 Profile and connections
-| ID | Requirement | Status |
-|---|---|---|
-| FR-7 | Profile with headline, pronouns, location, about, experience, education, skills, social links, avatar and cover | Built |
-| FR-8 | Social links validated before saving | Built (24 Oct) |
-| FR-9 | Settings > Profile name changes are saved to the server | Built (24 Oct, `development` only) |
-| FR-10 | Connect, accept, decline, withdraw, remove, block. Accept/decline/withdraw/remove are atomic and request lists are paginated | Built; two-account behaviour **Unverified** |
+**In scope**
+- Auth (email + OTP, Google), onboarding, profiles, connections and blocking.
+- Posts (text, media, podcast, product, article), blogs, portfolio work, reactions, comments, saves, reposts, search.
+- Communities (public/private, roles, moderation), events (RSVP, capacity, reminders).
+- Work verification and peer vouches; jobs, résumés, company recruiting, applicants, interviews.
+- Direct and group messaging, notifications and push; settings, privacy, data export and account deletion.
 
-### 4.3 Content and discovery
-| ID | Requirement | Status |
-|---|---|---|
-| FR-11 | Create text, blog, podcast and product posts; feed and detail views; line breaks kept | Built |
-| FR-12 | Reactions, comments and replies, save, repost, share | Built. Comment box was hidden on desktop (fixed 24 Oct). Save and Share lack visible feedback and a saved-posts list |
-| FR-13 | Per-post visibility (everyone / connections) enforced on reads and engagement | Built |
-| FR-14 | Search across posts, people, communities and events | Built |
-| FR-15 | Edit a published post | Deferred (screen says "not available yet") |
+**Out of scope for the first release**
+- Billing and subscriptions (server adapters exist, launch is without billing); GitHub, Figma and LinkedIn integrations.
+- Apple sign-in, campus-representative services, password change, Settings > Advanced.
+- Editing a published post (screen says "not available yet").
+- iOS acceptance (WebSocket origin behaviour verified on Android only).
 
-### 4.4 Communities and events
-| ID | Requirement | Status |
-|---|---|---|
-| FR-16 | Create (public or private), discover, join, request to join; admin and moderation roles; community feed, members, events | Built; join, leave and moderation **Unverified** |
-| FR-17 | Host, discover and RSVP to events with capacity and waitlist; lifecycle (live, past) and reminders | Built; calendar and timezone **Unverified**. Online meeting link is not shown on the event page |
-| FR-18 | Private-community preview hides description and is excluded from search for non-members | Open decision |
+**Technical constraints**
+- **Platforms:** web (desktop and phone width) and Android (`com.vindenapp.app`, new Play listing). iOS unverified.
+- **Auth:** local JWT, 7-day sliding session tied to a `user_sessions` row; revocation also drops live sockets. 5 attempts per 15 min per IP and per account on credential routes.
+- **Accessibility:** WCAG 2.2 AA targeted; custom controls get keyboard access via a shared `.tap-target` retrofit. No screen-reader test has been run.
+- **Offline:** not supported. Mobile has session recovery for transient failures; messaging recovers history after reconnect.
+- **Performance:** see targets in section 2. Production-size load test not done.
+- **Data and compliance:** soft delete, 30-day grace, then purge; export job; data in AWS Mumbai. Legal retention policy **Not defined**.
 
-### 4.5 Work and verification (the "Vinden" core)
-| ID | Requirement | Status |
-|---|---|---|
-| FR-19 | Create work with a supported source, publish, view in My Work, Saved, and analytics | Built |
-| FR-20 | Asynchronous verification: classify, analyse, score skills, with failed/unverifiable states | Built; provider failure and scoring fairness **Unverified** |
-| FR-21 | Peer vouches on work | Built |
-| FR-22 | Work status is shown clearly (not both "Awaiting verification" and "Not verified") | Open (QA 18 Oct) |
+---
 
-### 4.6 Jobs and companies
-| ID | Requirement | Status |
-|---|---|---|
-| FR-23 | Job preferences with salary-range validation and a visible error | Built (24 Oct) |
-| FR-24 | Discover, save and apply to jobs with a résumé (parsed and ATS-scored in the background) | Built; apply flow **Unverified** (no jobs on staging) |
-| FR-25 | Company creation, recruiter dashboard, job management, applicants, interviews | Built |
+## 4. Jobs to Be Done (JTBD) *(inferred)*
 
-### 4.7 Messaging and notifications
-| ID | Requirement | Status |
-|---|---|---|
-| FR-26 | Direct and group conversations with history, read/unread, realtime over WebSocket | Built; **Unverified** (no second account) |
-| FR-27 | Notifications show **who acted**, open the target on click, filter by type, mark as read | Built (24 Oct). Accept button on connection notifications, Mute, Report and "turn off" menu items still do nothing |
-| FR-28 | Push notifications to mobile | Built; not tested on a device |
+| Priority | Job Statement |
+|----------|---------------|
+| 1 | When I apply for opportunities and my résumé is just claims, I want to show real work with evidence and vouches, so I can be trusted without a referral. |
+| 2 | When I am new to a field, I want to find communities, events and peers, so I can learn and build a network. |
+| 3 | When I am hiring, I want candidates who have demonstrated their skills, so I can shortlist faster and with less risk. |
+| 4 | When I organise a community or event, I want tools to run it and reach members, so I can grow it. |
 
-### 4.8 Settings, privacy and data
-| ID | Requirement | Status |
-|---|---|---|
-| FR-29 | Privacy audiences for profile, timeline and search; notification preferences | Built |
-| FR-30 | Data export request and account deletion with a 30-day grace period, then purge | Built; end-to-end **Unverified** |
-| FR-31 | Terms of Service and Privacy Policy published in app | **Blocked:** pages say the approved text "has not been published yet" |
-| FR-32 | Billing and subscriptions; GitHub, Figma and LinkedIn integrations | Deferred (server adapters exist; launch is without billing) |
-| FR-33 | Settings > Advanced; Your company page | Deferred (show "not available yet") |
+---
 
-## 5. Core user journeys
-1. **First visit:** email, signup, OTP, session, onboarding, home.
-2. **Returning user:** login, session check, feed; profile, work, communities, events, jobs.
-3. **Publish:** compose, validate, save, feed and profile refresh, then reactions, comments, saves, vouches.
-4. **Work evidence:** create work, background verification, status and score (a signal, not proof of authorship).
-5. **Community and event:** discover, join or request, community feed; event, detail, RSVP.
-6. **Job applicant:** preferences, discover, apply with résumé, status. **Recruiter:** company, jobs, applicants, interviews.
-7. **Conversation:** inbox, thread, send, read, reconnect and recover history.
-8. **Account care:** edit profile, privacy, sessions, export, deletion, sign out.
+## 5. User Stories
 
-## 6. Out of scope for the first release
-- Billing, subscriptions and pricing (older plans are history, not commitments).
-- Apple sign-in and campus-representative services.
-- Editing a published post, password change, Advanced settings.
-- Attachments across every reconnect and multi-device path (not blanket accepted).
-- Native iOS acceptance (WebSocket origin behaviour is verified on Android only).
+| ID  | Role | Action | Benefit | JTBD Ref |
+|-----|------|--------|---------|----------|
+| US1 | New member | I want to sign up, verify my email and finish onboarding | so that I get a working account and a relevant feed | J2 |
+| US2 | Member | I want to build my profile (headline, experience, skills, links) | so that people see who I am | J1 |
+| US3 | Member | I want to publish a post and see reactions and comments | so that I take part in the network | J2 |
+| US4 | Member | I want to publish work and get it verified and vouched | so that I can prove my skills | J1 |
+| US5 | Member | I want to connect with people and message them | so that I build relationships | J2 |
+| US6 | Member | I want to join communities and RSVP to events | so that I learn and meet peers | J2 |
+| US7 | Job seeker | I want to set preferences, save jobs and apply with a résumé | so that I find opportunities | J1 |
+| US8 | Recruiter | I want to create a company, post jobs and review applicants | so that I hire verified talent | J3 |
+| US9 | Organiser | I want to create and moderate a community or host an event | so that I grow a group | J4 |
+| US10 | Member | I want notifications that say who did what and open it | so that I never miss activity | J2 |
+| US11 | Member | I want to control privacy, sessions, data export and deletion | so that I stay in control of my data | J1 |
 
-## 7. Release status (24 Oct 2026)
+---
 
-| Item | State |
-|---|---|
-| Production (app.vindenapp.com) | Live on **v1.0.0** (`d0f9a1f2`). Still has the comment-box and job-preferences bugs |
-| Staging (app-staging.vindenapp.com) | `9ee1a41`: QA fixes V-01 to V-11, connection fixes, Android package. **Retest pending** |
-| `development` | `f0b5c58`: staging build plus the profile-save fix |
-| QA verdict 18 Oct | **NOT READY** on the then-current build. Two high-severity bugs (comments, job preferences) and five medium were fixed afterwards, not yet re-verified |
-| Automated tests | Frontend 166 pass, backend unit 1,222 pass, mobile typecheck pass, CI green on every merged PR |
+## 6. Proposed Experience
 
-**Launch blockers**
-1. Approved **Terms of Service** and **Privacy Policy** text (needs a person to write or approve it).
-2. Retest V-01, V-02, V-04 on staging.
-3. Remaining QA that needs setup: a second account (connections, DMs, blocking), a mobile or resizable browser, an inbox for email flows, a disposable account for deletion, and a physical Android device.
+**Design Direction:**
+Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise" for native and onboarding, "Horizon" for web (Night Navy `#07142F`, Horizon Blue `#1565D8`, Dawn Orange `#F7841E`, Sun Gold `#FFD23F`). Inter typography, lowercase heavy wordmark. Desktop gets persistent sidebar navigation (Home, Community, Events, Work, Jobs, Messages, Notifications, Search, Profile, Settings); below 1024 px a five-tab bottom bar.
 
-## 8. Non-functional requirements
+**Key Screens / States** (65 web routes; main groups)
+- Auth and onboarding: email-first login, OTP, reset, role, interests, username, communities.
+- Home feed, post composer, post detail, comments, notifications, search.
+- Work: discover, My Work, Saved, composer (source, details, intent, community, publish), detail with vouches and analytics.
+- Communities (6 screens), Events (4), Jobs (3), Company (10), Messages (2), Profile (19 screens including editors), Settings.
+- **Empty states:** actionable empty feed, "No conversations yet", "No comments yet. Be the first.", "Nothing here yet" in notifications.
+- **Error states:** retryable error panel with rate-limit variant ("Slow down a moment"), "Could not connect" with a retry that keeps the saved session, field-level messages from the server.
+- **Loading states:** content-only loader inside a screen; full-shell loader only while a route chunk downloads.
 
-| Area | Target or design | Status |
-|---|---|---|
-| Availability | API 99.9% monthly | **Proposed**, not measured |
-| Latency | Read p95 ≤ 300 ms, write p95 ≤ 500 ms | **Proposed**, not measured |
-| Async freshness | Outbox to consumer p95 ≤ 5 s; alert when queue age > 60 s | **Proposed** |
-| Recovery | RPO ≤ 5 min with point-in-time recovery; RTO ≤ 30 min single-AZ loss | **Unproven** |
-| Security | JWT plus revocable server sessions, object-level authorisation, Zod validation on every input, CORS allowlist, WAF and secret origin header, SSRF guard, secrets only in Secrets Manager | Built |
-| Privacy | Soft delete, 30-day grace, purge job, export job, audiences enforced on reads | Built; export/deletion recovery not accepted |
-| Accessibility | WCAG 2.2 AA targeted; keyboard access added for custom controls | Partial (tree inspection only, no screen-reader test) |
-| Scale | Stateless API (no sticky sessions), workers scale on queue backlog | Designed; production-size load test **not done** |
-| Platforms | Web (desktop and phone width), Android | iOS unverified |
+**Interaction Model**
+- Primary flow: email, OTP, onboarding, home, then post, work, community, event or job.
+- Optimistic UI with server reconciliation (TanStack Query); realtime events invalidate queries.
+- Unavailable features show a plain "not available yet" screen, never a fake success.
+- Undo/redo: none.
 
-## 9. Open decisions and risks
-- **Private-community preview:** hide description and exclude from search (recommended) or leave as is.
-- **Privacy audience on feeds:** apply the profile audience to feed visibility, or keep per-post only.
-- **Tap targets under 44 px:** add hit-area padding (recommended).
-- **Caching of ranked feeds and verification:** defer until a load test shows pressure.
-- **Risks:** verification scores can be wrong or unfair; third-party AI or email provider failures; media is not malware-scanned; deletion and legal retention rules undefined; production ownership and recovery drills not yet exercised.
+**Accessibility Notes**
+- Keyboard: custom clickable elements get a tab stop, role and Enter/Space activation.
+- Screen reader: icon-only controls need `aria-label`; legal links are real links.
+- Contrast: checked by the design-system `check:contrast` script. Some tap targets are under 44 px (open decision).
 
-## 10. Where each requirement comes from
+**Figma / Design Link:** not in repo (source export was a local folder; removed inventory is in git history).
 
-| Topic | Source |
-|---|---|
-| Vision, users, journeys, feature limits | old `docs/PROJECT.md` (removed 24 Oct 2026, in git history) |
-| Design choices and open decisions | `docs/DECISIONS.md` |
-| Runtime design, SLOs, security | `docs/architecture/HLD.md`, `LLD.md` |
-| UI scope and brand | `docs/design/vinden-reference-ui.md` |
-| Test and release evidence | `docs/QUALITY.md`, `docs/audit/AUDIT-2026-10.md` |
-| Bugs and gaps | Staging QA report, 18 Oct 2026 (V-01 to V-11, D-01 to D-03) |
-| Deploy path | `docs/deployment/aws.md` |
-| Live versions | Health endpoints checked 24 Oct 2026 |
+---
+
+## 7. Component Inventory
+
+**Web shared components** (`frontend/src/components`)
+
+| Component | Type | Description | Linked Stories |
+|-----------|------|-------------|----------------|
+| PhoneShell, DesktopNav, BottomNav, ScreenHeader, SettingsHeader | Layout / Navigation | Responsive shell, sidebar, tab bar, headers | all |
+| PostCard, PostOptionsMenu, ReactionPicker, PublicationLink | Display / Action | Feed card, options, reactions, linked publication | US3, US4 |
+| VouchSheet, ReasonSheet, BottomSheet | Modal | Vouch with skill and note, report with reason, generic sheet | US4, US11 |
+| CommunityCard, EventCard, JobCard, PersonRow | Display | Cards and rows for lists | US5, US6, US7 |
+| NotificationCard | Display | Actor avatar and name, text, time, open on click | US10 |
+| FeedFilterBar, Chip, StepProgress, ToggleSection | Form / Display | Filters, chips, onboarding progress, toggles | US1, US3 |
+| PasswordRules, EmptyState, QueryBoundary, RouteFallback | Form / Display | Password rules, empty and error states, loading boundary | US1 |
+| Logo, StatusBar, FIcon | Display | Brand mark, status bar, generated icon set | all |
+
+**Design system** (`@hatch/ui`, used by mobile): 22 atoms (Button, Avatar, Badge, Checkbox, IconButton, Progress, ...) and 22 components (Dialog, DropdownMenu, Card, PostCard, FeedHeader, Callout, Popover, ...), 40 specs, light and dark themes.
+
+---
+
+## 8. Data Models
+
+Simplified from `backend/prisma/schema.prisma` (83 models). Core entities only.
+
+```typescript
+interface User {
+  id: string;                          // UUID
+  authSubject: string;                 // login identity key
+  primaryEmail?: string; username?: string;
+  firstName?: string; lastName?: string;
+  headline?: string; pronouns?: string; location?: string; aboutMe?: string;
+  avatarUrl?: string; coverImageUrl?: string;
+  isVerified: boolean; isOnboardingComplete: boolean; onboardingStep: number;
+  accountStatus: 'pending_verification' | 'pending_onboarding' | 'active'
+               | 'suspended' | 'pending_deletion' | 'deleted';
+  connectionCount: number;
+  deletedAt?: string;                  // soft delete; purge after 30 days
+}
+
+interface UserSession { id: string; userId: string; createdAt: string; expiresAt: string; revokedAt?: string }
+
+interface Post {
+  id: string; authorId: string;
+  postType: 'text'|'media'|'podcast'|'product'|'article'|'work'|'event'|'job';
+  contentText?: string; publication?: object;       // podcast/product metadata
+  visibility: 'everyone' | 'connections' | 'only_me';
+  communityId?: string; status: string; scheduledFor?: string;
+  isRepostOf?: string;
+  likeCount: number; commentCount: number; repostCount: number; saveCount: number;
+  createdAt: string; editedAt?: string; deletedAt?: string;
+}
+
+interface Comment { id: string; postId: string; authorId: string; parentCommentId?: string;
+                    contentText: string; depth: number; likeCount: number }
+
+interface Portfolio {                   // a "work" item, attached to a Post
+  postId: string; title: string; shortDescription?: string; workType: string;
+  githubUrl?: string; figmaUrl?: string; youtubeUrl?: string; docsUrl?: string;
+  vouchCount: number; viewCount: number;
+}
+interface WorkVerification {            // async result from the AI sidecar
+  postId: string; status: string; sourceType?: string; confidence?: number;
+  workScore?: number; detectedSkills: string[]; skillScores?: object;
+  strongSignals?: object; weakSignals?: object; concerns?: object;
+  failureReason?: string; requestedAt: string; completedAt?: string;
+}
+interface WorkVouch { id: string; postId: string; voucherId: string; skill: string;
+                      weight: number; note?: string; quiet: boolean }
+
+interface UserConnection { userId: string; connectionId: string; state: string; requestedBy: string }
+
+interface Community { id: string; name: string; visibility: 'public'|'private';
+                      postingAccess: string; memberCount: number; createdBy?: string }
+interface CommunityMember { communityId: string; userId: string; role: string; status: string }
+
+interface Event { id: string; creatorId: string; communityId?: string; title: string;
+                  startAt: string; endAt: string; timezone: string; venue?: string;
+                  meetingUrl?: string; eventType: 'mega_event'|'cohort'|'ama'|'workshop'|'career'|'other';
+                  capacity?: number; attendeeCount: number; status: string }
+interface EventAttendee { eventId: string; userId: string; state: string }
+
+interface Company { id: string; /* name, locations, benefits, members */ }
+interface Job { id: string; companyId: string; roleTitle: string; employmentType: string;
+                workMode: string; salaryMin?: number; salaryMax?: number; salaryCurrency: string;
+                status: 'draft'|'active'|'paused'|'closed' }
+interface JobApplication { id: string; jobId: string; applicantId: string; resumeMediaId: string;
+                           status: string; matchScore?: number; skillMatchScore?: number }
+interface JobPreference { userId: string; role: string; workModes: string[]; jobTypes: string[];
+                          salaryMin?: number; salaryMax?: number }   // salaryMin must be <= salaryMax
+
+interface Conversation { id: string; type: 'direct'|'group'|'community'; title?: string;
+                         lastMessageAt?: string }
+interface Message { id: string; conversationId: string; senderId: string; contentType: string;
+                    contentBody?: string; replyToMessageId?: string; clientNonce?: string }
+
+interface Notification { id: string; recipientId: string; category: string; notifType: string;
+                         actorId?: string; templateDisplayText: string;
+                         entityType: string; entityId: string;
+                         aggregateCount: number; isRead: boolean; createdAt: string }
+// API list adds: actor { id, name, avatarUrl } (name, avatar attached 24 Oct 2026)
+```
+
+Reliability tables (not user-facing): `DomainEventOutbox`, `EventConsumerReceipt`, `IdempotencyRecord`, `DeadLetterJob`.
+
+---
+
+## 9. API / Integration Surface
+
+215 operations under `/api/v1`, generated in `docs/api/routes.md`, schemas in `docs/api/openapi.json`. Errors follow a problem-details shape; validation errors carry `errors: [{ path, message }]`.
+
+| Area | Ops | Key endpoints |
+|------|-----|---------------|
+| communities | 32 | `POST /communities`, `GET /communities/{id}/feed`, members, invites, moderation |
+| company | 29 | `POST /companies/{id}/jobs`, `GET .../jobs/{jobId}/applicants`, interviews |
+| content | 26 | `POST /posts`, `GET/PATCH/DELETE /posts/{id}`, `/comments`, `/react`, `/save`, `/repost`, `/report` |
+| messaging | 18 | conversations, messages, read state, attachments |
+| works | 15 | work create and list, vouches, analytics, shares |
+| settings | 14 | account, privacy, notifications, data export, account deletion |
+| events | 13 | `GET/POST /events`, RSVP, speakers |
+| profile / jobs | 12 / 12 | profile sections and links; `GET /jobs`, `POST /jobs/{id}/apply`, `/save`, preferences |
+| identity | 11 | `POST /auth/login`, `/auth/verify-otp`, `GET /auth/me`, sessions list and revoke |
+| connections / onboarding | 6 / 5 | `GET/POST /connections`, `PATCH/DELETE /connections/{id}` |
+| search, notifications, verification, media, feed, integrations, billing, health | 3, 3, 2, 2, 1, 4, 4, 2 | `GET /feed/home`, `POST /media/presign`, `GET /notifications` |
+
+- **Auth:** bearer JWT on almost every route (10 public). Rate limits on 25 operations. 12 operations usable during onboarding.
+- **Realtime:** Socket.IO, WebSocket transport only; user and conversation rooms; Redis adapter, no sticky sessions.
+- **External integrations:** Amazon SES (email), Groq or Bedrock (LLM), Pinecone (embeddings), Stripe (billing, not launched), push provider, S3 presigned upload and CloudFront reads.
+
+---
+
+## 10. State Management Map
+
+| State | Location | Persistence | Notes |
+|-------|----------|-------------|-------|
+| Server data (feed, profile, jobs, ...) | TanStack Query cache | Session | Single source in the client; invalidated by mutations and realtime events |
+| Signed-in user and route decision | `AuthProvider` context | Session token in storage | `/auth/me` decides onboarding vs home; session loss vs offline are distinguished |
+| Current page and params | URL (React Router) | None | Deep links work |
+| Drafts, filters, remembered tabs | `usePersistedState` (localStorage) | Persistent | Cleared by "Clear local data"; per-viewer convenience only |
+| Live events and unread | `SocketProvider` | Connection | Invalidates queries; history is re-fetched after reconnect |
+| Cache, rate limits, presence | Cache Redis (server) | Disposable | LRU |
+| Queue jobs | Queue Redis (server) | Durable | `noeviction`; SQL outbox can replay |
+| Truth | PostgreSQL | Persistent | Everything else can be rebuilt from it |
+| Files | S3 | Persistent | Direct upload via presigned URL |
+
+---
+
+## 11. Tech Stack (as built)
+
+| Layer | Choice | Rationale |
+|-------|--------|-----------|
+| Web | React 19, Vite, React Router, TanStack Query | Fast SPA, one data layer shared with mobile hooks |
+| Web UI | Radix Themes, Lucide icons | Accessible primitives |
+| Mobile | Expo 57, React Native 0.86, `@hatch/ui` (restyle) | One codebase, tested on Expo Go |
+| Shared client | `@hatch/api` package | Same hooks and types on both clients |
+| Backend | NestJS 11 modular monolith, Zod, Prisma 6 | One image, role chosen by `PROCESS_ROLE` |
+| Realtime and jobs | Socket.IO, BullMQ | Redis adapter, 15 queues |
+| Database | PostgreSQL 16 + pgvector (RDS), pgbouncer in dev | System of record and vectors |
+| Cache / queue | Two Redis replication groups (ElastiCache) | Cache is disposable, queue is durable |
+| AI | FastAPI sidecar, Groq or Bedrock, Pinecone | Stateless, no DB access |
+| Auth | Local HS256 JWT + `user_sessions`; Google ID-token exchange | Revocable, enforced on sockets |
+| Hosting | AWS ap-south-1: ECS Fargate, ALB, CloudFront + WAF, S3, SES, Secrets Manager | Same topology as the dev stack |
+| IaC and CI/CD | Terraform; CodeBuild PR CI; CodePipeline per environment (staging on push to `main`, production on `v*` tags, both behind manual approval) | Reproducible releases |
+
+---
+
+## 12. Suggested File Structure
+
+```
+Vinden-app/
+├── backend/            # NestJS API + workers
+│   ├── prisma/         # schema.prisma, migrations
+│   ├── src/modules/    # identity, profile, content, communities, events, works,
+│   │                   # jobs, company, messaging, notifications, settings, ...
+│   ├── src/workers/    # BullMQ consumers (notifications, search, verification, ...)
+│   ├── src/lib/        # config, db, queue, privacy, storage
+│   └── ai-service/     # FastAPI sidecar
+├── frontend/           # React web app (features/<area>, components, services)
+├── mobile/             # Expo app (src/features, src/brand)
+├── design-system/      # @hatch/ui tokens, atoms, components, specs
+├── packages/api/       # @hatch/api shared client and hooks
+├── infra/              # terraform, codebuild, docker, observability
+├── scripts/            # stack, aws, ci tooling
+└── docs/               # PRD, DECISIONS, DEVELOPMENT, QUALITY, architecture, api, deployment
+```
+
+---
+
+## 13. Acceptance Criteria
+
+Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or fixed 24 Oct and awaiting retest (noted).
+
+**US1 — Sign up and onboarding**
+- [ ] Email, password and OTP create a verified account *(email flows not tested in QA)*
+- [ ] Onboarding saves name, role, interests, username, communities and lands on home
+- [ ] Resend code works; wrong or expired code shows a clear error
+- [ ] Error state: unavailable API shows "Could not connect" and keeps the saved session
+
+**US2 — Profile**
+- [x] Headline, location, about and a LinkedIn link persist after reload
+- [ ] A malformed link shows an error message *(Fixed, retest)*
+- [ ] Settings > Profile name change persists on the server *(Fixed on `development`, not on staging yet)*
+- [ ] Another user sees the profile according to its privacy audience *(needs second account)*
+
+**US3 — Posts**
+- [x] A text post publishes once on double-click, persists and shows the correct author
+- [x] Reaction persists and a double-click does not double count; deleted post returns "Post not found"
+- [x] Markup typed into a post renders as plain text, no script runs
+- [ ] Comment box is visible on desktop and a comment posts *(Fixed, retest)*
+- [ ] Line breaks look the same in feed and detail *(Fixed, retest)*
+- [ ] Save shows feedback and a saved list exists *(Open)*
+
+**US4 — Work and verification**
+- [x] A work item can be created and appears in My Work
+- [ ] Verification finishes with a score, or shows failed/unverifiable with a reason
+- [ ] A vouch records skill and note and updates the count
+- [ ] Status never shows "Awaiting verification" and "Not verified" together *(Open)*
+
+**US5 — Connections and messages**
+- [ ] Request, accept, decline, withdraw, remove and block behave atomically *(needs second account)*
+- [ ] Message sends, appears for the other user in real time and survives reconnect
+- [ ] A blocked user cannot message or find the blocker
+
+**US6 — Communities and events**
+- [x] A private community is created once and shows Private, 1 member, Joined · Admin
+- [x] An event is created once; RSVP shows "1 going" and Withdraw and persists
+- [ ] Event avatars appear only for real attendees *(Fixed, retest)*
+- [ ] Join, leave and posting inside a community work; moderation is role-restricted
+- [ ] An event's meeting link is shown to attendees *(Open)*
+
+**US7 — Jobs**
+- [x] Preferences with no salary range save and show the header
+- [ ] Min above max shows a visible error and saves nothing *(Fixed, retest)*
+- [ ] Apply with a résumé creates an application with a match score *(no jobs on staging)*
+
+**US8 — Recruiting**
+- [ ] A company is created, a job is posted, applicants and interviews are manageable
+
+**US9 — Organiser tools**
+- [ ] Admin can edit a community, approve requests and remove members; non-admins cannot
+
+**US10 — Notifications**
+- [x] Mark as read persists and lowers the badge
+- [ ] Each row shows actor name and avatar and opens the post or request *(Fixed, retest)*
+- [ ] Accept control on a connection-request notification *(Open)*; Mute, Report, Turn off work *(Open)*
+
+**US11 — Privacy and data**
+- [x] A privacy toggle (Location) persists after reload
+- [ ] Sessions list marks "This device" *(Fixed, retest)*
+- [ ] Data export arrives; account deletion schedules a 30-day purge and can be cancelled
+- [ ] Terms of Service and Privacy Policy show approved text *(Blocked: text not written)*
+
+---
+
+## 14. Open Questions & Risks
+
+- **Q:** Approved Terms of Service and Privacy Policy text. — *Owner: PM / Legal. Launch blocker.*
+- **Q:** Success metrics and targets (section 2 is proposed). — *Owner: PM.*
+- **Q:** Private-community preview: hide description and exclude from search (recommended) or leave? — *Owner: PM.*
+- **Q:** Apply a profile's privacy audience to feeds, or keep per-post visibility only? — *Owner: PM.*
+- **Q:** Retention rules for authored content after account deletion. — *Owner: PM / Legal.*
+- **Risk:** Verification can be wrong or unfair; shown as a signal with concerns listed — *Mitigation: keep wording, add appeal or re-run later.*
+- **Risk:** Third-party failures (LLM, email, push) — *Mitigation: deadlines, retries, dead-letter queue, visible failed states.*
+- **Risk:** Media is not malware-scanned — *Mitigation: type and size checks today; add scanning.*
+- **Risk:** RTO/RPO and production load unproven — *Mitigation: failover drill and a production-size load test before scaling.*
+- **Risk:** Web and mobile screens are separate implementations and can drift — *Mitigation: shared `@hatch/api` hooks, shared acceptance checklist.*
+- **Tradeoff:** Modular monolith over microservices, to keep operations simple. At-least-once effects with idempotent consumers instead of exactly-once.
+
+---
+
+## 15. Rollout & Next Steps
+
+**Release state (24 Oct 2026)**
+- **Production** (app.vindenapp.com): **v1.0.0**, `d0f9a1f2`. Still has the comment-box and job-preferences bugs.
+- **Staging** (app-staging.vindenapp.com): `9ee1a41`, with QA fixes V-01 to V-11, connection fixes and the Android package. Retest pending.
+- **`development`:** staging build plus the profile-save fix.
+- **QA verdict 18 Oct:** NOT READY on the then-current build.
+
+**MVP scope:** everything in section 3 "in scope", launched without billing.
+- Includes: all 11 user stories above.
+- Excludes: billing, integrations, post editing, Apple sign-in, iOS acceptance.
+
+**Phase 2+ ideas**
+- Billing and plans, GitHub / Figma / LinkedIn verification adapters.
+- Edit post, password change, Advanced settings, private-community preview rules.
+- Device and location info on sessions, malware scanning, richer admin tools.
+
+**Sign-off needed from**
+- [ ] PM (metrics, scope, open decisions)
+- [ ] Engineering lead (SLOs, recovery drills)
+- [ ] Design (screen-by-screen fidelity, accessibility pass)
+- [ ] Legal (Terms, Privacy, retention)
+
+**Next steps**
+1. Retest V-01, V-02, V-04 on staging — *Owner: Piyush*.
+2. Write and approve Terms and Privacy text — *Owner: PM / Legal*.
+3. Promote `development` to `main`, tag `v1.0.1`, approve the production pipeline — *Owner: Piyush*.
+4. Run the QA that needs setup: second account, mobile and narrow width, email inbox, disposable account for deletion, physical Android device — *Owner: Piyush*.
+5. Clean up: remove the old GitHub deploy role, enforce origin verification, protect `main` — *Owner: Piyush*.
+
+---
+
+*Sources: `backend/prisma/schema.prisma`, `docs/api/routes.md`, `docs/architecture/HLD.md`, `docs/DECISIONS.md`, `docs/QUALITY.md`, `docs/design/vinden-reference-ui.md`, the 18 Oct QA report, and live health checks on 24 Oct 2026. The old `PROJECT.md` and earlier PRD draft are in git history.*

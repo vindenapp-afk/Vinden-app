@@ -153,7 +153,7 @@ export default function App() {
         <Route path="/profile" element={<ProfileScreen />} />
         <Route path="/connections" element={<ConnectionsScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
-        <Route path="/settings/profile" element={<SettingsProfileScreen profile={profile} setProfile={setProfile} />} />
+        <Route path="/settings/profile" element={<SettingsProfileScreen />} />
         <Route path="/settings/account" element={<AccountSettingsScreen />} />
         <Route path="/settings/privacy" element={<PrivacySettingsScreen />} />
         <Route path="/settings/notifications" element={<NotificationSettingsScreen />} />

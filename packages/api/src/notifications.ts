@@ -48,10 +48,17 @@ function timeAgo(iso: string) {
  */
 export function mapNotification(n: any) {
   const text = n.templateDisplayText ?? ''
+  const actorName: string | null = n.actor?.name ?? null
+  const others = Math.max(0, (n.aggregateCount ?? 1) - 1)
   return {
     id: n.id,
     category: n.category,
-    segments: [{ text }],
+    segments: actorName
+      ? [{ text: actorName, highlight: true }, { text: `${others ? ` and ${others} other${others > 1 ? 's' : ''}` : ''} ${text}` }]
+      : [{ text }],
+    actorName,
+    actorAvatarUrl: n.actor?.avatarUrl ?? null,
+    actorId: n.actor?.id ?? n.actorId ?? null,
     title: text,
     time: timeAgo(n.createdAt),
     read: n.isRead ?? false,

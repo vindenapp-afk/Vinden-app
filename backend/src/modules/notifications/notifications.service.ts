@@ -45,8 +45,6 @@ export class NotificationsService {
       // id breaks createdAt ties (fan-out writes many rows with the same
       // timestamp), so an id cursor never skips or repeats a row between pages.
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      // Note: in a real app, we might need to populate actor metadata here
-      // For V1, the frontend uses templateDisplayText
     });
 
     let nextCursor: string | null = null;
@@ -55,7 +53,29 @@ export class NotificationsService {
       nextCursor = nextItem!.id;
     }
 
-    return { items, nextCursor };
+    // One batched lookup for the actors so the client can show who acted.
+    const actorIds = [...new Set(items.map((n) => n.actorId).filter((id): id is string => !!id))];
+    const actors = actorIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: actorIds } },
+          select: { id: true, username: true, firstName: true, lastName: true, avatarUrl: true },
+        })
+      : [];
+    const actorById = new Map(
+      actors.map((u) => [
+        u.id,
+        {
+          id: u.id,
+          name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username || null,
+          avatarUrl: u.avatarUrl,
+        },
+      ]),
+    );
+
+    return {
+      items: items.map((n) => ({ ...n, actor: n.actorId ? (actorById.get(n.actorId) ?? null) : null })),
+      nextCursor,
+    };
   }
 
   /**

@@ -34,7 +34,9 @@ export function useConnectionActions(profileUsername?: string) {
     respond: useMutation({
       mutationFn: ({ id, action }: { id: string; action: 'accept' | 'decline' | 'withdraw' }) =>
         respondToConnection(client, id, action),
-      onSuccess,
+      // Settled, not success: a 409 (answered on another device, or withdrawn)
+      // must still refresh the list so the stale row disappears.
+      onSettled: onSuccess,
     }),
     remove: useMutation({ mutationFn: (id: string) => removeConnection(client, id), onSuccess }),
     block: useMutation({ mutationFn: (userId: string) => blockUser(client, userId), onSuccess }),

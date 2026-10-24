@@ -56,8 +56,26 @@ function Row({ c, children }: { c: any; children: React.ReactNode }) {
   );
 }
 
+function LoadMore({ query }: { query: any }) {
+  if (!query.hasNextPage) return null;
+  return (
+    <Box alignItems="center" paddingVertical={3}>
+      <Button
+        size={1}
+        variant="soft"
+        color="neutral"
+        disabled={query.isFetchingNextPage}
+        onPress={() => query.fetchNextPage()}
+      >
+        {query.isFetchingNextPage ? "Loading…" : "Load more"}
+      </Button>
+    </Box>
+  );
+}
+
 function PendingList() {
-  const { data } = useConnections("pending");
+  const query = useConnections("pending");
+  const { data } = query;
   const actions = useConnectionActions();
   const busy = actions.respond.isPending;
 
@@ -120,12 +138,14 @@ function PendingList() {
           )}
         </Row>
       ))}
+      <LoadMore query={query} />
     </Box>
   );
 }
 
 function AcceptedList() {
-  const { data } = useConnections("accepted");
+  const query = useConnections("accepted");
+  const { data } = query;
   const actions = useConnectionActions();
 
   if (data.connections.length === 0) {
@@ -139,6 +159,7 @@ function AcceptedList() {
   }
   return (
     <Box>
+      <Notice message={(actions.remove.error as any)?.message || ""} error />
       {data.connections.map((c: any) => (
         <Row key={c.id} c={c}>
           <Button
@@ -152,6 +173,7 @@ function AcceptedList() {
           </Button>
         </Row>
       ))}
+      <LoadMore query={query} />
     </Box>
   );
 }

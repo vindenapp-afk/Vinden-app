@@ -149,22 +149,27 @@ export class ConnectionsService {
       if (conn.requestedBy === userId) {
         throw new ForbiddenException('Cannot accept your own request');
       }
-      if (conn.userId !== userId && conn.connectionId !== userId) {
-        throw new ForbiddenException('Not authorized');
-      }
 
-      await this.prisma.$transaction(async (tx) => {
-        await tx.userConnection.update({
-          where: { id },
+      // Conditional write: only a row that is still pending flips, so a double
+      // tap, a second device, or a racing decline/withdraw cannot count the
+      // connection twice or accept a request that was just deleted.
+      const accepted = await this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.userConnection.updateMany({
+          where: { id, state: 'pending' },
           data: { state: 'accepted' },
         });
+        if (count === 0) return false;
 
         // Increment denormalized counts
         await tx.user.updateMany({
           where: { id: { in: [conn.userId, conn.connectionId] } },
           data: { connectionCount: { increment: 1 } },
         });
+        return true;
       });
+      if (!accepted) {
+        throw new ConflictException('This request was already answered or withdrawn');
+      }
 
       const event = createDomainEvent('connection.accepted', 'UserConnection', id, userId, {
         targetUserId: conn.requestedBy,
@@ -186,7 +191,14 @@ export class ConnectionsService {
         throw new ForbiddenException('Requester cannot decline');
       }
 
-      await this.prisma.userConnection.delete({ where: { id } });
+      // Same guard as accept: never delete a row that was accepted meanwhile
+      // (that would drop a connection without decrementing the counts).
+      const { count } = await this.prisma.userConnection.deleteMany({
+        where: { id, state: 'pending' },
+      });
+      if (count === 0) {
+        throw new ConflictException('This request was already answered or withdrawn');
+      }
       return { success: true, state: 'removed' };
     }
   }
@@ -199,13 +211,23 @@ export class ConnectionsService {
     if (conn.userId !== userId && conn.connectionId !== userId)
       throw new ForbiddenException('Not authorized');
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.userConnection.delete({ where: { id } });
-      await tx.user.updateMany({
-        where: { id: { in: [conn.userId, conn.connectionId] } },
-        data: { connectionCount: { decrement: 1 } },
-      });
+    // Only an accepted connection was ever counted; deleting a pending request
+    // here must not decrement. The state guard makes a concurrent accept or a
+    // second delete a conflict instead of a miscount.
+    const removed = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.userConnection.deleteMany({ where: { id, state: conn.state } });
+      if (count === 0) return false;
+      if (conn.state === 'accepted') {
+        await tx.user.updateMany({
+          where: { id: { in: [conn.userId, conn.connectionId] } },
+          data: { connectionCount: { decrement: 1 } },
+        });
+      }
+      return true;
     });
+    if (!removed) {
+      throw new ConflictException('This connection changed; refresh and try again');
+    }
 
     const targetUserId = conn.userId === userId ? conn.connectionId : conn.userId;
     const event = createDomainEvent('connection.removed', 'UserConnection', id, userId, {

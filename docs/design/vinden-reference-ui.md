@@ -19,7 +19,7 @@ App-owned native branding lives in `mobile/src/brand`. It wraps the existing des
 
 ## Reference coverage
 
-[The inventory](vinden-reference-inventory.json) records all 408 distinct PNG exports, dimensions, SHA-256 hashes, and their relevant implementation directories. The source folder contains 454 PNG files, including duplicates, as well as icons, photos and design tokens. Assets are used selectively in the bundled app rather than shipping the complete design export.
+The reference inventory (408 distinct PNG exports with dimensions, SHA-256 hashes and implementation directories) was removed from the repo on 24 Oct 2026; it is in git history (`docs/design/vinden-reference-inventory.json`). The source folder contains 454 PNG files, including duplicates, as well as icons, photos and design tokens. Assets are used selectively in the bundled app rather than shipping the complete design export.
 
 | Reference group | Distinct PNGs | Existing implementation and this update |
 | --- | ---: | --- |
@@ -34,10 +34,6 @@ App-owned native branding lives in `mobile/src/brand`. It wraps the existing des
 | Assets / icons / images / tokens | 86 | Existing generated icon maps and bundled assets; new brand artwork and shared web illustrations |
 
 Desktop screens now have persistent navigation for Home, Community, Events, Work, Jobs, Messages, Notifications, Search, Profile and Settings, plus real create-post/add-work links. Below 1024px the five-tab reference navigation remains. Auth gains the pitch's dawn story on desktop while keeping the compact phone form.
-
-![Vinden web authentication with the Horizon identity](vinden-auth-desktop.png)
-
-![The My Work library at phone width](vinden-work-library.png)
 
 ## Functional boundaries
 

@@ -9,7 +9,7 @@ import {
 
 /**
  * Icon from the Figma icon export (24×24 paths; Duotone variants carry per-path
- * opacity). Tinted with a single colour. See docs/design/tools/gen-figma-icons.js.
+ * opacity). Tinted with a single colour. The generator script was removed on 24 Oct 2026; see git history for docs/design/tools/gen-figma-icons.js.
  */
 export const FIcon = memo(function FIcon({
   name,

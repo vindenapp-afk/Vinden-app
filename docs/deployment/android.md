@@ -1,8 +1,10 @@
 # Android (Google Play) release
 
 The mobile app (`mobile/`, Expo) ships to Google Play as **Vinden**, package
-`com.hatch.android.app`. The package name is permanent once the first build is
-uploaded to Play; do not change it afterwards.
+`com.vindenapp.app` (same as the iOS bundle id). It is a **new Play listing**:
+the older Hatch app `com.hatch.android.app` is not updated by these builds.
+The package name is permanent once the first build is uploaded to Play; do not
+change it afterwards.
 
 ## Build profiles (`mobile/eas.json`)
 
@@ -44,7 +46,7 @@ npx eas-cli@latest env:list --environment preview
 If `project:info` reports that this checkout is unlinked, run
 `npx eas-cli@latest init` and select the existing Vinden project before setting
 variables. Confirm its owner/project with the team; keep the Android package
-`com.hatch.android.app`. EAS authentication and project access are required.
+`com.vindenapp.app`. EAS authentication and project access are required.
 
 Some EAS CLI releases use `env:set` to create or update a variable (older releases
 call creation `env:create`). See the [EAS environment documentation](https://docs.expo.dev/eas/environment-variables/manage/).
@@ -118,12 +120,13 @@ changing the backend, the app and their tests together.
 
 Expo owner: `piyush_soni123`; project: `vinden`; project ID:
 `3ca9e8b9-d93d-422a-8a09-ee275db7fe3e`. The preview API and WebSocket
-variables are configured remotely. This updates the existing Hatch Play identity
-`com.hatch.android.app` with Vinden branding.
+variables are configured remotely. Android builds use the package `com.vindenapp.app`
+(decided 2026-10-18; previously planned as an update to the Hatch listing
+`com.hatch.android.app`).
 
 The first cloud AAB build is [build 7b4003c1](https://expo.dev/accounts/piyush_soni123/projects/vinden/builds/7b4003c1-5875-4dfa-b6ab-184ec7f94fb1),
-version 1.0.7, remote version code 10. EAS generated a new project keystore.
-Before Play submission, compare its upload certificate with the existing Play
-listing and import the existing upload key if they differ. Do not submit an
-update with an unverified signing identity. Build success and Play acceptance
+version 1.0.7, remote version code 10, was built for the old package and must not
+be submitted. Rebuild for `com.vindenapp.app`. As a new listing it has no existing
+upload key: create the app in Play Console, enrol in Play App Signing and use the
+EAS-managed keystore as the upload key. Build success and Play acceptance
 are separate checks.

@@ -1,28 +1,22 @@
 # AWS deployment — runbook and readiness
 
-## Status (15 Oct 2026)
+## Status (24 Oct 2026)
 
-- **Staging is live** in `ap-south-1`. Terraform was applied, all three ECS services (`hatch-api`, `hatch-worker`, `hatch-ai` in cluster `hatch`) are running, migrations are applied, and the web app is served from CloudFront `https://drz54yqbiwoeg.cloudfront.net`. There is no custom domain, so the mobile app also uses that CloudFront origin (`/api/*` and `/socket.io/*` route to the ALB).
-- The smoke audit (15 Oct) passed with known issues; the report was removed 24 Oct 2026 (git history: `docs/deployment/staging-smoke-test-2026-10-15.md`).
-- **Production has never been applied.** It runs in the same account as staging under `hatch-prod-*` names; its plan (144 resources) is clean. See [Production: first apply](#production-first-apply).
-- **In code, not yet applied (16 Oct):** custom domain `app-staging.vindenapp.com`, ACM certificates, WAF, origin verify, SES on `vindenapp.com`, flow/ALB logs, CodeBuild/CodePipeline. Roll out with [Staging rollout](#staging-rollout-domain-email-edge-security).
+Everything below was checked live on 24 Oct 2026 unless it says "not verified". There was no AWS login in this review, so Terraform state, the console and CloudWatch were not inspected.
 
-The sections below are still ordered as a first-deployment checklist. Items marked *(unproven)* have not yet been exercised on staging. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
-
-### Pending staging release: fail-closed CORS (`afbd32c`)
-
-Merged and built, **not deployed**. The `hatch-api` image is tagged with the full SHA of commit `afbd32c`, digest `sha256:050c6592…`, ECR scan clean. Until it rolls out, staging's HTTP CORS is restricted by the `CORS_ORIGINS` secret, but Socket.IO still accepts any `Origin`.
-
-Each step below needs separate approval:
-1. Register the recovery copies of the current api and worker task definitions (rollback targets).
-2. `tf.mjs plan staging` with the new `api_image_digest`. Expect 3 task-definition replacements (api, worker, migrate) and nothing else.
-3. Apply that exact plan file.
-4. Roll `hatch-api`, then `hatch-worker`. No migration is needed.
-5. Verify: an `evil.example` Socket.IO handshake gets 403 or is refused, the staging origin and Android-style (`Origin` = API origin) handshakes succeed, and the boot log shows the allowlist.
-
-Roll back with `update-service` to the registered recovery revisions. The current `hatch-api:3` is **not** a valid rollback target, because it lacks the bootstrap-admin keys. The recovery payloads and the full step-by-step are kept on the operator machine in `.local/staging-recovery/`. That folder isn't in git and holds no secret values.
+| Item | State |
+|---|---|
+| **Production** `https://app.vindenapp.com` | Live since 18 Oct 2026. `/api/v1/health` reports version `d0f9a1f2` (v1.0.0). Runs in the same account as staging under `hatch-prod-*` names |
+| **Staging** `https://app-staging.vindenapp.com` | Live on custom domain. Health reports `9ee1a41` (PR #48), deployed by the `hatch-staging-release` pipeline: Source, CI, manual Approve, Deploy API, Deploy Web. The old CloudFront URL `drz54yqbiwoeg.cloudfront.net` still answers |
+| **Fail-closed CORS** (`afbd32c`) | Deployed on both. A request with `Origin: https://evil.example` gets no `Access-Control-Allow-Origin`, and a Socket.IO polling handshake with that origin gets 403; the environment's own origin gets 200 |
+| **HSTS** | Present on both (`max-age=31536000`) |
+| **Origin verify (ALB only reachable through CloudFront)** | **Staging: enforced.** A direct request to `api-staging.vindenapp.com` gets 403. **Production: not enforced.** A direct request to `api.vindenapp.com` gets 200 on `/api/v1/health` and 401 on `/api/v1/auth/me`. Close it with the one-line apply in [Production: first apply](#production-first-apply), step 6 (`-var origin_verify_enforced=true`) |
+| Old GitHub OIDC provider and `hatch-github-deploy` role | Removal is merged in code (PR #42, 17 Oct). Whether the bootstrap apply that deletes them has run was **not verified** |
+| WAF, flow logs, ALB logs, alarms, SES production access | In Terraform. Applied state **not verified** here |
 
 **iOS is unverified.** The WebSocket `Origin` behaviour has only been confirmed for React Native on Android (it sends `https://<API host>`). Confirm iOS before relying on the allowlist for iOS clients.
+
+The sections below are the repeatable runbook, still ordered as a first-deployment checklist. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack). Recovery payloads for rollbacks are kept on the operator machine in `.local/staging-recovery/` (not in git, no secret values).
 
 ## Topology
 
@@ -52,23 +46,6 @@ Alarms: CloudWatch ─▶ SNS                                              [modu
 | `web` | **new** — SPA bucket + CloudFront with `/api/*` and `/socket.io/*` routed to the ALB; SPA fallback via a CloudFront Function scoped to the S3 behaviour |
 | `ecs` | cluster, ALB (TLS 1.3 policy, drops invalid headers), api / worker / ai / migrate task definitions, autoscaling |
 | `alarms` | **new** — SNS topic + CloudWatch alarms |
-
-## What changed in the readiness pass (12 Oct)
-| Item | Before | Now |
-|---|---|---|
-| CI/CD location | `backend/.github/…` — never read by GitHub | all workflows in root `.github/` (`ci.yml`, `cd.yml`, `design-system.yml`, `CODEOWNERS`) |
-| Web hosting | none | `modules/web` + `deploy-web` job (S3 sync, cache headers, CloudFront invalidation) |
-| Terraform correctness | never validated; Neon module wrong for provider 0.6 (duplicate default branch/endpoint) | `fmt` + `validate` pass for both environments in CI; Neon module rewritten against the provider schema |
-| Static scan | none | tfsec in CI (HIGH+ fails; exclusions documented in `infra/terraform/.tfsec/config.yml`) |
-| Provider lock | none committed | `.terraform.lock.hcl` for linux/windows/darwin |
-| Container hardening | root fs writable, no capability drop | `readonlyRootFilesystem`, `/tmp` volume, `capabilities.drop=ALL`, init process, `stopTimeout=30` |
-| Migrate task | `npx prisma …` (needs a writable cache dir as non-root) | `node_modules/.bin/prisma migrate deploy` |
-| Secret key list | named the removed Clerk keys, missing `JWT_SECRET` / `SMTP_URL` / `MAIL_FROM` / push keys → tasks would not start | matches `config.schema.ts` |
-| Worker scaling | fixed count (default **1**) | min 2; scales on **backlog per task** (EMF metric) and CPU; max 6 |
-| Alarms | none | ALB 5xx / latency / unhealthy hosts, ECS CPU/memory/no-tasks, queue backlog and failures, Redis memory/CPU |
-| Queue metrics | 13 of 15 queues | all 15 (adds `verification`, `match-index`) |
-| Queue-loss recovery | none | outbox replay tool + failover notifications (below) |
-| Autoscaling vs apply | `apply` would reset `desired_count` | `desired_count` ignored (autoscaler owns it) |
 
 ## First deployment — in order
 
@@ -197,6 +174,8 @@ DNS for `vindenapp.com` stays at GoDaddy (the mailbox MX/SPF/DMARC and the Verce
 **tfsec** scans staging with `environments/staging/tfsec-target.hcl` (the phase-C values), so CI checks the intended state, not the phase-A defaults.
 
 ## Production: first apply
+*Applied 18 Oct 2026; kept as the repeatable procedure. Step 6 (origin verify) is still outstanding.*
+
 Production runs in the **same AWS account** as staging (`756148745844`). Its account-wide names carry the `hatch-prod` prefix (ECR `hatch-prod-api`/`-ai`, cluster `hatch-prod`, families and services `hatch-prod-*`); everything else is already named `hatch-production-*`. Staging keeps its `hatch-*` names. Production reuses the `vindenapp.com` SES identity that staging created (its own SMTP user only), so **destroying staging would break production mail**.
 
 Trade-off accepted: one account means one blast radius (an admin or a leaked staging deploy credential can reach production) and one budget. Separate accounts remain the stronger option later (`HATCH_TF_EXPECTED_ARN`).
@@ -235,22 +214,23 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 ## Not done / unproven
 | Gap | Notes |
 |---|---|
-| `terraform plan/apply` never executed | needs your AWS credentials; first plan will surface account-specific issues |
-| TLS from CloudFront to ALB | HTTPS mode needs `api_origin_domain` with a matching ACM certificate; without a certificate staging runs HTTP between CloudFront and the ALB (unencrypted inside AWS) — production enforces a certificate |
-| Staging and production in one account | supported via `name_prefix` (production = `hatch-prod`); shared blast radius and budget, shared SES identity owned by staging |
-| WAF | `modules/waf` (rate limit, IP reputation, bad inputs; Common rules count-only until reviewed) — not applied yet |
-| DNS records | at GoDaddy, published by hand from `dns_records`; ACM certificates are in Terraform (`modules/certs`) |
-| VPC flow logs, ALB access logs | in code (rejected-traffic flow logs, ALB logs to S3); CloudFront access logs still off |
-| ALB accepts direct traffic | origin verify in code (`origin_verify_enforced`, phase C of the staging rollout); not applied yet |
-| Media malware scanning | worker is a stub (see LLD §10) |
-| `rediss://` with BullMQ/ioredis | TLS is standard in ioredis; **never exercised against ElastiCache** |
-| Load / soak on Fargate sizes | laptop numbers are not capacity (p95 332 ms vs 300 ms target) |
-| Backup/restore drill on RDS | local dump drill exists; RDS snapshot/PITR restore not rehearsed |
-| Cost estimate | not produced (no usage data) |
+| **Origin verify on production** | Not enforced (checked 24 Oct): the production ALB answers direct requests. Apply with `-var origin_verify_enforced=true`, then set the default to `true` in `environments/production/main.tf` |
+| Old GitHub deploy role | Removal merged (PR #42); bootstrap apply status not verified |
+| Staging and production in one account | Supported via `name_prefix` (production = `hatch-prod`); shared blast radius and budget, shared SES identity owned by staging |
+| WAF | `modules/waf` (rate limit, IP reputation, bad inputs; Common rules count-only until reviewed). Applied state not verified; review sampled hits before enforcing |
+| DNS records | At GoDaddy, published by hand from `dns_records`; ACM certificates are in Terraform (`modules/certs`) |
+| VPC flow logs, ALB access logs | In code; CloudFront access logs still off. Applied state not verified |
+| Media malware scanning | Worker is a stub (see LLD §10) |
+| Load / soak on Fargate sizes | Laptop numbers are not capacity (p95 332 ms vs 300 ms target) |
+| Backup/restore drill on RDS | Local dump drill exists; RDS snapshot/PITR restore not rehearsed |
+| Alarm delivery, on-call routing, RTO/RPO | Not confirmed |
+| Cost estimate | Not produced (no usage data) |
+
+Resolved since 15 Oct: `terraform plan/apply` has run for staging and production; CloudFront to ALB is HTTPS with ACM certificates on both custom domains; `rediss://` to ElastiCache is in use by both live environments.
 
 ## Cost — assumptions, NOT VERIFIED
 
-No AWS price was queried and nothing has been applied, so there is no measured bill. The monthly cost is dominated by always-on items regardless of traffic: NAT gateway (hourly + per-GB processed), the ALB, Fargate tasks (api ×2, worker ×2 minimum, ai ×1, scaling up on load), two ElastiCache nodes (cache, queue Multi-AZ), CloudWatch logs/metrics and CloudFront/S3 (small at low traffic). Expect a low-traffic staging stack in the low hundreds of USD per month; confirm with the AWS Pricing Calculator using the sizes in `environments/staging/main.tf` before applying. The bootstrap budget (`budget_limit_usd`, default 300) emails at 50/80/100 % actual and 100 % forecast; AWS credits are applied automatically and some services (e.g. marketplace, some support plans) are not credit-eligible — check the credit terms in Billing.
+No AWS price was queried and no measured bill is recorded in this repo. The monthly cost is dominated by always-on items regardless of traffic: NAT gateway (hourly + per-GB processed), the ALB, Fargate tasks (api ×2, worker ×2 minimum, ai ×1, scaling up on load), two ElastiCache nodes (cache, queue Multi-AZ), CloudWatch logs/metrics and CloudFront/S3 (small at low traffic). Expect a low-traffic staging stack in the low hundreds of USD per month; confirm with the AWS Pricing Calculator using the sizes in `environments/staging/main.tf` before applying. The bootstrap budget (`budget_limit_usd`, default 300) emails at 50/80/100 % actual and 100 % forecast; AWS credits are applied automatically and some services (e.g. marketplace, some support plans) are not credit-eligible — check the credit terms in Billing.
 
 Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tfplan`, read it, then `apply destroy.tfplan`. The bootstrap state bucket has `prevent_destroy` and is not part of the environment. Check afterwards that nothing (NAT gateway, ALB, ElastiCache, RDS instance or snapshot) is still running.
 
@@ -266,7 +246,7 @@ Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tf
 
 ## Staging sign-in: the bootstrap admin
 
-Staging has no other way to sign in: email OTP is off (no SES) and Google Sign-In is not configured. QA signs in as the **bootstrap admin** (`backend/src/modules/identity/local-auth.service.ts`).
+On 15 Oct staging had no other way to sign in: email OTP was off (no SES) and Google Sign-In was not configured. SES is now in Terraform, but email flows were skipped in the 18 Oct QA, so end-to-end OTP mail is **not verified**. QA signs in as the **bootstrap admin** (`backend/src/modules/identity/local-auth.service.ts`).
 
 - **What it is.** Login is enabled only when `ADMIN_EMAIL` **and** `ADMIN_PASSWORD_HASH` are both set and the email matches. The first successful login creates one ordinary, active user with the fixed id `clerk_id = local_admin` (`username: admin`). It has no platform-wide privileges (every `admin` role in the code is per community, company or chat), it is never updated by later logins (`update: {}`), and it cannot take over another account: signup refuses `ADMIN_EMAIL`, and an existing email account with that address keeps its own password. A blank value means unset; a malformed hash fails boot.
 - **Where it is injected.** `modules/ecs` adds the two keys to the **api** task only, and only when `bootstrap_admin_enabled = true` (staging sets it; the module refuses it in production). Worker, migrate and ai never receive them, and `secret_keys` rejects `ADMIN_*` names. `infra/terraform/modules/ecs/tests/secrets.tftest.hcl` checks all of this in CI. The execution role can still read the whole secret JSON, as it can for every key; the split is per container.

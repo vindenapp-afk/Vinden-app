@@ -422,7 +422,7 @@ Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or 
 2. Write and approve Terms and Privacy text — *Owner: PM / Legal*.
 3. Promote `development` to `main`, tag `v1.0.1`, approve the production pipeline — *Owner: Piyush*.
 4. Run the QA that needs setup: second account, mobile and narrow width, email inbox, disposable account for deletion, physical Android device — *Owner: Piyush*.
-5. Clean up: remove the old GitHub deploy role, enforce origin verification, protect `main` — *Owner: Piyush*.
+5. Clean up: enforce origin verification on **production** (staging already enforces it; the production ALB still answers direct requests), confirm the old GitHub deploy role is removed, protect `main` — *Owner: Piyush*.
 
 ---
 

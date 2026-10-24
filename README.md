@@ -42,7 +42,7 @@ API: **http://localhost:3000/api/v1** (reference: `/api/docs`). Mobile runs in *
 
 | Document | Contents |
 |---|---|
-| [PROJECT](docs/PROJECT.md) | product, users, journeys, implemented vs planned |
+| [PRD](docs/PRD.md) | product requirements: users, journeys, features and their status |
 | [HLD](docs/architecture/HLD.md) | topology, scalability, reliability, security, deployment |
 | [LLD](docs/architecture/LLD.md) | clients/modules, request pipeline, events and consumers, realtime, data |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | setup, full local stack, commands, conventions, debugging, incidents |

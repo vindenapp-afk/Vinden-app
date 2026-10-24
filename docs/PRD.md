@@ -4,7 +4,7 @@
 
 ## 0. How to read this document
 
-This PRD was written **after** the product was built. It was reconstructed from the repository (source, tests, Terraform), the existing docs (`PROJECT.md`, `DECISIONS.md`, `HLD.md`, `QUALITY.md`, `design/vinden-reference-ui.md`), the staging QA report of 18 October 2026, and live health checks on 24 October 2026.
+This PRD was written **after** the product was built. It was reconstructed from the repository (source, tests, Terraform), the existing docs (the old `PROJECT.md`, now replaced by this file and kept in git history, plus `DECISIONS.md`, `HLD.md`, `QUALITY.md`, `design/vinden-reference-ui.md`), the staging QA report of 18 October 2026, and live health checks on 24 October 2026.
 
 - **It describes what the product does and what is still missing. It is not an approved business spec.** Where the repo contains no answer (pricing, growth targets, legal text), this document says *Not defined* instead of guessing.
 - Each requirement has a status: **Built** (source exists and is connected), **Partial** (works with known gaps), **Deferred** (deliberately not built), **Unverified** (built but not accepted end-to-end).
@@ -162,7 +162,7 @@ Clients: a responsive **web app** (React 19) and an **Android/mobile app** (Expo
 
 | Topic | Source |
 |---|---|
-| Vision, users, journeys, feature limits | `docs/PROJECT.md` |
+| Vision, users, journeys, feature limits | old `docs/PROJECT.md` (removed 24 Oct 2026, in git history) |
 | Design choices and open decisions | `docs/DECISIONS.md` |
 | Runtime design, SLOs, security | `docs/architecture/HLD.md`, `LLD.md` |
 | UI scope and brand | `docs/design/vinden-reference-ui.md` |

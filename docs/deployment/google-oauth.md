@@ -69,4 +69,4 @@ this flow is expected to fail at Google's consent screen. The robust option is t
 Sign-In SDK (`@react-native-google-signin/google-signin`, Credential Manager) with
 `webClientId = <web-id>`: tokens then carry the web client id as audience (accepted by the
 backend), and the Android client from step 3 authorises the app. It needs an EAS development or
-release build (not Expo Go). See `docs/architecture/CLIENT-CLEANUP-PLAN.md` for the change.
+release build (not Expo Go). (The change plan, `docs/architecture/CLIENT-CLEANUP-PLAN.md`, was removed 24 Oct 2026; see git history.)

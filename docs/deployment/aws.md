@@ -3,7 +3,7 @@
 ## Status (15 Oct 2026)
 
 - **Staging is live** in `ap-south-1`. Terraform was applied, all three ECS services (`hatch-api`, `hatch-worker`, `hatch-ai` in cluster `hatch`) are running, migrations are applied, and the web app is served from CloudFront `https://drz54yqbiwoeg.cloudfront.net`. There is no custom domain, so the mobile app also uses that CloudFront origin (`/api/*` and `/socket.io/*` route to the ALB).
-- The smoke audit passed with known issues: `docs/deployment/staging-smoke-test-2026-10-15.md`.
+- The smoke audit (15 Oct) passed with known issues; the report was removed 24 Oct 2026 (git history: `docs/deployment/staging-smoke-test-2026-10-15.md`).
 - **Production has never been applied.** It runs in the same account as staging under `hatch-prod-*` names; its plan (144 resources) is clean. See [Production: first apply](#production-first-apply).
 - **In code, not yet applied (16 Oct):** custom domain `app-staging.vindenapp.com`, ACM certificates, WAF, origin verify, SES on `vindenapp.com`, flow/ALB logs, CodeBuild/CodePipeline. Roll out with [Staging rollout](#staging-rollout-domain-email-edge-security).
 

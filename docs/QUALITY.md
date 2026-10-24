@@ -1,6 +1,6 @@
 # Quality, evidence and release readiness
 
-Reviewed **12 October 2026**. Overall status: **NOT PRODUCTION READY**. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PROJECT](PROJECT.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
+Reviewed **12 October 2026**. Overall status: **NOT PRODUCTION READY**. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
 
 ## Evidence policy and test strategy
 
@@ -71,7 +71,7 @@ These scripts are run by hand; CI does not use them. They record evidence in `.l
 |---|---|
 | High | **Legal content:** terms/privacy/guideline routes contain unavailable content. Approved legal text, account-data/journal retention and complete deletion acceptance are required |
 | High | **Real devices and providers:** physical Android acceptance, live provider flows (Groq, Pinecone, FCM, SMTP), screen-reader testing |
-| High | **AWS is only partly proven:** staging has run since 15 Oct 2026 (smoke audit: pass with known issues, `docs/deployment/staging-smoke-test-2026-10-15.md`). The fail-closed CORS fix (`afbd32c`) is built but **not yet deployed** to staging, so its Socket.IO still accepts any `Origin`. Production has never been applied. RDS snapshot/PITR restore, rollback and alarm-delivery drills are outstanding ([AWS runbook](deployment/aws.md)) |
+| High | **AWS is only partly proven:** staging has run since 15 Oct 2026 (smoke audit 15 Oct: pass with known issues; the report was removed 24 Oct 2026 and is in git history). The fail-closed CORS fix (`afbd32c`) is built but **not yet deployed** to staging, so its Socket.IO still accepts any `Origin`. Production has never been applied. RDS snapshot/PITR restore, rollback and alarm-delivery drills are outstanding ([AWS runbook](deployment/aws.md)) |
 | High | **Capacity:** no load/soak on production-size compute; laptop p95 332 ms vs the 300 ms target |
 | Medium | **Media safety:** uploads are type/size checked but not malware-scanned or re-encoded (post-processing worker is a stub) |
 | Medium | **Coverage:** every screen/control/state is not tested; notifications, works vouches/shares, moderation actions and event attendee lists were not authorization-swept; native/browser parity unaccepted |

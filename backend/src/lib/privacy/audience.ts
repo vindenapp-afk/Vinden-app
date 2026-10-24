@@ -19,7 +19,7 @@ import { PrismaService } from '../db/prisma.service';
  * Scope of enforcement today: a user's posts on their profile, the same posts in
  * search, and their activity timeline. Home/community feeds and direct reads by
  * post id are governed by each post's own `visibility` and are unchanged — see
- * docs/audit/DECISIONS-NEEDED.md #1.
+ * docs/DECISIONS.md, open decision "Privacy audience on feeds".
  */
 export type Audience = 'everyone' | 'communities' | 'connections' | 'no_one';
 

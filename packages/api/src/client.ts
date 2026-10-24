@@ -214,7 +214,8 @@ export function createApiClient({
           });
         }
         throw new ApiError(
-          errorBody?.detail ||
+          validationMessage(errorBody) ||
+            errorBody?.detail ||
             errorBody?.message ||
             `API request failed (${response.status})`,
           {
@@ -329,4 +330,20 @@ export function createApiClient({
         false,
       ),
   };
+}
+
+/**
+ * 422 validation errors carry `errors: [{ path, message }]`. Surface the first
+ * one ("Meeting link: Invalid url") instead of the generic "request parameters
+ * were invalid" so forms can tell the user which field to fix.
+ */
+export function validationMessage(body: any): string | null {
+  const issue = Array.isArray(body?.errors) ? body.errors[0] : null;
+  if (!issue || typeof issue.message !== "string") return null;
+  const field = Array.isArray(issue.path) && issue.path.length ? String(issue.path[issue.path.length - 1]) : "";
+  const label = field
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .toLowerCase();
+  return label ? `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${issue.message}` : issue.message;
 }

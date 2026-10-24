@@ -149,7 +149,7 @@ function EventView({ id }) {
 
           <Flex align="center" gap="3">
             <Flex align="center">
-              {['#6366F1', '#EC4899', '#22C55E'].map((c, i) => (
+              {['#6366F1', '#EC4899', '#22C55E'].slice(0, Math.min(3, event.attendeeCount ?? 0)).map((c, i) => (
                 <Flex key={i} align="center" justify="center" style={{ width: 26, height: 26, borderRadius: '50%', background: c, border: '2px solid var(--color-surface)', marginLeft: i === 0 ? 0 : -8 }}>
                   <PersonIcon width="12" height="12" style={{ color: 'white' }} />
                 </Flex>

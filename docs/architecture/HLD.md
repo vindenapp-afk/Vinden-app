@@ -1,6 +1,6 @@
 # Hatch — High-Level Design
 
-Status: current as of 12 October 2026. Describes the system **as built and as exercised by the dev stack** ([dev-stack runbook](../DEVELOPMENT.md#full-local-stack)). Where the design relies on something that has not been proven, it says so. Companion documents: [LLD](LLD.md) (component-level design), [PROJECT](../PROJECT.md) (product scope), [QUALITY](../QUALITY.md) (release gates), [audit](../audit/AUDIT-2026-10.md).
+Status: current as of 12 October 2026. Describes the system **as built and as exercised by the dev stack** ([dev-stack runbook](../DEVELOPMENT.md#full-local-stack)). Where the design relies on something that has not been proven, it says so. Companion documents: [LLD](LLD.md) (component-level design), [PRD](../PRD.md) (product scope), [QUALITY](../QUALITY.md) (release gates), [audit](../audit/AUDIT-2026-10.md).
 
 ## 1. Purpose and scope
 

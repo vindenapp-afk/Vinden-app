@@ -111,7 +111,7 @@ describe('IdentityService — durable sessions', () => {
     const createdAt = new Date('2026-10-04T10:00:00Z');
     const expiresAt = new Date('2026-11-03T10:00:00Z');
     prisma.userSession.findMany.mockResolvedValue([{ id: 'session-1', createdAt, expiresAt }]);
-    expect(await service.listSessions('email_owner@example.com')).toEqual({
+    expect(await service.listSessions('email_owner@example.com', 'session-1')).toEqual({
       sessions: [
         {
           id: 'session-1',
@@ -119,6 +119,7 @@ describe('IdentityService — durable sessions', () => {
           createdAt: createdAt.getTime(),
           lastActiveAt: null,
           expireAt: expiresAt.getTime(),
+          isCurrent: true,
         },
       ],
     });

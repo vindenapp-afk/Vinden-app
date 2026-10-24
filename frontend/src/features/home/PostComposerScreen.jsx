@@ -258,6 +258,7 @@ export default function PostComposerScreen() {
             size="3"
             weight="bold"
             className="tap-target"
+            aria-label="Text formatting"
             style={{ color: 'var(--gray-11)' }}
             onClick={() => showToolToast("Text formatting isn't available in this preview")}
           >

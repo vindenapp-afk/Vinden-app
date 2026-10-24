@@ -90,7 +90,7 @@ export default function PostCard({
       </Flex>
 
       {post.title && <Text size="3" weight="bold" style={{ display: 'block', marginBottom: 4 }}>{post.title}</Text>}
-      <Text size="2" style={{ display: expanded ? 'inline' : '-webkit-box', WebkitLineClamp: expanded ? 'unset' : 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
+      <Text size="2" style={{ display: expanded ? 'inline' : '-webkit-box', WebkitLineClamp: expanded ? 'unset' : 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
         {text}
       </Text>
       {!expanded && text.length > 140 && (

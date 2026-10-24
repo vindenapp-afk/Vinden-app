@@ -56,7 +56,7 @@
   .desktop-journey p { font-size: 22px; font-weight: 600; letter-spacing: -.7px; line-height: 1.3; margin: 10px 0 16px; }
   .desktop-journey a { display: inline-flex; align-items: center; gap: 6px; color: var(--vinden-blue); text-decoration: none; font-size: 12px; font-weight: 600; position: relative; z-index: 1; }
   .desktop-account { margin-top: auto; border-top: 1px solid #e5e7ee; padding-top: 12px; }
-  .app-viewport-signed-in > .app-screen > footer { display: none; }
+  .app-viewport-signed-in > .app-screen > footer:has(> [aria-label="Primary"]) { display: none; }
   .app-viewport-signed-in .app-screen-scroll { padding-top: 20px; }
   .app-viewport:not(.app-viewport-signed-in):has(.auth-reference) { padding: 32px; align-items: center; min-height: 100dvh; }
   .app-screen:has(.auth-reference) { max-width: 1180px; min-height: 720px; height: calc(100dvh - 64px); max-height: 960px; border: 1px solid #e4e7ed; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 80px #07142f0a; }

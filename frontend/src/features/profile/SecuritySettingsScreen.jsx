@@ -19,15 +19,16 @@ function Sessions() {
   if (sessions.length === 0) {
     return <Text size="2" color="gray">No active sessions.</Text>
   }
+  const ordered = [...sessions].sort((a, b) => Number(!!b.isCurrent) - Number(!!a.isCurrent))
   return (
     <>
-      {sessions.map((s) => (
+      {ordered.map((s) => (
         <Flex key={s.id} align="center" justify="between">
           <Flex align="center" gap="3">
             <Smartphone size={18} style={{ color: 'var(--gray-10)' }} />
             <Box>
               <Text size="2" weight="bold" style={{ display: 'block' }}>
-                {s.status || 'Session'}
+                {s.isCurrent ? 'This device' : s.status || 'Session'}
               </Text>
               <Text size="1" color="gray">
                 {[s.createdAt && `Signed in ${fmt(s.createdAt)}`, s.lastActiveAt && `Last active ${fmt(s.lastActiveAt)}`, s.expireAt && `Expires ${fmt(s.expireAt)}`]
@@ -43,7 +44,7 @@ function Sessions() {
             disabled={revoke.isPending}
             onClick={() => revoke.mutate(s.id)}
           >
-            Revoke
+            {s.isCurrent ? 'Sign out' : 'Revoke'}
           </Button>
         </Flex>
       ))}

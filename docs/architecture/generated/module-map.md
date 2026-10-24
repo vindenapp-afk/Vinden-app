@@ -101,7 +101,7 @@ None.
 | post | communities, content, verification, works |
 | postMedia | content, feed |
 | postSave | content, identity |
-| user | billing, communities, company, connections, content, events, identity, jobs, messaging, onboarding, profile, realtime, settings |
+| user | billing, communities, company, connections, content, events, identity, jobs, messaging, notifications, onboarding, profile, realtime, settings |
 | userConnection | connections, identity, settings |
 | userDevice | identity, messaging |
 | userExperience | jobs, profile |

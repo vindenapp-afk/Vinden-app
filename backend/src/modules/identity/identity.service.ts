@@ -83,7 +83,7 @@ export class IdentityService {
   }
 
   /** Powers Settings → Security → Active Sessions. */
-  async listSessions(authSubject: string) {
+  async listSessions(authSubject: string, currentSessionId?: string) {
     const user = await this.prisma.user.findUnique({
       where: { authSubject: authSubject },
       select: { id: true },
@@ -101,6 +101,7 @@ export class IdentityService {
         createdAt: session.createdAt.getTime(),
         lastActiveAt: null,
         expireAt: session.expiresAt.getTime(),
+        isCurrent: session.id === currentSessionId,
       })),
     };
   }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, Button, Separator, Callout } from '@radix-ui/themes'
 import { ChevronRightIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
@@ -58,15 +58,16 @@ export default function DataLegalSettingsScreen() {
             {LEGAL_LINKS.map(({ label, path }) => (
               <Flex
                 key={label}
+                asChild
                 align="center"
                 justify="between"
                 py="3"
-                className="tap-target"
-                onClick={() => navigate(path)}
-                style={{ borderBottom: '1px solid var(--gray-4)' }}
+                style={{ borderBottom: '1px solid var(--gray-4)', color: 'inherit', textDecoration: 'none' }}
               >
-                <Text size="2" weight="medium">{label}</Text>
-                <ChevronRightIcon style={{ color: 'var(--gray-8)' }} />
+                <Link to={path}>
+                  <Text size="2" weight="medium">{label}</Text>
+                  <ChevronRightIcon style={{ color: 'var(--gray-8)' }} />
+                </Link>
               </Flex>
             ))}
           </Flex>

@@ -170,7 +170,7 @@ export class IdentityController {
    */
   @Get('sessions')
   async listSessions(@CurrentUser() user: Principal) {
-    return this.identityService.listSessions(user.authSubject);
+    return this.identityService.listSessions(user.authSubject, user.sessionId);
   }
 
   /**

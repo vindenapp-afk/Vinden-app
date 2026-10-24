@@ -180,7 +180,7 @@ export default function App() {
         <Route path="/messages" element={<MessagesScreen />} />
         <Route path="/messages/:id" element={<ConversationScreen />} />
         <Route path="/posts/new" element={<PostComposerScreen />} />
-        <Route path="/posts/edit-unavailable" element={<ComingSoonScreen title="Edit Post" description="Editing an existing post exists as its own flow in Figma — not built out this pass." withBack />} />
+        <Route path="/posts/edit-unavailable" element={<ComingSoonScreen title="Edit Post" description="Editing a published post isn't available yet. Check back soon." withBack />} />
         <Route path="/posts/:id/comments" element={<CommentsScreen />} />
         <Route path="/posts/:id" element={<PostDetailScreen />} />
         <Route path="/write-a-blog" element={<BlogComposerScreen />} />

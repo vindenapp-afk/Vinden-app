@@ -132,6 +132,12 @@ function PreferencesForm() {
       setError('Role, at least one work mode and at least one job type are required.')
       return
     }
+    const min = salaryMin !== '' ? Number(salaryMin) : null
+    const max = salaryMax !== '' ? Number(salaryMax) : null
+    if (min !== null && max !== null && min > max) {
+      setError('Minimum salary cannot be higher than maximum salary.')
+      return
+    }
     setError(null)
     const body = {
       role: role.trim(),
@@ -164,13 +170,6 @@ function PreferencesForm() {
       </Flex>
 
       <Flex direction="column" px="5" gap="6">
-        {error && (
-          <Callout.Root color="red" size="1">
-            <Callout.Icon><ExclamationTriangleIcon /></Callout.Icon>
-            <Callout.Text>{error}</Callout.Text>
-          </Callout.Root>
-        )}
-
         <ResumeField />
 
         <Flex direction="column" gap="2">
@@ -221,6 +220,13 @@ function PreferencesForm() {
             <Text size="2">Only show jobs at companies that respond quickly to applicants</Text>
           </label>
         </Flex>
+
+        {error && (
+          <Callout.Root color="red" size="1" role="alert">
+            <Callout.Icon><ExclamationTriangleIcon /></Callout.Icon>
+            <Callout.Text>{error}</Callout.Text>
+          </Callout.Root>
+        )}
 
         <Button size="3" mt="2" disabled={!canSave} onClick={submit}>
           {save.isPending ? 'Saving…' : 'Save preferences'}

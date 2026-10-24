@@ -162,15 +162,15 @@ describe('ConnectionsService', () => {
           connectionId: 'user-2',
           requestedBy: 'user-1',
         });
-        prisma.userConnection.update.mockResolvedValue({});
+        prisma.userConnection.updateMany.mockResolvedValue({ count: 1 });
         prisma.user.updateMany.mockResolvedValue({ count: 2 });
 
         const result = await service.updateConnection('user-2', 'conn-1', {
           action: 'accept',
         } as any);
 
-        expect(prisma.userConnection.update).toHaveBeenCalledWith({
-          where: { id: 'conn-1' },
+        expect(prisma.userConnection.updateMany).toHaveBeenCalledWith({
+          where: { id: 'conn-1', state: 'pending' },
           data: { state: 'accepted' },
         });
         expect(prisma.user.updateMany).toHaveBeenCalledWith({
@@ -181,6 +181,23 @@ describe('ConnectionsService', () => {
         const event = dispatcher.emit.mock.calls[0][0];
         expect(event.type).toBe('connection.accepted');
         expect(event.payload).toEqual({ targetUserId: 'user-1' });
+      });
+
+      it('conflicts without counting or notifying when the request stopped being pending meanwhile (double tap, racing decline)', async () => {
+        prisma.userConnection.findUnique.mockResolvedValue({
+          id: 'conn-1',
+          state: 'pending',
+          userId: 'user-1',
+          connectionId: 'user-2',
+          requestedBy: 'user-1',
+        });
+        prisma.userConnection.updateMany.mockResolvedValue({ count: 0 });
+
+        await expect(
+          service.updateConnection('user-2', 'conn-1', { action: 'accept' } as any),
+        ).rejects.toThrow(ConflictException);
+        expect(prisma.user.updateMany).not.toHaveBeenCalled();
+        expect(dispatcher.emit).not.toHaveBeenCalled();
       });
     });
 
@@ -207,13 +224,15 @@ describe('ConnectionsService', () => {
           connectionId: 'user-2',
           requestedBy: 'user-1',
         });
-        prisma.userConnection.delete.mockResolvedValue({});
+        prisma.userConnection.deleteMany.mockResolvedValue({ count: 1 });
 
         const result = await service.updateConnection('user-1', 'conn-1', {
           action: 'withdraw',
         } as any);
 
-        expect(prisma.userConnection.delete).toHaveBeenCalledWith({ where: { id: 'conn-1' } });
+        expect(prisma.userConnection.deleteMany).toHaveBeenCalledWith({
+          where: { id: 'conn-1', state: 'pending' },
+        });
         expect(result).toEqual({ success: true, state: 'removed' });
       });
     });
@@ -235,7 +254,7 @@ describe('ConnectionsService', () => {
           await expect(
             service.updateConnection('stranger', 'conn-1', { action } as any),
           ).rejects.toThrow(ForbiddenException);
-          expect(prisma.userConnection.delete).not.toHaveBeenCalled();
+          expect(prisma.userConnection.deleteMany).not.toHaveBeenCalled();
         },
       );
 
@@ -252,7 +271,7 @@ describe('ConnectionsService', () => {
               action,
             } as any),
           ).rejects.toThrow(BadRequestException);
-          expect(prisma.userConnection.delete).not.toHaveBeenCalled();
+          expect(prisma.userConnection.deleteMany).not.toHaveBeenCalled();
         },
       );
     });
@@ -280,14 +299,31 @@ describe('ConnectionsService', () => {
           connectionId: 'user-2',
           requestedBy: 'user-1',
         });
-        prisma.userConnection.delete.mockResolvedValue({});
+        prisma.userConnection.deleteMany.mockResolvedValue({ count: 1 });
 
         const result = await service.updateConnection('user-2', 'conn-1', {
           action: 'decline',
         } as any);
 
-        expect(prisma.userConnection.delete).toHaveBeenCalledWith({ where: { id: 'conn-1' } });
+        expect(prisma.userConnection.deleteMany).toHaveBeenCalledWith({
+          where: { id: 'conn-1', state: 'pending' },
+        });
         expect(result).toEqual({ success: true, state: 'removed' });
+      });
+
+      it('conflicts when the request was accepted before the decline landed', async () => {
+        prisma.userConnection.findUnique.mockResolvedValue({
+          id: 'conn-1',
+          state: 'pending',
+          userId: 'user-1',
+          connectionId: 'user-2',
+          requestedBy: 'user-1',
+        });
+        prisma.userConnection.deleteMany.mockResolvedValue({ count: 0 });
+
+        await expect(
+          service.updateConnection('user-2', 'conn-1', { action: 'decline' } as any),
+        ).rejects.toThrow(ConflictException);
       });
     });
   });
@@ -332,7 +368,7 @@ describe('ConnectionsService', () => {
         userId: 'user-1',
         connectionId: 'user-2',
       });
-      prisma.userConnection.delete.mockResolvedValue({});
+      prisma.userConnection.deleteMany.mockResolvedValue({ count: 1 });
       prisma.user.updateMany.mockResolvedValue({ count: 2 });
 
       const result = await service.removeConnection('user-1', 'conn-1');
@@ -354,13 +390,44 @@ describe('ConnectionsService', () => {
         userId: 'user-1',
         connectionId: 'user-2',
       });
-      prisma.userConnection.delete.mockResolvedValue({});
+      prisma.userConnection.deleteMany.mockResolvedValue({ count: 1 });
       prisma.user.updateMany.mockResolvedValue({ count: 2 });
 
       await service.removeConnection('user-2', 'conn-1');
 
       const event = dispatcher.emit.mock.calls[0][0];
       expect(event.payload).toEqual({ targetUserId: 'user-1' });
+    });
+
+    it('deletes a pending request without touching the counts (they were never incremented)', async () => {
+      prisma.userConnection.findUnique.mockResolvedValue({
+        id: 'conn-1',
+        state: 'pending',
+        userId: 'user-1',
+        connectionId: 'user-2',
+      });
+      prisma.userConnection.deleteMany.mockResolvedValue({ count: 1 });
+
+      await service.removeConnection('user-1', 'conn-1');
+
+      expect(prisma.userConnection.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'conn-1', state: 'pending' },
+      });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('conflicts without decrementing when the row changed or was already removed', async () => {
+      prisma.userConnection.findUnique.mockResolvedValue({
+        id: 'conn-1',
+        state: 'accepted',
+        userId: 'user-1',
+        connectionId: 'user-2',
+      });
+      prisma.userConnection.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.removeConnection('user-1', 'conn-1')).rejects.toThrow(ConflictException);
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(dispatcher.emit).not.toHaveBeenCalled();
     });
   });
 

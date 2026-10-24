@@ -147,17 +147,26 @@ function EventPreview({ preview }) {
 // A single notification row, with an optional rich preview card (a joined
 // community, a mentioned/liked post, or an RSVP'd event) below the
 // notification text — matching the three activity types found in Figma.
-export default function NotificationCard({ notification, onMarkAsRead, onDelete }) {
-  const { segments, time, preview, avatarColor, read } = notification
+export default function NotificationCard({ notification, onMarkAsRead, onDelete, onOpen }) {
+  const { segments, time, preview, avatarColor, actorAvatarUrl, actorName, read } = notification
 
   return (
     <Flex direction="column" gap="3" py="4" style={{ opacity: read ? 0.6 : 1 }}>
       <Flex align="start" justify="between" gap="3">
         <Flex align="start" gap="2" style={{ minWidth: 0, flex: 1 }}>
-          {avatarColor && (
-            <Box style={{ width: 32, height: 32, borderRadius: '50%', background: avatarColor, flexShrink: 0, marginTop: 2 }} />
+          {actorAvatarUrl ? (
+            <img src={actorAvatarUrl} alt="" width="32" height="32" style={{ borderRadius: '50%', objectFit: 'cover', flexShrink: 0, marginTop: 2 }} />
+          ) : (
+            (avatarColor || actorName) && (
+              <Flex align="center" justify="center" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: '50%', background: avatarColor || 'var(--gray-5)', flexShrink: 0, marginTop: 2 }}>
+                {actorName && <Text size="1" weight="bold">{actorName.trim().charAt(0).toUpperCase()}</Text>}
+              </Flex>
+            )
           )}
-          <Box style={{ minWidth: 0 }}>
+          <Box
+            style={{ minWidth: 0, cursor: onOpen ? 'pointer' : undefined }}
+            {...(onOpen ? { role: 'link', tabIndex: 0, onClick: onOpen, onKeyDown: (e) => { if (e.key === 'Enter') onOpen() } } : {})}
+          >
             <NotificationText segments={segments} />
             <Text size="1" color="gray" style={{ display: 'block', marginTop: 4 }}>
               {time}

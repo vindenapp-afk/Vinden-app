@@ -4,11 +4,11 @@ const U = 'user-1';
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `n-${i}`, recipientId: U }));
 
 describe('NotificationsService', () => {
-  let prisma: { notification: { findMany: jest.Mock; updateMany: jest.Mock } };
+  let prisma: { notification: { findMany: jest.Mock; updateMany: jest.Mock }; user: { findMany: jest.Mock } };
   let service: NotificationsService;
 
   beforeEach(() => {
-    prisma = { notification: { findMany: jest.fn(), updateMany: jest.fn() } };
+    prisma = { notification: { findMany: jest.fn(), updateMany: jest.fn() }, user: { findMany: jest.fn().mockResolvedValue([]) } };
     service = new NotificationsService(prisma as never);
   });
 
@@ -30,7 +30,25 @@ describe('NotificationsService', () => {
 
     it('ends the list with a null cursor on the last page', async () => {
       prisma.notification.findMany.mockResolvedValue(rows(3));
-      expect(await service.getNotifications(U)).toEqual({ items: rows(3), nextCursor: null });
+      expect(await service.getNotifications(U)).toEqual({
+        items: rows(3).map((r) => ({ ...r, actor: null })),
+        nextCursor: null,
+      });
+    });
+
+    it('attaches the actor name and avatar with one batched lookup', async () => {
+      prisma.notification.findMany.mockResolvedValue([
+        { id: 'n-1', recipientId: U, actorId: 'a-1' },
+        { id: 'n-2', recipientId: U, actorId: 'a-1' },
+        { id: 'n-3', recipientId: U, actorId: null },
+      ]);
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'a-1', username: 'harsh', firstName: 'Harsh', lastName: 'Deep', avatarUrl: 'https://x/a.png' },
+      ]);
+      const res = await service.getNotifications(U);
+      expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+      expect(res.items[0].actor).toEqual({ id: 'a-1', name: 'Harsh Deep', avatarUrl: 'https://x/a.png' });
+      expect(res.items[2].actor).toBeNull();
     });
 
     it('continues from the cursor and filters by category', async () => {

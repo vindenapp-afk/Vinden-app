@@ -1,7 +1,7 @@
 import { Component, Suspense } from 'react'
 import { QueryErrorResetBoundary } from '@tanstack/react-query'
 import { Flex, Text, Button, Heading } from '@radix-ui/themes'
-import RouteFallback from './RouteFallback.jsx'
+import { InlineLoading } from './RouteFallback.jsx'
 import { ApiError } from '../services/ApiError.js'
 
 class ErrorBoundary extends Component {
@@ -55,7 +55,7 @@ export default function QueryBoundary({ children, pending, fallback }) {
     <QueryErrorResetBoundary>
       {({ reset }) => (
         <ErrorBoundary onReset={reset} fallback={fallback}>
-          <Suspense fallback={pending ?? <RouteFallback />}>{children}</Suspense>
+          <Suspense fallback={pending ?? <InlineLoading />}>{children}</Suspense>
         </ErrorBoundary>
       )}
     </QueryErrorResetBoundary>

@@ -53,7 +53,7 @@ The follow-up scope explicitly authorizes backend/schema changes: additive publi
 
 ## Follow-up validation (2026-10-17)
 
-The existing Play package is `com.hatch.android.app`, per the owner. Expo login,
+The existing Play package was `com.hatch.android.app`, per the owner (superseded 2026-10-18: Android now uses `com.vindenapp.app` as a new listing; see the [Android runbook](../deployment/android.md)). Expo login,
 project creation/linking and preview endpoint configuration succeeded; see the
 [Android runbook](../deployment/android.md). Play signing verification is deferred
 by the owner. Billing activation/prices and legal publication are also deferred.

@@ -93,6 +93,7 @@ function Editor({ username }) {
   const [aboutMe, setAboutMe] = useState(user.aboutMe ?? '')
   const [newPlatform, setNewPlatform] = useState('linkedin')
   const [newUrl, setNewUrl] = useState('')
+  const [linkError, setLinkError] = useState(null)
 
   const skills = (user.skills ?? []).map((s) => (typeof s === 'string' ? s : s.skill)).filter(Boolean)
   const links = user.socialLinks ?? []
@@ -116,11 +117,27 @@ function Editor({ username }) {
   }
 
   const addLink = () => {
-    const url = newUrl.trim()
-    if (!url) return
+    const raw = newUrl.trim()
+    if (!raw) return
+    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+    let valid = false
+    try {
+      const u = new URL(url)
+      valid = u.hostname.includes('.') && !/\s/.test(raw)
+    } catch {
+      valid = false
+    }
+    if (!valid) {
+      setLinkError('Enter a valid profile URL, e.g. linkedin.com/in/yourname')
+      return
+    }
+    setLinkError(null)
     m.addSocialLink.mutate(
-      { platform: newPlatform, url: url.startsWith('http') ? url : `https://${url}` },
-      { onSuccess: () => setNewUrl('') },
+      { platform: newPlatform, url },
+      {
+        onSuccess: () => setNewUrl(''),
+        onError: (err) => setLinkError(err?.message || 'Could not add that link.'),
+      },
     )
   }
 
@@ -234,10 +251,11 @@ function Editor({ username }) {
                 ))}
               </Select.Content>
             </Select.Root>
-            <TextField.Root size="2" placeholder="profile URL" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} style={{ flex: 1 }} />
+            <TextField.Root size="2" placeholder="profile URL" aria-label="Profile URL" aria-invalid={!!linkError} value={newUrl} onChange={(e) => { setNewUrl(e.target.value); setLinkError(null) }} style={{ flex: 1 }} />
             <Button size="2" variant="soft" disabled={!newUrl.trim() || m.addSocialLink.isPending} onClick={addLink}>Add</Button>
           </Flex>
         )}
+        {linkError && <Text size="1" color="red" role="alert">{linkError}</Text>}
       </Flex>
 
       <Button size="3" mt="2" disabled={m.update.isPending} onClick={saveBasics}>

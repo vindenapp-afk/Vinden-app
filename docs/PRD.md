@@ -27,10 +27,21 @@ A network where members publish work with portfolio evidence, collect peer vouch
 
 **Primary Goal:** A member can prove a skill with real work and turn that proof into a connection, an event seat or a job application.
 
-**Success Metrics** *(Proposed. The repo defines none; owner to confirm.)*
-- Activation: share of new accounts that finish onboarding and publish a first post or work within 7 days.
-- Evidence rate: share of active members with at least one verified work item or received vouch.
-- Opportunity conversion: job applications per active job seeker per month.
+**Success Metrics** *(Proposed. The repo defines none; owner to confirm. Production went live on 18 Oct 2026, so there is no baseline yet. Set numeric targets after at least 4 weeks of production data, not before.)*
+
+| Metric | Definition | Measurable from |
+|---|---|---|
+| Activation | Share of new accounts that finish onboarding and publish a first post or work within 7 days | `User.createdAt`, `User.isOnboardingComplete`, first `Post.createdAt` |
+| Evidence rate | Share of active members with at least one verified work item or one received vouch | `WorkVerification.status`, `WorkVouch` |
+| Hiring loop, seeker side | Job applications per active job seeker per month | `JobApplication` |
+| Hiring loop, recruiter side | Active companies that posted a job and reviewed at least one applicant in the month | `Job.status`, `JobApplication.status` |
+
+*Gap:* there is no "onboarding completed at" timestamp (only a boolean and a step number), so activation is approximated by time to first post or work. Add the timestamp if exact activation timing matters.
+
+**Guardrail metrics** (must not get worse while the metrics above grow)
+- Verification health: share of work items that end failed or unverifiable (`WorkVerification`), since scores can be wrong or unfair.
+- Trust and safety: reports per 1,000 posts (`Report`).
+- Reliability: the engineering targets below.
 
 **Engineering targets** *(Proposed in `HLD.md`, not yet measured)*
 - API availability 99.9% monthly; read p95 ≤ 300 ms, write p95 ≤ 500 ms.
@@ -72,10 +83,13 @@ A network where members publish work with portfolio evidence, collect peer vouch
 
 | Priority | Job Statement |
 |----------|---------------|
-| 1 | When I apply for opportunities and my résumé is just claims, I want to show real work with evidence and vouches, so I can be trusted without a referral. |
-| 2 | When I am new to a field, I want to find communities, events and peers, so I can learn and build a network. |
-| 3 | When I am hiring, I want candidates who have demonstrated their skills, so I can shortlist faster and with less risk. |
-| 4 | When I organise a community or event, I want tools to run it and reach members, so I can grow it. |
+| 1 | When I apply for opportunities and my résumé is only claims, I want to publish real work with evidence, so I can be trusted without a referral. |
+| 2 | When I review someone's work, as a peer or a recruiter, I want evidence and a clear signal, so I can vouch or shortlist with confidence. |
+| 3 | When I am new to a field, I want to meet people who do similar work and find communities and events, so I can learn and build a network. |
+| 4 | When I look for a job or hire for one, I want matches based on demonstrated skills, so both sides save time. |
+| 5 | When I run a community or an event, I want tools to manage it and reach members, so I can grow it. |
+
+*The product's problem has two sides: the person who shows proof (job 1) and the person who judges it (job 2). Vouching is part of job 2.*
 
 ---
 
@@ -83,16 +97,16 @@ A network where members publish work with portfolio evidence, collect peer vouch
 
 | ID  | Role | Action | Benefit | JTBD Ref |
 |-----|------|--------|---------|----------|
-| US1 | New member | I want to sign up, verify my email and finish onboarding | so that I get a working account and a relevant feed | J2 |
+| US1 | New member | I want to sign up, verify my email and finish onboarding | so that I get a working account and a relevant feed | J3 |
 | US2 | Member | I want to build my profile (headline, experience, skills, links) | so that people see who I am | J1 |
-| US3 | Member | I want to publish a post and see reactions and comments | so that I take part in the network | J2 |
-| US4 | Member | I want to publish work and get it verified and vouched | so that I can prove my skills | J1 |
-| US5 | Member | I want to connect with people and message them | so that I build relationships | J2 |
-| US6 | Member | I want to join communities and RSVP to events | so that I learn and meet peers | J2 |
-| US7 | Job seeker | I want to set preferences, save jobs and apply with a résumé | so that I find opportunities | J1 |
-| US8 | Recruiter | I want to create a company, post jobs and review applicants | so that I hire verified talent | J3 |
-| US9 | Organiser | I want to create and moderate a community or host an event | so that I grow a group | J4 |
-| US10 | Member | I want notifications that say who did what and open it | so that I never miss activity | J2 |
+| US3 | Member | I want to publish a post and see reactions and comments | so that I take part in the network | J3 |
+| US4 | Member | I want to publish work and get it verified and vouched | so that I can prove my skills | J1, J2 |
+| US5 | Member | I want to connect with people and message them | so that I build relationships | J3 |
+| US6 | Member | I want to join communities and RSVP to events | so that I learn and meet peers | J3 |
+| US7 | Job seeker | I want to set preferences, save jobs and apply with a résumé | so that I find opportunities | J4 |
+| US8 | Recruiter | I want to create a company, post jobs and review applicants | so that I hire verified talent | J2, J4 |
+| US9 | Organiser | I want to create and moderate a community or host an event | so that I grow a group | J5 |
+| US10 | Member | I want notifications that say who did what and open it | so that I never miss activity | J3 |
 | US11 | Member | I want to control privacy, sessions, data export and deletion | so that I stay in control of my data | J1 |
 
 ---

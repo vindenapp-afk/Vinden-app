@@ -10,7 +10,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 |---|---|
 | `backend/src/modules/` | Controllers, Zod DTOs, domain services |
 | `backend/src/lib/`, `common/`, `workers/` | Infrastructure, guards/interceptors, asynchronous effects |
-| `backend/prisma/`, `backend/test/` | Authoritative data model/migrations, isolated integration/load fixtures |
+| `backend/prisma/`, `backend/test/load` | Authoritative data model/migrations, k6 load scripts used by the compose `load` profile |
 | `backend/ai-service/` | Private FastAPI app, extraction/adapters/provider mocks |
 | `frontend/src/features/`, `components/`, `state/` | Browser screens, UI and client lifecycle |
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
@@ -212,30 +212,18 @@ Single AZ; no TLS; MinIO instead of S3/CloudFront (so `NODE_ENV=staging` — `pr
 
 Run commands from the directory shown; use separate commands so one failure is not hidden by a later successful command in PowerShell.
 
+**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts frontend/src frontend/e2e frontend/vitest.config.js frontend/playwright.config.js backend/ai-service/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `backend/package.json` and `frontend/package.json`. The checks that remain are typecheck, lint, builds, the design-system gates, the release-bundle guards and the secret scan.
+
 | Directory | Commands / intent |
 |---|---|
-| `backend/` | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` |
-| `backend/` | `npm run test:integration` — Testcontainers, actual migrations and isolated SQL/cache/queue services |
-| `frontend/` | `npm run lint`, `npm test`, `npm run build`, `npm run e2e` |
+| `backend/` | `npm run typecheck`, `npm run lint`, `npm run build` |
+| `frontend/` | `npm run lint`, `npm run build` |
 | `mobile/` | `npm run typecheck`; `npx expo export --platform web --platform android --output-dir ../.local/exports` |
 | `design-system/` | `npm run verify`, `npm run lint`, `npm run test:visual` when golden fixtures exist |
-| `backend/ai-service/` | Install `requirements.txt` plus test dependencies used in root CI; run `python -m pytest tests` with provider mocks |
 | Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
 | Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
 | Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation. It runs in the CI `tooling` job |
 | Root | `node scripts/stack/stack.mjs smoke|chaos|restore-drill|load` — end-to-end, fault and recovery checks on the compose stack |
-
-Focused examples use installed workspace executables:
-
-```sh
-# in backend
-node ../node_modules/jest/bin/jest.js --runInBand src/modules/profile/profile.service.spec.ts
-node ../node_modules/jest/bin/jest.js --config jest.integration.config.ts --runInBand test/integration/profile.test.ts
-# in frontend
-node ../node_modules/vitest/vitest.mjs run --maxWorkers=2
-```
-
-Rebuild `.local/reliability/web` (`expo export --platform web --output-dir ../.local/reliability/web` from `mobile/`) before the browser-journey integration suite; a stale export fails with "Unmatched Route". Run independent Docker integration suites sequentially in this workspace; shared Testcontainers cleanup can interfere across processes. Do not run timing measurements alongside CPU-heavy builds. Browser QA scripts under `scripts/qa/` often use mocked API fixtures; read each script's report scope before citing it as live integration evidence. Their `.local/` output is transient and may be overwritten.
 
 ## Coding and design workflow
 
@@ -274,7 +262,7 @@ Grafana 3001, Prometheus 9090, Alertmanager 9093, Tempo 3200/OTLP 4318. The defa
 
 ## Build, release and recovery workflow
 
-CI runs on GitHub Actions: [`ci.yml`](../.github/workflows/ci.yml) runs one job per area (backend, frontend, mobile, design system, AI service, docs and scripts, secret scan) on every pull request and on pushes to `main` and `development`, only for the areas a change touches, and reports one combined check named "CI OK". [`integration.yml`](../.github/workflows/integration.yml) runs the Docker-heavy Testcontainers suite and the API image build on pushes to `main` and `development` and on demand. `bash scripts/ci/local.sh` runs the same checks on this machine (it picks the areas changed against `origin/development`; `--install-hook` runs it before every push). There is no deployment pipeline: AWS is torn down ([AWS archive](deployment/aws-archive.md)).
+CI runs on GitHub Actions: [`ci.yml`](../.github/workflows/ci.yml) runs one job per area (backend typecheck and lint, frontend lint and build, mobile typecheck, web and Android exports and the release-bundle guard, design-system gates, docs and scripts, secret scan) on every pull request and on pushes to `main` and `development`, only for the areas a change touches, and reports one combined check named "CI OK". [`image.yml`](../.github/workflows/image.yml) builds the API image on pushes to `main` and `development` and on demand. There are no test suites at the moment (see above) and no deployment pipeline: AWS is torn down ([AWS archive](deployment/aws-archive.md)). `bash scripts/ci/local.sh` runs the same checks on this machine (it picks the areas changed against `origin/development`; `--install-hook` runs it before every push).
 
 The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 

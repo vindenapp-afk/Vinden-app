@@ -7,9 +7,9 @@
 #   bash scripts/ci/local.sh backend frontend    just those areas
 #   bash scripts/ci/local.sh --install-hook  run the changed areas automatically before every `git push`
 #
-# Areas: tooling  secrets  backend  frontend  mobile  design  ai
+# Areas: tooling  secrets  backend  frontend  mobile  design
 # Needs: Node 22, and Docker for secrets (it pulls a pinned gitleaks image). `npm ci` runs once if node_modules is missing
-# (several GB: delete the node_modules folders when you are done). ai needs `pip install -r backend/ai-service/requirements.txt`.
+# (several GB: delete the node_modules folders when you are done). There are no test suites for now (git tag tests-archive-2026-10-25).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export CI=true HUSKY=0 MSYS_NO_PATHCONV=1
@@ -31,9 +31,8 @@ if [ ${#want[@]} -eq 0 ]; then
   has '^(frontend/|packages/|package(-lock)?\.json|scripts/ci/)' && want+=(frontend)
   has '^(mobile/|packages/|design-system/|package(-lock)?\.json|scripts/mobile/|scripts/ci/)' && want+=(mobile)
   has '^(design-system/|package(-lock)?\.json)' && want+=(design)
-  has '^backend/ai-service/' && want+=(ai)
 elif [ "${want[0]}" = all ]; then
-  want=(tooling secrets backend frontend mobile design ai)
+  want=(tooling secrets backend frontend mobile design)
 fi
 echo "areas: ${want[*]}"
 
@@ -47,14 +46,13 @@ run() { # name, command...
 
 tooling()  { node scripts/docs/check-links.cjs && for f in scripts/ci/*.sh; do bash -n "$f" || return 1; done; }
 secrets()  { docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.21.2 detect --source . --config .gitleaks.toml --redact --no-banner; }
-backend()  { need_install && (cd backend && npx prisma generate && npm run typecheck && npm run lint && node ../node_modules/jest/bin/jest.js --runInBand); }
-frontend() { need_install && (cd frontend && npm run lint && node ../node_modules/vitest/vitest.mjs run --maxWorkers=1 --testTimeout=15000 && npm run build && bash ../scripts/ci/web-bundle-guard.sh); }
-mobile()   { need_install && (cd mobile && npm run typecheck && node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/ci-web && node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android) && node --test scripts/mobile/check-release-bundle.test.mjs && bash scripts/ci/android-bundle-guard.sh; }
+backend()  { need_install && (cd backend && npx prisma generate && npm run typecheck && npm run lint); }
+frontend() { need_install && (cd frontend && npm run lint && npm run build && bash ../scripts/ci/web-bundle-guard.sh); }
+mobile()   { need_install && (cd mobile && npm run typecheck && node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/ci-web && node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android) && bash scripts/ci/android-bundle-guard.sh; }
 design()   { need_install && (cd design-system && npm run typecheck && npm run verify && npm run lint && git diff --exit-code -- src/theme/tokens.ts INDEX.md); }
-ai()       { (cd backend/ai-service && python -m pytest tests -q); }
 for area in "${want[@]}"; do
   case "$area" in
-    tooling|secrets|backend|frontend|mobile|design|ai) run "$area" "$area" ;;
+    tooling|secrets|backend|frontend|mobile|design) run "$area" "$area" ;;
     *) echo "unknown area: $area"; skipped+=("$area") ;;
   esac
 done

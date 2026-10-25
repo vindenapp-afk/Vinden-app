@@ -547,6 +547,9 @@ resource "aws_lb_listener" "https" {
     for_each = local.enforce_origin_verify ? [1] : []
     content {
       type = "fixed-response"
+      # A forward-only attribute: leaving it unset keeps the old target group
+      # from lingering in state after the action type switches (provider warning).
+      target_group_arn = null
       fixed_response {
         content_type = "text/plain"
         message_body = "Forbidden"
@@ -612,6 +615,9 @@ resource "aws_lb_listener" "http_forward" {
     for_each = local.enforce_origin_verify ? [1] : []
     content {
       type = "fixed-response"
+      # A forward-only attribute: leaving it unset keeps the old target group
+      # from lingering in state after the action type switches (provider warning).
+      target_group_arn = null
       fixed_response {
         content_type = "text/plain"
         message_body = "Forbidden"

@@ -155,9 +155,9 @@ variable "custom_domain_enabled" {
 }
 
 variable "origin_verify_enforced" {
-  description = "ALB rejects requests that did not come through CloudFront. Turn on one apply AFTER the header is live"
+  description = "ALB rejects requests that did not come through CloudFront. Enforced on this environment since Oct 2026; on a brand-new environment apply once with -var origin_verify_enforced=false until the CloudFront header is live, then leave it on"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "waf_common_rules_block" {

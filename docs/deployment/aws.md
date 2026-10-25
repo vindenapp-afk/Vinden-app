@@ -10,9 +10,14 @@ Everything below was checked live on 24 Oct 2026 unless it says "not verified". 
 | **Staging** `https://app-staging.vindenapp.com` | Live on custom domain. Health reports `9ee1a41` (PR #48), deployed by the `hatch-staging-release` pipeline: Source, CI, manual Approve, Deploy API, Deploy Web. The old CloudFront URL `drz54yqbiwoeg.cloudfront.net` still answers |
 | **Fail-closed CORS** (`afbd32c`) | Deployed on both. A request with `Origin: https://evil.example` gets no `Access-Control-Allow-Origin`, and a Socket.IO polling handshake with that origin gets 403; the environment's own origin gets 200 |
 | **HSTS** | Present on both (`max-age=31536000`) |
-| **Origin verify (ALB only reachable through CloudFront)** | **Staging: enforced.** A direct request to `api-staging.vindenapp.com` gets 403. **Production: not enforced.** A direct request to `api.vindenapp.com` gets 200 on `/api/v1/health` and 401 on `/api/v1/auth/me`. Close it with the one-line apply in [Production: first apply](#production-first-apply), step 6 (`-var origin_verify_enforced=true`) |
-| Old GitHub OIDC provider and `hatch-github-deploy` role | Removal is merged in code (PR #42, 17 Oct). Whether the bootstrap apply that deletes them has run was **not verified** |
+| **Origin verify (ALB only reachable through CloudFront)** | **Enforced on both.** Applied on production on 24 Oct 2026 (2 added, 2 changed, 0 destroyed). Checked live on 25 Oct: a direct request to `api.vindenapp.com` or `api-staging.vindenapp.com` gets 403 on `/api/v1/health` and `/api/v1/auth/me`; through CloudFront the health check is 200 and Socket.IO polling is 200. The apply also added `VITE_GOOGLE_CLIENT_ID` to the `hatch-production-deploy-web` CodeBuild project (see below) |
+| Old GitHub OIDC provider and `hatch-github-deploy` role | Removal is merged in code (PR #42, 17 Oct) but the bootstrap apply has **not run** (checked 25 Oct from the local bootstrap state, which still lists them) |
 | WAF, flow logs, ALB logs, alarms, SES production access | In Terraform. Applied state **not verified** here |
+
+**After the production origin-verify apply**
+- `api.vindenapp.com` is CloudFront's origin only. No client may call it. The web app uses relative `/api/v1`; the Android app, when it launches, must use `https://app.vindenapp.com/api/v1`, not `api.vindenapp.com`.
+- `VITE_GOOGLE_CLIENT_ID` in the `hatch-production-deploy-web` CodeBuild project comes from the Terraform variable `google_web_client_id`, whose default is empty. **Check its value before the next web deploy**: if it is empty, Google sign-in on the web build stops working. Read it with `aws codebuild batch-get-projects --names hatch-production-deploy-web --query "projects[0].environment.environmentVariables"`.
+- Rollback if the edge ever needs reopening: change the HTTPS listener's default action back to forward to the `hatch-production-api` target group (`aws elbv2 modify-listener`), or apply with `-var origin_verify_enforced=false`.
 
 **iOS is unverified.** The WebSocket `Origin` behaviour has only been confirmed for React Native on Android (it sends `https://<API host>`). Confirm iOS before relying on the allowlist for iOS clients.
 
@@ -174,7 +179,7 @@ DNS for `vindenapp.com` stays at GoDaddy (the mailbox MX/SPF/DMARC and the Verce
 **tfsec** scans staging with `environments/staging/tfsec-target.hcl` (the phase-C values), so CI checks the intended state, not the phase-A defaults.
 
 ## Production: first apply
-*Applied 18 Oct 2026; kept as the repeatable procedure. Step 6 (origin verify) is still outstanding.*
+*Applied 18 Oct 2026; kept as the repeatable procedure. Step 6 (origin verify) was applied on 24 Oct 2026.*
 
 Production runs in the **same AWS account** as staging (`756148745844`). Its account-wide names carry the `hatch-prod` prefix (ECR `hatch-prod-api`/`-ai`, cluster `hatch-prod`, families and services `hatch-prod-*`); everything else is already named `hatch-production-*`. Staging keeps its `hatch-*` names. Production reuses the `vindenapp.com` SES identity that staging created (its own SMTP user only), so **destroying staging would break production mail**.
 
@@ -214,8 +219,8 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 ## Not done / unproven
 | Gap | Notes |
 |---|---|
-| **Origin verify on production** | Not enforced (checked 24 Oct): the production ALB answers direct requests. Apply with `-var origin_verify_enforced=true`, then set the default to `true` in `environments/production/main.tf` |
-| Old GitHub deploy role | Removal merged (PR #42); bootstrap apply status not verified |
+| Origin verify default | Both environments now default `origin_verify_enforced` to `true`, matching what is live, so a plain `plan` shows no change. On a brand-new environment, apply once with `-var origin_verify_enforced=false` until the CloudFront header exists, then leave it on |
+| **Old GitHub deploy role** | Removal is in code (PR #42) but **not applied**: the local bootstrap state (last changed 13 Oct) still lists `aws_iam_openid_connect_provider.github`, `aws_iam_role.deploy` and `aws_iam_role_policy.deploy`. Run `bootstrap plan`, confirm only those 3 are destroyed, then apply |
 | Staging and production in one account | Supported via `name_prefix` (production = `hatch-prod`); shared blast radius and budget, shared SES identity owned by staging |
 | WAF | `modules/waf` (rate limit, IP reputation, bad inputs; Common rules count-only until reviewed). Applied state not verified; review sampled hits before enforcing |
 | DNS records | At GoDaddy, published by hand from `dns_records`; ACM certificates are in Terraform (`modules/certs`) |

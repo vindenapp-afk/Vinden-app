@@ -29,7 +29,7 @@ Rows marked *12 Oct* were not re-run on 24 Oct and do not cover later source cha
 | Full stack (`stack smoke`) | *12 Oct:* 13/13 end-to-end checks |
 | Fault drills | *12 Oct:* api kill, worker kill, cache/queue Redis, MinIO, AI, Postgres, queue loss + replay, backup→restore: all as recorded in the audit |
 | Terraform | `fmt`, `validate` (both environments) and tfsec HIGH+ clean. **Staging** applied 15 Oct 2026; **production** applied and live 18 Oct 2026 (same account, `hatch-prod-*`) |
-| Live checks (24 Oct) | Both environments: health returns the deployed commit, fail-closed CORS and the Socket.IO allowlist reject an unknown origin, HSTS on. Staging ALB rejects direct requests; **production ALB does not** (origin verify not enforced) |
+| Live checks (24 Oct) | Both environments: health returns the deployed commit, fail-closed CORS and the Socket.IO allowlist reject an unknown origin, HSTS on. The ALB of both environments now rejects direct requests (production origin verify applied 24 Oct) |
 | Staging acceptance test (18 Oct, browser, one account) | Partial pass, verdict NOT READY. Passed: post publish/delete, reactions, profile persistence, privacy toggle, private community, event create and RSVP, work create, markup stays inert, search, mark-as-read. Failed: comments hidden (V-01), job preferences silent failure (V-02). See below |
 
 UI evidence from 5 October (108 registry icons at 320/393/430 px, home/comments fixtures, typography weights, name editor) stands for the code paths it covered; the intermittent Expo Go icon report is **not** confirmed fixed on a physical Android device.
@@ -75,7 +75,7 @@ These scripts are run by hand; CI does not use them. They record evidence in `.l
 |---|---|
 | High | **Legal content:** the Terms of Service and Privacy Policy pages say the approved text "has not been published yet" (confirmed 18 Oct); Community Guidelines was not opened. Approved legal text, account-data/journal retention and complete deletion acceptance are required |
 | High | **Real devices and providers:** physical Android acceptance, live provider flows (Groq, Pinecone, FCM, SMTP), screen-reader testing |
-| High | **Production edge:** the production ALB still answers direct requests (origin verify not enforced); apply `origin_verify_enforced=true` ([AWS runbook](deployment/aws.md#production-first-apply), step 6) |
+| High | **Old GitHub deploy role still exists:** its removal is merged in code but the bootstrap apply has not run ([AWS runbook](deployment/aws.md)) |
 | High | **AWS drills outstanding:** RDS snapshot/PITR restore, rollback and alarm-delivery drills; on-call routing and RTO/RPO unconfirmed. Fail-closed CORS is deployed and verified on both environments |
 | High | **Staging retest:** the V-01, V-02 and V-04 fixes (24 Oct build) must be re-verified. The 18 Oct test used one account, so connections, messaging, blocking, other-user views, uploads, email flows, narrow width, data export and account deletion are untested |
 | High | **Capacity:** no load/soak on production-size compute; laptop p95 332 ms vs the 300 ms target |

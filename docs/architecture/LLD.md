@@ -219,16 +219,18 @@ State machine: `pending → ready | failed`. `presign` validates kind/type/size 
 
 Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`); console exporter is opt-in.
 
-## 12. Testing strategy (what exists)
+## 12. Testing strategy (what existed)
 
-| Layer | Where | Count (11 Oct) |
+**All automated suites below were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`; the k6 load suite separately under `tests-archive-load-2026-10-25`). The table describes the repository as of 11 Oct 2026; none of these paths exist in the current tree. What remains: typecheck, lint, builds, the design-system gates, the release-bundle guards and the secret scan (see [DEVELOPMENT](../DEVELOPMENT.md#commands-and-verification)).
+
+| Layer | Where (historical) | Count (11 Oct) |
 |---|---|---|
 | Unit (services, guards, interceptors, workers) | `backend/src/**/*.spec.ts` | 1 048 (82 suites) |
 | Integration (real Postgres/Redis via Testcontainers, incl. browser journeys) | `backend/test/integration` | 22 suites, 200 tests |
 | AI sidecar | `ai-service/tests` | 168 |
 | Frontend component/hooks | `frontend/src/**/*.test.jsx` | 137 |
 | E2E smoke (real stack) | `frontend/e2e/smoke.spec.js`, `scripts/stack/stack.mjs smoke` | 4 + 13 checks |
-| Load | removed 25 Oct 2026 with the test suites (git tag `tests-archive-2026-10-25`) | smoke, feed, write, messaging, works, ws-storm |
+| Load | `backend/test/load/*.js` (k6) | smoke, feed, write, messaging, works, ws-storm |
 | Fault injection | `stack.mjs chaos <fault>` | 7 scenarios |
 | Recovery | `stack.mjs restore-drill` | backup → restore → row-count parity |
 

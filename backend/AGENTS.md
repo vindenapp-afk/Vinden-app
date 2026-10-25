@@ -64,7 +64,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Testing
 
-- There are no automated test suites at the moment: they were removed on 25 Oct 2026 while the app's workflow is redesigned, and live in git under the tag `tests-archive-2026-10-25` (`git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts`; bring back the `test` scripts in `package.json`). `test/load` (k6 scripts for the compose `load` profile) stays.
+- There are no automated test suites at the moment: they were removed on 25 Oct 2026 while the app's workflow is redesigned, and live in git under the tag `tests-archive-2026-10-25` (`git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts`; bring back the `test` scripts in `package.json`). `test/load` (k6 scripts) was removed too (git tag `tests-archive-load-2026-10-25`).
 
 ### CI
 

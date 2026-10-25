@@ -10,7 +10,6 @@
  *   node scripts/stack/stack.mjs chaos <api-kill|worker-kill|redis-cache|redis-queue|postgres|minio|ai-service>
  *   node scripts/stack/stack.mjs backup
  *   node scripts/stack/stack.mjs restore-drill
- *   node scripts/stack/stack.mjs load [smoke|average|stress]
  *   node scripts/stack/stack.mjs logs [service]
  *   node scripts/stack/stack.mjs down [--volumes]
  *
@@ -61,7 +60,7 @@ function compose(profiles, composeArgs, { env = devEnv(), stdio = 'inherit', cap
   const r = spawnSync('docker', [...base, ...composeArgs], { env, stdio: capture ? ['ignore', 'pipe', 'pipe'] : stdio, encoding: 'utf8' });
   return r;
 }
-const ALL_PROFILES = ['app', 'observability', 'loadtest'];
+const ALL_PROFILES = ['app', 'observability'];
 const dc = (a, o) => compose(ALL_PROFILES, a, o);
 
 function containerIds(service) {
@@ -360,22 +359,8 @@ async function restoreDrill() {
   process.exit(bad ? 1 : 0);
 }
 
-// ------------------------------------------------------------------- load ---
-function load() {
-  const profile = args[0] || 'smoke';
-  const env = devEnv();
-  console.log(c.d('seeding load fixture (50 users) via the published Postgres port…'));
-  const seed = spawnSync('npx', ['ts-node', 'scripts/seed-load-users.ts', '--users', '50', '--posts', '500'], { cwd: join(ROOT, 'backend'), stdio: 'inherit', shell: process.platform === 'win32', env: { ...env, DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch', DIRECT_DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch' } });
-  if (seed.status !== 0) process.exit(seed.status || 1);
-  console.log(c.y('restarting api with LOAD_TEST_AUTH_BYPASS=true (local only; refused by NODE_ENV=production)'));
-  env.LOAD_TEST_AUTH_BYPASS = 'true';
-  compose(['app', 'loadtest'], ['up', '-d', '--force-recreate', '--wait', 'api'], { env });
-  const r = compose(['app', 'loadtest'], ['run', '--rm', '-e', `PROFILE=${profile}`, 'k6', 'run', `/scripts/${profile === 'smoke' ? 'smoke' : 'load'}.js`], { env });
-  console.log(c.y('restoring api without the bypass…'));
-  delete env.LOAD_TEST_AUTH_BYPASS;
-  compose(['app'], ['up', '-d', '--force-recreate', '--wait', 'api'], { env });
-  process.exit(r.status ?? 0);
-}
+// The `load` command (k6 fixtures) was removed with the test suites on 25 Oct 2026;
+// see git tag tests-archive-load-2026-10-25.
 
 // ----------------------------------------------------------------- bypass ---
 // Local-only: lets chaos/load runs spread traffic over 50 fixture identities so
@@ -397,7 +382,7 @@ function bypass() {
 
 // ------------------------------------------------------------------- main ---
 const commands = {
-  up, down, status, scale, smoke, chaos, bypass, backup, 'restore-drill': restoreDrill, load,
+  up, down, status, scale, smoke, chaos, bypass, backup, 'restore-drill': restoreDrill,
   logs: () => process.exit(dc(['logs', '-f', '--tail', '100', ...args]).status ?? 0),
 };
 if (!commands[cmd]) {

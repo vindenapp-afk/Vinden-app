@@ -25,9 +25,6 @@
     "prisma:deploy": "npx prisma migrate deploy",
     "prisma:generate": "npx prisma generate",
     "prisma:seed": "ts-node prisma/seed.ts",
-    "seed:load": "ts-node scripts/seed-load-users.ts",
-    "load": "docker run --rm -i -v \"$PWD/test/load:/scripts\" -e BASE_URL -e WS_URL -e LOAD_USERS -e LOAD_CONVERSATION_ID -e PROFILE --add-host=host.docker.internal:host-gateway grafana/k6 run",
-    "load:smoke": "npm run load -- /scripts/smoke.js",
     "prepare": "husky"
   },
   "prisma": {

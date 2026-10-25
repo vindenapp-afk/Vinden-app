@@ -228,7 +228,7 @@ Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_
 | AI sidecar | `ai-service/tests` | 168 |
 | Frontend component/hooks | `frontend/src/**/*.test.jsx` | 137 |
 | E2E smoke (real stack) | `frontend/e2e/smoke.spec.js`, `scripts/stack/stack.mjs smoke` | 4 + 13 checks |
-| Load | `backend/test/load/*.js` (k6) | smoke, feed, write, messaging, works, ws-storm |
+| Load | removed 25 Oct 2026 with the test suites (git tag `tests-archive-2026-10-25`) | smoke, feed, write, messaging, works, ws-storm |
 | Fault injection | `stack.mjs chaos <fault>` | 7 scenarios |
 | Recovery | `stack.mjs restore-drill` | backup → restore → row-count parity |
 

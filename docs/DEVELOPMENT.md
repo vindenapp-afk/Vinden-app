@@ -10,7 +10,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 |---|---|
 | `backend/src/modules/` | Controllers, Zod DTOs, domain services |
 | `backend/src/lib/`, `common/`, `workers/` | Infrastructure, guards/interceptors, asynchronous effects |
-| `backend/prisma/`, `backend/test/load` | Authoritative data model/migrations, k6 load scripts used by the compose `load` profile |
+| `backend/prisma/` | Authoritative data model/migrations |
 | `backend/ai-service/` | Private FastAPI app, extraction/adapters/provider mocks |
 | `frontend/src/features/`, `components/`, `state/` | Browser screens, UI and client lifecycle |
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |

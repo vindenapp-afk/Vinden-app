@@ -27,7 +27,7 @@ A network where members publish work with portfolio evidence, collect peer vouch
 
 **Primary Goal:** A member can prove a skill with real work and turn that proof into a connection, an event seat or a job application.
 
-**Success Metrics** *(Proposed. The repo defines none; owner to confirm. Production went live on 18 Oct 2026, so there is no baseline yet. Set numeric targets after at least 4 weeks of production data, not before.)*
+**Success Metrics** *(Proposed. The repo defines none; owner to confirm. Production was live from 18 to 25 Oct 2026 without real users, so there is no baseline yet. Set numeric targets after at least 4 weeks of production data, not before.)*
 
 | Metric | Definition | Measurable from |
 |---|---|---|
@@ -339,7 +339,7 @@ Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or 
 **US2 — Profile**
 - [x] Headline, location, about and a LinkedIn link persist after reload
 - [ ] A malformed link shows an error message *(Fixed, retest)*
-- [ ] Settings > Profile name change persists on the server *(Fixed on `development`, not on staging yet)*
+- [ ] Settings > Profile name change persists on the server *(Fixed on `development`, never deployed)*
 - [ ] Another user sees the profile according to its privacy audience *(needs second account)*
 
 **US3 — Posts**
@@ -371,7 +371,7 @@ Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or 
 **US7 — Jobs**
 - [x] Preferences with no salary range save and show the header
 - [ ] Min above max shows a visible error and saves nothing *(Fixed, retest)*
-- [ ] Apply with a résumé creates an application with a match score *(no jobs on staging)*
+- [ ] Apply with a résumé creates an application with a match score *(no jobs existed on staging; nothing is deployed now)*
 
 **US8 — Recruiting**
 - [ ] A company is created, a job is posted, applicants and interviews are manageable
@@ -410,10 +410,9 @@ Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or 
 
 ## 15. Rollout & Next Steps
 
-**Release state (24 Oct 2026)**
-- **Production** (app.vindenapp.com): **v1.0.0**, `d0f9a1f2`. Still has the comment-box and job-preferences bugs.
-- **Staging** (app-staging.vindenapp.com): `9ee1a41`, with QA fixes V-01 to V-11, connection fixes and the Android package. Retest pending.
-- **`development`:** staging build plus the profile-save fix.
+**Release state (25 Oct 2026)**
+- **Nothing is deployed.** Staging (15 Oct) and production (v1.0.0, 18 Oct, `d0f9a1f2`) were destroyed on 25 Oct to stop a cost of about $20 a day with no users. The AWS account keeps only its audit and Terraform-state bootstrap (about $1 to $2 a month); promotional credits stay available.
+- **`development`** holds every fix: QA findings V-01 to V-11, the connection fixes, the Android package and the profile-save fix. None of the 24 Oct fixes was ever retested on a live environment.
 - **QA verdict 18 Oct:** NOT READY on the then-current build.
 
 **MVP scope:** everything in section 3 "in scope", launched without billing.
@@ -432,11 +431,11 @@ Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or 
 - [ ] Legal (Terms, Privacy, retention)
 
 **Next steps**
-1. Retest V-01, V-02, V-04 on staging — *Owner: Piyush*.
+1. Retest V-01, V-02 and V-04 on the local stack (`npm run stack:up`), since staging no longer exists — *Owner: Piyush*.
 2. Write and approve Terms and Privacy text — *Owner: PM / Legal*.
-3. Promote `development` to `main`, tag `v1.0.1`, approve the production pipeline — *Owner: Piyush*.
+3. When the app is ready: bring AWS back from `infra/terraform` (checklist in `docs/deployment/aws.md`), tag `v1.0.1`, approve the release pipeline — *Owner: Piyush*.
 4. Run the QA that needs setup: second account, mobile and narrow width, email inbox, disposable account for deletion, physical Android device — *Owner: Piyush*.
-5. Clean up: apply the bootstrap change that removes the old GitHub deploy role (still present in AWS), check `VITE_GOOGLE_CLIENT_ID` in the production CodeBuild project before the next web deploy, protect `main` — *Owner: Piyush*. *(Origin verify is enforced on both environments since 24 Oct.)*
+5. Housekeeping: decide whether to release the rest of the AWS account (root-only steps in `docs/deployment/aws.md`, "Tearing an environment down"), set `google_web_client_id` if web Google sign-in is wanted, and protect `main` once CI is running — *Owner: Piyush*.
 
 ---
 

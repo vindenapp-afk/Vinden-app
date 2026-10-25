@@ -1,27 +1,39 @@
 # AWS deployment — runbook and readiness
 
-## Status (24 Oct 2026)
+## Status (25 Oct 2026): torn down
 
-Everything below was checked live on 24 Oct 2026 unless it says "not verified". There was no AWS login in this review, so Terraform state, the console and CloudWatch were not inspected.
+**Nothing is deployed.** Production and staging were live from 15 Oct (staging) and 18 Oct (production) and were destroyed on 25 Oct 2026 because the app is not ready for users and the two environments cost about $20 a day. All data was discarded on purpose (QA test data only). The Terraform code in `infra/terraform` is intact, so everything below is still the way to bring it back.
 
-| Item | State |
-|---|---|
-| **Production** `https://app.vindenapp.com` | Live since 18 Oct 2026. `/api/v1/health` reports version `d0f9a1f2` (v1.0.0). Runs in the same account as staging under `hatch-prod-*` names |
-| **Staging** `https://app-staging.vindenapp.com` | Live on custom domain. Health reports `9ee1a41` (PR #48), deployed by the `hatch-staging-release` pipeline: Source, CI, manual Approve, Deploy API, Deploy Web. The old CloudFront URL `drz54yqbiwoeg.cloudfront.net` still answers |
-| **Fail-closed CORS** (`afbd32c`) | Deployed on both. A request with `Origin: https://evil.example` gets no `Access-Control-Allow-Origin`, and a Socket.IO polling handshake with that origin gets 403; the environment's own origin gets 200 |
-| **HSTS** | Present on both (`max-age=31536000`) |
-| **Origin verify (ALB only reachable through CloudFront)** | **Enforced on both.** Applied on production on 24 Oct 2026 (2 added, 2 changed, 0 destroyed). Checked live on 25 Oct: a direct request to `api.vindenapp.com` or `api-staging.vindenapp.com` gets 403 on `/api/v1/health` and `/api/v1/auth/me`; through CloudFront the health check is 200 and Socket.IO polling is 200. The apply also added `VITE_GOOGLE_CLIENT_ID` to the `hatch-production-deploy-web` CodeBuild project (see below) |
-| Old GitHub OIDC provider and `hatch-github-deploy` role | Removal is merged in code (PR #42, 17 Oct) but the bootstrap apply has **not run** (checked 25 Oct from the local bootstrap state, which still lists them) |
-| WAF, flow logs, ALB logs, alarms, SES production access | In Terraform. Applied state **not verified** here |
+What is left in the AWS account (account 756148745844, ap-south-1), all from the bootstrap:
 
-**After the production origin-verify apply**
-- `api.vindenapp.com` is CloudFront's origin only. No client may call it. The web app uses relative `/api/v1`; the Android app, when it launches, must use `https://app.vindenapp.com/api/v1`, not `api.vindenapp.com`.
-- `VITE_GOOGLE_CLIENT_ID` in the `hatch-production-deploy-web` CodeBuild project comes from the Terraform variable `google_web_client_id`, whose default is empty. **Check its value before the next web deploy**: if it is empty, Google sign-in on the web build stops working. Read it with `aws codebuild batch-get-projects --names hatch-production-deploy-web --query "projects[0].environment.environmentVariables"`.
-- Rollback if the edge ever needs reopening: change the HTTPS listener's default action back to forward to the `hatch-production-api` target group (`aws elbv2 modify-listener`), or apply with `-var origin_verify_enforced=false`.
+| Item | Cost | Note |
+|---|---|---|
+| KMS key `alias/hatch-audit` | about $1 a month | CloudTrail encryption. Root-only to delete |
+| CloudTrail trail `hatch-audit` and bucket `hatch-audit-756148745844` | pennies | One trail's management events are free. The bucket policy denies deletes to everyone except root |
+| GuardDuty | under $1 a month | 30-day free trial ends about 12 Nov 2026 |
+| S3 `hatch-tfstate-756148745844`, DynamoDB `hatch-terraform-locks` | pennies | Terraform state and lock for the environments (the state files are now empty) |
+| SNS `hatch-security-alerts`, budget `hatch-monthly`, IAM user `vinden-admin` and group | $0 | |
+| Old role `hatch-github-deploy` and the GitHub OIDC provider | $0 | Removed from the code (PR #42) but never applied; still in AWS |
 
-**iOS is unverified.** The WebSocket `Origin` behaviour has only been confirmed for React Native on Android (it sends `https://<API host>`). Confirm iOS before relying on the allowlist for iOS clients.
+Expected total: about $1 to $2 a month. The promotional credits stay available while the account is open (check their expiry date in Billing, Credits). Releasing the rest needs the root user: see the end of "Tearing an environment down".
 
-The sections below are the repeatable runbook, still ordered as a first-deployment checklist. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack). Recovery payloads for rollbacks are kept on the operator machine in `.local/staging-recovery/` (not in git, no secret values).
+**Bringing it back (checklist)**
+1. Sign in as `vinden-admin` (the bootstrap resources and the KMS key still exist, so the first apply does not need root). If the account was emptied further, run the bootstrap as root first.
+2. `node scripts/aws/tf.mjs init|plan|apply staging`, then production, as in "First deployment" below. Pass `TF_VAR_api_image_digest` and `TF_VAR_ai_image_digest` once images are pushed (apply `-target=module.ecr` first).
+3. On a brand-new environment apply once with `-var origin_verify_enforced=false` until the CloudFront header exists, then leave it on. Both environments now default it to `true`.
+4. Refill the app secret (`secret-set.mjs`; `.local/prod-ops/fill-production-secret.sh` is a model): `JWT_SECRET`, the database and Redis URLs from the outputs, SES SMTP URL, provider keys, `CORS_ORIGINS`. The old secret values are gone.
+5. Push images, run the migration task, deploy web, publish the DNS records from `terraform output dns_records` at GoDaddy, then approve the CodeConnections link to GitHub.
+6. SES production access is an account setting and survived. The `vindenapp.com` identity was destroyed with staging, so publish the new DKIM records again.
+7. Pull-request CI is no longer on AWS (it lived in `hatch-staging-pr-ci`): it is GitHub Actions now (`.github/workflows`, with `scripts/ci/local.sh` as the local equivalent).
+
+**Things to remember for the next deploy**
+- `api.<domain>` is CloudFront's origin only. No client may call it. The web app uses relative `/api/v1`; the Android app must use `https://app.<domain>/api/v1`.
+- `VITE_GOOGLE_CLIENT_ID` in the deploy-web CodeBuild project comes from the Terraform variable `google_web_client_id` (default empty). If it is empty, Google sign-in on the web build does not work. It was never configured.
+- ECS Container Insights is the biggest CloudWatch cost (about $55 a month) but the `no_running_tasks` alarms and the worker backlog autoscaling read `RunningTaskCount` from it. Do not switch it off before moving them to other metrics.
+- Measured sizes (24 Oct, no users): ECS 1 to 3% CPU, RDS 4 to 5% CPU, Redis under 1%. The leaner defaults in the code (Redis `t4g.micro`, staging api and worker 0.25 vCPU) reflect that; resize in steps once real traffic exists.
+- **iOS is unverified.** The WebSocket `Origin` behaviour has only been confirmed for React Native on Android (it sends `https://<API host>`).
+
+The sections below are the repeatable runbook, still ordered as a first-deployment checklist. Design context: [HLD](../architecture/HLD.md) §10. Local equivalent: [dev stack](../DEVELOPMENT.md#full-local-stack).
 
 ## Topology
 
@@ -125,6 +137,8 @@ node scripts/aws/tf.mjs refresh-check       # read-only, ~21 min (see below)
 Rollback: API/worker — redeploy the previous sha (task definition revisions are kept; the circuit breaker already rolls back failed health checks). Web — S3 versioning is on; restore the previous `index.html` version and invalidate. Database — forward-only migrations with expand/contract; restore from an RDS snapshot or point-in-time (new instance, then repoint `DATABASE_URL`) for data incidents.
 
 ## CI/CD on AWS
+*Removed with the environments on 25 Oct 2026. Pull-request CI is GitHub Actions now (`.github/workflows`); `scripts/ci/local.sh` runs the same checks locally. The section stays as the design for the AWS pipeline when it comes back.*
+
 CodeBuild and CodePipeline replace GitHub Actions (`infra/terraform/modules/cicd`, wired into both environments).
 
 | Piece | What it does |
@@ -216,7 +230,7 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 
 **Move production to MemoryDB when** failovers happen more than rarely, or a consumer is added whose effect cannot be re-derived or de-duplicated. **Prerequisite that is code, not just Terraform:** MemoryDB is always cluster-mode, so BullMQ needs an ioredis `Cluster` connection and a hash-tagged prefix (e.g. `{hatch}`) so each queue's keys share a slot; `QUEUE_REDIS` health pings and `QueueMetricsService` need the same. Test that against a local 1-shard cluster before changing Terraform.
 
-## Not done / unproven
+## Not done / unproven (state on 24 Oct, before the teardown)
 | Gap | Notes |
 |---|---|
 | Origin verify default | Both environments now default `origin_verify_enforced` to `true`, matching what is live, so a plain `plan` shows no change. On a brand-new environment, apply once with `-var origin_verify_enforced=false` until the CloudFront header exists, then leave it on |
@@ -265,6 +279,18 @@ Stopping a trial: `node scripts/aws/tf.mjs plan staging -destroy -out=destroy.tf
 - **Database.** `modules/rds` replaces the former Neon project. Staging: `db.t4g.micro`, single AZ, 7-day PITR. Production: `db.t4g.small` (raise via `db_instance_class`), Multi-AZ, deletion protection with a final snapshot, 14-day PITR. There is no PgBouncer in front: `DATABASE_URL` carries a per-process Prisma `connection_limit` (default 8). Keep `(api + worker tasks at max) × 8` under the instance's `max_connections` (~80–100 on micro, ~200 on small); the `db-connections` alarm fires at the threshold set in the environment. Add RDS Proxy if scale-out outgrows that. Read the URLs with `terraform output -raw db_pooled_url` / `db_direct_url` (sensitive) and put them in Secrets Manager; do not paste them anywhere.
 - **Email.** Set `ses_domain` and apply, publish the verification TXT and three DKIM CNAMEs (outputs `ses_verification_txt`, `ses_dkim_tokens`), request SES production access (the sandbox only delivers to verified recipients), then set `SMTP_URL` from `terraform output -raw ses_smtp_url`.
 - **AI providers.** `llm_provider` and `embed_provider` default to `groq` / `pinecone`. `bedrock` uses the task role (no API key). Before flipping: confirm the model ids in `backend/ai-service/app/config.py` exist in the region (Bedrock console), and re-embed stored vectors when changing `embed_provider` (Titan and Pinecone vectors are not comparable; the `model` column records which produced each row). Quality of the Llama prompts under Bedrock is untested: run the verification/resume suites against it before cutting over.
+
+## Tearing an environment down
+
+Done on 25 Oct 2026 with throw-away scripts kept on the operator machine (`.local/prod-ops/aws-teardown.sh`, `aws-sweep.sh`; not in git). The lessons, so it can be repeated or avoided:
+- **Order:** production first, then staging. Staging owns the `vindenapp.com` SES identity and, today, the only pull-request CI project. If staging must go while production stays, drop the three `module.ses[0]` identity resources from staging state first (`tf.mjs state-rm staging <address>`), or production mail stops.
+- **RDS:** production has deletion protection and a final snapshot. Apply `-var db_deletion_protection=false` first (a one-resource change), then destroy. Without a snapshot the data is gone.
+- **Things Terraform cannot delete while they hold data:** the ECR repositories (`force_delete = false`; untagged child manifests can need a second pass) and the versioned S3 buckets (empty every version and delete marker; pass the delete list to the CLI as a file, a long list overflows the Windows command-line limit).
+- **Not managed by Terraform, so sweep them:** CloudWatch log groups the services created, ACTIVE ECS task-definition revisions, and Secrets Manager secrets (a deleted secret keeps its name for 30 days in production unless force-deleted).
+- **Plan with the digests held in state** (`api_image_digest`, `ai_image_digest`) and `origin_verify_enforced=true`, otherwise the plan shows task-definition replacements and a reopened ALB.
+- **Outside AWS:** remove the DNS records at GoDaddy (ACM validation, app, api, media, the staging names and the SES DKIM, `_amazonses` and `mail-staging` records) so no dangling CNAME can be claimed, keep the mailbox MX, SPF and DMARC and the Vercel `www`, and uninstall the AWS Connector GitHub app.
+- **The audit trail is tamper-proof against `vinden-admin`.** The trail bucket and the KMS key can only be deleted as root: delete the bucket policy, empty and delete `hatch-audit-<account>`, schedule key deletion (a key pending deletion is not billed). Delete `vinden-admin` last, after which only root can sign in.
+- **While the Terraform plugin cache (`~/.cache/hatch-terraform`) is missing,** `tf.mjs` cannot run `output` or `plan`; `node scripts/aws/tf.mjs bootstrap state list` re-downloads it.
 
 ## Hibernating an environment
 

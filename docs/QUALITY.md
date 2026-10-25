@@ -1,6 +1,6 @@
 # Quality, evidence and release readiness
 
-Reviewed **24 October 2026**; rows say when each piece of evidence was last run. **Production has been live since 18 Oct 2026 (v1.0.0)**, a launch without billing, with the High blockers below still open. The 18 Oct staging acceptance test ended **NOT READY**; its findings V-01 to V-11 were fixed and are on staging since 24 Oct, retest pending. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
+Reviewed **24 October 2026**; rows say when each piece of evidence was last run. **Nothing is deployed.** Production (v1.0.0, a launch without billing) was live from 18 to 25 Oct 2026 and was torn down together with staging to stop the AWS cost (see [AWS runbook](deployment/aws.md)); the blockers below apply to the next deploy. The 18 Oct staging acceptance test ended **NOT READY**; its findings V-01 to V-11 were fixed and are on staging since 24 Oct, retest pending. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
 
 ## Evidence policy and test strategy
 
@@ -28,7 +28,7 @@ Rows marked *12 Oct* were not re-run on 24 Oct and do not cover later source cha
 | Mobile | *24 Oct:* typecheck clean. *12 Oct:* web/Android exports pass |
 | Full stack (`stack smoke`) | *12 Oct:* 13/13 end-to-end checks |
 | Fault drills | *12 Oct:* api kill, worker kill, cache/queue Redis, MinIO, AI, Postgres, queue loss + replay, backup→restore: all as recorded in the audit |
-| Terraform | `fmt`, `validate` (both environments) and tfsec HIGH+ clean. **Staging** applied 15 Oct 2026; **production** applied and live 18 Oct 2026 (same account, `hatch-prod-*`) |
+| Terraform | `fmt`, `validate` (both environments) and tfsec HIGH+ clean. **Staging** applied 15 Oct 2026; **production** applied and live 18 Oct 2026 (same account, `hatch-prod-*`). **Both were destroyed on 25 Oct 2026** |
 | Live checks (24 Oct) | Both environments: health returns the deployed commit, fail-closed CORS and the Socket.IO allowlist reject an unknown origin, HSTS on. The ALB of both environments now rejects direct requests (production origin verify applied 24 Oct) |
 | Staging acceptance test (18 Oct, browser, one account) | Partial pass, verdict NOT READY. Passed: post publish/delete, reactions, profile persistence, privacy toggle, private community, event create and RSVP, work create, markup stays inert, search, mark-as-read. Failed: comments hidden (V-01), job preferences silent failure (V-02). See below |
 
@@ -103,7 +103,7 @@ One signed-in test user, Chrome, viewport 1071x666, email flows skipped. Fixes b
 | Uncertain | Save/Share feedback, event meeting link not shown, contradictory work status, delete confirmation, connection state mismatch | n/a | Open, unconfirmed |
 | D-01 to D-03 | Edit post, Settings > Your company and password change not built; Terms and Privacy text missing; billing and integrations not built | Deferred | Open |
 
-The profile-save fix (Settings > Profile now writes to the server) is on `development` only, not on staging.
+The profile-save fix (Settings > Profile now writes to the server) is on `development` only, never deployed.
 
 ## Critical journeys and regression checklist
 
@@ -135,4 +135,4 @@ Use isolated data and at least two accounts. The 18 Oct pass covered single-acco
 - [ ] Load/soak at production sizes; queue/provider failure drills; alerts reach a responsible owner.
 - [ ] Legal/product/security acceptance and explicit deployment approval.
 
-Passing local tests does not authorize deployment. Production is live on v1.0.0. Do not tag v1.0.1 until the staging retest of V-01, V-02 and V-04 passes and the Terms and Privacy text exists.
+Passing local tests does not authorize deployment. Nothing is deployed. Before the next deploy: retest V-01, V-02 and V-04 (on the local stack, or on a fresh staging), have the Terms and Privacy text, and re-run the full suites on the final candidate. Production's last release was v1.0.0.

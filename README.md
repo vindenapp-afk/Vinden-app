@@ -49,6 +49,6 @@ API: **http://localhost:3000/api/v1** (reference: `/api/docs`). Mobile runs in *
 | [QUALITY](docs/QUALITY.md) | evidence, release blockers, regression and release checklists |
 | [AUDIT-2026-10](docs/audit/AUDIT-2026-10.md) | the October audit: defects found/fixed, drills, what is unverified |
 | [DECISIONS](docs/DECISIONS.md) | significant choices, superseded decisions, open decisions |
-| [AWS runbook](docs/deployment/aws.md) | topology, first-deployment order, secrets contract, unproven items |
+| [AWS archive](docs/deployment/aws-archive.md) | AWS is torn down; where the Terraform and runbook live (a git tag) and how to bring them back |
 
 Component contracts for UI tooling are indexed at [design-system/INDEX.md](design-system/INDEX.md). Earlier plans and the pre-consolidation documents are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`).

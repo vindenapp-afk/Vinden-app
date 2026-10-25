@@ -99,7 +99,7 @@ describe('configSchema production media guards', () => {
     AI_SERVICE_TOKEN: 'a-real-token',
     CLOUDFRONT_DOMAIN: 'cdn.hatch.co.in',
     SMTP_URL: 'smtp://user:pass@smtp.mail.internal:587',
-    // Required in production (docs/deployment/aws.md): at least the API's public origin.
+    // Required in production (docs/deployment/aws-archive.md): at least the API's public origin.
     CORS_ORIGINS: 'https://api.hatch.co.in',
   };
   const issues = (over: Record<string, unknown>) => {
@@ -107,7 +107,7 @@ describe('configSchema production media guards', () => {
     return r.success ? [] : r.error.issues.map((i) => String(i.path[0]));
   };
 
-  it('accepts the documented production storage config (docs/deployment/aws.md)', () => {
+  it('accepts the documented production storage config (docs/deployment/aws-archive.md)', () => {
     expect(issues({})).toEqual([]);
   });
 

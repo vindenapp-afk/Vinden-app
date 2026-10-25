@@ -1,7 +1,7 @@
-# Secret-scan policy for CI (`secrets` entry in infra/codebuild/ci.yml) and for
+# Secret-scan policy for CI (the `secrets` job in .github/workflows/ci.yml) and for
 # local `gitleaks detect`. Anything allowed here is a public or throwaway value;
-# real credentials never live in the repo (they come from AWS Secrets Manager /
-# GitHub environments — see docs/deployment/aws.md).
+# real credentials never live in the repo (they come from the
+# environment's secret store; see docs/deployment/aws-archive.md).
 title = "Hatch gitleaks policy"
 
 [extend]

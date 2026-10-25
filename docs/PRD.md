@@ -433,9 +433,9 @@ Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or 
 **Next steps**
 1. Retest V-01, V-02 and V-04 on the local stack (`npm run stack:up`), since staging no longer exists — *Owner: Piyush*.
 2. Write and approve Terms and Privacy text — *Owner: PM / Legal*.
-3. When the app is ready: bring AWS back from `infra/terraform` (checklist in `docs/deployment/aws.md`), tag `v1.0.1`, approve the release pipeline — *Owner: Piyush*.
+3. When the app is ready: bring AWS back from the archived Terraform (git tag `aws-infra-archive-2026-10-25`, checklist in `docs/deployment/aws-archive.md`), tag `v1.0.1`, approve the release pipeline — *Owner: Piyush*.
 4. Run the QA that needs setup: second account, mobile and narrow width, email inbox, disposable account for deletion, physical Android device — *Owner: Piyush*.
-5. Housekeeping: decide whether to release the rest of the AWS account (root-only steps in `docs/deployment/aws.md`, "Tearing an environment down"), set `google_web_client_id` if web Google sign-in is wanted, and protect `main` once CI is running — *Owner: Piyush*.
+5. Housekeeping: decide whether to release the rest of the AWS account (root-only steps in `docs/deployment/aws-archive.md`, "Tearing an environment down"), set `google_web_client_id` if web Google sign-in is wanted, and protect `main` once CI is running — *Owner: Piyush*.
 
 ---
 

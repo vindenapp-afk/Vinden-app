@@ -58,7 +58,7 @@ const inventory = {
   migrations: files("backend/prisma/migrations").filter((f) =>
     f.endsWith("/migration.sql"),
   ),
-  workflows: files("infra/codebuild"),
+  workflows: files(".github/workflows"),
 };
 fs.mkdirSync(path.join(root, ".local/inventories"), { recursive: true });
 fs.writeFileSync(

@@ -214,7 +214,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 
 ## 10. Deployment topology
 
-| Concern | Production (Terraform, `infra/terraform`) | Dev stack (`infra/docker`) |
+| Concern | Production (design; the Terraform is archived under the git tag `aws-infra-archive-2026-10-25`) | Dev stack (`infra/docker`) |
 |---|---|---|
 | Edge | CloudFront (custom domain, WAF) → ALB over HTTPS; the ALB answers 403 to requests without CloudFront's `X-Origin-Verify` header | nginx `edge` (DNS-based round-robin, WS upgrade) |
 | `api` / `worker` | ECS Fargate services, autoscaling, circuit-breaker | compose services, `--scale`, healthchecks, read-only rootfs, no-new-privileges |

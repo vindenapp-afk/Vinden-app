@@ -224,7 +224,7 @@ export const configSchema = z
         });
       }
       // The production bucket is private (Block Public Access on) and readable
-      // only by CloudFront via OAC — see docs/deployment/aws.md. Without a CDN
+      // only by CloudFront via OAC — see docs/deployment/aws-archive.md. Without a CDN
       // domain, getCdnUrl() falls back to a direct S3 URL that returns 403 for
       // every image, so a missing value is total media failure, not degraded
       // delivery. Fail at boot rather than serve a feed of broken images.

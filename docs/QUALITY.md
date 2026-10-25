@@ -1,6 +1,6 @@
 # Quality, evidence and release readiness
 
-Reviewed **24 October 2026**; rows say when each piece of evidence was last run. **Nothing is deployed.** Production (v1.0.0, a launch without billing) was live from 18 to 25 Oct 2026 and was torn down together with staging to stop the AWS cost (see [AWS runbook](deployment/aws.md)); the blockers below apply to the next deploy. The 18 Oct staging acceptance test ended **NOT READY**; its findings V-01 to V-11 were fixed and are on staging since 24 Oct, retest pending. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
+Reviewed **24 October 2026**; rows say when each piece of evidence was last run. **Nothing is deployed.** Production (v1.0.0, a launch without billing) was live from 18 to 25 Oct 2026 and was torn down together with staging to stop the AWS cost (see [AWS archive](deployment/aws-archive.md)); the blockers below apply to the next deploy. The 18 Oct staging acceptance test ended **NOT READY**; its findings V-01 to V-11 were fixed and are on staging since 24 Oct, retest pending. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
 
 ## Evidence policy and test strategy
 
@@ -75,7 +75,7 @@ These scripts are run by hand; CI does not use them. They record evidence in `.l
 |---|---|
 | High | **Legal content:** the Terms of Service and Privacy Policy pages say the approved text "has not been published yet" (confirmed 18 Oct); Community Guidelines was not opened. Approved legal text, account-data/journal retention and complete deletion acceptance are required |
 | High | **Real devices and providers:** physical Android acceptance, live provider flows (Groq, Pinecone, FCM, SMTP), screen-reader testing |
-| High | **Old GitHub deploy role still exists:** its removal is merged in code but the bootstrap apply has not run ([AWS runbook](deployment/aws.md)) |
+| High | **Old GitHub deploy role still exists:** its removal is merged in code but the bootstrap apply has not run ([AWS archive](deployment/aws-archive.md)) |
 | High | **AWS drills outstanding:** RDS snapshot/PITR restore, rollback and alarm-delivery drills; on-call routing and RTO/RPO unconfirmed. Fail-closed CORS is deployed and verified on both environments |
 | High | **Staging retest:** the V-01, V-02 and V-04 fixes (24 Oct build) must be re-verified. The 18 Oct test used one account, so connections, messaging, blocking, other-user views, uploads, email flows, narrow width, data export and account deletion are untested |
 | High | **Capacity:** no load/soak on production-size compute; laptop p95 332 ms vs the 300 ms target |

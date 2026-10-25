@@ -84,7 +84,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Context:** 143 documentation files scattered setup, product, architecture, stage plans and audits with contradictory current claims; the later audit then produced a further pile of interim reports, plans and handoff notes.
 
-**Decision:** maintain `README`, [PRD](PRD.md), [DEVELOPMENT](DEVELOPMENT.md), [QUALITY](QUALITY.md), this file, [HLD](architecture/HLD.md), [LLD](architecture/LLD.md), [AUDIT-2026-10](audit/AUDIT-2026-10.md) and the [AWS runbook](deployment/aws.md). Completed plans, handoff notes, generated inventories and the 2.6 MB history dump were removed once their content was verified as merged or finished; they remain in git (`git tag docs-archive-2026-10-12`). Component specs/registry, agent instructions and licence/dependency files stay because tools consume them.
+**Decision:** maintain `README`, [PRD](PRD.md), [DEVELOPMENT](DEVELOPMENT.md), [QUALITY](QUALITY.md), this file, [HLD](architecture/HLD.md), [LLD](architecture/LLD.md), [AUDIT-2026-10](audit/AUDIT-2026-10.md) and the [AWS archive](deployment/aws-archive.md). Completed plans, handoff notes, generated inventories and the 2.6 MB history dump were removed once their content was verified as merged or finished; they remain in git (`git tag docs-archive-2026-10-12`). Component specs/registry, agent instructions and licence/dependency files stay because tools consume them.
 
 **Reasoning/alternatives:** a document that describes finished work reads as a to-do. Generated JSON inventories go stale at the next commit and are reproducible from `scripts/`.
 
@@ -110,7 +110,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Reasoning/alternatives:** one image for api/worker/migrate keeps deploys atomic. RDS/Aurora and a dedicated vector store were not chosen at this scale; the two-URL DB pattern keeps a later switch code-free.
 
-**Consequences:** see the [AWS runbook](deployment/aws.md) for prerequisites, the secrets contract and the list of unproven items.
+**Consequences:** see the [AWS archive](deployment/aws-archive.md) for prerequisites, the secrets contract and the list of unproven items.
 
 ## D10 — Module boundaries and data ownership in the backend
 

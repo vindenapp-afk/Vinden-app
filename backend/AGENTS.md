@@ -73,7 +73,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### CI
 
-CI runs on AWS CodeBuild from `../infra/codebuild/ci.yml` (one batch entry per job); package-local workflows do not execute. See [testing and release workflow](../docs/DEVELOPMENT.md).
+CI runs on GitHub Actions (`../.github/workflows`); `../scripts/ci/local.sh` runs the same checks locally. Package-local workflows do not execute. See [testing and release workflow](../docs/DEVELOPMENT.md).
 
 ### Commit conventions
 
@@ -88,7 +88,7 @@ Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_D
 Infra lives at the **repo root** (`../infra/`), not in this package — it is platform-wide.
 
 - Local dev: `../infra/docker/docker-compose.yml` — Postgres, two Redis instances, MinIO (S3-compatible), Mailhog. Run `docker compose -f ../infra/docker/docker-compose.yml up -d` from `backend/` (or drop the `../` from the repo root).
-- Planned production topology: AWS ECS Fargate, external Postgres, ElastiCache, S3 + CloudFront. Terraform in `../infra/terraform/` is source, not evidence of a deployed environment. Release blockers are in `../docs/QUALITY.md`.
+- Production topology (designed, not deployed): AWS ECS Fargate, RDS Postgres, ElastiCache, S3 + CloudFront. The Terraform and runbook are archived under the git tag `aws-infra-archive-2026-10-25` (see `../docs/deployment/aws-archive.md`); nothing is deployed. Release blockers are in `../docs/QUALITY.md`.
 - Docker build: `../infra/docker/Dockerfile.api` (multi-stage Node 22 Alpine); build context is `backend/`.
 
 ### Frontend

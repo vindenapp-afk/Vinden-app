@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
+  checkStateRm,
   EXPECTED_IDENTITY,
   RUNNER_DOCKERFILE,
   RUNNER_IMAGE,
@@ -315,5 +316,31 @@ test('the lock is released when the run exits early (die) or is interrupted', ()
     assert.ok(!existsSync(lockDir(dir)), 'released on SIGINT');
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('state-rm accepts only the three staging SES identity addresses', () => {
+  for (const a of [
+    'module.ses[0].aws_ses_domain_identity.main',
+    'module.ses[0].aws_ses_domain_dkim.main',
+    'module.ses[0].aws_ses_domain_mail_from.main',
+  ]) {
+    assert.equal(checkStateRm('staging', a), a);
+  }
+});
+
+test('state-rm refuses production, other addresses, flags and empty input', () => {
+  assert.throws(() => checkStateRm('production', 'module.ses[0].aws_ses_domain_identity.main'), /only allowed on staging/);
+  for (const bad of [
+    'module.rds.aws_db_instance.main',
+    'module.ses[0].aws_iam_user.smtp',
+    'module.ses[0].aws_ses_domain_identity.main -state-out=x',
+    '-state-out=x',
+    'module.ses.aws_ses_domain_identity.main',
+    'module.ses[0].aws_ses_domain_identity.other',
+    '',
+    undefined,
+  ]) {
+    assert.throws(() => checkStateRm('staging', bad), /only accepts the staging SES identity resources/);
   }
 });

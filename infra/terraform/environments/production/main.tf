@@ -114,6 +114,12 @@ variable "custom_domain_enabled" {
   default     = true
 }
 
+variable "db_deletion_protection" {
+  description = "RDS deletion protection (and a final snapshot on delete). Leave true. Set false only to tear production down: with it false there is no final snapshot"
+  type        = bool
+  default     = true
+}
+
 variable "origin_verify_enforced" {
   description = "ALB rejects requests that did not come through CloudFront. Enforced on this environment since Oct 2026; on a brand-new environment apply once with -var origin_verify_enforced=false until the CloudFront header is live, then leave it on"
   type        = bool
@@ -207,7 +213,7 @@ module "rds" {
   db_security_group_id     = module.vpc.db_security_group_id
   instance_class           = var.db_instance_class
   multi_az                 = true
-  deletion_protection      = true
+  deletion_protection      = var.db_deletion_protection
   backup_retention_days    = 14
   allocated_storage_gb     = 50
   max_allocated_storage_gb = 500

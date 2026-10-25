@@ -13,6 +13,8 @@
  *   node scripts/aws/tf.mjs plan  <env> [terraform args]
  *   node scripts/aws/tf.mjs apply <env> [terraform args]
  *   node scripts/aws/tf.mjs output <env>
+ *   node scripts/aws/tf.mjs state-list <env>             (read-only)
+ *   node scripts/aws/tf.mjs state-rm staging <address>    (SES identity addresses only, see below)
  *   node scripts/aws/tf.mjs refresh-check [--minutes N]  (read-only, see below)
  *
  * Credentials (docs/deployment/aws.md, "Authentication"):
@@ -273,6 +275,23 @@ export function checkIdentity(identity, expected) {
       `refusing to run: caller is ${identity.Arn} (account ${identity.Account}); expected ${expected.arn} (account ${expected.account})`,
     );
   }
+}
+
+/**
+ * `state-rm` drops a resource from Terraform state WITHOUT touching AWS. It exists for one case: the
+ * vindenapp.com SES identity is created by the staging config but production sends mail through it, so
+ * tearing staging down must leave it alive. Nothing else may be removed this way, and only on staging.
+ */
+export const STATE_RM_ALLOWED = /^module\.ses\[0\]\.aws_ses_domain_(identity|dkim|mail_from)\.main$/;
+export function checkStateRm(envName, address) {
+  if (envName !== 'staging') throw new WrapperError('state-rm is only allowed on staging');
+  if (typeof address !== 'string' || !STATE_RM_ALLOWED.test(address)) {
+    throw new WrapperError(
+      `state-rm only accepts the staging SES identity resources (module.ses[0].aws_ses_domain_identity.main, ` +
+        `aws_ses_domain_dkim.main, aws_ses_domain_mail_from.main); got "${address ?? ''}"`,
+    );
+  }
+  return address;
 }
 
 export function expectedIdentity(envName, env) {
@@ -558,11 +577,31 @@ function main(argv) {
       run(`environments/${e}`, [cmd, ...(cmd === 'output' ? [] : ['-input=false']), ...rest], { region: ENV_REGION[e] });
       break;
     }
+    case 'state-list': {
+      const e = envName(rest);
+      if (rest.length) die('usage: state-list <env>');
+      verifyIdentity(e, ENV_REGION[e]);
+      run(`environments/${e}`, ['state', 'list'], { region: ENV_REGION[e] });
+      break;
+    }
+    case 'state-rm': {
+      const e = envName(rest);
+      const address = rest.shift();
+      if (rest.length) die('usage: state-rm staging <address> (exactly one address)');
+      try {
+        checkStateRm(e, address);
+      } catch (err) {
+        die(err.message);
+      }
+      verifyIdentity(e, ENV_REGION[e]);
+      run(`environments/${e}`, ['state', 'rm', address], { region: ENV_REGION[e] });
+      break;
+    }
     case 'refresh-check':
       refreshCheck(rest);
       break;
     default:
-      die('commands: whoami | bootstrap <plan|apply|import|state> | init <env> | plan <env> | apply <env> | output <env> | refresh-check');
+      die('commands: whoami | bootstrap <plan|apply|import|state> | init <env> | plan <env> | apply <env> | output <env> | state-list <env> | state-rm staging <address> | refresh-check');
   }
 }
 

@@ -40,3 +40,15 @@ variable "notification_topic_arn" {
   type        = string
   default     = ""
 }
+
+variable "cache_apply_immediately" {
+  description = "Apply a cache node-type change now instead of in the next maintenance window. The cache is disposable, so this is safe"
+  type        = bool
+  default     = false
+}
+
+variable "queue_apply_immediately" {
+  description = "Apply a queue node-type change now instead of in the next maintenance window. A resize fails the primary over once: BullMQ jobs in flight can be lost, so run backend/scripts/replay-outbox.ts for that window (aws.md, Queue durability)"
+  type        = bool
+  default     = false
+}

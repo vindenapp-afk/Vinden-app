@@ -21,8 +21,7 @@
     "check:contrast": "node scripts/check-contrast.js",
     "verify": "npm run build:tokens && npm run gen:index && npm run typecheck && npm run lint:tokens && npm run validate && npm run check:contrast",
     "check:publishable": "node scripts/check-publishable.js",
-    "storybook": "expo start",
-    "test:visual": "node evals/run-visual-diff.js"
+    "storybook": "expo start"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",

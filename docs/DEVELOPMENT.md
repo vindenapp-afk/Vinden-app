@@ -16,7 +16,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
 | `packages/api/src/` | Shared fetch clients, hooks and response mapping |
 | `design-system/` | Native UI source, tokens, specs and verification tools |
-| `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`, `infra/observability`), CI scripts (`scripts/ci`), QA and reliability tooling. The AWS Terraform and deploy scripts are archived ([AWS archive](deployment/aws-archive.md)) |
+| `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`), CI scripts (`scripts/ci`), QA tooling (`scripts/qa`). The AWS Terraform/deploy scripts and the observability stack (Prometheus/Grafana/Tempo) are archived ([AWS archive](deployment/aws-archive.md), tag `tooling-cleanup-2026-10-25`) |
 
 ## Environment setup
 
@@ -252,13 +252,7 @@ Run commands from the directory shown; use separate commands so one failure is n
 | Socket data stale | Account-bound connection, reconnect history, server persistence and invalidated query keys |
 | Build spawning denied / resource timeout | Check execution permissions and reduce concurrent workers; a test not executed is not a pass |
 
-Do not paste secrets into logs. The API uses redacted Pino logging and request IDs. Optional local monitoring:
-
-```sh
-docker compose -f infra/docker/docker-compose.yml --profile observability up -d
-```
-
-Grafana 3001, Prometheus 9090, Alertmanager 9093, Tempo 3200/OTLP 4318. The default combined API/worker process exposes metrics on 9464; the separate worker scrape target may be down unless a worker process is actually running. Inspect `infra/observability/` for the concrete scrape and alert configuration.
+Do not paste secrets into logs. The API uses redacted Pino logging and request IDs. The local Prometheus/Grafana/Tempo observability stack (`--profile observability`, `infra/observability/`) was removed on 25 Oct 2026 along with the other dormant tooling (git tag `tooling-cleanup-2026-10-25`); the API still exposes `/metrics` (port 9464) if a scraper is pointed at it by hand.
 
 ## Build, release and recovery workflow
 
@@ -285,6 +279,6 @@ These are investigation steps, not authorization to mutate production. Record th
 | Redis memory / queue loss | Distinguish LRU cache from noeviction queue; persistence, volume and backlog | Cache loss is harmless. For queue loss run `npx ts-node scripts/replay-outbox.ts --since <loss time − 5 min>` (dry run), then `--apply`: it re-delivers outbox rows and consumers are replay-safe |
 | Media failure | Presign/complete status, ownership/readiness, signature host, bucket/CORS and object bytes | Fix the identified configuration/lifecycle issue; preserve objects while diagnosing |
 
-Alert thresholds are implemented in `infra/observability/alerts.yml`; provider SLOs and whole-app performance targets have not been operationally accepted. A repository-relative runbook annotation must be turned into a reachable documentation URL when configuring real alert delivery.
+Alert thresholds (now archived with the rest of the observability stack, git tag `tooling-cleanup-2026-10-25`) lived in `infra/observability/alerts.yml`; provider SLOs and whole-app performance targets have not been operationally accepted. A repository-relative runbook annotation must be turned into a reachable documentation URL when configuring real alert delivery.
 
 Production deployment, credential changes, destructive operations, billing/DNS/infrastructure changes and commit/push require explicit authorization. This document describes the workflow; it does not supply that authorization.

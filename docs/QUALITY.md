@@ -62,14 +62,13 @@ These scripts are run by hand; CI does not use them. They record evidence in `.l
 | Script | Purpose |
 |---|---|
 | `scripts/qa/audit-controls.cjs` | Inventory of interactive controls (coverage list, not test evidence) |
-| `scripts/qa/{home,comments,settings,performance}-browser.cjs` | Playwright fixture checks (layout, interactions, injected failures, paint timings); not live persistence |
-| `scripts/qa/icons-browser.cjs` | Playwright check of the real mobile SVG icons in the Expo web development gallery |
 | `scripts/qa/screen-inventory.cjs`, `design-reference-inventory.cjs` | Static route/overlay discovery and design-reference inventory (source evidence, not visual QA) |
 | `scripts/qa/web-reference-icons.cjs` | Regenerates the browser icon set from the Expo icon paths (browser-used icons only) |
-| `scripts/qa/predeployment-evidence.cjs` | Read-only source/test evidence collection; never reads environment values |
-| `scripts/qa/release-image.cjs` | Production-mode boot gate for the API image against disposable Postgres/Redis |
+| `scripts/qa/predeployment-evidence.cjs` | Read-only source evidence collection; never reads environment values |
 | `scripts/qa/compress-web-fonts.py` | Rebuilds lossless WOFF font assets (needs `fonttools`) |
-| `scripts/reliability/{inventory,build-rollback,check-docker-image}.cjs` | Reliability inventory, rollback-build and Docker-image checks |
+| `scripts/reliability/inventory.cjs` | Static capability inventory (routes, controllers, migrations, workflows) |
+
+The Playwright-based QA fixtures (`{home,comments,settings,performance,icons}-browser.cjs`), the release-image boot gate, the reliability rollback/image-check scripts, the design-system visual-diff evals, and the local Prometheus/Grafana/Tempo observability stack were removed on 25 Oct 2026 while the app's workflow is redesigned (git tag `tooling-cleanup-2026-10-25`).
 
 ## Release blockers
 

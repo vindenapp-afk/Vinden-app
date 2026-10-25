@@ -201,6 +201,8 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 
 ## 9. Observability design
 
+The app still emits every signal below (metrics, traces, logs); what is gone is the local consumer stack (Prometheus, Alertmanager, Tempo, Grafana and the dashboards/alert rules in `infra/observability/`), removed on 25 Oct 2026 along with other dormant tooling (git tag `tooling-cleanup-2026-10-25`). Point an external OTEL collector or scraper at the app (`/metrics` on `METRICS_PORT`, `OTEL_EXPORTER_OTLP_ENDPOINT`) to consume them again.
+
 | Signal | Source | Consumer |
 |---|---|---|
 | RED metrics per route class | `http_request_duration_seconds` | Grafana "API RED", alerts on error rate / latency |
@@ -224,7 +226,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 | Storage | S3 + CloudFront OAC | MinIO, public-read bucket |
 | AI | ECS service, Cloud Map DNS | compose service |
 | Secrets | Secrets Manager | env defaults (dev-only values) |
-| Observability | Prometheus/Grafana/Tempo or managed | same containers, `--profile observability` |
+| Observability | Prometheus/Grafana/Tempo or managed (designed; the local stack is archived, tag `tooling-cleanup-2026-10-25`) | point an external collector at the app; local dashboards removed |
 | Deploy | (designed; the Terraform is archived) CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
 | Email | SES (DKIM, custom MAIL FROM) over SMTP | MailHog |
 

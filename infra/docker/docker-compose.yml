@@ -2,10 +2,10 @@
 #
 #   (default)                  data services only — for running api/web on the host
 #   --profile app              + migrate job, api ×N, worker ×N, AI sidecar, web, edge, PgBouncer
-#   --profile observability    + Prometheus, Alertmanager, Tempo, Grafana, exporters
 #
-# (The loadtest profile and its k6 scripts were removed with the test suites on 25 Oct 2026;
-#  git tag tests-archive-load-2026-10-25.)
+# (The loadtest profile and its k6 scripts were removed with the test suites on 25 Oct 2026,
+#  tag tests-archive-load-2026-10-25. The observability profile (Prometheus/Alertmanager/Tempo/
+#  Grafana/exporters) was removed 25 Oct 2026 too, tag tooling-cleanup-2026-10-25.)
 #
 # Preferred entry point (handles ordering, scaling, smoke and chaos checks):
 #   node scripts/stack/stack.mjs up        # see docs/DEVELOPMENT.md (Full local stack)
@@ -328,85 +328,7 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # ========================== observability =================================
-  # Opt-in: `--profile observability`. Grafana: http://localhost:3001
-  prometheus:
-    profiles: ['observability']
-    image: prom/prometheus:v2.54.1
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.retention.time=15d'
-      - '--web.enable-lifecycle'
-    ports: ['9090:9090']
-    volumes:
-      # PROM_CONFIG=prometheus.stack.yml scrapes the compose api/worker replicas
-      # via DNS service discovery; the default scrapes an API run on the host.
-      - ../observability/${PROM_CONFIG:-prometheus.yml}:/etc/prometheus/prometheus.yml:ro
-      - ../observability/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - promdata:/prometheus
-    extra_hosts:
-      - 'host.docker.internal:host-gateway'
-
-  alertmanager:
-    profiles: ['observability']
-    image: prom/alertmanager:v0.27.0
-    command: ['--config.file=/etc/alertmanager/alertmanager.yml']
-    ports: ['9093:9093']
-    volumes:
-      - ../observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-
-  tempo:
-    profiles: ['observability']
-    image: grafana/tempo:2.6.0
-    command: ['-config.file=/etc/tempo.yml']
-    ports: ['3200:3200', '4318:4318', '4317:4317']
-    volumes:
-      - ../observability/tempo.yml:/etc/tempo.yml:ro
-      - tempodata:/var/tempo
-
-  grafana:
-    profiles: ['observability']
-    image: grafana/grafana:11.2.0
-    ports: ['3001:3000']
-    environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
-      GF_AUTH_ANONYMOUS_ENABLED: 'true'
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      GF_USERS_DEFAULT_THEME: dark
-    volumes:
-      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafanadata:/var/lib/grafana
-    depends_on: [prometheus, tempo]
-
-  postgres-exporter:
-    profiles: ['observability']
-    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
-    environment:
-      DATA_SOURCE_NAME: postgresql://hatch:hatch_dev@postgres:5432/hatch?sslmode=disable
-    expose: ['9187']
-    depends_on:
-      postgres: { condition: service_healthy }
-
-  redis-exporter-cache:
-    profiles: ['observability']
-    image: oliver006/redis_exporter:v1.62.0
-    environment:
-      REDIS_ADDR: redis://redis-cache:6379
-    expose: ['9121']
-
-  redis-exporter-queue:
-    profiles: ['observability']
-    image: oliver006/redis_exporter:v1.62.0
-    environment:
-      REDIS_ADDR: redis://redis-queue:6379
-    expose: ['9121']
-
 volumes:
   pgdata:
   redisqueuedata:
   miniodata:
-  promdata:
-  tempodata:
-  grafanadata:

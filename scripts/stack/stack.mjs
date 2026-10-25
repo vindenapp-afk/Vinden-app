@@ -2,7 +2,7 @@
 /**
  * Hatch dev-stack operator CLI (cross-platform; no shell required).
  *
- *   node scripts/stack/stack.mjs up [--obs] [--api N] [--worker N] [--no-build]
+ *   node scripts/stack/stack.mjs up [--api N] [--worker N] [--no-build]
  *   node scripts/stack/stack.mjs status
  *   node scripts/stack/stack.mjs scale api=3 worker=4
  *   node scripts/stack/stack.mjs smoke
@@ -60,7 +60,7 @@ function compose(profiles, composeArgs, { env = devEnv(), stdio = 'inherit', cap
   const r = spawnSync('docker', [...base, ...composeArgs], { env, stdio: capture ? ['ignore', 'pipe', 'pipe'] : stdio, encoding: 'utf8' });
   return r;
 }
-const ALL_PROFILES = ['app', 'observability'];
+const ALL_PROFILES = ['app'];
 const dc = (a, o) => compose(ALL_PROFILES, a, o);
 
 function containerIds(service) {
@@ -105,17 +105,12 @@ async function getToken() {
 
 // ----------------------------------------------------------------- up/down --
 async function up() {
-  const obs = flag('obs');
   const nApi = opt('api', '2');
   const nWorker = opt('worker', '2');
   const env = devEnv();
-  if (obs) {
-    env.PROM_CONFIG = 'prometheus.stack.yml';
-    env.OTEL_EXPORTER_OTLP_ENDPOINT = 'http://tempo:4318';
-  }
-  const profiles = obs ? ['app', 'observability'] : ['app'];
+  const profiles = ['app'];
   const build = flag('no-build') ? [] : ['--build'];
-  console.log(c.d(`bringing up: api×${nApi} worker×${nWorker}${obs ? ' + observability' : ''}`));
+  console.log(c.d(`bringing up: api×${nApi} worker×${nWorker}`));
   const r = compose(profiles, ['up', '-d', ...build, '--wait', '--wait-timeout', '300', '--scale', `api=${nApi}`, '--scale', `worker=${nWorker}`], { env });
   if (r.status !== 0) { console.error(c.r('compose up failed')); process.exit(r.status || 1); }
   // pg_stat_statements: lets `status --db` and the audit tooling see slow queries.
@@ -124,9 +119,7 @@ async function up() {
   app        ${EDGE}
   api docs   ${EDGE}/api/docs
   mail       http://localhost:8025
-  minio      http://localhost:9001   (minioadmin / minioadmin)${obs ? `
-  grafana    http://localhost:3001
-  prometheus http://localhost:9090` : ''}
+  minio      http://localhost:9001   (minioadmin / minioadmin)
   login      ${env.ADMIN_EMAIL || 'admin@hatch.local'} / devpass123
   next       node scripts/stack/stack.mjs smoke`);
 }

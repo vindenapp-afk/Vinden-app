@@ -294,6 +294,12 @@ module "ecs" {
   # but a distinct name keeps the two obvious in the Cloud Map console.
   service_discovery_namespace = "hatch-staging.local"
 
+  # Staging api and worker ran at 1.5% CPU / 16% memory (24 Oct), so they get the
+  # smallest Fargate size. The ai service already did.
+  api_cpu              = 256
+  api_memory           = 512
+  worker_cpu           = 256
+  worker_memory        = 512
   api_desired_count    = 1
   api_max_count        = 2
   worker_desired_count = var.worker_desired_count

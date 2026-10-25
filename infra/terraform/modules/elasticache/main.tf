@@ -17,6 +17,7 @@ resource "aws_elasticache_replication_group" "cache" {
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
   automatic_failover_enabled = var.cache_num_nodes > 1
+  apply_immediately          = var.cache_apply_immediately
   notification_topic_arn     = var.notification_topic_arn != "" ? var.notification_topic_arn : null
 
   tags = {
@@ -51,6 +52,7 @@ resource "aws_elasticache_replication_group" "queue" {
   transit_encryption_enabled = true
   automatic_failover_enabled = var.queue_num_nodes > 1
   multi_az_enabled           = var.queue_num_nodes > 1
+  apply_immediately          = var.queue_apply_immediately
   notification_topic_arn     = var.notification_topic_arn != "" ? var.notification_topic_arn : null
 
   # ElastiCache does not offer AOF. A daily snapshot is the only restore point;

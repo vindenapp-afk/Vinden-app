@@ -228,10 +228,14 @@ module "elasticache" {
   environment             = "production"
   private_subnet_ids      = module.vpc.private_subnet_ids
   redis_security_group_id = module.vpc.redis_security_group_id
-  cache_node_type         = "cache.t4g.small"
+  # Both groups used about 1% of a t4g.small (24 Oct measurements: CPU 0.3-0.5%,
+  # memory 1-2%), so micro is plenty. Two nodes each are kept for failover.
+  cache_node_type         = "cache.t4g.micro"
   cache_num_nodes         = 2
-  queue_node_type         = "cache.t4g.small"
+  cache_apply_immediately = true
+  queue_node_type         = "cache.t4g.micro"
   queue_num_nodes         = 2
+  queue_apply_immediately = true
 
   # Failover / node-replacement events land on the alarm topic (see aws.md "Queue durability").
   notification_topic_arn = module.alarms.topic_arn

@@ -228,7 +228,28 @@ ElastiCache has no AOF, so a failover or node loss can drop BullMQ jobs that wer
 
 Resolved since 15 Oct: `terraform plan/apply` has run for staging and production; CloudFront to ALB is HTTPS with ACM certificates on both custom domains; `rediss://` to ElastiCache is in use by both live environments.
 
-## Cost — assumptions, NOT VERIFIED
+## Cost — measured 24 Oct 2026
+
+Cost Explorer, gross usage before credits, 20 to 23 Oct (four full days, both environments live, no real users yet): **about $20 a day, roughly $600 a month**. CodeBuild is extra and varies with pull-request activity. The account had $1,180 of credits left on 25 Oct (check their expiry in Billing, Credits); the monthly budget `hatch-monthly` is $300.
+
+| Item | About $/month | What drives it |
+|---|---|---|
+| ElastiCache | 147 | production: 4 x `t4g.small` (two groups, two nodes each); staging: 2 x `t4g.micro` |
+| Fargate | 140 | about 3.75 vCPU running 24/7 (production api x2, worker x2, ai; staging api, worker, ai) |
+| RDS | 91 | production `t4g.small` Multi-AZ, staging `t4g.micro` |
+| NAT gateway | 82 | two, one per environment |
+| CloudWatch | 72 | ECS Container Insights (196 metrics) plus the 63 `Hatch/Queues` metrics and 50 alarms |
+| ALB, public IPv4, WAF | 73 | two ALBs, six public IPv4 addresses, one web ACL |
+
+Utilisation over six days was tiny: ECS 1 to 3% CPU and 6 to 16% memory, RDS 4 to 5% CPU, Redis 0.3 to 0.5% CPU and 1 to 2% memory. Staging RDS is the exception: only about 0.16 GB of its 1 GB is free, so do not shrink it. Staging api and worker hit about 98% CPU while booting, so test smaller sizes there first. Six days without users is not a load test; resize in steps.
+
+**Do not switch ECS Container Insights off without a replacement.** The `no_running_tasks` alarms and the worker backlog-per-task autoscaling policy read `RunningTaskCount` from `ECS/ContainerInsights`. It is the biggest CloudWatch cost (about $55 a month) and the next candidate once those two are rebuilt on other metrics.
+
+Done in cost batch 1: production Redis `small` to `micro` (about $60 a month) and staging api/worker to 0.25 vCPU / 0.5 GB (about $19 a month). Apply with `.local/prod-ops/cost-batch-1.sh <staging|production>`.
+
+Other levers, by risk: stop staging when idle (`scripts/aws/hibernate.mjs`, about $53 a month, the ALB, NAT and Redis keep billing); production api/worker to one task and RDS to single-AZ (about $75 a month, no failover); Fargate Spot for the worker (about $25 a month); heavy CI jobs on `main` only. Do not destroy staging without first moving the SES identity, which production reuses.
+
+## Cost — original assumptions (15 Oct), kept for reference
 
 No AWS price was queried and no measured bill is recorded in this repo. The monthly cost is dominated by always-on items regardless of traffic: NAT gateway (hourly + per-GB processed), the ALB, Fargate tasks (api ×2, worker ×2 minimum, ai ×1, scaling up on load), two ElastiCache nodes (cache, queue Multi-AZ), CloudWatch logs/metrics and CloudFront/S3 (small at low traffic). Expect a low-traffic staging stack in the low hundreds of USD per month; confirm with the AWS Pricing Calculator using the sizes in `environments/staging/main.tf` before applying. The bootstrap budget (`budget_limit_usd`, default 300) emails at 50/80/100 % actual and 100 % forecast; AWS credits are applied automatically and some services (e.g. marketplace, some support plans) are not credit-eligible — check the credit terms in Billing.
 

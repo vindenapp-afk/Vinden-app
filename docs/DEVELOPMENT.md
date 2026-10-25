@@ -16,7 +16,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
 | `packages/api/src/` | Shared fetch clients, hooks and response mapping |
 | `design-system/` | Native UI source, tokens, specs and verification tools |
-| `infra/`, `scripts/` | Runtime source, CI/CD (`infra/codebuild/`, `infra/terraform/modules/cicd`), QA/reliability tooling |
+| `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`, `infra/observability`), CI scripts (`scripts/ci`), QA and reliability tooling. The AWS Terraform and deploy scripts are archived ([AWS archive](deployment/aws-archive.md)) |
 
 ## Environment setup
 
@@ -30,7 +30,7 @@ Copy examples to local `.env` files only if absent; do not replace existing cred
 | `SMTP_URL`, `MAIL_FROM` | OTP/reset email; default local MailHog |
 | `S3_BUCKET`, `S3_REGION`, local `S3_ENDPOINT`/keys, optional `CLOUDFRONT_DOMAIN` | Direct upload and image delivery; production task-role credentials can replace static keys |
 | `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | Private sidecar address/token; token must match its `SERVICE_TOKEN` |
-| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser **and realtime** allowlist, API/worker selection and private metrics listener. Exact origins, comma-separated. The compose stack (`NODE_ENV=staging`) defaults it to `http://localhost:${EDGE_PORT}` and refuses any other `Origin`, including on Socket.IO. Expo Go's React Native WebSocket sends its server URL as `Origin`, so add your phone-facing origin, e.g. `CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088`. Production requires it (see `docs/deployment/aws.md`). |
+| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser **and realtime** allowlist, API/worker selection and private metrics listener. Exact origins, comma-separated. The compose stack (`NODE_ENV=staging`) defaults it to `http://localhost:${EDGE_PORT}` and refuses any other `Origin`, including on Socket.IO. Expo Go's React Native WebSocket sends its server URL as `Origin`, so add your phone-facing origin, e.g. `CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088`. Production requires it (see `docs/deployment/aws-archive.md`). |
 | `PUSH_DRIVER`, optional FCM/OTEL/Sentry settings | Configured push and observability; log driver is not real push delivery |
 | Browser `VITE_API_URL` and optional Google settings | API base override; normally use the Vite proxy to local API |
 | Mobile `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WS_URL`, optional Google settings | Device-accessible API/socket hosts; public variables must never hold provider secrets |
@@ -222,7 +222,7 @@ Run commands from the directory shown; use separate commands so one failure is n
 | `backend/ai-service/` | Install `requirements.txt` plus test dependencies used in root CI; run `python -m pytest tests` with provider mocks |
 | Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
 | Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
-| Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation; `node --test scripts/aws/tf.test.mjs` — Terraform wrapper tests (no AWS access). Both run in the CI `tooling` job |
+| Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation. It runs in the CI `tooling` job |
 | Root | `node scripts/stack/stack.mjs smoke|chaos|restore-drill|load` — end-to-end, fault and recovery checks on the compose stack |
 
 Focused examples use installed workspace executables:
@@ -274,11 +274,11 @@ Grafana 3001, Prometheus 9090, Alertmanager 9093, Tempo 3200/OTLP 4318. The defa
 
 ## Build, release and recovery workflow
 
-CI/CD runs on AWS (CodeBuild + CodePipeline, Terraform module `infra/terraform/modules/cicd`), not GitHub Actions. [`infra/codebuild/ci.yml`](../infra/codebuild/ci.yml) is one batch build with an entry per job (backend image/unit/integration, AI tests, browser lint/tests/build, mobile typecheck and exports, design-system gates, Terraform fmt/validate/tfsec, secret scan, and a full-stack job that boots the compose stack, runs smoke, kills replicas under load, load-smokes and restore-drills). It runs on every pull request and on pushes to `main`/`development`, and reports one combined status to GitHub. The release pipeline re-runs it on the commit being released, waits for approval, then runs [`deploy-api.sh`](../scripts/aws/deploy-api.sh) and [`deploy-web.sh`](../scripts/aws/deploy-web.sh); see the [AWS runbook](deployment/aws.md#cicd-on-aws).
+CI runs on GitHub Actions: [`ci.yml`](../.github/workflows/ci.yml) runs one job per area (backend, frontend, mobile, design system, AI service, docs and scripts, secret scan) on every pull request and on pushes to `main` and `development`, only for the areas a change touches, and reports one combined check named "CI OK". [`integration.yml`](../.github/workflows/integration.yml) runs the Docker-heavy Testcontainers suite and the API image build on pushes to `main` and `development` and on demand. `bash scripts/ci/local.sh` runs the same checks on this machine (it picks the areas changed against `origin/development`; `--install-hook` runs it before every push). There is no deployment pipeline: AWS is torn down ([AWS archive](deployment/aws-archive.md)).
 
 The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 
-Before any approved release: build/test the final candidate, record immutable digests/migration version, verify production config without exposing secrets, review Terraform plan, and execute the [release checklist](QUALITY.md#release-checklist). Public client hosting/build distribution requires its own selected provider and production configuration.
+Before any approved release: build/test the final candidate, record immutable digests/migration version, verify production config without exposing secrets, review the infrastructure plan, and execute the [release checklist](QUALITY.md#release-checklist). Public client hosting/build distribution requires its own selected provider and production configuration.
 
 Operational diagnostics should first inspect readiness, API errors, queue depth/age, pending outbox and dead letters without changing data. Restore drills use a fresh isolated database/bucket and compare records/object bytes plus user journeys. Rollback must use a previously verified compatible artifact and account for additive migrations. RTO/RPO, provider backup retention, on-call routing and queue-loss reconciliation are not yet accepted production guarantees. `backend/scripts/` contains debugging, DLQ/reliability and load tools; inspect each tool before executing it against shared services.
 

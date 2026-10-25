@@ -214,7 +214,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 
 ## 10. Deployment topology
 
-| Concern | Production (Terraform, `infra/terraform`) | Dev stack (`infra/docker`) |
+| Concern | Production (design; the Terraform is archived under the git tag `aws-infra-archive-2026-10-25`) | Dev stack (`infra/docker`) |
 |---|---|---|
 | Edge | CloudFront (custom domain, WAF) → ALB over HTTPS; the ALB answers 403 to requests without CloudFront's `X-Origin-Verify` header | nginx `edge` (DNS-based round-robin, WS upgrade) |
 | `api` / `worker` | ECS Fargate services, autoscaling, circuit-breaker | compose services, `--scale`, healthchecks, read-only rootfs, no-new-privileges |
@@ -225,7 +225,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 | AI | ECS service, Cloud Map DNS | compose service |
 | Secrets | Secrets Manager | env defaults (dev-only values) |
 | Observability | Prometheus/Grafana/Tempo or managed | same containers, `--profile observability` |
-| Deploy | CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
+| Deploy | (designed; the Terraform is archived) CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
 | Email | SES (DKIM, custom MAIL FROM) over SMTP | MailHog |
 
 Intentional differences: single AZ, no TLS in dev, MinIO instead of S3 (so `NODE_ENV=staging`, not `production`, because production refuses a custom S3 endpoint), no WAF/CDN.

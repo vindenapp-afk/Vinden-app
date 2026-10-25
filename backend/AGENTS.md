@@ -22,14 +22,11 @@ npm run build          # nest build → dist/
 npm run start          # node dist/main.js
 
 # Lint & typecheck
-npm run lint           # eslint across src/ and test/
+npm run lint           # eslint across src/
 npm run lint:fix
 npm run typecheck      # tsc --noEmit
 
-# Tests (Docker must be running for integration tests — they use testcontainers)
-npm test                                                    # unit tests (*.spec.ts)
-npm run test:integration                                    # integration tests (*.test.ts)
-npm run test:integration -- test/integration/canary.test.ts # single integration test
+# Tests: none for now. The unit and integration suites were removed on 25 Oct 2026 (git tag tests-archive-2026-10-25).
 
 # Database
 npm run prisma:migrate    # prisma migrate dev
@@ -67,9 +64,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Testing
 
-- **Unit tests**: `*.spec.ts` files, run with `npm test` (Jest).
-- **Integration tests**: `*.test.ts` files in `test/integration/`, run with `npm run test:integration`. Use testcontainers (Docker required) for ephemeral Postgres + Redis.
-- Test utilities: `test/factories/token.factory.ts`, `test/setup/test-containers.ts`.
+- There are no automated test suites at the moment: they were removed on 25 Oct 2026 while the app's workflow is redesigned, and live in git under the tag `tests-archive-2026-10-25` (`git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts`; bring back the `test` scripts in `package.json`). `test/load` (k6 scripts for the compose `load` profile) stays.
 
 ### CI
 

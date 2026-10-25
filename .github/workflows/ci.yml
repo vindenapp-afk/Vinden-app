@@ -1,7 +1,7 @@
 # Pull-request CI. It runs the same checks the AWS CodeBuild batch used to run (infra/codebuild/ci/*.yml),
 # one job per area, and only for the areas a change touches (GitHub Free gives a private repo about
 # 2,000 Linux minutes a month). The heavy Testcontainers and image checks live in integration.yml
-# and run on pushes to main and development.
+# and run on pushes to main and development. (The Terraform checks went with the Terraform: AWS is torn down.)
 #
 # Branch protection: require the single check "CI OK". It passes when every job that ran passed and
 # fails if any failed, so a skipped area never blocks a merge.
@@ -34,7 +34,6 @@ jobs:
       frontend: ${{ steps.f.outputs.frontend }}
       mobile: ${{ steps.f.outputs.mobile }}
       design: ${{ steps.f.outputs.design }}
-      terraform: ${{ steps.f.outputs.terraform }}
       ai: ${{ steps.f.outputs.ai }}
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +58,6 @@ jobs:
           out frontend  '^(frontend/|packages/|package(-lock)?\.json|scripts/ci/|\.github/workflows/)'
           out mobile    '^(mobile/|packages/|design-system/|package(-lock)?\.json|scripts/mobile/|scripts/ci/|\.github/workflows/)'
           out design    '^(design-system/|package(-lock)?\.json|\.github/workflows/)'
-          out terraform '^(infra/terraform/|scripts/aws/|scripts/ci/|\.github/workflows/)'
           out ai        '^(backend/ai-service/|\.github/workflows/)'
 
   backend:
@@ -191,45 +189,6 @@ jobs:
         working-directory: backend/ai-service
         run: python -m pytest tests -q
 
-  terraform:
-    name: Terraform
-    needs: changes
-    if: needs.changes.outputs.terraform == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install pinned Terraform and tfsec (checksum-verified)
-        run: |
-          sudo bash scripts/ci/install-tool.sh terraform 1.9.8
-          sudo bash scripts/ci/install-tool.sh tfsec 1.28.11
-      - name: Format
-        working-directory: infra/terraform
-        run: terraform fmt -check -recursive
-      - name: Validate
-        run: |
-          for dir in environments/production environments/staging bootstrap; do
-            echo "--- validate $dir"
-            (cd "infra/terraform/$dir" && terraform init -backend=false -input=false && terraform validate) || exit 1
-          done
-      - name: Module tests
-        working-directory: infra/terraform/modules/ecs
-        run: terraform init -backend=false -input=false && terraform test
-      - name: Wrapper tests
-        run: |
-          node --test scripts/aws/staging-admin.test.mjs scripts/aws/secret-set.test.mjs
-          node --test scripts/aws/tf.test.mjs
-      - name: tfsec
-        run: |
-          for root in bootstrap environments/staging environments/production; do
-            echo "--- tfsec $root"
-            extra=(); [ -f "infra/terraform/$root/tfsec-target.hcl" ] && extra=(--tfvars-file "infra/terraform/$root/tfsec-target.hcl")
-            tfsec "infra/terraform/$root" --minimum-severity HIGH --config-file infra/terraform/.tfsec/config.yml "${extra[@]}" || exit 1
-          done
-
   tooling:
     name: Docs and scripts
     runs-on: ubuntu-latest
@@ -243,7 +202,7 @@ jobs:
         run: node scripts/docs/check-links.cjs
       - name: Shell syntax
         run: |
-          for f in scripts/ci/*.sh scripts/aws/deploy-*.sh; do bash -n "$f" || exit 1; done
+          for f in scripts/ci/*.sh; do bash -n "$f" || exit 1; done
 
   secrets:
     name: Secret scan
@@ -263,7 +222,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, backend, frontend, mobile, design-system, ai-service, terraform, tooling, secrets]
+    needs: [changes, backend, frontend, mobile, design-system, ai-service, tooling, secrets]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

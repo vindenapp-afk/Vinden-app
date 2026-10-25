@@ -225,7 +225,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 | AI | ECS service, Cloud Map DNS | compose service |
 | Secrets | Secrets Manager | env defaults (dev-only values) |
 | Observability | Prometheus/Grafana/Tempo or managed | same containers, `--profile observability` |
-| Deploy | CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
+| Deploy | (designed; the Terraform is archived) CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
 | Email | SES (DKIM, custom MAIL FROM) over SMTP | MailHog |
 
 Intentional differences: single AZ, no TLS in dev, MinIO instead of S3 (so `NODE_ENV=staging`, not `production`, because production refuses a custom S3 endpoint), no WAF/CDN.

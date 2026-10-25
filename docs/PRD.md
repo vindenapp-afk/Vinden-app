@@ -300,7 +300,7 @@ Reliability tables (not user-facing): `DomainEventOutbox`, `EventConsumerReceipt
 | AI | FastAPI sidecar, Groq or Bedrock, Pinecone | Stateless, no DB access |
 | Auth | Local HS256 JWT + `user_sessions`; Google ID-token exchange | Revocable, enforced on sockets |
 | Hosting | AWS ap-south-1: ECS Fargate, ALB, CloudFront + WAF, S3, SES, Secrets Manager | Same topology as the dev stack |
-| IaC and CI/CD | Terraform; CodeBuild PR CI; CodePipeline per environment (staging on push to `main`, production on `v*` tags, both behind manual approval) | Reproducible releases |
+| IaC and CI/CD | Terraform with CodeBuild and CodePipeline (built, then archived under a git tag when AWS was torn down on 25 Oct 2026); GitHub Actions for pull-request CI | Reproducible releases; CI without AWS |
 
 ---
 

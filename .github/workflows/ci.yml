@@ -1,0 +1,277 @@
+# Pull-request CI. It runs the same checks the AWS CodeBuild batch used to run (infra/codebuild/ci/*.yml),
+# one job per area, and only for the areas a change touches (GitHub Free gives a private repo about
+# 2,000 Linux minutes a month). The heavy Testcontainers and image checks live in integration.yml
+# and run on pushes to main and development.
+#
+# Branch protection: require the single check "CI OK". It passes when every job that ran passed and
+# fails if any failed, so a skipped area never blocks a merge.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, development]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  HUSKY: "0" # backend's `prepare` script installs git hooks; not wanted in CI
+
+jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.f.outputs.backend }}
+      frontend: ${{ steps.f.outputs.frontend }}
+      mobile: ${{ steps.f.outputs.mobile }}
+      design: ${{ steps.f.outputs.design }}
+      terraform: ${{ steps.f.outputs.terraform }}
+      ai: ${{ steps.f.outputs.ai }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: f
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            files=ALL
+          else
+            files="$(git diff --name-only "$base" "$GITHUB_SHA")"
+          fi
+          echo "changed files:"; if [ "$files" = ALL ]; then echo "  (all areas)"; else echo "$files" | awk '{print "  "$0}'; fi
+          has() { [ "$files" = ALL ] || echo "$files" | grep -Eq "$1"; }
+          out() { if has "$2"; then echo "$1=true" >> "$GITHUB_OUTPUT"; else echo "$1=false" >> "$GITHUB_OUTPUT"; fi; }
+          out backend   '^(backend/|packages/|package(-lock)?\.json|docs/api/|docs/architecture/generated/|\.github/workflows/)'
+          out frontend  '^(frontend/|packages/|package(-lock)?\.json|scripts/ci/|\.github/workflows/)'
+          out mobile    '^(mobile/|packages/|design-system/|package(-lock)?\.json|scripts/mobile/|scripts/ci/|\.github/workflows/)'
+          out design    '^(design-system/|package(-lock)?\.json|\.github/workflows/)'
+          out terraform '^(infra/terraform/|scripts/aws/|scripts/ci/|\.github/workflows/)'
+          out ai        '^(backend/ai-service/|\.github/workflows/)'
+
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma client
+        working-directory: backend
+        run: npx prisma generate
+      - name: Typecheck
+        working-directory: backend
+        run: npm run typecheck
+      - name: Lint
+        working-directory: backend
+        run: npm run lint
+      - name: Unit tests
+        working-directory: backend
+        run: node ../node_modules/jest/bin/jest.js --runInBand
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Tests
+        working-directory: frontend
+        run: node ../node_modules/vitest/vitest.mjs run --maxWorkers=1 --testTimeout=15000
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+      - name: Release-bundle guard
+        working-directory: frontend
+        run: bash ../scripts/ci/web-bundle-guard.sh
+
+  mobile:
+    name: Mobile
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        working-directory: mobile
+        run: npm run typecheck
+      - name: Export web bundle
+        working-directory: mobile
+        run: node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/ci-web
+      - name: Export Android bundle
+        working-directory: mobile
+        run: node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android
+      - name: Release-bundle guard tests
+        run: node --test scripts/mobile/check-release-bundle.test.mjs
+      - name: Android bundle guard
+        run: bash scripts/ci/android-bundle-guard.sh
+
+  design-system:
+    name: Design system
+    needs: changes
+    if: needs.changes.outputs.design == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        working-directory: design-system
+        run: npm run typecheck
+      - name: Verify (tokens, index, types, token-lint, spec contract, contrast)
+        working-directory: design-system
+        run: npm run verify
+      - name: Lint
+        working-directory: design-system
+        run: npm run lint
+      - name: Generated files are committed
+        working-directory: design-system
+        run: git diff --exit-code -- src/theme/tokens.ts INDEX.md
+
+  ai-service:
+    name: AI service
+    needs: changes
+    if: needs.changes.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GROQ_API_KEY: ""
+      GOOGLE_API_KEY: ""
+      PINECONE_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/ai-service/requirements.txt
+      - name: Install
+        working-directory: backend/ai-service
+        run: pip install -r requirements.txt
+      - name: Tests
+        working-directory: backend/ai-service
+        run: python -m pytest tests -q
+
+  terraform:
+    name: Terraform
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Terraform and tfsec (checksum-verified)
+        run: |
+          sudo bash scripts/ci/install-tool.sh terraform 1.9.8
+          sudo bash scripts/ci/install-tool.sh tfsec 1.28.11
+      - name: Format
+        working-directory: infra/terraform
+        run: terraform fmt -check -recursive
+      - name: Validate
+        run: |
+          for dir in environments/production environments/staging bootstrap; do
+            echo "--- validate $dir"
+            (cd "infra/terraform/$dir" && terraform init -backend=false -input=false && terraform validate) || exit 1
+          done
+      - name: Module tests
+        working-directory: infra/terraform/modules/ecs
+        run: terraform init -backend=false -input=false && terraform test
+      - name: Wrapper tests
+        run: |
+          node --test scripts/aws/staging-admin.test.mjs scripts/aws/secret-set.test.mjs
+          node --test scripts/aws/tf.test.mjs
+      - name: tfsec
+        run: |
+          for root in bootstrap environments/staging environments/production; do
+            echo "--- tfsec $root"
+            extra=(); [ -f "infra/terraform/$root/tfsec-target.hcl" ] && extra=(--tfvars-file "infra/terraform/$root/tfsec-target.hcl")
+            tfsec "infra/terraform/$root" --minimum-severity HIGH --config-file infra/terraform/.tfsec/config.yml "${extra[@]}" || exit 1
+          done
+
+  tooling:
+    name: Docs and scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Documentation links
+        run: node scripts/docs/check-links.cjs
+      - name: Shell syntax
+        run: |
+          for f in scripts/ci/*.sh scripts/aws/deploy-*.sh; do bash -n "$f" || exit 1; done
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install pinned gitleaks (checksum-verified)
+        run: sudo bash scripts/ci/install-tool.sh gitleaks 8.21.2
+      - name: Scan the full history
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --verbose
+
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [changes, backend, frontend, mobile, design-system, ai-service, terraform, tooling, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every job that ran must have passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) echo "A required job failed or was cancelled."; exit 1 ;;
+          esac

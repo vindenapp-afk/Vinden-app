@@ -1,0 +1,59 @@
+# Heavy checks that need Docker: the Testcontainers integration suite (real Postgres, Redis and a browser
+# journey) and a build of the API image. They take about 15 minutes, so they run on pushes to main and
+# development and on demand, not on every pull request. Run it by hand before a risky merge:
+#   Actions, Integration, Run workflow.
+# Not carried over from the old AWS CI: the full compose-stack end-to-end job (`npm run stack:smoke` does the same locally).
+name: Integration
+
+on:
+  push:
+    branches: [main, development]
+  workflow_dispatch:
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  HUSKY: "0"
+
+jobs:
+  backend-integration:
+    name: Backend integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NODE_ENV: test
+      OTEL_SDK_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma client
+        working-directory: backend
+        run: npx prisma generate
+      - name: Install Chromium for the browser journeys
+        working-directory: backend
+        run: node ../node_modules/playwright/cli.js install --with-deps chromium
+      - name: Export the Expo web bundle the journeys drive
+        working-directory: mobile
+        run: node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/reliability/web
+      - name: Integration tests
+        working-directory: backend
+        run: node ../node_modules/jest/bin/jest.js --config jest.integration.config.ts
+
+  backend-image:
+    name: API image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build --file infra/docker/Dockerfile.api --tag hatch-api:ci backend

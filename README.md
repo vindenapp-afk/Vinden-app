@@ -2,7 +2,7 @@
 
 Hatch is a professional networking app built around demonstrated work: share projects, receive peer vouches, connect through communities and events, and apply for jobs. **Vinden** is its proof-of-work verification subsystem; `Vinden-app` is the repository name. These are not three separate products.
 
-The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, events, portfolios, jobs and company recruiting. The application is **not approved for production release**: see [QUALITY](docs/QUALITY.md#release-blockers) for the open gates and [AWS runbook](docs/deployment/aws-archive.md) for deployment status (staging runs on AWS since 15 October 2026; production has never been applied).
+The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, events, portfolios, jobs and company recruiting. The project is **in development**: nothing is deployed and there is no release plan for now. See [QUALITY](docs/QUALITY.md#release-blockers) for the open gaps.
 
 | Part | Location | Stack / responsibility |
 |---|---|---|
@@ -49,6 +49,6 @@ API: **http://localhost:3000/api/v1** (reference: `/api/docs`). Mobile runs in *
 | [QUALITY](docs/QUALITY.md) | evidence, release blockers, regression and release checklists |
 | [AUDIT-2026-10](docs/audit/AUDIT-2026-10.md) | the October audit: defects found/fixed, drills, what is unverified |
 | [DECISIONS](docs/DECISIONS.md) | significant choices, superseded decisions, open decisions |
-| [AWS archive](docs/deployment/aws-archive.md) | AWS is torn down; where the Terraform and runbook live (a git tag) and how to bring them back |
+| [Google sign-in](docs/google-oauth.md) | OAuth client setup for local development |
 
 Component contracts for UI tooling are indexed at [design-system/INDEX.md](design-system/INDEX.md). Earlier plans and the pre-consolidation documents are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`).

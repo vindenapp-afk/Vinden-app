@@ -83,7 +83,7 @@ Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_D
 Infra lives at the **repo root** (`../infra/`), not in this package — it is platform-wide.
 
 - Local dev: `../infra/docker/docker-compose.yml` — Postgres, two Redis instances, MinIO (S3-compatible), Mailhog. Run `docker compose -f ../infra/docker/docker-compose.yml up -d` from `backend/` (or drop the `../` from the repo root).
-- Production topology (designed, not deployed): AWS ECS Fargate, RDS Postgres, ElastiCache, S3 + CloudFront. The Terraform and runbook are archived under the git tag `aws-infra-archive-2026-10-25` (see `../docs/deployment/aws-archive.md`); nothing is deployed. Release blockers are in `../docs/QUALITY.md`.
+- Deployment: none. The project is in development; the old AWS Terraform and runbook live only in git (tag `aws-infra-archive-2026-10-25`).
 - Docker build: `../infra/docker/Dockerfile.api` (multi-stage Node 22 Alpine); build context is `backend/`.
 
 ### Frontend

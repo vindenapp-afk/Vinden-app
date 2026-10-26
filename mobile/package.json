@@ -10,9 +10,7 @@
     "ios:native": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "release:check": "node scripts/validate-release-env.mjs",
-    "android:configure-sdk": "node scripts/configure-android-sdk.mjs",
-    "release:android": "npm run release:check && expo prebuild --platform android --no-install && npm run android:configure-sdk && cd android && gradlew.bat bundleRelease"
+    "android:configure-sdk": "node scripts/configure-android-sdk.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

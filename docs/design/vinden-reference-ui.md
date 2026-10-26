@@ -49,11 +49,9 @@ The follow-up scope explicitly authorizes backend/schema changes: additive publi
 
 ## Follow-up validation (2026-10-17)
 
-The existing Play package was `com.hatch.android.app`, per the owner (superseded 2026-10-18: Android now uses `com.vindenapp.app` as a new listing; see the [Android runbook](../deployment/android.md)). Expo login,
-project creation/linking and preview endpoint configuration succeeded; see the
-[Android runbook](../deployment/android.md). Play signing verification is deferred
+The existing Play package was `com.hatch.android.app`, per the owner (superseded 2026-10-18: Android now uses `com.vindenapp.app` as a new listing; the Android release runbook was removed when deployment work stopped, see git history). Play signing verification is deferred
 by the owner. Billing activation/prices and legal publication are also deferred.
-OAuth provider configuration is covered in [google-oauth](../deployment/google-oauth.md). The one-off Claude handoff prompt was removed 24 Oct 2026 (git history: `docs/deployment/claude-integrations-handoff.md`).
+OAuth provider configuration is covered in [google-oauth](../google-oauth.md). The one-off Claude handoff prompt was removed 24 Oct 2026 (git history: `docs/deployment/claude-integrations-handoff.md`).
 
 Backend publication/billing/integration unit tests: 16 passed. Web regression
 suite: 158 passed; production web build and backend/mobile typechecks passed.

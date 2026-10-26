@@ -40,7 +40,7 @@ Create credentials → OAuth client ID → **Android**
 
 ## 4. Configure the environments
 Staging (production is the same with `app.vindenapp.com` and the production secret):
-1. **Backend** (accepts tokens for web + Android): set `GOOGLE_CLIENT_ID=<web-id>,<android-id>` in the environment where the API runs (the local stack `.env`, or the secret store of the next deployment; nothing is deployed on AWS today, see [AWS archive](aws-archive.md)).
+1. **Backend** (accepts tokens for web + Android): set `GOOGLE_CLIENT_ID=<web-id>,<android-id>` in the environment where the API runs (the local stack `.env`).
 2. **Web build**: Terraform variable `google_web_client_id = "<web-id>"` on the staging
    environment (plan + apply). The release pipeline's web build gets it as
    `VITE_GOOGLE_CLIENT_ID`; the next release shows the button.

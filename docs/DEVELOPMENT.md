@@ -16,7 +16,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
 | `packages/api/src/` | Shared fetch clients, hooks and response mapping |
 | `design-system/` | Native UI source, tokens, specs and verification tools |
-| `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`), CI scripts (`scripts/ci`), QA tooling (`scripts/qa`). The AWS Terraform/deploy scripts and the observability stack (Prometheus/Grafana/Tempo) are archived ([AWS archive](deployment/aws-archive.md), tag `tooling-cleanup-2026-10-25`) |
+| `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`), CI scripts (`scripts/ci`), QA tooling (`scripts/qa`). The AWS Terraform/deploy scripts and the observability stack are removed (git tags `aws-infra-archive-2026-10-25`, `tooling-cleanup-2026-10-25`) |
 
 ## Environment setup
 
@@ -30,7 +30,7 @@ Copy examples to local `.env` files only if absent; do not replace existing cred
 | `SMTP_URL`, `MAIL_FROM` | OTP/reset email; default local MailHog |
 | `S3_BUCKET`, `S3_REGION`, local `S3_ENDPOINT`/keys, optional `CLOUDFRONT_DOMAIN` | Direct upload and image delivery; production task-role credentials can replace static keys |
 | `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | Private sidecar address/token; token must match its `SERVICE_TOKEN` |
-| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser **and realtime** allowlist, API/worker selection and private metrics listener. Exact origins, comma-separated. The compose stack (`NODE_ENV=staging`) defaults it to `http://localhost:${EDGE_PORT}` and refuses any other `Origin`, including on Socket.IO. Expo Go's React Native WebSocket sends its server URL as `Origin`, so add your phone-facing origin, e.g. `CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088`. Production requires it (see `docs/deployment/aws-archive.md`). |
+| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser **and realtime** allowlist, API/worker selection and private metrics listener. Exact origins, comma-separated. The compose stack (`NODE_ENV=staging`) defaults it to `http://localhost:${EDGE_PORT}` and refuses any other `Origin`, including on Socket.IO. Expo Go's React Native WebSocket sends its server URL as `Origin`, so add your phone-facing origin, e.g. `CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088`. |
 | `PUSH_DRIVER`, optional FCM/OTEL/Sentry settings | Configured push and observability; log driver is not real push delivery |
 | Browser `VITE_API_URL` and optional Google settings | API base override; normally use the Vite proxy to local API |
 | Mobile `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WS_URL`, optional Google settings | Device-accessible API/socket hosts; public variables must never hold provider secrets |
@@ -256,7 +256,7 @@ Do not paste secrets into logs. The API uses redacted Pino logging and request I
 
 ## Build, release and recovery workflow
 
-CI is local only: `bash scripts/ci/local.sh` runs one check per changed area (backend typecheck and lint, frontend lint and build, mobile typecheck, web and Android exports and the release-bundle guard, design-system gates, docs and scripts, secret scan), picking the areas changed against `origin/development`. `--install-hook` installs it as a `pre-push` git hook so it runs automatically before every push. GitHub Actions (`ci.yml`, `image.yml`) was removed on 25 Oct 2026 — the account's $0 usage budget blocked every job before it could start (archived under git tag `github-actions-archive-2026-10-25`). There are no test suites at the moment (see above) and no deployment pipeline: AWS is torn down ([AWS archive](deployment/aws-archive.md)).
+CI is local only: `bash scripts/ci/local.sh` runs one check per changed area (backend typecheck and lint, frontend lint and build, mobile typecheck, web and Android exports and the release-bundle guard, design-system gates, docs and scripts, secret scan), picking the areas changed against `origin/development`. `--install-hook` installs it as a `pre-push` git hook so it runs automatically before every push. GitHub Actions (`ci.yml`, `image.yml`) was removed on 25 Oct 2026 — the account's $0 usage budget blocked every job before it could start (archived under git tag `github-actions-archive-2026-10-25`). There are no test suites at the moment (see above) and no deployment pipeline: the project is in development only.
 
 The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 

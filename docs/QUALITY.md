@@ -1,6 +1,6 @@
 # Quality, evidence and release readiness
 
-Reviewed **24 October 2026**; rows say when each piece of evidence was last run. **Nothing is deployed.** Production (v1.0.0, a launch without billing) was live from 18 to 25 Oct 2026 and was torn down together with staging to stop the AWS cost (see [AWS archive](deployment/aws-archive.md)); the blockers below apply to the next deploy. The 18 Oct staging acceptance test ended **NOT READY**; its findings V-01 to V-11 were fixed and are on staging since 24 Oct, retest pending. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
+Reviewed **24 October 2026**; rows say when each piece of evidence was last run. **The project is in development; nothing is deployed** (AWS was torn down on 25 Oct 2026 and the deployment files were removed). The 18 Oct staging acceptance test ended **NOT READY**; its findings V-01 to V-11 are fixed, retest pending on the local stack. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
 
 > **Automated test suites were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`). Every test count, suite name and "tests pass" row below describes the repository as it was on 24 Oct 2026; none of it can be re-run from the current tree. What runs now: typecheck, lint, builds, the design-system gates, the release-bundle guards and the secret scan. Restore the suites before the next release candidate (see [DEVELOPMENT](DEVELOPMENT.md#commands-and-verification)).
 
@@ -64,7 +64,6 @@ These scripts are run by hand; CI does not use them. They record evidence in `.l
 | `scripts/qa/audit-controls.cjs` | Inventory of interactive controls (coverage list, not test evidence) |
 | `scripts/qa/screen-inventory.cjs`, `design-reference-inventory.cjs` | Static route/overlay discovery and design-reference inventory (source evidence, not visual QA) |
 | `scripts/qa/web-reference-icons.cjs` | Regenerates the browser icon set from the Expo icon paths (browser-used icons only) |
-| `scripts/qa/predeployment-evidence.cjs` | Read-only source evidence collection; never reads environment values |
 | `scripts/qa/compress-web-fonts.py` | Rebuilds lossless WOFF font assets (needs `fonttools`) |
 | `scripts/reliability/inventory.cjs` | Static capability inventory (routes, controllers, migrations, workflows) |
 
@@ -76,8 +75,6 @@ The Playwright-based QA fixtures (`{home,comments,settings,performance,icons}-br
 |---|---|
 | High | **Legal content:** the Terms of Service and Privacy Policy pages say the approved text "has not been published yet" (confirmed 18 Oct); Community Guidelines was not opened. Approved legal text, account-data/journal retention and complete deletion acceptance are required |
 | High | **Real devices and providers:** physical Android acceptance, live provider flows (Groq, Pinecone, FCM, SMTP), screen-reader testing |
-| High | **Old GitHub deploy role still exists:** its removal is merged in code but the bootstrap apply has not run ([AWS archive](deployment/aws-archive.md)) |
-| High | **AWS drills outstanding:** RDS snapshot/PITR restore, rollback and alarm-delivery drills; on-call routing and RTO/RPO unconfirmed. Fail-closed CORS is deployed and verified on both environments |
 | High | **Staging retest:** the V-01, V-02 and V-04 fixes (24 Oct build) must be re-verified. The 18 Oct test used one account, so connections, messaging, blocking, other-user views, uploads, email flows, narrow width, data export and account deletion are untested |
 | High | **Capacity:** no load/soak on production-size compute; laptop p95 332 ms vs the 300 ms target |
 | Medium | **Media safety:** uploads are type/size checked but not malware-scanned or re-encoded (post-processing worker is a stub) |
@@ -136,4 +133,4 @@ Use isolated data and at least two accounts. The 18 Oct pass covered single-acco
 - [ ] Load/soak at production sizes; queue/provider failure drills; alerts reach a responsible owner.
 - [ ] Legal/product/security acceptance and explicit deployment approval.
 
-Passing local tests does not authorize deployment. Nothing is deployed. Before the next deploy: retest V-01, V-02 and V-04 (on the local stack, or on a fresh staging), have the Terms and Privacy text, and re-run the full suites on the final candidate. Production's last release was v1.0.0.
+Nothing is deployed and no deployment is planned. Before any future release: retest V-01, V-02 and V-04 (on the local stack, or on a fresh staging), have the Terms and Privacy text, and re-run the full suites on the final candidate. Production's last release was v1.0.0.

@@ -19,7 +19,6 @@
       "versionCode": 9
     },
     "plugins": [
-      "./plugins/with-release-signing",
       "expo-router",
       "expo-secure-store",
       "expo-notifications",

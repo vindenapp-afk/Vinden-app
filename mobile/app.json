@@ -31,7 +31,8 @@
         }
       ],
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ],
     "icon": "./assets/brand/vinden-sunrise.png",
     "extra": {

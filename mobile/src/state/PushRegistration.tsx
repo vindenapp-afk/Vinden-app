@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
-import Constants, { ExecutionEnvironment } from 'expo-constants'
+import { isRunningInExpoGo } from 'expo'
 import { useApi } from './ApiProvider'
 import { useAuth } from './AuthProvider'
 
@@ -28,8 +28,7 @@ export function PushRegistration() {
 
   useEffect(() => {
     const isNative = Platform.OS === 'ios' || Platform.OS === 'android'
-    const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient
-    if (status !== 'authenticated' || !isNative || inExpoGo) return
+    if (status !== 'authenticated' || !isNative || isRunningInExpoGo()) return
     let cancelled = false
 
     ;(async () => {

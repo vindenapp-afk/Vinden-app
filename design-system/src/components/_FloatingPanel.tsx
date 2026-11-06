@@ -27,7 +27,7 @@ export type FloatingPanelProps = {
 };
 
 export function FloatingPanel({ trigger, triggerGesture, visible, onOpenChange, children }: FloatingPanelProps) {
-  const anchorRef = useRef<View>(null);
+  const anchorRef = useRef<React.ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
 
   const open = () => {

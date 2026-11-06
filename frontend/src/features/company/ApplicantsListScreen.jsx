@@ -41,7 +41,7 @@ function List({ companyId, jobId, status, query, navigate }) {
               </Box>
             </Flex>
             <Flex align="center" gap="2" style={{ flexShrink: 0 }}>
-              <Badge color={sm.color} variant="soft" radius="full">{sm.label}</Badge>
+              <Badge color={sm.color} variant="soft">{sm.label}</Badge>
               <ChevronRightIcon style={{ color: 'var(--gray-8)' }} />
             </Flex>
           </Flex>

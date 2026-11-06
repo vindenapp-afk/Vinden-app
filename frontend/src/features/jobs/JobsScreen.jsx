@@ -84,9 +84,9 @@ function JobsView() {
   if (!prefs.preferencesSet) {
     return (
       <Flex direction="column" px="5" pt="6" gap="5" align="center">
-        <img src={emptyJobs} width="280" height="240" alt="" style={{ objectFit: 'contain', maxWidth: '100%' }} />
+        <img src={emptyJobs} width="150" height="128" alt="" style={{ objectFit: "contain", maxWidth: "100%", opacity: 0.9 }} />
         <Flex direction="column" align="center" gap="2">
-          <Heading size="6" align="center">Your next role is out there</Heading>
+          <Heading size="4" align="center">Your next role is out there</Heading>
           <Text size="2" color="gray" align="center">
             Tell us the role, work mode and job types you want and we&apos;ll rank jobs that actually fit.
           </Text>
@@ -137,7 +137,7 @@ function JobsView() {
             {modeLine || 'Any work mode'}{typeLine ? ` · ${typeLine}` : ''}
           </Text>
         </Box>
-        <IconButton variant="soft" radius="full" onClick={() => navigate('/jobs/preferences')} aria-label="Edit preferences" style={{ flexShrink: 0 }}>
+        <IconButton variant="soft" onClick={() => navigate('/jobs/preferences')} aria-label="Edit preferences" style={{ flexShrink: 0 }}>
           <Pencil1Icon />
         </IconButton>
       </Flex>

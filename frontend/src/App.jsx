@@ -22,10 +22,6 @@ const NewCommunityScreen = lazy(() => import('./features/communities/NewCommunit
 const CommunityMembersScreen = lazy(() => import('./features/communities/CommunityMembersScreen.jsx'))
 const ModeratorPanelScreen = lazy(() => import('./features/communities/ModeratorPanelScreen.jsx'))
 const RoleManagementScreen = lazy(() => import('./features/communities/RoleManagementScreen.jsx'))
-const EventsScreen = lazy(() => import('./features/events/EventsScreen.jsx'))
-const EventsViewAllScreen = lazy(() => import('./features/events/EventsViewAllScreen.jsx'))
-const EventDetailScreen = lazy(() => import('./features/events/EventDetailScreen.jsx'))
-const HostEventScreen = lazy(() => import('./features/events/HostEventScreen.jsx'))
 const WorkScreen = lazy(() => import('./features/work/WorkScreen.jsx'))
 const WorkDetailScreen = lazy(() => import('./features/work/WorkDetailScreen.jsx'))
 const WorkAnalyticsScreen = lazy(() => import('./features/work/WorkAnalyticsScreen.jsx'))
@@ -38,18 +34,12 @@ const EditExperienceScreen = lazy(() => import('./features/profile/EditExperienc
 const EditEducationScreen = lazy(() => import('./features/profile/EditEducationScreen.jsx'))
 const EditSkillsScreen = lazy(() => import('./features/profile/EditSkillsScreen.jsx'))
 const SettingsScreen = lazy(() => import('./features/profile/SettingsScreen.jsx'))
-const SettingsSubScreen = lazy(() => import('./features/profile/SettingsSubScreen.jsx'))
 const ConnectionsScreen = lazy(() => import('./features/profile/ConnectionsScreen.jsx'))
-const SettingsProfileScreen = lazy(() => import('./features/profile/SettingsProfileScreen.jsx'))
 const AccountSettingsScreen = lazy(() => import('./features/profile/AccountSettingsScreen.jsx'))
 const PrivacySettingsScreen = lazy(() => import('./features/profile/PrivacySettingsScreen.jsx'))
 const NotificationSettingsScreen = lazy(() => import('./features/profile/NotificationSettingsScreen.jsx'))
-const IntegrationsSettingsScreen = lazy(() => import('./features/profile/IntegrationsSettingsScreen.jsx'))
-const CommunitiesFeedSettingsScreen = lazy(() => import('./features/profile/CommunitiesFeedSettingsScreen.jsx'))
 const SecuritySettingsScreen = lazy(() => import('./features/profile/SecuritySettingsScreen.jsx'))
-const CampusRepScreen = lazy(() => import('./features/profile/CampusRepScreen.jsx'))
 const DataLegalSettingsScreen = lazy(() => import('./features/profile/DataLegalSettingsScreen.jsx'))
-const BillingSettingsScreen = lazy(() => import('./features/profile/BillingSettingsScreen.jsx'))
 const CompanyScreen = lazy(() => import('./features/company/CompanyScreen.jsx'))
 const CreateCompanyIntroScreen = lazy(() => import('./features/company/CreateCompanyIntroScreen.jsx'))
 const CreateCompanyFormScreen = lazy(() => import('./features/company/CreateCompanyFormScreen.jsx'))
@@ -62,10 +52,7 @@ const ScheduleInterviewScreen = lazy(() => import('./features/company/ScheduleIn
 const NewJobScreen = lazy(() => import('./features/company/NewJobScreen.jsx'))
 const MessagesScreen = lazy(() => import('./features/messages/MessagesScreen.jsx'))
 const ConversationScreen = lazy(() => import('./features/messages/ConversationScreen.jsx'))
-const ComingSoonScreen = lazy(() => import('./features/app/ComingSoonScreen.jsx'))
 const PortfolioComposerScreen = lazy(() => import('./features/work/PortfolioComposerScreen.jsx'))
-const BlogComposerScreen = lazy(() => import('./features/content/BlogComposerScreen.jsx'))
-const PublicationComposerScreen = lazy(() => import('./features/content/PublicationComposerScreen.jsx'))
 const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen.jsx'))
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
@@ -132,10 +119,6 @@ export default function App() {
         <Route path="/community/:id/members" element={<CommunityMembersScreen />} />
         <Route path="/community/:id/moderator" element={<ModeratorPanelScreen />} />
         <Route path="/community/:id/roles" element={<RoleManagementScreen />} />
-        <Route path="/events" element={<EventsScreen />} />
-        <Route path="/events/all/:section" element={<EventsViewAllScreen />} />
-        <Route path="/events/:id" element={<EventDetailScreen />} />
-        <Route path="/host-event" element={<HostEventScreen />} />
         <Route path="/work" element={<WorkScreen />} />
         <Route path="/work/:id" element={<WorkDetailScreen />} />
         <Route path="/work/new" element={<PortfolioComposerScreen />} />
@@ -153,20 +136,14 @@ export default function App() {
         <Route path="/profile" element={<ProfileScreen />} />
         <Route path="/connections" element={<ConnectionsScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
-        <Route path="/settings/profile" element={<SettingsProfileScreen />} />
         <Route path="/settings/account" element={<AccountSettingsScreen />} />
         <Route path="/settings/privacy" element={<PrivacySettingsScreen />} />
         <Route path="/settings/notifications" element={<NotificationSettingsScreen />} />
-        <Route path="/settings/integrations" element={<IntegrationsSettingsScreen />} />
-        <Route path="/settings/communities-feed" element={<CommunitiesFeedSettingsScreen />} />
         <Route path="/settings/security" element={<SecuritySettingsScreen />} />
-        <Route path="/settings/campus-representative" element={<CampusRepScreen />} />
         <Route path="/settings/data-legal" element={<DataLegalSettingsScreen />} />
         <Route path="/settings/data-legal/terms" element={<LegalDocumentScreen kind="terms" />} />
         <Route path="/settings/data-legal/privacy" element={<LegalDocumentScreen kind="privacy" />} />
         <Route path="/settings/data-legal/guidelines" element={<LegalDocumentScreen kind="guidelines" />} />
-        <Route path="/settings/billing" element={<BillingSettingsScreen />} />
-        <Route path="/settings/:section" element={<SettingsSubScreen />} />
         <Route path="/company/new" element={<CreateCompanyIntroScreen />} />
         <Route path="/company/new/form" element={<CreateCompanyFormScreen />} />
         <Route path="/company/:id" element={<CompanyScreen />} />
@@ -180,12 +157,8 @@ export default function App() {
         <Route path="/messages" element={<MessagesScreen />} />
         <Route path="/messages/:id" element={<ConversationScreen />} />
         <Route path="/posts/new" element={<PostComposerScreen />} />
-        <Route path="/posts/edit-unavailable" element={<ComingSoonScreen title="Edit Post" description="Editing a published post isn't available yet. Check back soon." withBack />} />
         <Route path="/posts/:id/comments" element={<CommentsScreen />} />
         <Route path="/posts/:id" element={<PostDetailScreen />} />
-        <Route path="/write-a-blog" element={<BlogComposerScreen />} />
-        <Route path="/add-podcast" element={<PublicationComposerScreen key="podcast" kind="podcast" />} />
-        <Route path="/launch-product" element={<PublicationComposerScreen key="product" kind="product" />} />
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
       </Suspense>

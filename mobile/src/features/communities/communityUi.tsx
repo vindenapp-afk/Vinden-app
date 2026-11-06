@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIcon } from "../../components/FIcon";
 import type { FigmaIconName } from "../../components/figmaIcons.generated";
 import { CircleAvatar, HOME } from "../home/homeUi";
-export const C = { ...HOME, line: "#e4e5eb", gray: "#eeeff2", red: "#ed2939" };
+import { T } from "../../brand/tokens";
+export const C = { ...HOME, line: T.line, gray: T.fill, red: T.danger };
 export function Label({
   children,
   size = 16,
@@ -30,9 +31,10 @@ export function Label({
     <Text
       numberOfLines={numberOfLines}
       style={{
-        fontSize: size,
-        lineHeight: size + 8,
+        fontSize: size > 16 ? size - 2 : size,
+        lineHeight: (size > 16 ? size - 2 : size) + 6,
         fontFamily: "Graphik-Medium",
+        letterSpacing: size >= 18 ? -0.2 : 0,
         color,
       }}
     >
@@ -68,9 +70,9 @@ export function Pill({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: 32,
-        borderRadius: 20,
-        paddingHorizontal: 16,
+        minHeight: 34,
+        borderRadius: T.r2,
+        paddingHorizontal: 14,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: bg,
@@ -78,15 +80,15 @@ export function Pill({
     >
       <Text
         style={{
-          fontSize: 14,
-          lineHeight: 20,
+          fontSize: 13,
+          lineHeight: 18,
           fontFamily: "Graphik-Medium",
           color: disabled
             ? C.muted
             : tone === "red"
               ? C.red
               : tone === "gray"
-                ? "#656873"
+                ? T.ink2
                 : tone === "soft"
                   ? C.blueText
                   : "#ffffff",
@@ -118,7 +120,7 @@ export function GlyphButton({
       style={{
         width: 32,
         height: 32,
-        borderRadius: 16,
+        borderRadius: T.r2,
         backgroundColor: soft ? C.chipBlueBg : blue ? C.blue : C.gray,
         alignItems: "center",
         justifyContent: "center",
@@ -148,8 +150,8 @@ export function Header({
     <View style={{ paddingTop: i.top, backgroundColor: "#fff" }}>
       <View
         style={{
-          minHeight: 41,
-          paddingHorizontal: 16,
+          minHeight: 46,
+          paddingHorizontal: 12,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
@@ -168,7 +170,7 @@ export function Header({
         >
           <FIcon
             name={close ? "close" : "arrowLeft"}
-            size={26}
+            size={22}
             color={C.dark}
           />
         </Pressable>
@@ -176,8 +178,8 @@ export function Header({
           <Text
             numberOfLines={1}
             style={{
-              fontSize: 20,
-              lineHeight: 28,
+              fontSize: 16,
+              lineHeight: 22,
               fontFamily: "Graphik-Medium",
               color: C.dark,
             }}
@@ -201,11 +203,11 @@ export function Field(props: TextInputProps) {
           height: props.multiline ? undefined : 40,
           borderWidth: 1,
           borderColor: C.line,
-          borderRadius: props.multiline ? 6 : 24,
-          paddingHorizontal: 14,
+          borderRadius: T.r2,
+          paddingHorizontal: 12,
           paddingVertical: 8,
-          fontSize: 16,
-          lineHeight: 24,
+          fontSize: 15,
+          lineHeight: 22,
           fontFamily: "Graphik-Regular",
           color: C.dark,
           textAlignVertical: "top",
@@ -228,10 +230,11 @@ export function SearchField({
   return (
     <View
       style={{
-        height: 40,
+        height: 38,
         borderWidth: 1,
         borderColor: C.line,
-        borderRadius: 24,
+        borderRadius: T.r2,
+        backgroundColor: T.surface2,
         paddingHorizontal: 12,
         flexDirection: "row",
         alignItems: "center",
@@ -278,18 +281,19 @@ export function Chips({
           onPress={() => onSelect(o.key)}
           style={{
             borderWidth: 1,
-            borderColor: selected.includes(o.key) ? "#a5b6ff" : C.line,
-            backgroundColor: selected.includes(o.key) ? C.chipBlueBg : C.gray,
-            borderRadius: 16,
-            paddingHorizontal: 8,
-            minHeight: 28,
+            borderColor: selected.includes(o.key) ? T.ink : C.line,
+            backgroundColor: selected.includes(o.key) ? T.ink : T.surface,
+            borderRadius: T.r2,
+            paddingHorizontal: 10,
+            minHeight: 30,
             justifyContent: "center",
           }}
         >
           <Text
             style={{
-              fontSize: 14,
-              color: selected.includes(o.key) ? C.blue : "#797d89",
+              fontSize: 13,
+              fontFamily: "Graphik-Medium",
+              color: selected.includes(o.key) ? "#ffffff" : T.ink2,
             }}
           >
             {o.label}
@@ -376,7 +380,7 @@ export function RoleBadge({ role }: { role: string }) {
     <View
       style={{
         backgroundColor: bg,
-        borderRadius: 16,
+        borderRadius: 8,
         paddingHorizontal: 8,
         paddingVertical: 4,
       }}
@@ -482,7 +486,7 @@ export function CommunityToast({ message }: { message: string }) {
         left: 16,
         right: 16,
         bottom: 20,
-        borderRadius: 16,
+        borderRadius: 8,
         backgroundColor: "#202b37",
         padding: 16,
       }}

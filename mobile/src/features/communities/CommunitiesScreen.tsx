@@ -143,7 +143,7 @@ function CommunitiesView() {
               style={{
                 borderWidth: 1,
                 borderColor: c.coverColor + "55",
-                borderRadius: 24,
+                borderRadius: 6,
                 overflow: "hidden",
               }}
             >
@@ -206,7 +206,7 @@ function CommunitiesView() {
                     }
                     style={{
                       height: 40,
-                      borderRadius: 20,
+                      borderRadius: 6,
                       backgroundColor: c.coverColor,
                       alignItems: "center",
                       justifyContent: "center",

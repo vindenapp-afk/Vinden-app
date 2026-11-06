@@ -1,4 +1,5 @@
 import { BRAND } from "../../brand/palette";
+import { T } from "../../brand/tokens";
 import { useState } from "react";
 import { Image, View } from "react-native";
 import { Text } from "@hatch/ui";
@@ -6,20 +7,20 @@ import { Text } from "@hatch/ui";
 /** Colours/measures shared by the Home screens (Figma: Home/* frames, 393pt wide @2x). */
 export const HOME = {
   side: 16,
-  dark: BRAND.navy,
-  muted: "#8b8d98",
+  dark: T.ink,
+  muted: T.ink3,
   blue: BRAND.blue,
-  blueText: BRAND.blue,
-  chipBlueBg: BRAND.blueSoft,
-  chipGrayBg: "#eeeff2",
-  line: "#e6e6ea",
+  blueText: T.accentInk,
+  chipBlueBg: T.accentSoft,
+  chipGrayBg: T.fill,
+  line: T.line,
 } as const;
 
 /** Round avatar: image when it loads, otherwise initials on a colour. */
 export function CircleAvatar({
   uri,
   name,
-  color = "#5558f0",
+  color = "#334155",
   size,
 }: {
   uri?: string | null;

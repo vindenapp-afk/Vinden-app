@@ -99,11 +99,7 @@ function PostDetail({ id }: { id: string }) {
                     onPress={() => {
                       setSheet(null);
                       const section =
-                        post.postType === "article"
-                          ? "blogs"
-                          : post.postType === "work"
-                            ? "work"
-                            : "posts";
+                        post.postType === "work" ? "work" : "posts";
                       router.push(("/" + section + "/" + id + "/edit") as any);
                     }}
                   />

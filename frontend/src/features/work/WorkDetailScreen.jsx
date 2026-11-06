@@ -48,7 +48,7 @@ function VerificationPanel({ id, isOwn }) {
     <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 14 }}>
       <Flex align="center" justify="between" mb="1">
         <Text size="2" weight="bold">Vinden verification</Text>
-        <Badge color={verified ? 'green' : busy ? 'amber' : 'gray'} variant="soft" radius="full">
+        <Badge color={verified ? 'green' : busy ? 'amber' : 'gray'} variant="soft">
           {verificationStateLabel(report)}
         </Badge>
       </Flex>
@@ -112,11 +112,11 @@ function WorkView({ id }) {
           <Heading size="6">{work.title}</Heading>
 
           {work.awaitingVerification ? (
-            <Badge color="amber" variant="soft" radius="full" style={{ alignSelf: 'flex-start' }}>
+            <Badge color="amber" variant="soft" style={{ alignSelf: 'flex-start' }}>
               <ClockIcon /> Awaiting verification
             </Badge>
           ) : (
-            <Badge color="green" variant="soft" radius="full" style={{ alignSelf: 'flex-start' }}>
+            <Badge color="green" variant="soft" style={{ alignSelf: 'flex-start' }}>
               <CheckCircledIcon /> Verified work
             </Badge>
           )}
@@ -152,7 +152,7 @@ function WorkView({ id }) {
           {activeIntents.length > 0 && (
             <Flex gap="2" wrap="wrap">
               {activeIntents.map((i) => (
-                <Badge key={i.id ?? i.label} color="blue" variant="soft" radius="full">💼 {i.label}</Badge>
+                <Badge key={i.id ?? i.label} color="blue" variant="soft">💼 {i.label}</Badge>
               ))}
             </Flex>
           )}

@@ -24,7 +24,6 @@ function OverviewTab({ id }: { id: string }) {
   const rails = [
     ["Highlights", data.highlights],
     ["Recent posts", data.posts],
-    ["Blogs", data.blogs],
   ].filter(([, items]: any) => (items ?? []).length > 0);
 
   if (rails.length === 0) {
@@ -251,11 +250,11 @@ function CompanyView({ id }: { id: string }) {
       <Box paddingHorizontal={4} gap={3} style={{ marginTop: -28 }}>
         <ImageBackground
           source={company.logoUrl ? { uri: company.logoUrl } : undefined}
-          imageStyle={{ borderRadius: 12 }}
+          imageStyle={{ borderRadius: 8 }}
           style={{
             width: 60,
             height: 60,
-            borderRadius: 12,
+            borderRadius: 8,
             borderWidth: 3,
             backgroundColor: company.logoUrl ? undefined : company.logoColor,
             borderColor: "white",

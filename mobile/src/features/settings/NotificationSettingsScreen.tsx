@@ -43,7 +43,7 @@ function Form() {
           disabled={update.isPending}
           onChange={(v) => set("allEnabled", v)}
         />
-        {NOTIFICATION_TOGGLES.filter((t) => t.key !== "events").map((t) => (
+        {NOTIFICATION_TOGGLES.map((t) => (
           <SettingsToggle
             key={t.key}
             label={t.key === "newConnections" ? "New connections" : t.label}
@@ -52,14 +52,6 @@ function Form() {
             onChange={(v) => set(t.key, v)}
           />
         ))}
-      </SettingsSection>
-      <SettingsSection title="Events">
-        <SettingsToggle
-          label="Event reminders and updates"
-          checked={draft.events}
-          disabled={!draft.allEnabled || update.isPending}
-          onChange={(v) => set("events", v)}
-        />
       </SettingsSection>
       <SettingsHint>
         Turning notifications off preserves your individual preferences.

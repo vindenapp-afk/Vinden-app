@@ -104,48 +104,8 @@ function PostPreview({ preview }) {
   )
 }
 
-function EventPreview({ preview }) {
-  return (
-    <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 20, background: 'var(--accent-2)' }}>
-      <Text size="2" color="gray" style={{ display: 'block', marginBottom: 8 }}>
-        {preview.dateLine}
-      </Text>
-      <Text size="5" weight="bold" style={{ display: 'block' }}>
-        {preview.title}
-      </Text>
-      <Text size="2" color="gray" style={{ display: 'block', marginBottom: 12 }}>
-        {preview.host}
-      </Text>
-      <Flex align="center" gap="2">
-        <Flex align="center">
-          {preview.attendeeAvatars.map((c, i) => (
-            <Flex
-              key={i}
-              align="center"
-              justify="center"
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: '50%',
-                background: c,
-                border: '2px solid var(--color-surface)',
-                marginLeft: i === 0 ? 0 : -8,
-              }}
-            >
-              <PersonIcon width="11" height="11" style={{ color: 'white' }} />
-            </Flex>
-          ))}
-        </Flex>
-        <Text size="2" weight="medium">
-          {preview.attendeesLabel}
-        </Text>
-      </Flex>
-    </Box>
-  )
-}
-
 // A single notification row, with an optional rich preview card (a joined
-// community, a mentioned/liked post, or an RSVP'd event) below the
+// community, a mentioned/liked post,) below the
 // notification text — matching the three activity types found in Figma.
 export default function NotificationCard({ notification, onMarkAsRead, onDelete, onOpen }) {
   const { segments, time, preview, avatarColor, actorAvatarUrl, actorName, read } = notification
@@ -193,7 +153,6 @@ export default function NotificationCard({ notification, onMarkAsRead, onDelete,
 
       {preview?.type === 'community' && <CommunityPreview preview={preview} />}
       {preview?.type === 'post' && <PostPreview preview={preview} />}
-      {preview?.type === 'event' && <EventPreview preview={preview} />}
 
       <Separator size="4" />
     </Flex>

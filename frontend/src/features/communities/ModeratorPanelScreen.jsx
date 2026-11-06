@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Heading, Box, IconButton, Button, Badge, Spinner } from '@radix-ui/themes'
 import { ArrowLeftIcon, PersonIcon } from '@radix-ui/react-icons'
-import { Users, TrendingUp, Calendar, ThumbsUp, Trophy } from 'lucide-react'
+import { Users, TrendingUp, ThumbsUp, Trophy } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import {
@@ -84,7 +84,7 @@ function ModeratorTab({ id, canModerate, navigate }) {
             return (
               <Box key={rep.reportId ?? rep.id} style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 12 }}>
                 <Flex align="center" gap="2" mb="1">
-                  <Badge color="red" variant="soft" radius="full">{target.type ?? 'report'}</Badge>
+                  <Badge color="red" variant="soft">{target.type ?? 'report'}</Badge>
                   <Text size="2" weight="bold">{rep.reason}</Text>
                 </Flex>
                 {target.preview && (
@@ -163,7 +163,6 @@ function AnalystTab({ id, canView }) {
         </Flex>
         <Flex gap="3">
           <StatCard label="Comments" value={e.comments ?? 0} />
-          <StatCard label="Events" value={e.eventsCreated ?? 0} />
         </Flex>
       </Box>
 
@@ -216,15 +215,6 @@ function AnalystTab({ id, canView }) {
         </Box>
       )}
 
-      {(data.eventAnalytics) && (
-        <Box>
-          <Flex align="center" gap="2" mb="3">
-            <Calendar size={14} color="var(--gray-11)" />
-            <Heading as="h2" size="3">Events</Heading>
-          </Flex>
-          <StatCard label="RSVPs" value={e.rsvps ?? 0} />
-        </Box>
-      )}
     </Flex>
   )
 }

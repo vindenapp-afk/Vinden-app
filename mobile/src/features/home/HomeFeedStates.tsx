@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   emptyIcon: {
     width: 72,
     height: 72,
-    borderRadius: 24,
+    borderRadius: 6,
     backgroundColor: HOME.chipBlueBg,
     alignItems: "center",
     justifyContent: "center",
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 44,
-    borderRadius: 24,
+    borderRadius: 6,
     paddingHorizontal: 20,
     paddingVertical: 12,
     alignItems: "center",

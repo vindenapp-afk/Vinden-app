@@ -381,7 +381,7 @@ export default function PortfolioComposerScreen({
               maxLength={50}
               placeholder="Give your work a name"
               onChangeText={setTitle}
-              style={{ borderRadius: 12 }}
+              style={{ borderRadius: 8 }}
             />
             <Copy muted>{title.length}/50</Copy>
             <Label>Description</Label>
@@ -441,7 +441,7 @@ export default function PortfolioComposerScreen({
                 style={{
                   borderWidth: 1,
                   borderColor: C.line,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   padding: 12,
                   gap: 8,
                 }}
@@ -704,7 +704,7 @@ export default function PortfolioComposerScreen({
                 padding: 16,
                 borderWidth: 1,
                 borderColor: C.line,
-                borderRadius: 16,
+                borderRadius: 8,
                 gap: 16,
               }}
             >

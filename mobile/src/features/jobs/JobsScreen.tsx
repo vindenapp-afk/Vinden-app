@@ -61,7 +61,7 @@ function JobCard({ job }: { job: any }) {
           padding: 12,
           borderWidth: 1,
           borderColor: C.line,
-          borderRadius: 10,
+          borderRadius: 8,
           gap: 12,
         }}
       >
@@ -217,7 +217,7 @@ function Setup() {
     >
       <Image
         source={require("../../../assets/jobs/empty-jobs.png")}
-        style={{ width: "100%", aspectRatio: 722 / 495, borderRadius: 12 }}
+        style={{ width: "100%", aspectRatio: 722 / 495, borderRadius: 8 }}
         resizeMode="contain"
       />
       <View style={{ alignItems: "center", gap: 12 }}>

@@ -64,7 +64,7 @@ function JobView({ id }) {
             </Text>
             <Text size="1" color="gray">{job.postedLabel}</Text>
             {job.matchScore != null && (
-              <Badge color="green" variant="soft" radius="full" style={{ alignSelf: 'flex-start' }}>
+              <Badge color="green" variant="soft" style={{ alignSelf: 'flex-start' }}>
                 {Math.round(job.matchScore * 100)}% match
               </Badge>
             )}

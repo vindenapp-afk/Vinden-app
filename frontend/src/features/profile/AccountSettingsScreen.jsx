@@ -34,7 +34,7 @@ function Form() {
 
   return (
     <>
-    <SettingsHeader title="Account"><Button size="2" radius="full" disabled={!dirty || update.isPending} onClick={save}>{saved ? 'Saved!' : update.isPending ? 'Saving…' : 'Update'}</Button></SettingsHeader>
+    <SettingsHeader title="Account"><Button size="2" disabled={!dirty || update.isPending} onClick={save}>{saved ? 'Saved!' : update.isPending ? 'Saving…' : 'Update'}</Button></SettingsHeader>
     <Flex direction="column" gap="5" px="4" pt="5" className="settings-reference-fields">
       <Flex direction="column" gap="2">
         <Text size="2" weight="bold">Email Address</Text>

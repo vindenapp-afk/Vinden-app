@@ -104,7 +104,7 @@ export default function VerifyOtpScreen() {
           style={{
             marginTop: 9,
             height: 24,
-            borderRadius: 12,
+            borderRadius: 8,
             paddingHorizontal: 10,
             flexDirection: 'row',
             alignItems: 'center',

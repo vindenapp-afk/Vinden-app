@@ -117,7 +117,7 @@ function ResumeField() {
         <View
           style={{
             padding: 12,
-            borderRadius: 10,
+            borderRadius: 8,
             borderWidth: 1,
             borderColor: C.line,
             backgroundColor: "#f8f8fa",

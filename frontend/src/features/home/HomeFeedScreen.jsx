@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Button, IconButton, Heading, VisuallyHidden } from '@radix-ui/themes'
-import { PersonIcon, PlusIcon } from '@radix-ui/react-icons'
-import { FileEdit, Briefcase, PenSquare, Mic, CalendarPlus, Rocket } from 'lucide-react'
+import { PlusIcon } from '@radix-ui/react-icons'
+import { FileEdit, Briefcase } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import FIcon from '../../components/FIcon.jsx'
 import BottomNav from '../../components/BottomNav.jsx'
 import BottomSheet from '../../components/BottomSheet.jsx'
-import FeedFilterBar from '../../components/FeedFilterBar.jsx'
+import Avatar from '../../components/Avatar.jsx'
+import HomeRail from '../../components/HomeRail.jsx'
+import { FEED_FILTERS } from '../../data/feedData.js'
 import PostCard from '../../components/PostCard.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import ReasonSheet from '../../components/ReasonSheet.jsx'
@@ -30,12 +32,8 @@ import { useToast } from '../../state/ToastProvider.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 
 const ADD_NEW_OPTIONS = [
-  { key: 'post', label: 'New Post', icon: FileEdit, path: '/posts/new', color: 'var(--accent-9)', variant: 'solid' },
-  { key: 'work', label: 'Add Work', icon: Briefcase, path: '/work/new' },
-  { key: 'blog', label: 'Write a Blog', icon: PenSquare, path: '/write-a-blog' },
-  { key: 'podcast', label: 'Add Podcast', icon: Mic, path: '/add-podcast' },
-  { key: 'event', label: 'Host Event', icon: CalendarPlus, path: '/host-event' },
-  { key: 'product', label: 'Launch Product', icon: Rocket, path: '/launch-product' },
+  { key: 'post', label: 'New post', icon: FileEdit, path: '/posts/new', variant: 'solid' },
+  { key: 'work', label: 'Add work', icon: Briefcase, path: '/work/new' },
 ]
 
 // FeedFilterBar ids → backend post_type values. The home feed isn't filterable
@@ -43,11 +41,7 @@ const ADD_NEW_OPTIONS = [
 const FILTER_POST_TYPES = {
   post: ['text', 'media'],
   work: ['work'],
-  blog: ['article'],
-  event: ['event'],
-  short: ['short_video'],
-  podcast: ['podcast'],
-  product: ['product'],
+  job: ['job'],
 }
 
 function FeedList({ filter, viewerId }) {
@@ -77,7 +71,7 @@ function FeedList({ filter, viewerId }) {
   }
 
   return (
-    <Flex direction="column">
+    <div>
       {cards.map((post) => (
         <PostCard
           key={post.id}
@@ -111,7 +105,7 @@ function FeedList({ filter, viewerId }) {
         </Flex>
       ) : (
         <Flex justify="center" py="4">
-          <Text size="1" color="gray">You&apos;re all caught up ✨</Text>
+          <Text size="1" color="gray">You&apos;re all caught up</Text>
         </Flex>
       )}
 
@@ -127,7 +121,7 @@ function FeedList({ filter, viewerId }) {
           setReportForPost(null)
         }}
       />
-    </Flex>
+    </div>
   )
 }
 
@@ -157,86 +151,76 @@ export default function HomeFeedScreen({ profile }) {
   const unreadMessages = useTotalUnreadMessages(useSocketEvent)
   const unreadNotifications = useNotificationCount(useSocketEvent)
 
-  const avatarBg = profile?.avatar?.type === 'preset' ? profile.avatar.color : 'var(--accent-9)'
-  const avatarImg = profile?.avatarUrl || (profile?.avatar?.type === 'upload' ? profile.avatar.src : null)
-
   return (
-    <PhoneShell footer={<BottomNav />}>
-      {/* The Figma design has no literal "Home" title on this feed — the
-          avatar + greeting stand in for it visually — but the page still
-          needs a real level-one heading for assistive tech. */}
+    <PhoneShell footer={<BottomNav />} rail={<HomeRail />}>
       <VisuallyHidden>
         <Heading>Home</Heading>
       </VisuallyHidden>
-      <Flex direction="column" px="4" pt="1" style={{ flex: 1 }}>
-        <Flex align="center" justify="between" mb="4">
-          <Flex align="center" gap="2" className="tap-target" onClick={() => navigate('/profile')}>
-            <Flex
-              align="center"
-              justify="center"
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: '50%',
-                background: avatarImg ? `center/cover url(${avatarImg})` : avatarBg,
-                flexShrink: 0,
-              }}
-            >
-              {!avatarImg && <PersonIcon width="16" height="16" style={{ color: 'white' }} />}
-            </Flex>
-            <Text size="4" weight="bold">Hi, {profile?.firstName || 'there'}</Text>
-          </Flex>
-          <Flex align="center" gap="3">
-            <IconButton variant="ghost" color="gray" size="2" aria-label="Search" onClick={() => navigate('/search')}>
-              <FIcon name="search" size={24} />
-            </IconButton>
-            <NavBadge count={unreadNotifications} aria-label="Notifications" onClick={() => navigate('/notifications')}>
-              <FIcon name="bell" size={24} />
-            </NavBadge>
-            <NavBadge count={unreadMessages} aria-label="Messages" onClick={() => navigate('/messages')}>
-              <FIcon name="chat" size={24} />
-            </NavBadge>
-          </Flex>
-        </Flex>
 
-        <Flex align="center" justify="between" mb="1">
-          <FeedFilterBar active={filter} setActive={setFilter} />
-          <Button size="1" mb="3" radius="full" onClick={() => setAddNewOpen(true)}>
-            <PlusIcon /> Add New
-          </Button>
-        </Flex>
+      {/* Phone header: the desktop top bar covers search, alerts and messages. */}
+      <div className="screen-header mobile-only" style={{ paddingLeft: 16 }}>
+        <button type="button" onClick={() => navigate('/profile')} aria-label="Your profile" style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', display: 'flex' }}>
+          <Avatar user={profile} src={profile?.avatarUrl || null} size={30} />
+        </button>
+        <Text size="3" weight="bold" style={{ flex: 1 }}>Home</Text>
+        <IconButton variant="ghost" color="gray" size="2" aria-label="Search" onClick={() => navigate('/search')}>
+          <FIcon name="search" size={20} />
+        </IconButton>
+        <NavBadge count={unreadNotifications} aria-label="Notifications" onClick={() => navigate('/notifications')}>
+          <FIcon name="bell" size={20} />
+        </NavBadge>
+        <NavBadge count={unreadMessages} aria-label="Messages" onClick={() => navigate('/messages')}>
+          <FIcon name="chat" size={20} />
+        </NavBadge>
+      </div>
 
-        <QueryBoundary>
-          <FeedList filter={filter} viewerId={profile?.id} />
-        </QueryBoundary>
-      </Flex>
+      {/* Composer prompt. */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
+        <Avatar user={profile} src={profile?.avatarUrl || null} size={36} />
+        <button
+          type="button"
+          onClick={() => navigate('/posts/new')}
+          className="composer-prompt"
+        >
+          Share an update or what you are building…
+        </button>
+        <Button size="2" variant="soft" color="gray" className="desktop-only" onClick={() => navigate('/work/new')}>
+          <Briefcase size={14} /> Add work
+        </Button>
+        <IconButton size="2" className="mobile-only" aria-label="Add new" onClick={() => setAddNewOpen(true)}>
+          <PlusIcon />
+        </IconButton>
+      </div>
+
+      <div className="seg" role="toolbar" aria-label="Filter feed">
+        <button type="button" aria-pressed={!filter} onClick={() => setFilter(null)}>All</button>
+        {FEED_FILTERS.map((f) => (
+          <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</button>
+        ))}
+      </div>
+
+      <QueryBoundary>
+        <FeedList filter={filter} viewerId={profile?.id} />
+      </QueryBoundary>
 
       <BottomSheet open={addNewOpen} onClose={() => setAddNewOpen(false)}>
-        <Flex direction="column" gap="3" pb="2">
+        <Flex direction="column" gap="2" pb="2">
           {ADD_NEW_OPTIONS.map((opt) => {
             const Icon = opt.icon
             return (
-              <Flex
+              <Button
                 key={opt.key}
-                align="center"
-                gap="3"
-                className="tap-target"
+                size="3"
+                variant={opt.variant === 'solid' ? 'solid' : 'outline'}
+                color={opt.variant === 'solid' ? undefined : 'gray'}
                 onClick={() => {
                   setAddNewOpen(false)
                   navigate(opt.path)
                 }}
-                style={{
-                  border: '1px solid var(--gray-5)',
-                  borderRadius: 999,
-                  padding: '12px 20px',
-                  background: opt.variant === 'solid' ? 'var(--accent-9)' : 'transparent',
-                }}
+                style={{ justifyContent: 'flex-start' }}
               >
-                <Icon size={18} color={opt.variant === 'solid' ? 'white' : 'var(--gray-11)'} />
-                <Text size="3" weight="medium" style={{ color: opt.variant === 'solid' ? 'white' : 'var(--gray-12)' }}>
-                  {opt.label}
-                </Text>
-              </Flex>
+                <Icon size={16} /> {opt.label}
+              </Button>
             )
           })}
         </Flex>

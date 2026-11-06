@@ -7,7 +7,6 @@ import {
   Pencil1Icon,
   DotsHorizontalIcon,
   ChevronDownIcon,
-  PersonIcon,
   LinkedInLogoIcon,
   TwitterLogoIcon,
   InstagramLogoIcon,
@@ -24,6 +23,8 @@ import { useProfile, useProfilePosts, useTimeline } from '../../services/profile
 import { fullName, compactCount, dateRange, activitySentence, entityRoute, EMPLOYMENT_LABELS } from '../../services/profile.js'
 import { useConnectionActions } from '../../services/connections.hooks.js'
 import { avatarColorFor, timeAgo } from '../../services/feed.js'
+import TabBar from '../../components/TabBar.jsx'
+import Avatar from '../../components/Avatar.jsx'
 
 const SOCIAL_ICON = {
   linkedin: LinkedInLogoIcon,
@@ -317,113 +318,90 @@ function ProfileView({ username }) {
 
   return (
     <Flex direction="column" pb="6">
-      <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
-          <ArrowLeftIcon width="20" height="20" />
-        </IconButton>
-        <Text size="3" weight="medium" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {user.username ? `@${user.username}` : name}
-        </Text>
-        {isSelf ? (
-          <IconButton variant="ghost" color="gray" onClick={() => navigate('/settings')} aria-label="Settings">
-            <GearIcon width="20" height="20" />
-          </IconButton>
-        ) : (
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger>
-              <IconButton variant="ghost" color="gray" aria-label="More">
-                <DotsHorizontalIcon width="20" height="20" />
-              </IconButton>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Content align="end">
-              <DropdownMenu.Item onClick={() => navigate('/messages')}>
-                <MessageCircle size={14} /> Message
-              </DropdownMenu.Item>
-              <DropdownMenu.Item onClick={() => { void copyProfileLink() }}>
-                <LinkIcon size={14} /> Copy Link
-              </DropdownMenu.Item>
-              <DropdownMenu.Item onClick={() => { void shareProfile() }}>
-                <Share2 size={14} /> Share Profile
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Root>
-        )}
-      </Flex>
-
       <Box style={{ position: 'relative' }}>
         <Box
           style={{
-            height: 130,
+            height: 96,
             background: user.coverImageUrl
               ? `center/cover url(${user.coverImageUrl})`
-              : 'linear-gradient(135deg,#BE185D,#4338CA 45%,#1D4ED8)',
+              : 'linear-gradient(100deg, #dbe5f5 0%, #eef2f7 60%, #f5f7fa 100%)',
+            borderBottom: '1px solid var(--line)',
           }}
         />
-        <Flex
-          align="center"
-          justify="center"
-          style={{
-            position: 'absolute',
-            left: 20,
-            bottom: -32,
-            width: 76,
-            height: 76,
-            borderRadius: '50%',
-            background: user.avatarUrl ? `center/cover url(${user.avatarUrl})` : avatarColorFor(user.id),
-            border: '4px solid var(--color-surface)',
-          }}
+        <IconButton
+          variant="soft"
+          color="gray"
+          size="1"
+          onClick={() => navigate(-1)}
+          aria-label="Back"
+          className="mobile-only"
+          style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(255,255,255,.85)' }}
         >
-          {!user.avatarUrl && <PersonIcon width="32" height="32" style={{ color: 'white' }} />}
-        </Flex>
+          <ArrowLeftIcon />
+        </IconButton>
+        <div style={{ position: 'absolute', left: 20, bottom: -36, borderRadius: '50%', border: '3px solid var(--surface)', background: 'var(--surface)', display: 'flex' }}>
+          <Avatar user={user} size={80} />
+        </div>
       </Box>
 
-      <Flex direction="column" px="5" pt="7" gap="3">
-        <Flex align="start" justify="between">
-          <Box style={{ minWidth: 0 }}>
-            <Flex align="center" gap="2">
-              <Heading size="5">{name}</Heading>
-              {user.isVerified && <BadgeCheck size={16} color="#3B82F6" fill="#3B82F6" strokeWidth={2} />}
-            </Flex>
-            {user.headline && <Text size="2" color="gray" style={{ display: 'block' }}>{user.headline}</Text>}
-            {user.location && <Text size="1" color="gray">{user.location}</Text>}
-          </Box>
+      <Flex direction="column" px="5" pt="2" gap="3">
+        <Flex align="center" justify="end" gap="2" style={{ minHeight: 34 }}>
           {isSelf ? (
-            <IconButton variant="soft" radius="full" onClick={() => navigate('/profile/edit')} aria-label="Edit profile">
-              <Pencil1Icon />
-            </IconButton>
+            <>
+              <Button size="1" variant="soft" color="gray" onClick={() => navigate('/settings')}>
+                <GearIcon /> Settings
+              </Button>
+              <Button size="1" variant="outline" color="gray" onClick={() => navigate('/profile/edit')}>
+                <Pencil1Icon /> Edit profile
+              </Button>
+            </>
           ) : (
-            <ConnectButton username={username} connectionState={connectionState} targetUserId={user.id} />
+            <>
+              <ConnectButton username={username} connectionState={connectionState} targetUserId={user.id} />
+              <Button size="2" variant="outline" color="gray" onClick={() => navigate('/messages')}>
+                <MessageCircle size={14} /> Message
+              </Button>
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger>
+                  <IconButton variant="outline" color="gray" aria-label="More">
+                    <DotsHorizontalIcon />
+                  </IconButton>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" size="1">
+                  <DropdownMenu.Item onClick={() => { void copyProfileLink() }}>
+                    <LinkIcon size={14} /> Copy link
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item onClick={() => { void shareProfile() }}>
+                    <Share2 size={14} /> Share profile
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
+            </>
           )}
         </Flex>
 
-        <Text
-          size="2"
-          weight="medium"
-          className={isSelf ? 'tap-target' : undefined}
-          onClick={() => isSelf && navigate('/connections')}
-          style={isSelf ? { color: 'var(--accent-11)' } : undefined}
-        >
-          {compactCount(user.connectionCount)} Connections
-        </Text>
-
-        <Flex align="center" gap="5" pt="1" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-          {tabs.map((t) => (
-            <Text
-              key={t}
-              size="2"
-              weight="bold"
-              className="tap-target"
-              onClick={() => setActiveTab(t)}
-              style={{
-                color: activeTab === t ? 'var(--accent-9)' : 'var(--gray-11)',
-                paddingBottom: 8,
-                borderBottom: activeTab === t ? '2px solid var(--accent-9)' : '2px solid transparent',
-              }}
+        <Box style={{ minWidth: 0 }}>
+          <Flex align="center" gap="2">
+            <Heading as="h1" size="6" style={{ letterSpacing: '-0.02em' }}>{name}</Heading>
+            {user.isVerified && <BadgeCheck size={18} color="var(--accent)" aria-label="Verified" />}
+          </Flex>
+          {user.headline && <Text as="p" size="2" style={{ margin: '2px 0 0', color: 'var(--ink-2)' }}>{user.headline}</Text>}
+          <Flex align="center" gap="2" mt="1" wrap="wrap" style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>
+            {user.username && <span>@{user.username}</span>}
+            {user.location && <><span aria-hidden="true">·</span><span>{user.location}</span></>}
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              disabled={!isSelf}
+              onClick={() => navigate('/connections')}
+              style={{ border: 0, padding: 0, background: 'none', font: 'inherit', color: isSelf ? 'var(--accent)' : 'inherit', fontWeight: 600, cursor: isSelf ? 'pointer' : 'default' }}
             >
-              {t}
-            </Text>
-          ))}
-        </Flex>
+              {compactCount(user.connectionCount)} connections
+            </button>
+          </Flex>
+        </Box>
+
+        <TabBar tabs={tabs} value={activeTab} onChange={setActiveTab} />
 
         {activeTab === 'About' && <AboutTab user={user} />}
         {activeTab === 'Posts' && (

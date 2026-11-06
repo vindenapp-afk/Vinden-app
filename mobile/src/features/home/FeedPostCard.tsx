@@ -1,4 +1,3 @@
-import { PublicationLink } from "./PublicationLink";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -180,29 +179,6 @@ const compactCount = (n: number) =>
     : n >= 1000
       ? (n / 1000).toFixed(n < 10000 ? 1 : 0).replace(".0", "") + "k"
       : String(n);
-type FeedEvent = {
-  eventId?: string;
-  title?: string;
-  startAt?: string;
-  timezone?: string;
-  venue?: string;
-  attendeeCount?: number;
-};
-function eventDate(event: FeedEvent) {
-  if (!event.startAt || !Number.isFinite(new Date(event.startAt).getTime()))
-    return "";
-  try {
-    return new Date(event.startAt).toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: event.timezone || "UTC",
-    });
-  } catch {
-    return new Date(event.startAt).toLocaleDateString();
-  }
-}
 
 export function FeedPostCard({
   card,
@@ -228,12 +204,10 @@ export function FeedPostCard({
   onMore: () => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const { width } = useWindowDimensions();
   const own = !!currentUserId && card.authorId === currentUserId;
   const active = card.reaction ? REACTION_ART[card.reaction] : undefined;
-  const event = card.event as FeedEvent | null;
   const isWork = card.postType === "work";
-  const title = event?.title || card.title;
+  const title = card.title;
   const images = card.imageUris.length
     ? card.imageUris
     : card.image
@@ -241,9 +215,6 @@ export function FeedPostCard({
       : [];
   const onOpen = () => {
     if (isWork) router.push(("/work/" + card.id) as any);
-    else if (card.postType === "article")
-      router.push(("/blogs/" + card.id) as any);
-    else if (event?.eventId) router.push(("/events/" + event.eventId) as any);
     else router.push(("/posts/" + card.id) as any);
   };
   return (
@@ -269,7 +240,7 @@ export function FeedPostCard({
             uri={card.avatarUrl}
             name={card.name}
             color={card.avatarColor}
-            size={width < 360 ? 56 : 64}
+            size={40}
           />
         </Pressable>
         <View style={styles.authorCopy}>
@@ -330,13 +301,7 @@ export function FeedPostCard({
           style={styles.titleBlock}
         >
           <Text style={styles.typeLabel}>
-            {isWork
-              ? "WORK"
-              : event
-                ? "EVENT"
-                : card.postType === "article"
-                  ? "ARTICLE"
-                  : card.postType === "podcast" ? "PODCAST" : card.postType === "product" ? "PRODUCT" : "POST"}
+            {isWork ? "WORK" : card.postType === "job" ? "JOB" : "POST"}
           </Text>
           <Text style={styles.title}>{title}</Text>
           {card.summary && card.summary !== card.text ? (
@@ -349,45 +314,6 @@ export function FeedPostCard({
       {card.text ? <PostCopy key={card.text} text={card.text} /> : null}
       {images.length > 0 ? (
         <FeedMedia key={images.join("|")} uris={images} onOpen={onOpen} />
-      ) : null}
-      <PublicationLink publication={card.publication} />
-      {event ? (
-        <Pressable
-          onPress={onOpen}
-          accessibilityRole="button"
-          accessibilityLabel={"View event " + (event.title || "")}
-          style={styles.eventDetails}
-        >
-          <View style={{ flex: 1, gap: 4 }}>
-            {eventDate(event) ? (
-              <Text style={styles.eventMeta}>{eventDate(event)}</Text>
-            ) : null}
-            {event.venue ? (
-              <Text
-                numberOfLines={1}
-                style={[styles.eventMeta, { color: HOME.muted }]}
-              >
-                {event.venue}
-              </Text>
-            ) : null}
-            {typeof event.attendeeCount === "number" ? (
-              <Text style={[styles.eventMeta, { color: HOME.muted }]}>
-                {compactCount(event.attendeeCount)} attending
-              </Text>
-            ) : null}
-          </View>
-          <View style={styles.eventButton}>
-            <Text
-              style={{
-                fontSize: 13,
-                fontFamily: "Graphik-Medium",
-                color: HOME.blueText,
-              }}
-            >
-              View event
-            </Text>
-          </View>
-        </Pressable>
       ) : null}
       <View style={styles.actions}>
         <View style={styles.leftActions}>
@@ -495,7 +421,7 @@ export function FeedPostCard({
 
 const styles = StyleSheet.create({
   card: {
-    paddingTop: 16,
+    paddingTop: 12,
     borderBottomWidth: 1,
     borderBottomColor: HOME.line,
     backgroundColor: "#ffffff",
@@ -508,13 +434,13 @@ const styles = StyleSheet.create({
   authorCopy: { flex: 1, marginLeft: 12, minWidth: 0, paddingTop: 2 },
   authorName: {
     flexShrink: 1,
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: 14,
+    lineHeight: 20,
     fontFamily: "Graphik-Medium",
     color: HOME.dark,
   },
-  role: { fontSize: 13, lineHeight: 18, color: "#60646c", marginTop: 2 },
-  time: { fontSize: 12, lineHeight: 18, color: HOME.muted, marginTop: 1 },
+  role: { fontSize: 12, lineHeight: 16, color: "#334155", marginTop: 1 },
+  time: { fontSize: 11.5, lineHeight: 16, color: HOME.muted, marginTop: 0 },
   authorActions: { flexDirection: "row", marginLeft: 4, marginTop: -6 },
   iconAction: {
     width: 44,
@@ -537,9 +463,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  copyBlock: { marginHorizontal: HOME.side, marginTop: 14 },
+  copyBlock: { marginHorizontal: HOME.side, marginTop: 8 },
   measureCopy: { position: "absolute", top: 0, left: 0, right: 0, opacity: 0 },
-  body: { fontSize: 14, lineHeight: 20, color: HOME.dark },
+  body: { fontSize: 14, lineHeight: 20, color: "#334155" },
   expandAction: {
     alignSelf: "flex-end",
     minHeight: 32,
@@ -555,38 +481,20 @@ const styles = StyleSheet.create({
     fontFamily: "Graphik-Medium",
     color: HOME.dark,
   },
-  titleBlock: { marginHorizontal: HOME.side, marginTop: 14 },
+  titleBlock: { marginHorizontal: HOME.side, marginTop: 8 },
   typeLabel: {
     fontSize: 10,
     lineHeight: 16,
     letterSpacing: 0.8,
     fontFamily: "Graphik-Medium",
-    color: HOME.blueText,
+    color: HOME.muted,
   },
   title: {
-    fontSize: 18,
-    lineHeight: 25,
+    fontSize: 16,
+    lineHeight: 22,
     fontFamily: "Graphik-Medium",
     color: HOME.dark,
     marginTop: 2,
-  },
-  eventDetails: {
-    marginHorizontal: HOME.side,
-    padding: 12,
-    backgroundColor: "#f7f9ff",
-    borderRadius: 8,
-    marginTop: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  eventMeta: { fontSize: 12, lineHeight: 18, color: HOME.dark },
-  eventButton: {
-    paddingHorizontal: 12,
-    minHeight: 36,
-    justifyContent: "center",
-    borderRadius: 18,
-    backgroundColor: HOME.chipBlueBg,
   },
   actions: {
     marginTop: 6,
@@ -619,7 +527,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     flexDirection: "row",
     padding: 4,
-    borderRadius: 28,
+    borderRadius: 6,
     backgroundColor: "#ffffff",
     shadowColor: "#000000",
     shadowOpacity: 0.14,

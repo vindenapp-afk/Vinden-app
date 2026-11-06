@@ -112,7 +112,7 @@ export function ProfileCover({
           position: "absolute",
           left: 16,
           bottom: -32,
-          borderRadius: 36,
+          borderRadius: 6,
           borderWidth: 3,
           borderColor: "white",
         }}
@@ -180,7 +180,7 @@ export function ProfileChips({
           disabled={!onSelect || disabled}
           onPress={() => onSelect?.(s)}
           style={{
-            borderRadius: 20,
+            borderRadius: 6,
             paddingHorizontal: 10,
             paddingVertical: 4,
             borderWidth: 1,

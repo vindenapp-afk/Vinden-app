@@ -94,7 +94,7 @@ function Inbox({ query }: { query: string }) {
                     minWidth: 20,
                     height: 20,
                     paddingHorizontal: 5,
-                    borderRadius: 12,
+                    borderRadius: 8,
                     backgroundColor: C.blue,
                     alignItems: "center",
                     justifyContent: "center",

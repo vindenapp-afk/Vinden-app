@@ -54,7 +54,7 @@ function Recipients({
           minHeight: 44,
           borderWidth: 1,
           borderColor: HOME.line,
-          borderRadius: 22,
+          borderRadius: 6,
           paddingHorizontal: 16,
           color: HOME.dark,
           fontFamily: "Graphik-Regular",

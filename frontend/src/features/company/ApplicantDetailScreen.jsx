@@ -31,7 +31,7 @@ function Body({ companyId, jobId, applicationId }) {
       </Flex>
 
       <Flex align="center" gap="2">
-        <Badge color={sm.color} variant="soft" radius="full">{sm.label}</Badge>
+        <Badge color={sm.color} variant="soft">{sm.label}</Badge>
         <Text size="1" color="gray">Applied {new Date(data.appliedAt).toLocaleDateString()}</Text>
         <Text size="1" color="gray">· {data.job?.roleTitle}</Text>
       </Flex>
@@ -62,7 +62,7 @@ function Body({ companyId, jobId, applicationId }) {
             {data.interviews.map((iv) => (
               <Flex key={iv.id} align="center" justify="between" py="2" style={{ borderBottom: '1px solid var(--gray-4)' }}>
                 <Text size="2">{interviewTimeLabel(iv.scheduledAt)} · {iv.mode}</Text>
-                <Badge color={iv.status === 'cancelled' ? 'red' : iv.status === 'completed' ? 'green' : 'indigo'} variant="soft" radius="full">
+                <Badge color={iv.status === 'cancelled' ? 'red' : iv.status === 'completed' ? 'green' : 'indigo'} variant="soft">
                   {iv.status}
                 </Badge>
               </Flex>

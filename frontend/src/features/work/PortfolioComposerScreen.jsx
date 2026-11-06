@@ -276,7 +276,7 @@ export default function PortfolioComposerScreen() {
             {cover ? (
               <Box style={{ position: 'relative' }}>
                 <Box style={{ height: 150, borderRadius: 'var(--radius-4)', background: `center / cover no-repeat url(${JSON.stringify(cover.previewUrl)})`, opacity: cover.mediaId ? 1 : 0.6 }} />
-                <IconButton size="1" variant="solid" color="gray" radius="full" onClick={() => { URL.revokeObjectURL(cover.previewUrl); setCover(null) }} aria-label="Remove cover" style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.6)' }}>
+                <IconButton size="1" variant="solid" color="gray" onClick={() => { URL.revokeObjectURL(cover.previewUrl); setCover(null) }} aria-label="Remove cover" style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.6)' }}>
                   <Cross2Icon />
                 </IconButton>
               </Box>

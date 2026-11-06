@@ -37,8 +37,8 @@ function Results({ query, tab }: { query: string; tab: string }) {
   if (isError) return <Text variant="body" color="textMuted">Search is unavailable right now.</Text>
   if (!data) return null
 
-  const { posts = [], people = [], communities = [], events = [] } = data as any
-  if (posts.length + people.length + communities.length + events.length === 0) {
+  const { posts = [], people = [], communities = [] } = data as any
+  if (posts.length + people.length + communities.length === 0) {
     return <Text variant="body" color="textMuted" style={{ textAlign: 'center', paddingVertical: 32 }}>No results found for “{query.trim()}”.</Text>
   }
 
@@ -61,11 +61,6 @@ function Results({ query, tab }: { query: string; tab: string }) {
       <Section title={showAll ? 'Communities' : null} show={(showAll || tab === 'communities') && communities.length > 0}>
         {slice(communities, 3).map((c) => (
           <Row key={c.id} title={c.name} subtitle={c.stat} onPress={() => router.push(`/community/${c.id}` as any)} />
-        ))}
-      </Section>
-      <Section title={showAll ? 'Events' : null} show={(showAll || tab === 'events') && events.length > 0}>
-        {slice(events, 3).map((e) => (
-          <Row key={e.id} title={e.title} subtitle={[e.dateLabel, e.venue].filter(Boolean).join(' · ')} onPress={() => router.push(`/events/${e.id}` as any)} />
         ))}
       </Section>
       <Section title={showAll ? 'Posts' : null} show={(showAll || tab === 'posts') && posts.length > 0}>

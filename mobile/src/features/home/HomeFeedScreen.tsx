@@ -54,12 +54,6 @@ const REPORT_REASONS = [
   "Inappropriate content",
   "Something else",
 ];
-const SOON: Record<string, string> = {
-  blog: "Writing a blog",
-  podcast: "Adding a podcast",
-  event: "Hosting an event",
-  product: "Launching a product",
-};
 
 /**
  * Figma: Home/Pefect Home + the sheets in Home/{Filter Feeds, + Add New,
@@ -201,14 +195,6 @@ function FeedList({
       case "edit":
         if (card.postType === "work")
           router.push(("/work/" + card.id + "/edit") as any);
-        else if (
-          card.event &&
-          typeof card.event === "object" &&
-          "eventId" in card.event
-        )
-          router.push(("/events/" + card.event.eventId + "/edit") as any);
-        else if (card.postType === "article")
-          router.push(("/blogs/" + card.id + "/edit") as any);
         else router.push(("/posts/" + card.id + "/edit") as any);
         break;
       case "delete":
@@ -477,15 +463,9 @@ export default function HomeFeedScreen() {
   const [filter, setFilter] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [unavailableChoice, setUnavailableChoice] = useState("");
   const onAddChoose = (choice: AddNewChoice) => {
     if (choice === "post") router.push("/posts/new");
     else if (choice === "work") router.push("/work/new");
-    else if (choice === "blog") router.push("/blogs/new" as any);
-    else if (choice === "event") router.push("/events/new");
-    else if (choice === "podcast") router.push("/podcasts/new" as any);
-    else if (choice === "product") router.push("/products/new" as any);
-    else setUnavailableChoice(SOON[choice] + " is not available yet");
   };
   const unreadMessages = useTotalUnreadMessages(useSocketEvent);
   const unreadNotifications = useNotificationCount(useSocketEvent);
@@ -531,19 +511,6 @@ export default function HomeFeedScreen() {
         onClose={() => setAddOpen(false)}
         onChoose={onAddChoose}
       />
-      <BottomSheet
-        visible={!!unavailableChoice}
-        onClose={() => setUnavailableChoice("")}
-      >
-        <View style={{ padding: 20, gap: 16 }}>
-          <Label size={20}>{unavailableChoice}</Label>
-          <Pill
-            label="Close"
-            tone="gray"
-            onPress={() => setUnavailableChoice("")}
-          />
-        </View>
-      </BottomSheet>
     </View>
   );
 }

@@ -8,6 +8,7 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useConnections, useConnectionActions } from '../../services/connections.hooks.js'
 import { connectionName } from '../../services/connections.js'
 import { avatarColorFor } from '../../services/feed.js'
+import TabBar from '../../components/TabBar.jsx'
 
 function Row({ c, children }) {
   const navigate = useNavigate()
@@ -145,24 +146,7 @@ export default function ConnectionsScreen() {
           <Heading size="5">Connections</Heading>
         </Flex>
 
-        <Flex align="center" gap="5" px="5" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-          {['Requests', 'Connections'].map((t) => (
-            <Text
-              key={t}
-              size="2"
-              weight="bold"
-              className="tap-target"
-              onClick={() => setTab(t)}
-              style={{
-                color: tab === t ? 'var(--accent-9)' : 'var(--gray-11)',
-                paddingBottom: 8,
-                borderBottom: tab === t ? '2px solid var(--accent-9)' : '2px solid transparent',
-              }}
-            >
-              {t}
-            </Text>
-          ))}
-        </Flex>
+        <TabBar tabs={['Requests', 'Connections']} value={tab} onChange={setTab} />
 
         <Box px="5" style={{ flex: 1 }}>
           <QueryBoundary key={tab}>

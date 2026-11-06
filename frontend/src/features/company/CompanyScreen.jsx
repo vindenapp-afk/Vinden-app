@@ -8,6 +8,7 @@ import JobCard from '../../components/JobCard.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useCompany, useCompanyTab, useCompanyJobs, useFollowCompany } from '../../services/company.hooks.js'
 import { compactCount, SIZE_LABELS, TYPE_LABELS, STAGE_LABELS } from '../../services/company.js'
+import TabBar from '../../components/TabBar.jsx'
 
 const TABS = ['Overview', 'Jobs', 'People', 'About']
 
@@ -16,7 +17,6 @@ function OverviewTab({ id }) {
   const rails = [
     ['Highlights', data.highlights],
     ['Recent posts', data.posts],
-    ['Blogs', data.blogs],
   ].filter(([, items]) => (items ?? []).length > 0)
 
   if (rails.length === 0) {
@@ -136,7 +136,7 @@ function CompanyView({ id }) {
   return (
     <Flex direction="column" pb="6">
       <Box style={{ height: 110, background: company.banner ? `center / cover no-repeat url(${JSON.stringify(company.banner)})` : 'var(--accent-4)', flexShrink: 0, position: 'relative' }}>
-        <IconButton variant="solid" color="gray" radius="full" size="2" style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,0.4)' }} onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="solid" color="gray" size="2" style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,0.4)' }} onClick={() => navigate(-1)} aria-label="Back">
           <ArrowLeftIcon width="18" height="18" style={{ color: 'white' }} />
         </IconButton>
       </Box>
@@ -159,7 +159,7 @@ function CompanyView({ id }) {
 
         {company.industryTags.length > 0 && (
           <Flex gap="2" wrap="wrap">
-            {company.industryTags.map((t) => <Badge key={t} color="gray" variant="soft" radius="full">{t}</Badge>)}
+            {company.industryTags.map((t) => <Badge key={t} color="gray" variant="soft">{t}</Badge>)}
           </Flex>
         )}
 
@@ -181,26 +181,7 @@ function CompanyView({ id }) {
           )}
         </Flex>
 
-        <Flex align="center" gap="5" pt="1" style={{ borderBottom: '1px solid var(--gray-4)', overflowX: 'auto' }} className="no-scrollbar">
-          {TABS.map((t) => (
-            <Text
-              key={t}
-              size="2"
-              weight="bold"
-              className="tap-target"
-              onClick={() => setTab(t)}
-              style={{
-                color: tab === t ? 'var(--accent-9)' : 'var(--gray-11)',
-                paddingBottom: 8,
-                borderBottom: tab === t ? '2px solid var(--accent-9)' : '2px solid transparent',
-                flexShrink: 0,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {t}
-            </Text>
-          ))}
-        </Flex>
+        <TabBar tabs={TABS} value={tab} onChange={setTab} />
 
         <Box pt="2">
           <QueryBoundary key={`${id}-${tab}`}>

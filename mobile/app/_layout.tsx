@@ -47,8 +47,7 @@ function SessionRoutes() {
       "/verify-otp",
       "/account-verified",
       "/reset-password",
-    ].includes(path) ||
-    (__DEV__ && path.startsWith("/dev/"));
+    ].includes(path);
   if (!isPublic && status === "loading")
     return (
       <Box flex={1} alignItems="center" justifyContent="center">

@@ -75,7 +75,7 @@ function MembersView({ id }) {
               </Box>
             </Flex>
             {m.role !== 'member' && (
-              <Badge color={m.role === 'admin' ? 'amber' : m.role === 'moderator' ? 'orange' : 'blue'} variant="soft" radius="full">
+              <Badge color={m.role === 'admin' ? 'amber' : m.role === 'moderator' ? 'orange' : 'blue'} variant="soft">
                 {m.roleLabel}
               </Badge>
             )}

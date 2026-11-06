@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   addAction: { minHeight: 44, justifyContent: "center", marginLeft: 12 },
   addPill: {
     minHeight: 28,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingHorizontal: 11,
     paddingVertical: 4,
     flexDirection: "row",

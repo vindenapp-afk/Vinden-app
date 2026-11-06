@@ -5,17 +5,16 @@ import { ArrowLeftIcon, DotsHorizontalIcon, Pencil1Icon } from '@radix-ui/react-
 import { Flag, LogOut, ShieldCheck, Lock } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import PostCard from '../../components/PostCard.jsx'
-import EventCard from '../../components/EventCard.jsx'
 import Chip from '../../components/Chip.jsx'
 import ReasonSheet from '../../components/ReasonSheet.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
+import TabBar from '../../components/TabBar.jsx'
 import {
   useCommunity,
   useCommunityFeed,
   useCommunityActions,
 } from '../../services/communities.hooks.js'
-import { useCommunityEvents } from '../../services/events.hooks.js'
 
 const LEAVE_REASONS = [
   'Not relevant to me anymore',
@@ -58,28 +57,6 @@ function FeedTab({ id, navigate }) {
           onOpenComments={(pid) => navigate(`/posts/${pid}/comments`)}
         />
       ))}
-    </Flex>
-  )
-}
-
-function EventsTab({ id, canHost, navigate }) {
-  const { data } = useCommunityEvents(id)
-  return (
-    <Flex direction="column" gap="3" pt="2" pb="4">
-      {canHost && (
-        <Button size="2" variant="soft" onClick={() => navigate(`/host-event?community=${id}`)}>
-          Host an event
-        </Button>
-      )}
-      {data.events.length === 0 ? (
-        <Flex direction="column" align="center" justify="center" py="8" gap="2">
-          <Text size="2" color="gray" align="center">No events from this community yet.</Text>
-        </Flex>
-      ) : (
-        data.events.map((e) => (
-          <EventCard key={e.id} event={e} variant="full" onOpen={() => navigate(`/events/${e.id}`)} />
-        ))
-      )}
     </Flex>
   )
 }
@@ -257,7 +234,7 @@ function CommunityView({ id }) {
 
           <Flex align="center" gap="2">
             <Heading size="5">{community.name}</Heading>
-            {community.visibility === 'private' && <Badge color="gray" variant="soft" radius="full"><Lock size={11} /> Private</Badge>}
+            {community.visibility === 'private' && <Badge color="gray" variant="soft"><Lock size={11} /> Private</Badge>}
           </Flex>
           <Text size="2" color="gray">{community.description}</Text>
 
@@ -289,35 +266,11 @@ function CommunityView({ id }) {
                   : 'Join Community'}
           </Button>
 
-          <Flex align="center" gap="5" pt="1" style={{ borderBottom: '1px solid var(--gray-4)', overflowX: 'auto' }} className="no-scrollbar">
-            {['Feed', 'Events', 'About'].map((t) => (
-              <Text
-                key={t}
-                size="2"
-                weight="bold"
-                className="tap-target"
-                onClick={() => setTab(t)}
-                style={{
-                  color: tab === t ? 'var(--accent-9)' : 'var(--gray-11)',
-                  paddingBottom: 8,
-                  borderBottom: tab === t ? '2px solid var(--accent-9)' : '2px solid transparent',
-                  flexShrink: 0,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {t}
-              </Text>
-            ))}
-          </Flex>
+          <TabBar tabs={['Feed', 'About']} value={tab} onChange={setTab} />
 
           {tab === 'Feed' && (
             <QueryBoundary key={`feed-${id}`}>
               <FeedTab id={id} navigate={navigate} />
-            </QueryBoundary>
-          )}
-          {tab === 'Events' && (
-            <QueryBoundary key={`events-${id}`}>
-              <EventsTab id={id} canHost={joined && community.eventsEnabled} navigate={navigate} />
             </QueryBoundary>
           )}
           {tab === 'About' && <AboutTab community={community} isAdmin={isAdmin} navigate={navigate} />}

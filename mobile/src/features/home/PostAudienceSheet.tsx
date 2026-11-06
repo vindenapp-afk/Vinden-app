@@ -12,7 +12,7 @@ type JoinedCommunity = { id: string; name: string; description: string; profileU
 export type PostAudience = { visibility: 'everyone' | 'connections'; communityId?: string; communityName?: string }
 
 function Toggle({ checked, label, onChange }: { checked: boolean; label: string; onChange: () => void }) {
-  return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked }} aria-checked={checked} onPress={onChange} style={{ width: 42, height: 24, borderRadius: 12, borderWidth: 1, borderColor: checked ? HOME.blueText : '#b9bbc6', backgroundColor: checked ? HOME.blue : '#eeeff2', justifyContent: 'center', paddingHorizontal: 1 }}>
+  return <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked }} aria-checked={checked} onPress={onChange} style={{ width: 42, height: 24, borderRadius: 8, borderWidth: 1, borderColor: checked ? HOME.blueText : '#b9bbc6', backgroundColor: checked ? HOME.blue : '#eeeff2', justifyContent: 'center', paddingHorizontal: 1 }}>
     <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#ffffff', alignSelf: checked ? 'flex-end' : 'flex-start', borderWidth: 0.5, borderColor: '#c4c6cd' }} />
   </Pressable>
 }
@@ -49,7 +49,7 @@ export function PostAudienceSheet({ visible, audience, onChange, onClose }: { vi
         }} />
       </View>
       {showCommunities ? <View style={{ flexShrink: 1, paddingHorizontal: HOME.side, marginTop: 14 }}>
-        <View style={{ height: 40, borderRadius: 20, borderWidth: 1, borderColor: '#d8d9e0', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
+        <View style={{ height: 40, borderRadius: 6, borderWidth: 1, borderColor: '#d8d9e0', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 }}>
           <FIcon name="search" size={18} color={HOME.muted} />
           <TextInput accessibilityLabel="Search communities" placeholder="Search communities" placeholderTextColor={HOME.muted} value={search} onChangeText={setSearch} style={{ flex: 1, fontSize: 14, fontFamily: 'Graphik-Regular', color: HOME.dark, padding: 0 }} />
         </View>

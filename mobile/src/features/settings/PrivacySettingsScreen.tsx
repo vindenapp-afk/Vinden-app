@@ -71,7 +71,7 @@ function Choices({
               gap: 8,
               alignItems: "center",
               paddingHorizontal: radio ? 0 : 12,
-              borderRadius: 24,
+              borderRadius: 6,
               borderWidth: radio ? 0 : 1,
               borderColor: value === option ? "#b7c9ff" : S.line,
               backgroundColor: radio

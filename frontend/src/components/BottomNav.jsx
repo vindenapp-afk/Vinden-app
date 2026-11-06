@@ -2,14 +2,10 @@ import { Flex, Text } from '@radix-ui/themes'
 import FIcon from './FIcon.jsx'
 import { useNavigate, useLocation } from 'react-router-dom'
 
-// Figma's bottom tab bar has 5 tabs: Home, Community, Events, Work (the
-// "show your work" portfolio/vouching feed) and Jobs (a separate, still
-// unbuilt section) — confirmed by inspecting the nav bar on both the Home
-// and Work frames, which both render all 5 tabs.
+// Primary tabs on phone widths.
 const TABS = [
   { id: 'home', label: 'Home', path: '/home', icon: 'homeOutline', activeIcon: 'homeSolid' },
   { id: 'community', label: 'Community', path: '/community', icon: 'people', activeIcon: 'audience' },
-  { id: 'events', label: 'Events', path: '/events', icon: 'events', activeIcon: 'eventsActive' },
   { id: 'work', label: 'Work', path: '/work', icon: 'briefcase', activeIcon: 'workActive' },
   { id: 'jobs', label: 'Jobs', path: '/jobs', icon: 'jobs', activeIcon: 'jobsActive' },
 ]

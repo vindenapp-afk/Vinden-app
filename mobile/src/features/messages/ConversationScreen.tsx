@@ -73,7 +73,7 @@ function Bubble({ message, isGroup }: { message: any; isGroup: boolean }) {
             style={{
               width: 200,
               height: 200,
-              borderRadius: 12,
+              borderRadius: 8,
               marginBottom: message.text ? 8 : 0,
             }}
             resizeMode="cover"

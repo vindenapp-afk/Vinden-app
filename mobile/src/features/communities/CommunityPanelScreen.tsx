@@ -136,7 +136,7 @@ function Moderator({ id }: { id: string }) {
           <Notice error message={reports.error.message} />
         </View>
       ) : (
-        ["post", "comment", "profile", "event"].map((type) => {
+        ["post", "comment", "profile"].map((type) => {
           const rows = reportRows.filter((r: any) => r.entityType === type);
           return (
             <View
@@ -153,9 +153,7 @@ function Moderator({ id }: { id: string }) {
                   ? "Flagged Users"
                   : type === "post"
                     ? "Reported Posts"
-                    : type === "comment"
-                      ? "Reported comments"
-                      : "Reported Events"}{" "}
+                    : "Reported comments"}{" "}
                 ({rows.length})
               </Label>
               {reports.isPending ? (
@@ -175,7 +173,7 @@ function Moderator({ id }: { id: string }) {
                         width: 280,
                         borderWidth: 1,
                         borderColor: C.line,
-                        borderRadius: 12,
+                        borderRadius: 8,
                         padding: 16,
                         gap: 12,
                         backgroundColor:
@@ -377,7 +375,6 @@ function Analyst({ id }: { id: string }) {
           </View>
           <View style={{ flexDirection: "row", gap: 12 }}>
             <Stat label="Comments" value={e.comments} />
-            <Stat label="Events" value={e.eventsCreated} />
           </View>
           <Stat
             label="Most active day"
@@ -603,16 +600,6 @@ function Panel({ id }: { id: string }) {
               );
             }}
           />
-          {c.eventsEnabled ? (
-            <Pill
-              label="Host Event"
-              tone="soft"
-              onPress={() => {
-                setAdd(false);
-                router.push(`/community/${id}/event` as any);
-              }}
-            />
-          ) : null}
         </View>
       </BottomSheet>
     </View>

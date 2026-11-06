@@ -100,13 +100,13 @@ export function WorkBlock({ block: b }: { block: any }) {
     return (
       <Image
         source={{ uri: mediaUrl }}
-        style={{ width: "100%", height: 220, borderRadius: 12 }}
+        style={{ width: "100%", height: 220, borderRadius: 8 }}
         resizeMode="contain"
       />
     );
   if (b.kind === "image" || b.kind === "file")
     return (
-      <View style={{ padding: 16, borderRadius: 12, backgroundColor: C.gray }}>
+      <View style={{ padding: 16, borderRadius: 8, backgroundColor: C.gray }}>
         <Copy>{b.text || "Attached " + b.kind}</Copy>
         {b.url ? (
           <Pill
@@ -141,7 +141,7 @@ export function WorkBlock({ block: b }: { block: any }) {
   if (b.kind === "code")
     return (
       <View
-        style={{ padding: 16, borderRadius: 12, backgroundColor: "#f4f5f7" }}
+        style={{ padding: 16, borderRadius: 8, backgroundColor: "#f4f5f7" }}
       >
         <Text
           selectable
@@ -295,7 +295,7 @@ function WorkView({ id }: { id: string }) {
               style={{
                 padding: 16,
                 gap: 12,
-                borderRadius: 16,
+                borderRadius: 8,
                 borderWidth: 1,
                 borderColor: C.line,
               }}

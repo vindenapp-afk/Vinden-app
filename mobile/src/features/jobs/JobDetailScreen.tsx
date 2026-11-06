@@ -146,7 +146,7 @@ function JobView({ id }: { id: string }) {
             style={{
               borderWidth: 1,
               borderColor: C.line,
-              borderRadius: 12,
+              borderRadius: 8,
               paddingHorizontal: 16,
             }}
           >
@@ -192,7 +192,7 @@ function JobView({ id }: { id: string }) {
                   padding: 12,
                   borderWidth: 1,
                   borderColor: C.line,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   flexDirection: "row",
                   gap: 10,
                   alignItems: "center",

@@ -55,7 +55,7 @@ function PhotoHeader({ user, m }) {
   return (
     <Box>
       <Box style={{ position: 'relative', height: 96, borderRadius: 'var(--radius-4)', overflow: 'hidden', background: user.coverImageUrl ? `center / cover no-repeat url(${JSON.stringify(user.coverImageUrl)})` : 'var(--accent-4)' }}>
-        <IconButton size="2" radius="full" variant="solid" color="gray" disabled={!!busy} onClick={() => pick('cover')} aria-label="Change cover photo" style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.45)' }}>
+        <IconButton size="2" variant="solid" color="gray" disabled={!!busy} onClick={() => pick('cover')} aria-label="Change cover photo" style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.45)' }}>
           <CameraIcon />
         </IconButton>
       </Box>
@@ -64,7 +64,7 @@ function PhotoHeader({ user, m }) {
           <Flex align="center" justify="center" style={{ width: 64, height: 64, borderRadius: '50%', border: '3px solid var(--color-surface)', overflow: 'hidden', background: user.avatarUrl ? `center / cover no-repeat url(${JSON.stringify(user.avatarUrl)})` : 'var(--accent-9)' }}>
             {!user.avatarUrl && <PersonIcon width="24" height="24" style={{ color: 'white' }} />}
           </Flex>
-          <IconButton size="1" radius="full" variant="solid" disabled={!!busy} onClick={() => pick('avatar')} aria-label="Change profile photo" style={{ position: 'absolute', bottom: 0, right: 0 }}>
+          <IconButton size="1" variant="solid" disabled={!!busy} onClick={() => pick('avatar')} aria-label="Change profile photo" style={{ position: 'absolute', bottom: 0, right: 0 }}>
             <CameraIcon />
           </IconButton>
         </Box>
@@ -175,7 +175,7 @@ function Editor({ username }) {
       <Flex direction="column" gap="3">
         <Flex align="center" justify="between">
           <Heading as="h2" size="4">Experience</Heading>
-          <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/experience')} aria-label="Add experience">
+          <IconButton size="1" variant="soft" onClick={() => navigate('/profile/edit/experience')} aria-label="Add experience">
             <PlusIcon />
           </IconButton>
         </Flex>
@@ -197,7 +197,7 @@ function Editor({ username }) {
       <Flex direction="column" gap="3">
         <Flex align="center" justify="between">
           <Heading as="h2" size="4">Education</Heading>
-          <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/education')} aria-label="Add education">
+          <IconButton size="1" variant="soft" onClick={() => navigate('/profile/edit/education')} aria-label="Add education">
             <PlusIcon />
           </IconButton>
         </Flex>
@@ -219,7 +219,7 @@ function Editor({ username }) {
       <Flex direction="column" gap="3">
         <Flex align="center" justify="between">
           <Heading as="h2" size="4">Skills</Heading>
-          <IconButton size="1" variant="soft" radius="full" onClick={() => navigate('/profile/edit/skills')} aria-label="Edit skills">
+          <IconButton size="1" variant="soft" onClick={() => navigate('/profile/edit/skills')} aria-label="Edit skills">
             <Pencil1Icon />
           </IconButton>
         </Flex>

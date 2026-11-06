@@ -176,7 +176,7 @@ function Body({ postId }: { postId: string }) {
                       color: C.blue,
                       paddingHorizontal: 7,
                       paddingVertical: 4,
-                      borderRadius: 12,
+                      borderRadius: 8,
                       backgroundColor: "#edf2ff",
                     }}
                   >
@@ -341,7 +341,7 @@ function Body({ postId }: { postId: string }) {
               flex: 1,
               minHeight: 44,
               maxHeight: 120,
-              borderRadius: 24,
+              borderRadius: 6,
               borderWidth: 1,
               borderColor: C.line,
               paddingHorizontal: 16,

@@ -60,7 +60,7 @@ function Card({ work }: { work: any }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 24 }}>
         <View
           style={{
-            borderRadius: 20,
+            borderRadius: 6,
             borderWidth: 1,
             borderColor: C.line,
             paddingHorizontal: 12,
@@ -279,7 +279,7 @@ export default function WorkScreen() {
                   style={{
                     paddingHorizontal: 10,
                     paddingVertical: 4,
-                    borderRadius: 20,
+                    borderRadius: 6,
                     backgroundColor: scope === s.key ? "#eef4ff" : C.gray,
                     borderWidth: 1,
                     borderColor: scope === s.key ? "#b4caff" : C.line,

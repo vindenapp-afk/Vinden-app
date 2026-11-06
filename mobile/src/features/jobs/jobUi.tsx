@@ -44,7 +44,7 @@ export function JobButton({
       style={{
         minHeight: 32,
         paddingHorizontal: 16,
-        borderRadius: 24,
+        borderRadius: 6,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: background,
@@ -207,7 +207,7 @@ export function JobChips({
             borderWidth: 1,
             borderColor: selected.includes(o.key) ? "#afc6ff" : C.line,
             backgroundColor: selected.includes(o.key) ? "#edf3ff" : C.gray,
-            borderRadius: 18,
+            borderRadius: 6,
             paddingHorizontal: 10,
             paddingVertical: 4,
           }}

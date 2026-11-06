@@ -59,8 +59,8 @@ function Results({ query, tab }) {
   if (isError) return <Text size="2" color="gray" px="5">Search is unavailable right now.</Text>
   if (!data) return null
 
-  const { posts = [], people = [], communities = [], events = [] } = data
-  const total = posts.length + people.length + communities.length + events.length
+  const { posts = [], people = [], communities = [] } = data
+  const total = posts.length + people.length + communities.length
   if (total === 0) {
     return (
       <Flex direction="column" align="center" justify="center" gap="2" py="8" px="5">
@@ -92,11 +92,6 @@ function Results({ query, tab }) {
         ))}
       </Section>
 
-      <Section title={showAll ? 'Events' : null} show={(showAll || tab === 'events') && events.length > 0}>
-        {slice(events, 3).map((e) => (
-          <SimpleRow key={e.id} title={e.title} subtitle={[e.dateLabel, e.venue].filter(Boolean).join(' · ')} onOpen={() => navigate(`/events/${e.id}`)} />
-        ))}
-      </Section>
 
       <Section title={showAll ? 'Posts' : null} show={(showAll || tab === 'posts') && posts.length > 0}>
         {slice(posts, 5).map((p) => (

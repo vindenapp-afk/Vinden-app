@@ -1,4 +1,4 @@
-import { BRAND } from "../../src/brand/palette";
+import { T } from "../../src/brand/tokens";
 ﻿import type { ComponentProps } from "react";
 import { Pressable, useWindowDimensions } from "react-native";
 import { Text } from "@hatch/ui";
@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIcon } from "../../src/components/FIcon";
 import type { FigmaIconName } from "../../src/components/figmaIcons.generated";
 
-// 5 tabs as in Figma's bottom nav: Home, Community, Events, Work, Jobs. Profile
+// Bottom tabs: Home, Community, Work, Jobs. Profile
 // is NOT a tab — it is reached from the avatar on the Home header.
 // Measured (pt): 53pt bar (+ safe area), icon 26, 13pt Medium label; active is
 // brand blue with a solid Home glyph, inactive is grey (#8b8d98).
@@ -24,27 +24,21 @@ const TABS: {
     icon: "people",
     activeIcon: "audience",
   },
-  {
-    name: "events",
-    title: "Events",
-    icon: "events",
-    activeIcon: "eventsActive",
-  },
   { name: "work", title: "Work", icon: "briefcase", activeIcon: "workActive" },
   { name: "jobs", title: "Jobs", icon: "jobs", activeIcon: "jobsActive" },
 ];
 
-const ACTIVE = BRAND.blue;
-const INACTIVE = "#6b6e7a";
+const ACTIVE = T.ink;
+const INACTIVE = T.ink3;
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const availableWidth = Math.min(width, 393);
-  const labelSize = availableWidth < 350 ? 11 : availableWidth < 390 ? 12 : 13;
+  const labelSize = availableWidth < 350 ? 10 : 11;
   const barHeight = Math.max(
-    53,
-    36 + Math.ceil(16 * Math.min(fontScale, 1.25)),
+    50,
+    34 + Math.ceil(14 * Math.min(fontScale, 1.25)),
   );
   return (
     <Tabs
@@ -57,7 +51,7 @@ export default function TabsLayout() {
           paddingTop: 8,
           paddingBottom: insets.bottom,
           backgroundColor: "#ffffff",
-          borderTopColor: "#ececf0",
+          borderTopColor: T.line,
           borderTopWidth: 1,
         },
         tabBarButton: ({ style, ref, ...props }) => (
@@ -67,7 +61,7 @@ export default function TabsLayout() {
             style={[style, { padding: 0 }]}
           />
         ),
-        tabBarIconStyle: { height: 26, flexShrink: 0 },
+        tabBarIconStyle: { height: 22, flexShrink: 0 },
         tabBarLabelStyle: {
           fontSize: 13,
           lineHeight: 16,
@@ -105,7 +99,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ focused, color }) => (
               <FIcon
                 name={focused && t.activeIcon ? t.activeIcon : t.icon}
-                size={26}
+                size={22}
                 color={String(color)}
               />
             ),

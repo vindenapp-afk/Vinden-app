@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 10,
     top: 10,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: "rgba(28,32,36,0.7)",
     paddingHorizontal: 9,
     paddingVertical: 5,

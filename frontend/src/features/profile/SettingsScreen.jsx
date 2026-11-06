@@ -5,10 +5,6 @@ import { Building2, User, ShieldCheck, Bell, Lock, FileText } from 'lucide-react
 import PhoneShell from '../../components/PhoneShell.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 
-// Only the settings screens that are actually wired to the API. The mock-only
-// ones (Integrations / Billing / Campus Rep / Communities-Feed / Advanced /
-// the separate SettingsProfile screen) are hidden until they have a backend —
-// their routes still exist so a stale deep link doesn't 404.
 const SETTINGS_ITEMS = [
   { label: 'Edit profile', icon: Pencil1Icon, path: '/profile/edit' },
   { label: 'Account', icon: User, path: '/settings/account' },
@@ -53,7 +49,7 @@ export default function SettingsScreen() {
           ))}
         </Flex>
         <Box height="8" />
-        <Box px="4"><Button variant="soft" color="red" radius="full" style={{ width: '100%' }} onClick={signOut}>Sign out</Button></Box>
+        <Box px="4"><Button variant="soft" color="red" style={{ width: '100%' }} onClick={signOut}>Sign out</Button></Box>
       </Flex>
     </PhoneShell>
   )

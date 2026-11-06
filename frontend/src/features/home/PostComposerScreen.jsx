@@ -207,7 +207,7 @@ export default function PostComposerScreen() {
                 size="1"
                 variant="solid"
                 color="gray"
-                radius="full"
+               
                 onClick={() => { if (image.previewUrl) URL.revokeObjectURL(image.previewUrl); setImage(null) }}
                 aria-label="Remove image"
                 style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(0,0,0,0.6)' }}

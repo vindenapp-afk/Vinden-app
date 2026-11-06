@@ -21,7 +21,7 @@ function Stat({
         minHeight: 150,
         borderWidth: 1,
         borderColor: C.line,
-        borderRadius: 16,
+        borderRadius: 8,
         padding: 16,
         gap: 12,
       }}
@@ -74,7 +74,7 @@ function Body() {
       <View
         style={{
           padding: 16,
-          borderRadius: 16,
+          borderRadius: 8,
           backgroundColor: "#edf3ff",
           gap: 8,
         }}
@@ -89,13 +89,6 @@ function Body() {
         </Copy>
       </View>
       <Label size={18}>About these insights</Label>
-      {__DEV__ ? (
-        <Pill
-          label="Preview premium & match designs"
-          tone="gray"
-          onPress={() => router.push("/dev/work" as any)}
-        />
-      ) : null}
       <Copy muted>
         Views and recruiter interest reflect recorded activity. A trending skill
         appears when your work receives skill vouches.

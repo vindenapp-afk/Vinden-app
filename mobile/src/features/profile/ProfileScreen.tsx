@@ -156,7 +156,7 @@ function About({ user, vouched }: { user: any; vouched: any[] }) {
                 accessibilityLabel={"Open " + l.platform}
                 onPress={() => Linking.openURL(l.url)}
                 style={{
-                  borderRadius: 24,
+                  borderRadius: 6,
                   paddingHorizontal: 14,
                   paddingVertical: 10,
                   backgroundColor: C.gray,
@@ -214,16 +214,15 @@ function Posts({
 }: {
   username: string;
   self: boolean;
-  initialFilter?: "all" | "media" | "blog";
+  initialFilter?: "all" | "media";
 }) {
   const q = useProfilePosts(username),
     { user } = useAuth(),
-    [filter, setFilter] = useState<"all" | "media" | "blog">(initialFilter);
+    [filter, setFilter] = useState<"all" | "media">(initialFilter);
   const cards = q.data.cards.filter(
     (c) =>
       c.postType !== "work" &&
-      (filter === "all" ||
-        (filter === "media" ? !!c.image : c.postType === "blog")),
+      (filter === "all" || !!c.image),
   );
   return (
     <View>
@@ -241,25 +240,17 @@ function Posts({
           }
         >
           <ProfileChips
-            items={["All posts", "Highlights", "Blogs"]}
-            selected={[
-              filter === "all"
-                ? "All posts"
-                : filter === "media"
-                  ? "Highlights"
-                  : "Blogs",
-            ]}
+            items={["All posts", "Highlights"]}
+            selected={[filter === "all" ? "All posts" : "Highlights"]}
             onSelect={(v) =>
               setFilter(
-                v === "Highlights" ? "media" : v === "Blogs" ? "blog" : "all",
+                v === "Highlights" ? "media" : "all",
               )
             }
           />
           {filter !== "all" ? (
             <Pill
-              label={
-                filter === "media" ? "View all highlights" : "View all blogs"
-              }
+              label="View all highlights"
               tone="gray"
               onPress={() =>
                 router.push(
@@ -283,11 +274,7 @@ function Posts({
       {!cards.length ? (
         <View style={{ padding: 32, alignItems: "center", gap: 8 }}>
           <Label>
-            {filter === "blog"
-              ? "No blogs yet"
-              : filter === "media"
-                ? "No highlights yet"
-                : "No Posts Yet"}
+            {filter === "media" ? "No highlights yet" : "No Posts Yet"}
           </Label>
           <Copy muted>
             {self
@@ -378,7 +365,7 @@ function Work({ username, self }: { username: string; self: boolean }) {
                 style={{
                   borderWidth: 1,
                   borderColor: C.line,
-                  borderRadius: 20,
+                  borderRadius: 6,
                   paddingHorizontal: 12,
                   paddingVertical: 4,
                 }}
@@ -575,11 +562,6 @@ function Profile({ username }: { username: string }) {
                 {user.isHatchPro ? (
                   <View accessibilityLabel="Vinden Pro">
                     <FIcon name="profilePro" size={22} color="#d2a521" />
-                  </View>
-                ) : null}
-                {user.isCampusRep ? (
-                  <View accessibilityLabel="Campus representative">
-                    <FIcon name="profileCampus" size={22} color="#9c886a" />
                   </View>
                 ) : null}
                 {user.isVerified ? (
@@ -868,7 +850,7 @@ export function ProfilePostsScreen({
     <View style={{ flex: 1, backgroundColor: "white" }}>
       <Header
         title={
-          type === "media" ? "Highlights" : type === "blog" ? "Blogs" : "Posts"
+          type === "media" ? "Highlights" : "Posts"
         }
         fallback={"/profile/" + username}
       />
@@ -878,7 +860,7 @@ export function ProfilePostsScreen({
             username={username}
             self={username === user?.username}
             initialFilter={
-              type === "media" ? "media" : type === "blog" ? "blog" : "all"
+              type === "media" ? "media" : "all"
             }
           />
         </QueryBoundary>

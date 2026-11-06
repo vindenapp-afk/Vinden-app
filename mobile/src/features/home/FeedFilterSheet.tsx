@@ -4,12 +4,7 @@ import { BottomSheet } from "../../components/BottomSheet";
 
 export const FEED_FILTERS: { id: string; label: string }[] = [
   { id: "post", label: "Post" },
-  { id: "short", label: "Short" },
   { id: "work", label: "Work" },
-  { id: "blog", label: "Blog" },
-  { id: "podcast", label: "Podcast" },
-  { id: "event", label: "Event" },
-  { id: "product", label: "Product" },
 ];
 
 // Post types each filter id matches — mirrors frontend/src/features/home/HomeFeedScreen.jsx's
@@ -18,23 +13,13 @@ export const FEED_FILTERS: { id: string; label: string }[] = [
 export const FILTER_POST_TYPES: Record<string, string[]> = {
   post: ["text", "media"],
   work: ["work"],
-  blog: ["article"],
-  event: ["event"],
-  short: ["short_video"],
-  podcast: ["podcast"],
-  product: ["product"],
 };
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const ART: Record<string, number> = {
   all: require("../../../assets/home/flt-all.png"),
   post: require("../../../assets/home/flt-post.png"),
-  short: require("../../../assets/home/flt-short.png"),
   work: require("../../../assets/home/flt-work.png"),
-  blog: require("../../../assets/home/flt-blog.png"),
-  podcast: require("../../../assets/home/flt-podcast.png"),
-  event: require("../../../assets/home/flt-event.png"),
-  product: require("../../../assets/home/flt-product.png"),
 };
 
 function Chip({
@@ -57,7 +42,7 @@ function Chip({
       accessibilityState={{ selected }}
       style={{
         minHeight: 44,
-        borderRadius: 22,
+        borderRadius: 6,
         paddingHorizontal: compact ? 8 : 12,
         paddingVertical: 8,
         flexDirection: "row",

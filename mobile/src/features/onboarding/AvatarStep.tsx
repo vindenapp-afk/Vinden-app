@@ -107,7 +107,7 @@ export default function AvatarStep({ data, setData, onBack, onNext, total }: Ste
               accessibilityRole="button"
               accessibilityLabel={`Avatar ${a.id.replace('avatar-', '')}`}
               onPress={() => setData({ ...data, avatar: { type: 'preset', color: a.color, id: a.id }, avatarFile: undefined })}
-              style={{ width: 51, height: 51, borderRadius: 26, borderWidth: selected ? 2 : 0, borderColor: '#2979ff' }}
+              style={{ width: 51, height: 51, borderRadius: 6, borderWidth: selected ? 2 : 0, borderColor: '#2979ff' }}
             >
               <AvatarCell col={a.col} row={a.row} size={selected ? 47 : 51} />
             </Pressable>
@@ -127,7 +127,7 @@ export default function AvatarStep({ data, setData, onBack, onNext, total }: Ste
         style={{
           marginTop: 22.5,
           height: ONB.control,
-          borderRadius: 999,
+          borderRadius: 6,
           borderWidth: 1,
           borderColor: '#9aa8ef',
           flexDirection: 'row',

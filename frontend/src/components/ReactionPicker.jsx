@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Flex, Text } from '@radix-ui/themes'
+import { Box, Flex } from '@radix-ui/themes'
 import { ThumbsUp } from 'lucide-react'
 import { REACTIONS, reactionFor } from '../data/commentsData.js'
 
@@ -120,10 +120,9 @@ export default function ReactionPicker({ reaction, count, onChange, size = 16 })
         </>
       )}
 
-      <Flex
-        align="center"
-        gap="1"
-        className="tap-target action-hit"
+      <span
+        className="tap-target feed-action"
+        aria-pressed={!!active}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerLeave}
@@ -132,14 +131,12 @@ export default function ReactionPicker({ reaction, count, onChange, size = 16 })
         style={{ userSelect: 'none' }}
       >
         {active ? (
-          <Text style={{ fontSize: size + 2, lineHeight: 1 }}>{active.emoji}</Text>
+          <span style={{ fontSize: size + 1, lineHeight: 1 }}>{active.emoji}</span>
         ) : (
-          <ThumbsUp size={size} color="var(--gray-10)" />
+          <ThumbsUp size={size} aria-hidden="true" />
         )}
-        <Text size="2" color={active ? undefined : 'gray'} weight={active ? 'medium' : 'regular'}>
-          {count}
-        </Text>
-      </Flex>
+        <span>{count > 0 ? count : active ? active.label : 'Like'}</span>
+      </span>
     </Box>
   )
 }

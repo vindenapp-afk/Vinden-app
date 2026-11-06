@@ -8,19 +8,12 @@ const items: {
   label: string;
   icon: FigmaIconName;
   path: string;
-  preview?: boolean;
 }[] = [
   { label: "Company", icon: "company", path: "/company/new" },
   { label: "Account", icon: "user", path: "/settings/account" },
   { label: "Profile", icon: "profile", path: "/profile/edit" },
   { label: "Privacy & Visibility", icon: "privacy", path: "/settings/privacy" },
   { label: "Notifications", icon: "bell", path: "/settings/notifications" },
-  {
-    label: "Integrations",
-    icon: "layers",
-    path: "/dev/settings?section=integrations",
-    preview: true,
-  },
   {
     label: "Communities & Feed",
     icon: "people",
@@ -32,27 +25,9 @@ const items: {
     path: "/settings/security",
   },
   {
-    label: "Campus Representative",
-    icon: "badge",
-    path: "/dev/settings?section=campus",
-    preview: true,
-  },
-  {
     label: "Data & Legal",
     icon: "communityFeed",
     path: "/settings/data-legal",
-  },
-  {
-    label: "Billing & Payments",
-    icon: "receipt",
-    path: "/dev/settings?section=billing",
-    preview: true,
-  },
-  {
-    label: "Advanced",
-    icon: "settings",
-    path: "/dev/settings?section=advanced",
-    preview: true,
   },
 ];
 export default function SettingsScreen() {
@@ -62,7 +37,6 @@ export default function SettingsScreen() {
       <Header title="Settings" fallback="/(tabs)/home" />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {items
-          .filter((i) => !i.preview || __DEV__)
           .map((i) => (
             <Pressable
               key={i.label}

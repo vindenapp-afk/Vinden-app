@@ -42,9 +42,11 @@ export default function PostOptionsMenu({
         <DropdownMenu.Separator />
         {isOwn ? (
           <>
-            <DropdownMenu.Item onClick={onEdit}>
-              <Pencil size={14} /> Edit
-            </DropdownMenu.Item>
+            {onEdit && (
+              <DropdownMenu.Item onClick={onEdit}>
+                <Pencil size={14} /> Edit
+              </DropdownMenu.Item>
+            )}
             <DropdownMenu.Item color="red" onClick={onDelete}>
               <Trash2 size={14} /> Delete
             </DropdownMenu.Item>

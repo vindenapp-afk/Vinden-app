@@ -72,7 +72,7 @@ export function CommunityReasonSheet({
             height: 40,
             borderWidth: 1,
             borderColor: C.line,
-            borderRadius: 24,
+            borderRadius: 6,
             paddingHorizontal: 16,
             flexDirection: "row",
             alignItems: "center",

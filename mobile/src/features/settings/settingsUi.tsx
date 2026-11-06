@@ -1,4 +1,5 @@
 import { BRAND } from "../../brand/palette";
+import { T } from "../../brand/tokens";
 import type { ReactNode } from "react";
 import {
   Pressable,
@@ -43,10 +44,10 @@ export function SettingsBoundary({
   );
 }
 export const S = {
-  dark: BRAND.navy,
-  muted: "#777b87",
+  dark: T.ink,
+  muted: T.ink3,
   blue: BRAND.blue,
-  line: "#d9dbe4",
+  line: T.line,
 };
 export function SettingsPage({
   title,
@@ -158,7 +159,7 @@ export function SettingsAction({
         minHeight: 44,
         alignSelf: "flex-start",
         justifyContent: "center",
-        borderRadius: 24,
+        borderRadius: 6,
         paddingHorizontal: 14,
         backgroundColor: disabled ? "#efeff3" : danger ? "#ffebee" : "#edf2ff",
       }}
@@ -223,7 +224,7 @@ export function SettingsField(props: TextInputProps) {
         minHeight: 44,
         borderWidth: 1,
         borderColor: S.line,
-        borderRadius: 28,
+        borderRadius: 6,
         paddingHorizontal: 16,
         paddingVertical: 10,
         fontFamily: "Graphik-Regular",
@@ -269,7 +270,7 @@ export function SettingsToggle({
           style={{
             width: 44,
             height: 26,
-            borderRadius: 15,
+            borderRadius: 8,
             borderWidth: 1,
             borderColor: checked ? "#b9cafc" : "#c6c9d4",
             backgroundColor: checked ? "#b9cafc" : "#efeff3",
@@ -281,7 +282,7 @@ export function SettingsToggle({
             style={{
               width: 22,
               height: 22,
-              borderRadius: 12,
+              borderRadius: 8,
               backgroundColor: checked ? S.blue : "white",
               borderWidth: 1,
               borderColor: checked ? S.blue : "#c6c9d4",

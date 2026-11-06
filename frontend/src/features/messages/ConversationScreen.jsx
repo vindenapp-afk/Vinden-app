@@ -177,7 +177,7 @@ function Thread({ conversationId }) {
               onKeyDown={(e) => { if (e.key === 'Enter') doSend() }}
               style={{ flex: 1 }}
             />
-            <IconButton radius="full" onClick={doSend} aria-label="Send" disabled={!draft.trim() || send.isPending}>
+            <IconButton onClick={doSend} aria-label="Send" disabled={!draft.trim() || send.isPending}>
               <PaperPlaneIcon />
             </IconButton>
           </Flex>

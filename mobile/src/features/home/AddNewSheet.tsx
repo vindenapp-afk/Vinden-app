@@ -11,33 +11,13 @@ const ITEMS = [
     label: "Add Work",
     art: require("../../../assets/home/add-work.png"),
   },
-  {
-    id: "blog",
-    label: "Write a Blog",
-    art: require("../../../assets/home/add-blog.png"),
-  },
-  {
-    id: "podcast",
-    label: "Add Podcast",
-    art: require("../../../assets/home/add-podcast.png"),
-  },
-  {
-    id: "event",
-    label: "Host Event",
-    art: require("../../../assets/home/add-event.png"),
-  },
-  {
-    id: "product",
-    label: "Launch Product",
-    art: require("../../../assets/home/add-product.png"),
-  },
 ] as const;
 
 export type AddNewChoice = "post" | (typeof ITEMS)[number]["id"];
 
 const pill = {
   minHeight: 44,
-  borderRadius: 22,
+  borderRadius: 6,
   paddingHorizontal: 16,
   paddingVertical: 10,
   flexDirection: "row",
@@ -84,16 +64,11 @@ export function AddNewSheet({
         {ITEMS.map((it) => (
           <Pressable
             key={it.id}
-            disabled={it.id === "podcast" || it.id === "product"}
-            accessibilityState={{
-              disabled: it.id === "podcast" || it.id === "product",
-            }}
             onPress={() => choose(it.id)}
             accessibilityRole="button"
             style={{
               ...pill,
               backgroundColor: HOME.chipBlueBg,
-              opacity: it.id === "podcast" || it.id === "product" ? 0.5 : 1,
             }}
           >
             <Image
@@ -110,11 +85,6 @@ export function AddNewSheet({
             >
               {it.label}
             </Text>
-            {it.id === "podcast" || it.id === "product" ? (
-              <Text style={{ fontSize: 11, color: HOME.muted }}>
-                Coming soon
-              </Text>
-            ) : null}
           </Pressable>
         ))}
       </View>

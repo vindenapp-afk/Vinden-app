@@ -18,7 +18,6 @@ import {
   useCommunityActions,
   useCommunityAdmin,
 } from "../../services/communities.hooks";
-import { useCommunityEvents } from "../../services/events.hooks";
 import { useConnectionActions } from "../../services/connections.hooks";
 import {
   react,
@@ -157,63 +156,6 @@ function FeedTab({ id, query }: { id: string; query: string }) {
     </View>
   );
 }
-function EventsTab({ id, canHost }: { id: string; canHost: boolean }) {
-  const { data } = useCommunityEvents(id);
-  return (
-    <View style={{ padding: 16, gap: 16 }}>
-      {canHost ? (
-        <Pill
-          label="Host Event"
-          tone="soft"
-          onPress={() => router.push(`/community/${id}/event` as any)}
-        />
-      ) : null}
-      {!data.events.length ? (
-        <Notice message="No events from this community yet." />
-      ) : (
-        data.events.map((e: any) => (
-          <Pressable
-            key={e.id}
-            accessibilityRole="button"
-            onPress={() => router.push(`/events/${e.id}`)}
-            style={{
-              borderWidth: 1,
-              borderColor: C.line,
-              borderRadius: 12,
-              overflow: "hidden",
-            }}
-          >
-            <View
-              style={{
-                height: 120,
-                backgroundColor: e.poster,
-                justifyContent: "flex-end",
-                padding: 16,
-              }}
-            >
-              {e.posterUrl ? (
-                <Image
-                  source={{ uri: e.posterUrl }}
-                  style={{ position: "absolute", inset: 0 }}
-                />
-              ) : null}
-              <Text style={{ fontSize: 14, color: "#fff" }}>
-                {e.posterDateBadge} · {e.posterTimeBadge}
-              </Text>
-            </View>
-            <View style={{ padding: 16, gap: 8 }}>
-              <Label size={18}>{e.title}</Label>
-              <Text style={{ fontSize: 14, color: C.muted }}>
-                {e.venue} · {e.attendeesLabel}
-              </Text>
-              <Text style={{ fontSize: 14, color: C.blue }}>View event →</Text>
-            </View>
-          </Pressable>
-        ))
-      )}
-    </View>
-  );
-}
 function CommunityView({ id }: { id: string }) {
   const { data: c } = useCommunity(id);
   const { user } = useAuth();
@@ -260,10 +202,6 @@ function CommunityView({ id }: { id: string }) {
       isAdmin ||
       c.myRole === "moderator" ||
       c.isApprovedPoster);
-  const canHost =
-    c.joined &&
-    c.eventsEnabled &&
-    (c.eventAccess === "everyone" || isAdmin || c.myRole === "moderator");
   return (
     <View style={{ flex: 1, backgroundColor: "#fff" }}>
       <Header title={c.name} />
@@ -307,7 +245,7 @@ function CommunityView({ id }: { id: string }) {
             <View style={{ flex: 1 }}>
               <Label size={20}>{c.name}</Label>
             </View>
-            {canPost || canHost ? (
+            {canPost ? (
               <GlyphButton
                 name="plus"
                 label="Add to community"
@@ -394,7 +332,7 @@ function CommunityView({ id }: { id: string }) {
               }}
             >
               <View style={{ flexDirection: "row", gap: 16 }}>
-                {["Feed", "Events", "About"].map((t) => (
+                {["Feed", "About"].map((t) => (
                   <Pressable
                     key={t}
                     accessibilityRole="button"
@@ -414,9 +352,7 @@ function CommunityView({ id }: { id: string }) {
                           ? tab === t
                             ? "communityFeedActive"
                             : "communityFeed"
-                          : t === "Events"
-                            ? "communityEvents"
-                            : "people"
+                          : "people"
                       }
                       size={20}
                       color={tab === t ? C.blue : C.muted}
@@ -453,10 +389,6 @@ function CommunityView({ id }: { id: string }) {
             {tab === "Feed" ? (
               <QueryBoundary>
                 <FeedTab id={id} query={query} />
-              </QueryBoundary>
-            ) : tab === "Events" ? (
-              <QueryBoundary>
-                <EventsTab id={id} canHost={canHost} />
               </QueryBoundary>
             ) : (
               <View style={{ padding: 16, gap: 24 }}>
@@ -588,16 +520,6 @@ function CommunityView({ id }: { id: string }) {
                 router.push(
                   `/posts/new?community=${id}&communityName=${encodeURIComponent(c.name)}` as any,
                 );
-              }}
-            />
-          ) : null}
-          {canHost ? (
-            <Pill
-              label="Host Event"
-              tone="soft"
-              onPress={() => {
-                setAdd(false);
-                router.push(`/community/${id}/event` as any);
               }}
             />
           ) : null}

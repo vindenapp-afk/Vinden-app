@@ -96,7 +96,7 @@ function Editor({ id }: { id: string }) {
                   padding: 12,
                   borderWidth: 1,
                   borderColor: HOME.line,
-                  borderRadius: 12,
+                  borderRadius: 8,
                 }}
               />
               <Text

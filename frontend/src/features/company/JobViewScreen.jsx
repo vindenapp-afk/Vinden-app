@@ -28,7 +28,7 @@ function JobViewBody({ companyId, jobId }) {
       <Box>
         <Heading size="6">{job.roleTitle}</Heading>
         <Flex align="center" gap="2" mt="1">
-          <Badge color={meta.color} variant="soft" radius="full">{meta.label}</Badge>
+          <Badge color={meta.color} variant="soft">{meta.label}</Badge>
           <Text size="1" color="gray">{postedLabel(job.postedAt, job.createdAt)}</Text>
         </Flex>
       </Box>
@@ -72,7 +72,7 @@ function JobViewBody({ companyId, jobId }) {
                       <Text size="1" color="gray">{a.applicant?.currentRole || a.applicant?.headline || ''}</Text>
                     </Box>
                   </Flex>
-                  <Badge color={sm.color} variant="soft" radius="full">{sm.label}</Badge>
+                  <Badge color={sm.color} variant="soft">{sm.label}</Badge>
                 </Flex>
               )
             })}

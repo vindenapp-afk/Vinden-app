@@ -1,16 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Text, Button } from '@radix-ui/themes'
-import { MessageSquare, Repeat2, FolderOpen, BriefcaseBusiness, UserPlus, Check } from 'lucide-react'
+import { Text } from '@radix-ui/themes'
+import { MessageSquare, Bookmark, FolderOpen, BriefcaseBusiness } from 'lucide-react'
 import PostOptionsMenu from './PostOptionsMenu.jsx'
-import ReactionPicker from './ReactionPicker.jsx'
 import Avatar from './Avatar.jsx'
 
 const TYPE_LABEL = { work: { label: 'Work', icon: FolderOpen }, job: { label: 'Job', icon: BriefcaseBusiness } }
 
 /**
- * Feed card. Flat and dense: 40px avatar, one-line author meta, body clamped to
- * three lines, and a compact action row. Cards are separated by hairlines by
+ * Work or job card. Flat and dense: 40px avatar, one-line author meta, body
+ * clamped to three lines, and a compact action row (comment, save). Cards are separated by hairlines by
  * the `.feed-card` class rather than floating on shadows.
  */
 export default function PostCard({
@@ -18,25 +17,19 @@ export default function PostCard({
   isOwn,
   onOpen,
   onOpenComments,
-  onReact,
   onDelete,
   onOpenProfile,
   onSave,
   onShare,
   onReport,
   onMute,
-  onConnect,
-  connecting,
-  onRepost,
 }) {
   const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
-  const [imageFailed, setImageFailed] = useState(false)
 
   const profileId = post.authorUsername
   const text = post.text || post.summary || ''
   const type = TYPE_LABEL[post.postType]
-  const canConnect = !isOwn && post.authorId && onConnect && post.connectionState !== 'accepted'
 
   const openProfile = (e) => {
     e.stopPropagation()
@@ -67,20 +60,6 @@ export default function PostCard({
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-          {canConnect && (
-            <Button
-              size="1"
-              variant={post.connectionState === 'none' ? 'soft' : 'outline'}
-              color="gray"
-              disabled={connecting || post.connectionState !== 'none'}
-              onClick={(e) => {
-                e.stopPropagation()
-                onConnect(post.authorId)
-              }}
-            >
-              {post.connectionState === 'none' ? <><UserPlus size={13} /> Connect</> : <><Check size={13} /> Pending</>}
-            </Button>
-          )}
           <PostOptionsMenu
             contextLabel={post.name ? `post by ${post.name}` : undefined}
             isOwn={isOwn}
@@ -138,33 +117,19 @@ export default function PostCard({
         )}
       </div>
 
-      {post.image && (
-        <div style={{ marginTop: 10, borderRadius: 'var(--r-2)', overflow: 'hidden', background: 'var(--surface-2)', border: '1px solid var(--line)' }}>
-          {imageFailed ? (
-            <Text as="p" size="2" align="center" style={{ padding: 16 }}>
-              Image unavailable{' '}
-              <button type="button" onClick={(e) => { e.stopPropagation(); setImageFailed(false) }}>Try again</button>
-            </Text>
-          ) : (
-            <img src={post.image} alt="Post attachment" loading="lazy" onError={() => setImageFailed(true)} style={{ display: 'block', width: '100%', height: 'auto', maxHeight: 520, objectFit: 'contain' }} />
-          )}
-        </div>
-      )}
-
       <div className="feed-card-actions" onClick={(e) => e.stopPropagation()}>
-        <ReactionPicker reaction={post.reaction} count={post.likes} onChange={(key) => onReact?.(post.id, key)} size={15} />
         <button type="button" className="feed-action" onClick={() => onOpenComments?.(post.id)} aria-label={`Comments, ${post.comments}`}>
           <MessageSquare size={15} aria-hidden="true" /> {post.comments > 0 ? post.comments : 'Comment'}
         </button>
         <button
           type="button"
           className="feed-action"
-          aria-pressed={!!post.isReposted}
-          aria-label={post.isReposted ? 'Undo repost' : 'Repost'}
-          disabled={!onRepost}
-          onClick={() => onRepost?.(post.id)}
+          aria-pressed={!!post.isSaved}
+          aria-label={post.isSaved ? 'Unsave' : 'Save'}
+          disabled={!onSave}
+          onClick={() => onSave?.(post.id)}
         >
-          <Repeat2 size={16} aria-hidden="true" /> {post.reposts > 0 ? post.reposts : 'Repost'}
+          <Bookmark size={15} aria-hidden="true" fill={post.isSaved ? 'currentColor' : 'none'} /> {post.isSaved ? 'Saved' : 'Save'}
         </button>
       </div>
     </article>

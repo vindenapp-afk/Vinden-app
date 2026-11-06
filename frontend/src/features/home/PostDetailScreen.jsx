@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Box, IconButton, Button, Heading, VisuallyHidden } from '@radix-ui/themes'
 import { ArrowLeftIcon, PersonIcon, ChatBubbleIcon } from '@radix-ui/react-icons'
-import { Repeat2, MapPin } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import PostOptionsMenu from '../../components/PostOptionsMenu.jsx'
-import ReactionPicker from '../../components/ReactionPicker.jsx'
 import ReasonSheet from '../../components/ReasonSheet.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
@@ -43,7 +42,7 @@ function PostDetail() {
           }}
           onReport={() => setReportOpen(true)}
           onDelete={() => {
-            actions.remove.mutate(undefined, { onSuccess: () => navigate('/home') })
+            actions.remove.mutate(undefined, { onSuccess: () => navigate('/work') })
           }}
         />
       </Flex>
@@ -93,24 +92,8 @@ function PostDetail() {
           </Flex>
         )}
 
-        {post.image && (
-          <Box
-            style={{
-              height: 260,
-              borderRadius: 'var(--radius-4)',
-              background: `center/cover url(${post.image}), var(--gray-3)`,
-            }}
-          />
-        )}
-
         <Flex align="center" justify="between" mt="2">
           <Flex align="center" gap="4">
-            <ReactionPicker
-              reaction={post.reaction}
-              count={post.likes}
-              size={18}
-              onChange={(key) => actions.react.mutate(key ?? null)}
-            />
             <Flex
               align="center"
               gap="1"
@@ -121,15 +104,7 @@ function PostDetail() {
               <Text size="2" color="gray">{post.comments}</Text>
             </Flex>
           </Flex>
-          <Flex
-            align="center"
-            gap="1"
-            className="tap-target"
-            onClick={() => actions.toggleRepost.mutate()}
-          >
-            <Text size="2" color="gray">{post.reposts}</Text>
-            <Repeat2 size={18} color={post.isReposted ? 'var(--accent-9)' : 'var(--gray-10)'} />
-          </Flex>
+          <Text size="2" color="gray">{post.saves} saves · {post.shares} shares</Text>
         </Flex>
       </Flex>
 
@@ -159,7 +134,7 @@ export default function PostDetailScreen() {
         fallback={(err, retry) => (
           <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
             <Text color="gray">{err?.message || 'Post not found.'}</Text>
-            <Button onClick={() => navigate('/home')}>Back to Home</Button>
+            <Button onClick={() => navigate('/work')}>Back to Work</Button>
             <Button variant="soft" onClick={retry}>Retry</Button>
           </Flex>
         )}

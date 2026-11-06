@@ -12,7 +12,7 @@ import {
   InstagramLogoIcon,
   GitHubLogoIcon,
 } from '@radix-ui/react-icons'
-import { BadgeCheck, MessageCircle, Share2, Link as LinkIcon, UserMinus, UserPlus, Clock } from 'lucide-react'
+import { BadgeCheck, Share2, Link as LinkIcon, Ban } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
 import PostCard from '../../components/PostCard.jsx'
@@ -20,8 +20,8 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { useToast } from '../../state/ToastProvider.jsx'
 import { useProfile, useProfilePosts, useTimeline } from '../../services/profile.hooks.js'
-import { fullName, compactCount, dateRange, activitySentence, entityRoute, EMPLOYMENT_LABELS } from '../../services/profile.js'
-import { useConnectionActions } from '../../services/connections.hooks.js'
+import { fullName, dateRange, activitySentence, entityRoute, EMPLOYMENT_LABELS } from '../../services/profile.js'
+import { useBlockActions } from '../../services/settings.hooks.js'
 import { avatarColorFor, timeAgo } from '../../services/feed.js'
 import TabBar from '../../components/TabBar.jsx'
 import Avatar from '../../components/Avatar.jsx'
@@ -148,41 +148,6 @@ function AboutTab({ user }) {
   )
 }
 
-function PostsTab({ username, isSelf }) {
-  const navigate = useNavigate()
-  const { data } = useProfilePosts(username)
-
-  return (
-    <Flex direction="column" gap="1" pt="4" pb="4">
-      <Flex align="center" justify="between" mb="2">
-        <Heading size="5">Posts</Heading>
-        {isSelf && (
-          <Button size="2" variant="soft" onClick={() => navigate('/posts/new')}>New Post</Button>
-        )}
-      </Flex>
-      {data.isEmpty ? (
-        <Flex direction="column" align="center" gap="2" py="8">
-          <Text size="3" weight="bold">No Posts Yet</Text>
-          <Text size="2" color="gray">
-            {isSelf ? 'Share your first post and start the conversation.' : "This person hasn't posted anything yet."}
-          </Text>
-        </Flex>
-      ) : (
-        <Flex direction="column">
-          {data.cards.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onOpen={(id) => navigate(`/posts/${id}`)}
-              onOpenComments={(id) => navigate(`/posts/${id}/comments`)}
-            />
-          ))}
-        </Flex>
-      )}
-    </Flex>
-  )
-}
-
 function WorkTab({ username, isSelf }) {
   const navigate = useNavigate()
   const { data } = useProfilePosts(username)
@@ -252,44 +217,17 @@ function ActivitiesTab({ username, isSelf }) {
   )
 }
 
-function ConnectButton({ username, connectionState, targetUserId }) {
-  const actions = useConnectionActions(username)
-  if (connectionState === 'accepted') {
-    return (
-      <Button size="2" variant="soft" color="gray" disabled>
-        <UserMinus size={14} /> Connected
-      </Button>
-    )
-  }
-  if (connectionState === 'pending') {
-    return (
-      <Button size="2" variant="soft" color="gray" disabled>
-        <Clock size={14} /> Request pending
-      </Button>
-    )
-  }
-  return (
-    <Button
-      size="2"
-      disabled={actions.connect.isPending || !targetUserId}
-      onClick={() => actions.connect.mutate(targetUserId)}
-    >
-      <UserPlus size={14} /> Connect
-    </Button>
-  )
-}
-
 function ProfileView({ username }) {
   const navigate = useNavigate()
   const toast = useToast()
   const { user: me } = useAuth()
   const { data } = useProfile(username)
   const user = data.user
-  const connectionState = data.connectionState // 'self' | 'none' | 'pending' | 'accepted' | 'blocked'
-  const isSelf = connectionState === 'self' || user.username === me?.username
+  const isSelf = user.id === me?.id || user.username === me?.username
+  const blockActions = useBlockActions(username)
   const [activeTab, setActiveTab] = useState('About')
 
-  const tabs = ['About', 'Posts', 'Work', 'Activities']
+  const tabs = ['About', 'Work', 'Activities']
   const name = fullName(user)
   const profileUrl = new URL(`/profile/${encodeURIComponent(username)}`, window.location.origin).href
 
@@ -357,10 +295,11 @@ function ProfileView({ username }) {
             </>
           ) : (
             <>
-              <ConnectButton username={username} connectionState={connectionState} targetUserId={user.id} />
-              <Button size="2" variant="outline" color="gray" onClick={() => navigate('/messages')}>
-                <MessageCircle size={14} /> Message
-              </Button>
+              {data.isBlocked && (
+                <Button size="2" variant="soft" color="gray" disabled={blockActions.unblock.isPending} onClick={() => blockActions.unblock.mutate(user.id)}>
+                  Unblock
+                </Button>
+              )}
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger>
                   <IconButton variant="outline" color="gray" aria-label="More">
@@ -374,6 +313,18 @@ function ProfileView({ username }) {
                   <DropdownMenu.Item onClick={() => { void shareProfile() }}>
                     <Share2 size={14} /> Share profile
                   </DropdownMenu.Item>
+                  {!data.isBlocked && (
+                    <>
+                      <DropdownMenu.Separator />
+                      <DropdownMenu.Item
+                        color="red"
+                        disabled={blockActions.block.isPending}
+                        onClick={() => blockActions.block.mutate(user.id, { onSuccess: () => toast(`${name} is blocked`) })}
+                      >
+                        <Ban size={14} /> Block
+                      </DropdownMenu.Item>
+                    </>
+                  )}
                 </DropdownMenu.Content>
               </DropdownMenu.Root>
             </>
@@ -389,26 +340,12 @@ function ProfileView({ username }) {
           <Flex align="center" gap="2" mt="1" wrap="wrap" style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>
             {user.username && <span>@{user.username}</span>}
             {user.location && <><span aria-hidden="true">·</span><span>{user.location}</span></>}
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              disabled={!isSelf}
-              onClick={() => navigate('/connections')}
-              style={{ border: 0, padding: 0, background: 'none', font: 'inherit', color: isSelf ? 'var(--accent)' : 'inherit', fontWeight: 600, cursor: isSelf ? 'pointer' : 'default' }}
-            >
-              {compactCount(user.connectionCount)} connections
-            </button>
           </Flex>
         </Box>
 
         <TabBar tabs={tabs} value={activeTab} onChange={setActiveTab} />
 
         {activeTab === 'About' && <AboutTab user={user} />}
-        {activeTab === 'Posts' && (
-          <QueryBoundary key={`posts-${username}`}>
-            <PostsTab username={username} isSelf={isSelf} />
-          </QueryBoundary>
-        )}
         {activeTab === 'Work' && (
           <QueryBoundary key={`work-${username}`}>
             <WorkTab username={username} isSelf={isSelf} />
@@ -438,7 +375,7 @@ export default function ProfileScreen() {
           <Text size="2" color="gray" align="center">
             You don&apos;t have a username yet. Complete onboarding to get one.
           </Text>
-          <Button onClick={() => navigate('/home')}>Back to Home</Button>
+          <Button onClick={() => navigate('/work')}>Back to Work</Button>
         </Flex>
       </PhoneShell>
     )
@@ -451,7 +388,7 @@ export default function ProfileScreen() {
         fallback={(err, retry) => (
           <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
             <Text color="gray">{err?.message || 'Profile not found.'}</Text>
-            <Button onClick={() => navigate('/home')}>Back to Home</Button>
+            <Button onClick={() => navigate('/work')}>Back to Work</Button>
             <Button variant="soft" onClick={retry}>Retry</Button>
           </Flex>
         )}

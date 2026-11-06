@@ -69,11 +69,9 @@ function WorkFeed({ scope, sort, search }) {
   if (data.isEmpty || works.length === 0) {
     return (
       <>
-      <EmptyState image={emptyWork} title={search.trim() ? 'No work found' : scope === 'following' ? "You're not following anyone yet" : scope === 'communities' ? 'No community work yet' : 'Let’s find work that matches you'}
+      <EmptyState image={emptyWork} title={search.trim() ? 'No work found' : scope === 'communities' ? 'No community work yet' : 'Let’s find work that matches you'}
         action={scope === 'communities' ? 'Browse communities' : 'Add work'} onAction={() => navigate(scope === 'communities' ? '/community' : '/work/new')}>
-          {search.trim() ? 'Try another title, person, or skill.' : scope === 'following'
-            ? 'Follow people whose work you like and it will show up here.'
-            : scope === 'communities'
+          {search.trim() ? 'Try another title, person, or skill.' : scope === 'communities'
               ? 'Join a community to see work its members share.'
               : 'Share what you’re building. Discover projects, find collaborators, and grow alongside your peers.'}
       </EmptyState>

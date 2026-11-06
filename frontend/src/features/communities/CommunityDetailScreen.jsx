@@ -43,7 +43,7 @@ function FeedTab({ id, navigate }) {
   if (data.isEmpty || data.cards.length === 0) {
     return (
       <Flex direction="column" align="center" justify="center" py="8" gap="2">
-        <Text size="2" color="gray" align="center">No posts yet in this community.</Text>
+        <Text size="2" color="gray" align="center">No work or jobs shared in this community yet.</Text>
       </Flex>
     )
   }
@@ -189,8 +189,8 @@ function CommunityView({ id }) {
             <IconButton
               variant="ghost"
               color="gray"
-              aria-label="New post"
-              onClick={() => navigate(`/posts/new?community=${community.id}`)}
+              aria-label="Add work"
+              onClick={() => navigate('/work/new')}
             >
               <Pencil1Icon width="18" height="18" />
             </IconButton>

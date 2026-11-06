@@ -52,7 +52,7 @@ export default function CreateCompanyFormScreen() {
       ...(csv(benefits).length ? { benefits: csv(benefits).slice(0, 15) } : {}),
     }
     create.mutate(body, {
-      onSuccess: (res) => navigate(res?.id ? `/company/${res.id}` : '/home'),
+      onSuccess: (res) => navigate(res?.id ? `/company/${res.id}` : '/work'),
       onError: (err) => setError(err?.message || 'Could not create the company.'),
     })
   }

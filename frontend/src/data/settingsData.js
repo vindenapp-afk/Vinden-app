@@ -17,16 +17,6 @@ export const INTEREST_OPTIONS = [
   'Personal Branding', 'Investing', 'No-code Tools', 'Pitching & Funding',
 ]
 
-// The "Feed algorithm" block on Communities & Feed reuses the same shape as
-// a Notifications section (a master toggle + individually toggleable
-// items) — Figma shows it with these same four items.
-export const FEED_ALGORITHM_ITEMS = [
-  { key: 'new-followers', label: 'New followers' },
-  { key: 'new-connections', label: 'New connections' },
-  { key: 'mentions', label: 'Mentions' },
-  { key: 'messages', label: 'Messages' },
-]
-
 export const LINKED_ACCOUNTS = [
   { key: 'linkedin', label: 'LinkedIn' },
   { key: 'github', label: 'GitHub' },

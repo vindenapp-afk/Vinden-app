@@ -4,9 +4,8 @@ import { useNavigate, useLocation } from 'react-router-dom'
 
 // Primary tabs on phone widths.
 const TABS = [
-  { id: 'home', label: 'Home', path: '/home', icon: 'homeOutline', activeIcon: 'homeSolid' },
-  { id: 'community', label: 'Community', path: '/community', icon: 'people', activeIcon: 'audience' },
   { id: 'work', label: 'Work', path: '/work', icon: 'briefcase', activeIcon: 'workActive' },
+  { id: 'community', label: 'Community', path: '/community', icon: 'people', activeIcon: 'audience' },
   { id: 'jobs', label: 'Jobs', path: '/jobs', icon: 'jobs', activeIcon: 'jobsActive' },
 ]
 

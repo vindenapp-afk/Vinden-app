@@ -206,7 +206,7 @@ export default function CompanyScreen() {
         fallback={(err, retry) => (
           <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
             <Text color="gray">{err?.message || 'Company not found.'}</Text>
-            <Button onClick={() => navigate('/home')}>Back to Home</Button>
+            <Button onClick={() => navigate('/work')}>Back to Work</Button>
             <Button variant="soft" onClick={retry}>Retry</Button>
           </Flex>
         )}

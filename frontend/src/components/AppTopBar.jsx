@@ -1,19 +1,16 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { DropdownMenu } from '@radix-ui/themes'
-import { Home, FolderOpen, BriefcaseBusiness, Users, MessageSquare, Bell, Search, Plus } from 'lucide-react'
+import { FolderOpen, BriefcaseBusiness, Users, Bell, Search, Plus } from 'lucide-react'
 import Logo from './Logo.jsx'
 import Avatar from './Avatar.jsx'
 import { useAuth } from '../state/AuthProvider.jsx'
 import { useSocketEvent } from '../realtime/SocketProvider.jsx'
-import { useTotalUnreadMessages } from '../services/messages.hooks.js'
 import { useNotificationCount } from '../services/notifications.hooks.js'
 
 const LINKS = [
-  { to: '/home', label: 'Home', icon: Home },
   { to: '/work', label: 'Work', icon: FolderOpen },
   { to: '/jobs', label: 'Jobs', icon: BriefcaseBusiness },
   { to: '/community', label: 'Communities', icon: Users },
-  { to: '/messages', label: 'Messages', icon: MessageSquare, badge: 'messages' },
   { to: '/notifications', label: 'Notifications', icon: Bell, badge: 'notifications' },
 ]
 
@@ -27,7 +24,6 @@ export default function AppTopBar() {
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
   const unread = {
-    messages: useTotalUnreadMessages(useSocketEvent),
     notifications: useNotificationCount(useSocketEvent),
   }
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || 'You'
@@ -35,7 +31,7 @@ export default function AppTopBar() {
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <NavLink to="/home" className="topbar-brand" aria-label="Vinden home">
+        <NavLink to="/work" className="topbar-brand" aria-label="Vinden home">
           <Logo size={28} wordmark />
         </NavLink>
         <button type="button" className="topbar-search" onClick={() => navigate('/search')}>
@@ -67,7 +63,6 @@ export default function AppTopBar() {
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end" size="1">
-              <DropdownMenu.Item onSelect={() => navigate('/posts/new')}>Post</DropdownMenu.Item>
               <DropdownMenu.Item onSelect={() => navigate('/work/new')}>Work item</DropdownMenu.Item>
               <DropdownMenu.Separator />
               <DropdownMenu.Item onSelect={() => navigate('/community/new')}>Community</DropdownMenu.Item>
@@ -83,7 +78,6 @@ export default function AppTopBar() {
             <DropdownMenu.Content align="end" size="1">
               <DropdownMenu.Label>{name}</DropdownMenu.Label>
               <DropdownMenu.Item onSelect={() => navigate('/profile')}>View profile</DropdownMenu.Item>
-              <DropdownMenu.Item onSelect={() => navigate('/connections')}>Connections</DropdownMenu.Item>
               <DropdownMenu.Item onSelect={() => navigate('/work/analytics')}>Work analytics</DropdownMenu.Item>
               <DropdownMenu.Item onSelect={() => navigate('/settings')}>Settings</DropdownMenu.Item>
               <DropdownMenu.Separator />

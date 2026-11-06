@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 // Shared "tap the search icon to reveal a text field; tap again (or its X)
 // to close it and clear whatever was typed" behavior. Before this hook,
-// JobsScreen, CommunitiesScreen, and MessagesScreen each hand-rolled the
+// JobsScreen and CommunitiesScreen each hand-rolled the
 // same pair of `searchOpen`/`query` state plus a close handler that resets
 // the query — this is that pair, extracted once.
 export function useSearchToggle() {

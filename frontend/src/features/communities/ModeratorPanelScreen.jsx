@@ -159,9 +159,6 @@ function AnalystTab({ id, canView }) {
         <Heading as="h2" size="3" mb="3">Engagement</Heading>
         <Flex gap="3" mb="3">
           <StatCard label="Posts" value={e.postsCreated ?? 0} />
-          <StatCard label="Reactions" value={e.reactions ?? 0} />
-        </Flex>
-        <Flex gap="3">
           <StatCard label="Comments" value={e.comments ?? 0} />
         </Flex>
       </Box>

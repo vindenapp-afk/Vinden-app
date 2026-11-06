@@ -1,4 +1,4 @@
-﻿import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "../../state/AuthProvider";
 import { Header, Label, C } from "../communities/communityUi";
@@ -34,7 +34,7 @@ export default function SettingsScreen() {
   const { signOut } = useAuth();
   return (
     <View style={{ flex: 1, backgroundColor: "white" }}>
-      <Header title="Settings" fallback="/(tabs)/home" />
+      <Header title="Settings" fallback="/(tabs)/work" />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {items
           .map((i) => (

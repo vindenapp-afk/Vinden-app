@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { Text } from "@hatch/ui";
@@ -139,7 +139,7 @@ export default function NotificationsScreen() {
     <View style={{ flex: 1, backgroundColor: "white" }}>
       <Header
         title="Notifications"
-        fallback="/(tabs)/home"
+        fallback="/(tabs)/work"
         right={
           <GlyphButton
             name="eventCalendar"

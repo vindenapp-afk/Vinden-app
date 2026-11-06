@@ -238,7 +238,7 @@ function CompanyView({ id }: { id: string }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
-      <Header title={company.name} fallback="/(tabs)/home" />
+      <Header title={company.name} fallback="/(tabs)/work" />
       <ImageBackground
         source={company.banner ? { uri: company.banner } : undefined}
         style={{
@@ -383,7 +383,7 @@ export default function CompanyScreen({ id }: { id: string }) {
             <Text variant="body" color="textMuted">
               {(err as any)?.message || "Company not found."}
             </Text>
-            <Button onPress={() => router.replace("/(tabs)/home")}>
+            <Button onPress={() => router.replace("/(tabs)/work")}>
               Back to Home
             </Button>
             <Button variant="soft" color="neutral" onPress={retry}>

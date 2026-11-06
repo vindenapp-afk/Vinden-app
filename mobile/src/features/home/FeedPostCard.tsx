@@ -1,131 +1,11 @@
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { Text } from "@hatch/ui";
 import { FIcon } from "../../components/FIcon";
 import { CheckGlyph } from "../onboarding/onbUi";
 import { CircleAvatar, HOME } from "./homeUi";
-import { FeedMedia } from "./FeedMedia";
-import { REACTION_KEYS } from "../../services/engagement";
 import type { FeedCard } from "../../services/feed";
-
-/* eslint-disable @typescript-eslint/no-require-imports */
-const REACTION_ART: Record<string, number> = {
-  like: require("../../../assets/home/react-like.png"),
-  celebrate: require("../../../assets/home/react-celebrate.png"),
-  support: require("../../../assets/home/react-support.png"),
-  love: require("../../../assets/home/react-love.png"),
-  insightful: require("../../../assets/home/react-insightful.png"),
-  funny: require("../../../assets/home/react-funny.png"),
-};
-
-const REACTION_FALLBACK: Record<string, string> = {
-  like: "👍",
-  celebrate: "👏",
-  support: "💚",
-  love: "❤️",
-  insightful: "💡",
-  funny: "😂",
-};
-function ReactionArt({ reaction, size }: { reaction: string; size: number }) {
-  const [loaded, setLoaded] = useState(false);
-  return (
-    <View
-      accessibilityLabel={"Reaction " + reaction}
-      style={{
-        width: size,
-        height: size,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {!loaded ? (
-        <Text style={{ fontSize: size * 0.85, lineHeight: size }}>
-          {REACTION_FALLBACK[reaction] || "👍"}
-        </Text>
-      ) : null}
-      <Image
-        source={REACTION_ART[reaction]}
-        onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(false)}
-        style={{ width: size, height: size, position: "absolute" }}
-      />
-    </View>
-  );
-}
-function ReactionPicker({ onSelect }: { onSelect: (key: string) => void }) {
-  return (
-    <View style={styles.picker}>
-      {REACTION_KEYS.map((key) => (
-        <Pressable
-          key={key}
-          onPress={() => onSelect(key)}
-          style={styles.reactionChoice}
-          accessibilityRole="button"
-          accessibilityLabel={"React " + key}
-        >
-          <ReactionArt reaction={key} size={32} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function ConnectChip({
-  state,
-  busy,
-  onPress,
-}: {
-  state: string;
-  busy: boolean;
-  onPress: () => void;
-}) {
-  if (["accepted", "connected", "self", "blocked"].includes(state)) return null;
-  const pending = [
-    "pending",
-    "requested",
-    "pending_sent",
-    "pending_received",
-  ].includes(state);
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={pending || busy}
-      accessibilityState={{ disabled: pending || busy, busy }}
-      accessibilityRole="button"
-      accessibilityLabel={
-        pending
-          ? "Connection requested"
-          : busy
-            ? "Requesting connection"
-            : "Connect"
-      }
-      style={styles.iconAction}
-    >
-      <View
-        style={[
-          styles.chip,
-          { backgroundColor: pending ? "#e3f4ea" : HOME.chipBlueBg },
-        ]}
-      >
-        {busy ? (
-          <ActivityIndicator size="small" color={HOME.blueText} />
-        ) : pending ? (
-          <CheckGlyph size={15} color="#30a46c" />
-        ) : (
-          <FIcon name="plus" size={18} color={HOME.blueText} />
-        )}
-      </View>
-    </Pressable>
-  );
-}
 
 function PostCopy({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -180,61 +60,40 @@ const compactCount = (n: number) =>
       ? (n / 1000).toFixed(n < 10000 ? 1 : 0).replace(".0", "") + "k"
       : String(n);
 
+/**
+ * Work or job card used by the community feed, the profile and post detail.
+ * Actions: open, comment, save, and a "more" menu owned by the caller.
+ */
 export function FeedPostCard({
   card,
-  currentUserId,
-  connectionBusy = false,
-  reactionBusy = false,
-  repostBusy = false,
-  onReact,
+  saveBusy = false,
   onComment,
-  onRepost,
-  onConnect,
+  onSave,
   onMore,
 }: {
   card: FeedCard;
-  currentUserId?: string;
-  connectionBusy?: boolean;
-  reactionBusy?: boolean;
-  repostBusy?: boolean;
-  onReact: (reactionType: string | null) => void;
+  saveBusy?: boolean;
   onComment: () => void;
-  onRepost: () => void;
-  onConnect: () => void;
+  onSave?: () => void;
   onMore: () => void;
 }) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const own = !!currentUserId && card.authorId === currentUserId;
-  const active = card.reaction ? REACTION_ART[card.reaction] : undefined;
   const isWork = card.postType === "work";
   const title = card.title;
-  const images = card.imageUris.length
-    ? card.imageUris
-    : card.image
-      ? [card.image]
-      : [];
   const onOpen = () => {
     if (isWork) router.push(("/work/" + card.id) as any);
     else router.push(("/posts/" + card.id) as any);
   };
+  const openProfile = () =>
+    card.authorUsername &&
+    router.push(("/profile/" + card.authorUsername) as any);
   return (
-    <View style={[styles.card, { zIndex: pickerOpen ? 10 : 0 }]}>
-      {pickerOpen ? (
-        <Pressable
-          accessibilityLabel="Dismiss reactions"
-          onPress={() => setPickerOpen(false)}
-          style={styles.dismissPicker}
-        />
-      ) : null}
+    <View style={styles.card}>
       <View style={styles.authorRow}>
         <Pressable
           disabled={!card.authorUsername}
           accessibilityRole="button"
           accessibilityLabel={"View " + card.name + "'s profile"}
-          onPress={() =>
-            card.authorUsername &&
-            router.push(("/profile/" + card.authorUsername) as any)
-          }
+          onPress={openProfile}
         >
           <CircleAvatar
             uri={card.avatarUrl}
@@ -248,10 +107,7 @@ export function FeedPostCard({
             disabled={!card.authorUsername}
             accessibilityRole="button"
             accessibilityLabel={"View " + card.name + "'s profile"}
-            onPress={() =>
-              card.authorUsername &&
-              router.push(("/profile/" + card.authorUsername) as any)
-            }
+            onPress={openProfile}
             style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
           >
             <Text numberOfLines={1} style={styles.authorName}>
@@ -274,13 +130,6 @@ export function FeedPostCard({
           <Text style={styles.time}>{card.time}</Text>
         </View>
         <View style={styles.authorActions}>
-          {!own && card.authorId ? (
-            <ConnectChip
-              state={card.connectionState}
-              busy={connectionBusy}
-              onPress={onConnect}
-            />
-          ) : null}
           <Pressable
             onPress={onMore}
             accessibilityRole="button"
@@ -312,9 +161,6 @@ export function FeedPostCard({
         </Pressable>
       ) : null}
       {card.text ? <PostCopy key={card.text} text={card.text} /> : null}
-      {images.length > 0 ? (
-        <FeedMedia key={images.join("|")} uris={images} onOpen={onOpen} />
-      ) : null}
       <View style={styles.actions}>
         <View style={styles.leftActions}>
           {isWork ? (
@@ -329,55 +175,7 @@ export function FeedPostCard({
                 View work
               </Text>
             </Pressable>
-          ) : (
-            <View style={{ position: "relative" }}>
-              {pickerOpen ? (
-                <ReactionPicker
-                  onSelect={(key) => {
-                    if (!reactionBusy) onReact(key);
-                    setPickerOpen(false);
-                  }}
-                />
-              ) : null}
-              <Pressable
-                onPress={() => {
-                  setPickerOpen(false);
-                  onReact(card.reaction ? null : "like");
-                }}
-                onLongPress={() => setPickerOpen((open) => !open)}
-                delayLongPress={250}
-                accessibilityRole="button"
-                accessibilityLabel="React"
-                accessibilityHint={
-                  "Tap to like. Hold to choose a reaction. " +
-                  card.likes +
-                  " reactions."
-                }
-                aria-pressed={!!card.reaction}
-                accessibilityState={{
-                  selected: !!card.reaction,
-                  disabled: reactionBusy,
-                  busy: reactionBusy,
-                }}
-                disabled={reactionBusy}
-                style={[
-                  styles.engagementAction,
-                  reactionBusy && { opacity: 0.55 },
-                ]}
-              >
-                {active ? (
-                  <ReactionArt
-                    key={card.reaction}
-                    reaction={card.reaction!}
-                    size={24}
-                  />
-                ) : (
-                  <FIcon name="like" size={26} color={HOME.dark} />
-                )}
-                <Text style={styles.count}>{compactCount(card.likes)}</Text>
-              </Pressable>
-            </View>
-          )}
+          ) : null}
           <Pressable
             onPress={onComment}
             accessibilityRole="button"
@@ -388,32 +186,26 @@ export function FeedPostCard({
             <Text style={styles.count}>{compactCount(card.comments)}</Text>
           </Pressable>
         </View>
-        <Pressable
-          onPress={onRepost}
-          disabled={repostBusy}
-          accessibilityState={{
-            disabled: repostBusy,
-            busy: repostBusy,
-            selected: card.isReposted,
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={"Reposts, " + card.reposts}
-          style={[styles.engagementAction, repostBusy && { opacity: 0.55 }]}
-        >
-          <Text
-            style={[
-              styles.count,
-              { color: card.isReposted ? HOME.blue : HOME.dark },
-            ]}
+        {onSave ? (
+          <Pressable
+            onPress={onSave}
+            disabled={saveBusy}
+            accessibilityRole="button"
+            accessibilityLabel={card.isSaved ? "Unsave" : "Save"}
+            accessibilityState={{
+              disabled: saveBusy,
+              busy: saveBusy,
+              selected: card.isSaved,
+            }}
+            style={[styles.engagementAction, saveBusy && { opacity: 0.55 }]}
           >
-            {compactCount(card.reposts)}
-          </Text>
-          <FIcon
-            name="repost"
-            size={26}
-            color={card.isReposted ? HOME.blue : HOME.dark}
-          />
-        </Pressable>
+            <FIcon
+              name="bookmark"
+              size={24}
+              color={card.isSaved ? HOME.blue : HOME.dark}
+            />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -519,36 +311,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontFamily: "Graphik-Medium",
     color: HOME.dark,
-  },
-  picker: {
-    position: "absolute",
-    bottom: "100%",
-    left: 0,
-    marginBottom: 4,
-    flexDirection: "row",
-    padding: 4,
-    borderRadius: 6,
-    backgroundColor: "#ffffff",
-    shadowColor: "#000000",
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 8,
-    zIndex: 10,
-  },
-  reactionChoice: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dismissPicker: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 1,
   },
 });
 

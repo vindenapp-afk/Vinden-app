@@ -9,8 +9,8 @@ import {
   useCommunityAdmin,
   useCommunityActions,
 } from "../../services/communities.hooks";
-import { useConnections } from "../../services/connections.hooks";
-import { connectionName } from "../../services/connections";
+import { useDebounced, useSearchResults } from "../../services/search.hooks";
+import { useAuth } from "../../state/AuthProvider";
 import { BottomSheet } from "../../components/BottomSheet";
 import {
   C,
@@ -146,18 +146,24 @@ function MembersView({ id, roles = false }: { id: string; roles?: boolean }) {
     </View>
   );
 }
+// Invitees are found through people search (there is no connection list).
+// Picked people are remembered so they stay checked while the query changes.
 function InviteView({ id }: { id: string }) {
-  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useConnections("accepted");
+  const { user } = useAuth();
   const actions = useCommunityActions(id);
   const [query, setQuery] = useState("");
   const [ids, setIds] = useState<string[]>([]);
+  const [picked, setPicked] = useState<Record<string, any>>({});
   const [sent, setSent] = useState(false);
-  const rows = data.connections
-    .map((c: any) => ({ ...c.user, name: connectionName(c.user) }))
-    .filter(
-      (u: any) => u.id && u.name.toLowerCase().includes(query.toLowerCase()),
-    );
+  const term = useDebounced(query.trim(), 300);
+  const search = useSearchResults(term.length >= 2 ? term : "", "people");
+  const found = (search.data?.people ?? []).filter(
+    (u: any) => u.id && u.id !== user?.id,
+  );
+  const rows = [
+    ...ids.map((i) => picked[i]).filter(Boolean),
+    ...found.filter((u: any) => !ids.includes(u.id)),
+  ];
   return (
     <View style={{ flex: 1, backgroundColor: "#fff" }}>
       <Header
@@ -171,6 +177,7 @@ function InviteView({ id }: { id: string }) {
                 onSuccess: () => {
                   setSent(true);
                   setIds([]);
+                  setPicked({});
                 },
               })
             }
@@ -181,7 +188,7 @@ function InviteView({ id }: { id: string }) {
         <SearchField
           value={query}
           onChangeText={setQuery}
-          label="Search connections"
+          label="Search people by name"
         />
         {sent ? <Notice message="Invitations sent." /> : null}
         {actions.invite.error ? (
@@ -193,7 +200,15 @@ function InviteView({ id }: { id: string }) {
         keyExtractor={(m: any) => m.id}
         contentContainerStyle={{ padding: 16, gap: 12 }}
         ListEmptyComponent={
-          <Notice message="No matching connections to invite." />
+          <Notice
+            message={
+              term.length < 2
+                ? "Type at least 2 letters to find people."
+                : search.isFetching
+                  ? "Searching…"
+                  : "No matching people."
+            }
+          />
         }
         renderItem={({ item: u }) => (
           <Pressable
@@ -205,15 +220,13 @@ function InviteView({ id }: { id: string }) {
             }}
             aria-checked={ids.includes(u.id)}
             disabled={actions.invite.isPending}
-            onPress={() =>
-              setIds(
-                ids.includes(u.id)
-                  ? ids.filter((i) => i !== u.id)
-                  : ids.length < 20
-                    ? [...ids, u.id]
-                    : ids,
-              )
-            }
+            onPress={() => {
+              if (ids.includes(u.id)) setIds(ids.filter((i) => i !== u.id));
+              else if (ids.length < 20) {
+                setIds([...ids, u.id]);
+                setPicked({ ...picked, [u.id]: u });
+              }
+            }}
           >
             <MemberRow
               member={u}
@@ -237,16 +250,6 @@ function InviteView({ id }: { id: string }) {
             />
           </Pressable>
         )}
-        ListFooterComponent={
-          hasNextPage ? (
-            <Pill
-              label={isFetchingNextPage ? "Loading…" : "Load more connections"}
-              tone="soft"
-              disabled={isFetchingNextPage}
-              onPress={() => fetchNextPage()}
-            />
-          ) : undefined
-        }
       />
     </View>
   );

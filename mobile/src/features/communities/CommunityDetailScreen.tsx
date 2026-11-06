@@ -18,13 +18,7 @@ import {
   useCommunityActions,
   useCommunityAdmin,
 } from "../../services/communities.hooks";
-import { useConnectionActions } from "../../services/connections.hooks";
-import {
-  react,
-  unreact,
-  toggleRepost,
-  toggleSave,
-} from "../../services/engagement";
+import { toggleSave } from "../../services/engagement";
 import FeedPostCard from "../home/FeedPostCard";
 import { CommunityReasonSheet } from "./CommunityReasonSheet";
 import {
@@ -40,49 +34,28 @@ import {
   SearchField,
 } from "./communityUi";
 function FeedTab({ id, query }: { id: string; query: string }) {
-  const { user } = useAuth();
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useCommunityFeed(id);
   const client = useApi();
   const qc = useQueryClient();
-  const { connect } = useConnectionActions();
   const [options, setOptions] = useState<any>(null);
   const [note, setNote] = useState("");
   const mutation = useMutation({
-    mutationFn: ({
-      postId,
-      type,
-      key,
-    }: {
-      postId: string;
-      type: string;
-      key?: string | null;
-    }) =>
-      type === "react"
-        ? key
-          ? react(client, postId, key)
-          : unreact(client, postId)
-        : type === "save"
-          ? toggleSave(client, postId)
-          : toggleRepost(client, postId),
+    mutationFn: ({ postId }: { postId: string }) => toggleSave(client, postId),
     onSuccess: () => qc.invalidateQueries({ queryKey: communityKeys.feed(id) }),
   });
   const rows = data.cards.filter(
     (c) =>
       !query ||
       c.text.toLowerCase().includes(query.toLowerCase()) ||
+      (c.title ?? "").toLowerCase().includes(query.toLowerCase()) ||
       c.name.toLowerCase().includes(query.toLowerCase()),
   );
   return (
     <View>
-      {mutation.error || connect.error ? (
+      {mutation.error ? (
         <View style={{ paddingHorizontal: 16 }}>
-          <Notice
-            error
-            message={
-              (mutation.error || connect.error)?.message || "Action failed."
-            }
-          />
+          <Notice error message={mutation.error.message || "Action failed."} />
         </View>
       ) : null}
 
@@ -90,7 +63,9 @@ function FeedTab({ id, query }: { id: string; query: string }) {
         <View style={{ padding: 16 }}>
           <Notice
             message={
-              query ? "No matching posts." : "No posts yet in this community."
+              query
+                ? "No matching work or jobs."
+                : "No work or jobs shared in this community yet."
             }
           />
         </View>
@@ -99,21 +74,11 @@ function FeedTab({ id, query }: { id: string; query: string }) {
           <FeedPostCard
             key={card.id}
             card={card}
-            currentUserId={user?.id}
-            reactionBusy={
+            saveBusy={
               mutation.isPending && mutation.variables?.postId === card.id
             }
-            connectionBusy={
-              connect.isPending && connect.variables === card.authorId
-            }
-            onReact={(key) =>
-              mutation.mutate({ postId: card.id, type: "react", key })
-            }
             onComment={() => router.push(`/posts/${card.id}/comments`)}
-            onRepost={() =>
-              mutation.mutate({ postId: card.id, type: "repost" })
-            }
-            onConnect={() => card.authorId && connect.mutate(card.authorId)}
+            onSave={() => mutation.mutate({ postId: card.id })}
             onMore={() => setOptions(card)}
           />
         ))
@@ -139,7 +104,7 @@ function FeedTab({ id, query }: { id: string; query: string }) {
                 const card = options;
                 setOptions(null);
                 if (label === "Save post")
-                  mutation.mutate({ postId: card.id, type: "save" });
+                  mutation.mutate({ postId: card.id });
                 else if (label === "Copy link")
                   Clipboard.setStringAsync(`hatch://posts/${card.id}`).then(
                     () => setNote("Link copied."),
@@ -514,12 +479,10 @@ function CommunityView({ id }: { id: string }) {
         <View style={{ padding: 16, gap: 12 }}>
           {canPost ? (
             <Pill
-              label="+ Create Post as Community"
+              label="+ Add work"
               onPress={() => {
                 setAdd(false);
-                router.push(
-                  `/posts/new?community=${id}&communityName=${encodeURIComponent(c.name)}` as any,
-                );
+                router.push("/work/new");
               }}
             />
           ) : null}

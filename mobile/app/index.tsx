@@ -27,5 +27,5 @@ export default function Index() {
   if (status === "anonymous") return <Redirect href="/welcome" />;
   if (status === "unavailable") return <SessionRecovery />;
   if (route === "onboarding") return <Redirect href="/onboarding" />;
-  return <Redirect href="/(tabs)/home" />;
+  return <Redirect href="/(tabs)/work" />;
 }

@@ -48,7 +48,7 @@ export default function CreateCompanyFormScreen() {
       ...(csv(benefits).length ? { benefits: csv(benefits).slice(0, 15) } : {}),
     }
     create.mutate(body, {
-      onSuccess: (res: any) => router.replace(res?.id ? (`/company/${res.id}` as any) : ('/(tabs)/home' as any)),
+      onSuccess: (res: any) => router.replace(res?.id ? (`/company/${res.id}` as any) : ('/(tabs)/work' as any)),
       onError: (err: any) => setError(err?.message || 'Could not create the company.'),
     })
   }

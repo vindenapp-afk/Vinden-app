@@ -1,13 +1,10 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
 import { Text } from "@hatch/ui";
 import { router } from "expo-router";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";
 import { useJob, useJobActions } from "../../services/jobs.hooks";
-import { useConnectionActions } from "../../services/connections.hooks";
-import { useAuth } from "../../state/AuthProvider";
-import { startDirect } from "../../services/messages";
 import { isResumeRequired } from "../../services/jobs";
 import { CircleAvatar } from "../home/homeUi";
 import {
@@ -53,9 +50,7 @@ function Description({ text }: { text: string }) {
 }
 function JobView({ id }: { id: string }) {
   const { data: job } = useJob(id),
-    actions = useJobActions(id),
-    connection = useConnectionActions(),
-    { client } = useAuth();
+    actions = useJobActions(id);
   const [sheet, setSheet] = useState<"apply" | "options" | "report" | null>(
       null,
     ),
@@ -63,8 +58,7 @@ function JobView({ id }: { id: string }) {
     [reason, setReason] = useState(""),
     [notice, setNotice] = useState(""),
     [error, setError] = useState(false),
-    [resumeNeeded, setResumeNeeded] = useState(false),
-    [contactBusy, setContactBusy] = useState(false);
+    [resumeNeeded, setResumeNeeded] = useState(false);
   const unavailable = job.removed || job.status !== "active";
   async function apply() {
     setNotice("");
@@ -94,20 +88,6 @@ function JobView({ id }: { id: string }) {
       },
     });
   };
-  async function message() {
-    setContactBusy(true);
-    setNotice("");
-    try {
-      const convo = await startDirect(client, job.hiringContact!.userId);
-      if (!convo) throw new Error("Could not open this conversation.");
-      router.push(("/messages/" + convo) as any);
-    } catch (e: any) {
-      setError(true);
-      setNotice(e.message);
-    } finally {
-      setContactBusy(false);
-    }
-  }
   return (
     <View style={{ flex: 1, backgroundColor: "white" }}>
       <Header
@@ -209,30 +189,7 @@ function JobView({ id }: { id: string }) {
                   </Label>
                   <Copy muted>{job.hiringContact.role}</Copy>
                 </View>
-                <JobButton
-                  label="Connect"
-                  tone="soft"
-                  disabled={connection.connect.isPending}
-                  onPress={() =>
-                    connection.connect.mutate(job.hiringContact!.userId, {
-                      onSuccess: () => {
-                        setError(false);
-                        setNotice("Connection request sent.");
-                      },
-                      onError: (e: any) => {
-                        setError(true);
-                        setNotice(e.message);
-                      },
-                    })
-                  }
-                />
               </View>
-              <JobButton
-                label={contactBusy ? "Opening…" : "Message hiring contact"}
-                tone="soft"
-                disabled={contactBusy}
-                onPress={message}
-              />
             </View>
           ) : null}
           {!sheet ? <Notice message={notice} error={error} /> : null}

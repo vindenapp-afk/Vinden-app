@@ -7,24 +7,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIcon } from "../../src/components/FIcon";
 import type { FigmaIconName } from "../../src/components/figmaIcons.generated";
 
-// Bottom tabs: Home, Community, Work, Jobs. Profile
-// is NOT a tab — it is reached from the avatar on the Home header.
-// Measured (pt): 53pt bar (+ safe area), icon 26, 13pt Medium label; active is
-// brand blue with a solid Home glyph, inactive is grey (#8b8d98).
+// Bottom tabs: Work, Community, Jobs. Work (the works feed) is the landing tab.
+// Profile is NOT a tab: it opens from the avatar in the Work tab's AppHeader.
+// Measured (pt): 53pt bar (+ safe area), icon 26, 13pt Medium label.
 const TABS: {
   name: string;
   title: string;
   icon: FigmaIconName;
   activeIcon?: FigmaIconName;
 }[] = [
-  { name: "home", title: "Home", icon: "homeOutline", activeIcon: "homeSolid" },
+  { name: "work", title: "Work", icon: "briefcase", activeIcon: "workActive" },
   {
     name: "community",
     title: "Community",
     icon: "people",
     activeIcon: "audience",
   },
-  { name: "work", title: "Work", icon: "briefcase", activeIcon: "workActive" },
   { name: "jobs", title: "Jobs", icon: "jobs", activeIcon: "jobsActive" },
 ];
 

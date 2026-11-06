@@ -99,7 +99,7 @@ export default function DataLegalSettingsScreen() {
               onPress={() => setConfirm(true)}
             />
             <SettingsHint>
-              This removes your profile, posts and connections after a 30-day
+              This removes your profile, work and applications after a 30-day
               grace period.
             </SettingsHint>
           </>

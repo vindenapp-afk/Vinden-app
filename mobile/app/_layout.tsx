@@ -13,7 +13,6 @@ import { SocketProvider } from "../src/realtime/SocketProvider";
 import { shouldRetryQuery } from "../src/services/ApiError";
 import { AuthGate } from "../src/components/AuthGate";
 import { SessionRecovery } from "../src/components/SessionRecovery";
-import { PushRegistration } from "../src/state/PushRegistration";
 
 // Expo Router's ErrorBoundary: a render error in any screen shows a message
 // with a "Try again" button instead of the red crash screen / a blank app.
@@ -86,7 +85,6 @@ export default function RootLayout() {
             <ApiProvider>
               <SocketProvider>
                 {ready ? <AuthGate /> : null}
-                {ready ? <PushRegistration /> : null}
                 {ready ? <SessionRoutes /> : null}
               </SocketProvider>
             </ApiProvider>

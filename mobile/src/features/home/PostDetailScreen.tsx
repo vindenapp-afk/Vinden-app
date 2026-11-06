@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Platform, ScrollView, Share, View } from "react-native";
 import { router } from "expo-router";
 import { createURL } from "expo-linking";
@@ -8,27 +8,22 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { useAuth } from "../../state/AuthProvider";
 import { usePost, usePostActions } from "../../services/engagement.hooks";
 import { REPORT_REASONS } from "../../services/engagement";
-import { useConnectionActions } from "../../services/connections.hooks";
 import { FeedPostCard } from "./FeedPostCard";
-import { Header, Label, Pill, Notice, C } from "../communities/communityUi";
+import { Header, Label, Pill, Notice } from "../communities/communityUi";
 function PostDetail({ id }: { id: string }) {
   const { user } = useAuth(),
     { data: post } = usePost(id),
-    actions = usePostActions(id),
-    connections = useConnectionActions(post.authorUsername ?? undefined);
+    actions = usePostActions(id);
   const [sheet, setSheet] = useState<"options" | "report" | "delete" | null>(
       null,
     ),
     [notice, setNotice] = useState("");
   const own = post.authorId === user?.id;
   const error =
-    actions.react.error ||
     actions.toggleSave.error ||
-    actions.toggleRepost.error ||
     actions.report.error ||
     actions.remove.error ||
-    actions.mute.error ||
-    connections.connect.error;
+    actions.mute.error;
   const share = async () => {
     try {
       const link = createURL("/posts/" + id);
@@ -42,19 +37,13 @@ function PostDetail({ id }: { id: string }) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: "white" }}>
-      <Header title="Post" fallback="/(tabs)/home" />
+      <Header title="Post" fallback="/(tabs)/work" />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <FeedPostCard
           card={post}
-          currentUserId={user?.id}
-          reactionBusy={actions.react.isPending}
-          connectionBusy={connections.connect.isPending}
-          onReact={(type) => actions.react.mutate(type)}
+          saveBusy={actions.toggleSave.isPending}
           onComment={() => router.push(`/posts/${id}/comments`)}
-          onRepost={() => actions.toggleRepost.mutate()}
-          onConnect={() =>
-            post.authorId && connections.connect.mutate(post.authorId)
-          }
+          onSave={() => actions.toggleSave.mutate()}
           onMore={() => setSheet("options")}
         />
         <View style={{ paddingHorizontal: 16 }}>
@@ -93,16 +82,16 @@ function PostDetail({ id }: { id: string }) {
               />
               {own ? (
                 <>
-                  <Pill
-                    label="Edit post"
-                    tone="gray"
-                    onPress={() => {
-                      setSheet(null);
-                      const section =
-                        post.postType === "work" ? "work" : "posts";
-                      router.push(("/" + section + "/" + id + "/edit") as any);
-                    }}
-                  />
+                  {post.postType === "work" ? (
+                    <Pill
+                      label="Edit work"
+                      tone="gray"
+                      onPress={() => {
+                        setSheet(null);
+                        router.push(("/work/" + id + "/edit") as any);
+                      }}
+                    />
+                  ) : null}
                   <Pill
                     label="Delete post"
                     tone="red"
@@ -119,7 +108,7 @@ function PostDetail({ id }: { id: string }) {
                       actions.mute.mutate(undefined, {
                         onSuccess: () => {
                           setSheet(null);
-                          router.replace("/home" as any);
+                          router.replace("/(tabs)/work");
                         },
                       })
                     }
@@ -158,7 +147,7 @@ function PostDetail({ id }: { id: string }) {
                 disabled={actions.remove.isPending}
                 onPress={() =>
                   actions.remove.mutate(undefined, {
-                    onSuccess: () => router.replace("/home" as any),
+                    onSuccess: () => router.replace("/(tabs)/work"),
                   })
                 }
               />

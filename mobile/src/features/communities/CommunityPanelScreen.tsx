@@ -371,9 +371,6 @@ function Analyst({ id }: { id: string }) {
           <Label>Engagement Analytics</Label>
           <View style={{ flexDirection: "row", gap: 12 }}>
             <Stat label="Posts" value={e.postsCreated} />
-            <Stat label="Reactions" value={e.reactions} />
-          </View>
-          <View style={{ flexDirection: "row", gap: 12 }}>
             <Stat label="Comments" value={e.comments} />
           </View>
           <Stat
@@ -443,7 +440,7 @@ function Analyst({ id }: { id: string }) {
                   {p.contentText || "Untitled post"}
                 </Text>
                 <Text style={{ color: C.muted, fontSize: 14, marginTop: 8 }}>
-                  {p.likeCount || 0} reactions
+                  {p.commentCount || 0} comments
                 </Text>
               </Pressable>
             ))
@@ -592,12 +589,10 @@ function Panel({ id }: { id: string }) {
       <BottomSheet visible={add} onClose={() => setAdd(false)}>
         <View style={{ padding: 16, gap: 12 }}>
           <Pill
-            label="+ Create Post as Community"
+            label="+ Add work"
             onPress={() => {
               setAdd(false);
-              router.push(
-                `/posts/new?community=${id}&communityName=${encodeURIComponent(c.name)}` as any,
-              );
+              router.push("/work/new");
             }}
           />
         </View>

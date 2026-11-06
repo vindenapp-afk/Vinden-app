@@ -46,7 +46,7 @@ function Form() {
         {NOTIFICATION_TOGGLES.map((t) => (
           <SettingsToggle
             key={t.key}
-            label={t.key === "newConnections" ? "New connections" : t.label}
+            label={t.label}
             checked={draft[t.key]}
             disabled={!draft.allEnabled || update.isPending}
             onChange={(v) => set(t.key, v)}

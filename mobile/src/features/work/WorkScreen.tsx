@@ -1,12 +1,12 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
 import { Text } from "@hatch/ui";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../state/AuthProvider";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";
 import { FIcon } from "../../components/FIcon";
+import { AppHeader } from "../../components/AppHeader";
 import { useWorkFeed, useWorkLibrary } from "../../services/works.hooks";
 import { WORK_SORTS, formatWorkCount } from "../../services/works";
 import {
@@ -177,8 +177,7 @@ function Library({ tab, search, username, onExplore }: any) {
   );
 }
 export default function WorkScreen() {
-  const { user } = useAuth(),
-    i = useSafeAreaInsets();
+  const { user } = useAuth();
   const [tab, setTab] = useState("discover"),
     [scope, setScope] = useState("discover"),
     [sort, setSort] = useState("recommended"),
@@ -186,7 +185,8 @@ export default function WorkScreen() {
     [showSearch, setShowSearch] = useState(false),
     [search, setSearch] = useState("");
   return (
-    <View style={{ flex: 1, backgroundColor: "white", paddingTop: i.top }}>
+    <View style={{ flex: 1, backgroundColor: "white" }}>
+      <AppHeader />
       <View
         style={{
           height: 49,
@@ -268,7 +268,6 @@ export default function WorkScreen() {
             >
               {[
                 { key: "discover", label: "All" },
-                { key: "following", label: "Following" },
                 { key: "communities", label: "My Communities" },
               ].map((s) => (
                 <Pressable

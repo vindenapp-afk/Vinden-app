@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import {
   Image,
   Linking,
@@ -12,20 +12,16 @@ import { Text } from "@hatch/ui";
 import { router } from "expo-router";
 import { createURL } from "expo-linking";
 import * as Clipboard from "expo-clipboard";
-import { useApi } from "@hatch/api";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";
 import { FIcon } from "../../components/FIcon";
 import { useAuth } from "../../state/AuthProvider";
 import {
   useProfile,
-  useProfilePosts,
   useTimeline,
 } from "../../services/profile.hooks";
-import { useConnectionActions } from "../../services/connections.hooks";
+import { useBlockActions } from "../../services/settings.hooks";
 import { useWorkLibrary } from "../../services/works.hooks";
-import { usePostActions } from "../../services/engagement.hooks";
-import { startDirect } from "../../services/messages";
 import {
   fullName,
   compactCount,
@@ -34,8 +30,7 @@ import {
   entityRoute,
   EMPLOYMENT_LABELS,
 } from "../../services/profile";
-import { timeAgo, type FeedCard } from "../../services/feed";
-import { FeedPostCard } from "../home/FeedPostCard";
+import { timeAgo } from "../../services/feed";
 import { WorkAuthor, WorkCover, WorkChips } from "../work/workUi";
 import {
   C,
@@ -51,8 +46,8 @@ import {
   RecordLogo,
   ProfileChips,
 } from "./profileUi";
-type Tab = "Activities" | "About" | "Work" | "Posts";
-const tabs: Tab[] = ["Activities", "About", "Work", "Posts"];
+type Tab = "Activities" | "About" | "Work";
+const tabs: Tab[] = ["Activities", "About", "Work"];
 function About({ user, vouched }: { user: any; vouched: any[] }) {
   const skills = (user.skills ?? [])
       .map((s: any) => (typeof s === "string" ? s : s.skill))
@@ -175,123 +170,6 @@ function About({ user, vouched }: { user: any; vouched: any[] }) {
             ))}
           </View>
         </Section>
-      ) : null}
-    </View>
-  );
-}
-function ProfilePost({ card, userId }: { card: FeedCard; userId?: string }) {
-  const a = usePostActions(card.id),
-    c = useConnectionActions(card.authorUsername ?? undefined);
-  return (
-    <>
-      <FeedPostCard
-        card={card}
-        currentUserId={userId}
-        reactionBusy={a.react.isPending}
-        connectionBusy={c.connect.isPending}
-        onReact={(v) => a.react.mutate(v)}
-        onComment={() => router.push(`/posts/${card.id}/comments`)}
-        onRepost={() => a.toggleRepost.mutate()}
-        onConnect={() => card.authorId && c.connect.mutate(card.authorId)}
-        onMore={() => router.push(`/posts/${card.id}`)}
-      />
-      <Notice
-        message={
-          (a.react.error as any)?.message ||
-          (a.toggleRepost.error as any)?.message ||
-          (c.connect.error as any)?.message ||
-          ""
-        }
-        error
-      />
-    </>
-  );
-}
-function Posts({
-  username,
-  self,
-  initialFilter = "all",
-}: {
-  username: string;
-  self: boolean;
-  initialFilter?: "all" | "media";
-}) {
-  const q = useProfilePosts(username),
-    { user } = useAuth(),
-    [filter, setFilter] = useState<"all" | "media">(initialFilter);
-  const cards = q.data.cards.filter(
-    (c) =>
-      c.postType !== "work" &&
-      (filter === "all" || !!c.image),
-  );
-  return (
-    <View>
-      <View style={{ padding: 16, gap: 12 }}>
-        <Section
-          title="Posts"
-          right={
-            self ? (
-              <Pill
-                label="New Post"
-                tone="soft"
-                onPress={() => router.push("/posts/new")}
-              />
-            ) : undefined
-          }
-        >
-          <ProfileChips
-            items={["All posts", "Highlights"]}
-            selected={[filter === "all" ? "All posts" : "Highlights"]}
-            onSelect={(v) =>
-              setFilter(
-                v === "Highlights" ? "media" : "all",
-              )
-            }
-          />
-          {filter !== "all" ? (
-            <Pill
-              label="View all highlights"
-              tone="gray"
-              onPress={() =>
-                router.push(
-                  ("/profile/" + username + "/posts?type=" + filter) as any,
-                )
-              }
-            />
-          ) : null}
-          {self ? (
-            <Pill
-              label="Your communities"
-              tone="gray"
-              onPress={() => router.push("/profile/communities" as any)}
-            />
-          ) : null}
-        </Section>
-      </View>
-      {cards.map((c) => (
-        <ProfilePost key={c.id} card={c} userId={user?.id} />
-      ))}
-      {!cards.length ? (
-        <View style={{ padding: 32, alignItems: "center", gap: 8 }}>
-          <Label>
-            {filter === "media" ? "No highlights yet" : "No Posts Yet"}
-          </Label>
-          <Copy muted>
-            {self
-              ? "Share your ideas with your community."
-              : "No posts to show in this section."}
-          </Copy>
-        </View>
-      ) : null}
-      {q.hasNextPage ? (
-        <View style={{ padding: 16 }}>
-          <Pill
-            label={q.isFetchingNextPage ? "Loading…" : "Load more posts"}
-            tone="gray"
-            disabled={q.isFetchingNextPage}
-            onPress={() => q.fetchNextPage()}
-          />
-        </View>
       ) : null}
     </View>
   );
@@ -472,15 +350,12 @@ function Profile({ username }: { username: string }) {
     { data } = useProfile(username),
     user = data.user,
     self = user.id === me?.id || user.username === me?.username,
-    state = data.connectionState ?? "none",
-    actions = useConnectionActions(username),
-    client = useApi();
+    actions = useBlockActions(username);
   const [tab, setTab] = useState<Tab>("About"),
     [sheet, setSheet] = useState<"options" | "block" | null>(null),
     [notice, setNotice] = useState(""),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const blocked = state === "blocked";
+    [error, setError] = useState("");
+  const blocked = !!data.isBlocked;
   const currentJob = user.experiences?.find((e: any) => e.isCurrent);
   const currentSchool = user.educations?.find((e: any) => e.isCurrent);
   const headline =
@@ -507,25 +382,11 @@ function Profile({ username }: { username: string }) {
     }
     setSheet(null);
   }
-  async function message() {
-    setBusy(true);
-    setError("");
-    try {
-      const id = await startDirect(client, user.id);
-      if (!id) throw new Error("Could not open this conversation.");
-      setSheet(null);
-      router.push(("/messages/" + id) as any);
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <View style={{ flex: 1, backgroundColor: "white" }}>
       <Header
         title={"@" + username}
-        fallback="/(tabs)/home"
+        fallback="/(tabs)/work"
         right={
           <GlyphButton
             name={self ? "settings" : "dots"}
@@ -594,61 +455,19 @@ function Profile({ username }: { username: string }) {
               />
             ) : null}
           </View>
-          <Pressable
-            accessibilityRole={self ? "button" : undefined}
-            accessibilityLabel="View connections"
-            disabled={!self}
-            onPress={() => router.push("/connections")}
-          >
-            <Label size={14}>
-              {compactCount(user.connectionCount)} Connections
-            </Label>
-          </Pressable>
-          {!self ? (
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Pill
-                  label={
-                    blocked
-                      ? "Blocked"
-                      : state === "accepted"
-                        ? "Connected"
-                        : state === "pending"
-                          ? "Request pending"
-                          : actions.connect.isPending
-                            ? "Connecting…"
-                            : "Connect"
-                  }
-                  disabled={
-                    blocked ||
-                    state === "accepted" ||
-                    state === "pending" ||
-                    actions.connect.isPending
-                  }
-                  tone={
-                    state === "accepted" || state === "pending"
-                      ? "gray"
-                      : "blue"
-                  }
-                  onPress={() => {
-                    setError("");
-                    actions.connect.mutate(user.id, {
-                      onError: (e: any) => setError(e.message),
-                    });
-                  }}
-                />
-              </View>
-              {state === "accepted" ? (
-                <View style={{ flex: 1 }}>
-                  <Pill
-                    label={busy ? "Opening…" : "Message"}
-                    tone="soft"
-                    disabled={busy}
-                    onPress={message}
-                  />
-                </View>
-              ) : null}
-            </View>
+          {!self && blocked ? (
+            <Pill
+              label={actions.unblock.isPending ? "Unblocking…" : "Unblock"}
+              tone="gray"
+              disabled={actions.unblock.isPending}
+              onPress={() => {
+                setError("");
+                actions.unblock.mutate(user.id, {
+                  onSuccess: () => setNotice("Profile unblocked."),
+                  onError: (e: any) => setError(e.message),
+                });
+              }}
+            />
           ) : null}
           <Notice message={notice} />
           <Notice message={error} error />
@@ -713,8 +532,6 @@ function Profile({ username }: { username: string }) {
             <About user={user} vouched={data.vouchedSkills ?? []} />
           ) : tab === "Work" ? (
             <Work username={username} self={self} />
-          ) : tab === "Posts" ? (
-            <Posts username={username} self={self} />
           ) : (
             <Activities username={username} self={self} />
           )}
@@ -722,7 +539,7 @@ function Profile({ username }: { username: string }) {
       </ScrollView>
       <BottomSheet
         visible={!!sheet}
-        onClose={() => !busy && !actions.block.isPending && setSheet(null)}
+        onClose={() => !actions.block.isPending && setSheet(null)}
       >
         <View style={{ padding: 20, gap: 16 }}>
           <Label size={20}>
@@ -733,7 +550,7 @@ function Profile({ username }: { username: string }) {
           {sheet === "block" ? (
             <>
               <Copy muted>
-                They won’t be able to connect with you. You can unblock them in
+                Their work and comments will be hidden from you. You can unblock them in
                 Privacy & Visibility.
               </Copy>
               <Pill
@@ -754,14 +571,6 @@ function Profile({ username }: { username: string }) {
           ) : (
             <>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-                {state === "accepted" ? (
-                  <Pill
-                    label="Message"
-                    tone="soft"
-                    disabled={busy}
-                    onPress={message}
-                  />
-                ) : null}
                 <Pill label="Share" tone="soft" onPress={() => share()} />
                 <Pill
                   label="Copy Link"
@@ -776,16 +585,6 @@ function Profile({ username }: { username: string }) {
                   />
                 ) : null}
               </View>
-              {state === "accepted" || state === "pending" ? (
-                <Pill
-                  label="Manage connection"
-                  tone="gray"
-                  onPress={() => {
-                    setSheet(null);
-                    router.push("/connections");
-                  }}
-                />
-              ) : null}
               <Copy muted>
                 Email and phone details are private. Profile mute and report
                 actions are not available yet.
@@ -796,7 +595,7 @@ function Profile({ username }: { username: string }) {
           <Pill
             label="Cancel"
             tone="gray"
-            disabled={busy || actions.block.isPending}
+            disabled={actions.block.isPending}
             onPress={() => setSheet(null)}
           />
         </View>
@@ -826,8 +625,8 @@ export default function ProfileScreen({
         <Label>Finish setting up your profile</Label>
         <Copy muted>Complete onboarding to choose your username.</Copy>
         <Pill
-          label="Back to Home"
-          onPress={() => router.replace("/(tabs)/home")}
+          label="Back to Work"
+          onPress={() => router.replace("/(tabs)/work")}
         />
       </View>
     );
@@ -835,36 +634,5 @@ export default function ProfileScreen({
     <QueryBoundary key={username}>
       <Profile username={username} />
     </QueryBoundary>
-  );
-}
-
-export function ProfilePostsScreen({
-  username,
-  type,
-}: {
-  username: string;
-  type?: string;
-}) {
-  const { user } = useAuth();
-  return (
-    <View style={{ flex: 1, backgroundColor: "white" }}>
-      <Header
-        title={
-          type === "media" ? "Highlights" : "Posts"
-        }
-        fallback={"/profile/" + username}
-      />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <QueryBoundary key={username + type}>
-          <Posts
-            username={username}
-            self={username === user?.username}
-            initialFilter={
-              type === "media" ? "media" : "all"
-            }
-          />
-        </QueryBoundary>
-      </ScrollView>
-    </View>
   );
 }

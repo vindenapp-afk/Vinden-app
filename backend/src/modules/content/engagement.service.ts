@@ -298,8 +298,8 @@ export class EngagementService {
       select: { id: true, authorId: true, status: true, communityId: true, postType: true },
     });
     if (!post) throw new NotFoundException('Post not found');
-    // Engagement follows visibility: nobody but the author may react to, comment
-    // on, save or repost a post that is not live — including a work still
+    // Engagement follows visibility: nobody but the author may comment on,
+    // save or share a post that is not live — including a work still
     // waiting on verification (Vinden V1).
     if (post.status !== 'published' && viewerId !== undefined && post.authorId !== viewerId) {
       throw new NotFoundException('Post not found');

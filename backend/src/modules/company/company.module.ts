@@ -16,7 +16,7 @@ import { InterviewsService } from './interviews.service';
 
 /**
  * Stage 8: Company & Recruiter Panel. Owns all `companies`/`company_*`/
- * `interviews` writes. Imports the jobs/content/profile/connections barrels
+ * `interviews` writes. Imports the jobs/content/profile barrels
  * (+ libs). NOTHING imports CompanyModule, keeping the graph acyclic.
  * Services stay internal (no exports).
  */

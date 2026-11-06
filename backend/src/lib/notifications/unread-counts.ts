@@ -7,7 +7,7 @@ export async function unreadCounts(prisma: PrismaService, userId: string) {
     where: { recipientId: userId, isRead: false },
     _count: { _all: true },
   });
-  const counts = { all: 0, activities: 0, connections: 0, mentions: 0 };
+  const counts: Record<'all' | 'activities' | 'mentions', number> = { all: 0, activities: 0, mentions: 0 };
   for (const group of groups) {
     counts[group.category] = group._count._all;
     counts.all += group._count._all;

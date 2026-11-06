@@ -292,7 +292,7 @@ enum PostType {
 
 enum PostVisibility {
   everyone
-  only_me // portfolios only; posts validate to everyone|connections in Zod
+  only_me // works only; job cards are always everyone
 
   @@map("post_visibility")
 }
@@ -689,7 +689,7 @@ model UserSocialLink {
   @@map("user_social_links")
 }
 
-// ---- Connections ----
+// ---- Blocks ----
 
 /// One row per block. The blocker hides the blocked user everywhere and vice versa.
 model UserBlock {
@@ -1021,7 +1021,7 @@ model PostSave {
   @@map("post_saves")
 }
 
-// Graph-like table (dual actor semantics) — follows user_connections precedent: raw ids, no relations.
+// Graph-like table (dual actor semantics) — raw ids, no relations.
 model PostAuthorMute {
   muterId       String   @map("muter_id") @db.Uuid
   mutedAuthorId String   @map("muted_author_id") @db.Uuid

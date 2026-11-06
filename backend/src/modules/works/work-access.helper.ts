@@ -8,7 +8,7 @@ import {
 
 /**
  * Stage 9 — loads a work post that is live, non-deleted, and VISIBLE to the
- * viewer (blocks/mutes/suspension/connections-visibility via the shared
+ * viewer (blocks/mutes/suspension/only-me visibility via the shared
  * predicate). Any failure collapses to 404 (never reveal existence of an
  * invisible work). Returns the author id (needed for own-work / self-view gates).
  *

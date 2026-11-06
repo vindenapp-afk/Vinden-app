@@ -304,9 +304,9 @@ export class EngagementService {
     if (post.status !== 'published' && viewerId !== undefined && post.authorId !== viewerId) {
       throw new NotFoundException('Post not found');
     }
-    // ...and follows the same visibility rules as reading it (connections-only,
+    // ...and follows the same visibility rules as reading it (only-me,
     // community membership, blocks). Without this a viewer who is denied the
-    // read could still react to / comment on / save / repost it by id.
+    // read could still comment on / save / share it by id.
     if (viewerId !== undefined && post.authorId !== viewerId) {
       const [visible] = await this.prisma.$queryRaw<{ ok: boolean }[]>`
         SELECT ${postVisibilityPredicate(

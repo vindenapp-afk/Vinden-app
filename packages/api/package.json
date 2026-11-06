@@ -6,7 +6,7 @@
   "main": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test": "node --test test/"
+    "test": "node --experimental-strip-types --no-warnings --test \"test/**/*.test.*\""
   },
   "types": "./src/index.ts",
   "exports": {

@@ -33,12 +33,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    // Stage 4: group-invite notifications (multi-recipient / distinct payload).
-    if (event.type === 'conversation.created' || event.type === 'conversation.member_added') {
-      await this.handleGroupInvite(event);
-      return;
-    }
-
     // Stage 5: community join-request notifies every admin (multi-recipient).
     if (event.type === 'community.join_requested') {
       await this.handleJoinRequested(event);
@@ -64,13 +58,9 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
         // Legacy stub
         recipientId = event.actor_id;
         break;
-      // connection + Stage 3 content social events all target payload.targetUserId
-      case 'connection.requested':
-      case 'connection.accepted':
-      case 'post.liked':
+      // content social events all target payload.targetUserId
       case 'comment.added':
       case 'comment.liked':
-      case 'post.reposted':
       case 'mention.created':
       case 'community.invite_sent': // Stage 5: community single-recipient notifications
       case 'community.invite_accepted':
@@ -306,36 +296,8 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   }
 
   /**
-   * WS7.4: "added you to a group" notifications. `conversation.created` (group)
-   * notifies every member except the creator; `conversation.member_added`
-   * notifies the single new member. Community conversations write no rows (they
-   * belong on the activity log, not the notification inbox).
-   */
-  private async handleGroupInvite(event: DomainEvent): Promise<void> {
-    const payload = (event.payload ?? {}) as {
-      conversationType?: string;
-      memberIds?: string[];
-      userId?: string;
-    };
-
-    let recipients: string[] = [];
-    if (event.type === 'conversation.created') {
-      if (payload.conversationType !== 'group') return; // direct/community: no rows
-      recipients = (payload.memberIds ?? []).filter((m) => m !== event.actor_id);
-    } else {
-      // conversation.member_added → single target
-      recipients = payload.userId ? [payload.userId] : [];
-    }
-
-    for (const recipientId of recipients) {
-      if (recipientId === event.actor_id) continue;
-      await this.deliverNotification(event, recipientId, undefined, 'added you to a group', false);
-    }
-  }
-
-  /**
-   * WS2.3: community join-request → one notification per admin. Mirrors
-   * handleGroupInvite; the admin id list rides on payload.adminIds so the
+   * WS2.3: community join-request → one notification per admin. The
+   * admin id list rides on payload.adminIds so the
    * worker never re-queries the community's admins.
    */
   private async handleJoinRequested(event: DomainEvent): Promise<void> {
@@ -359,20 +321,12 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
    */
   private displayTextFor(eventType: string, payload?: unknown): string {
     switch (eventType) {
-      case 'post.liked':
-        return 'reacted to your post';
       case 'comment.added':
         return 'commented on your post';
       case 'comment.liked':
         return 'liked your comment';
-      case 'post.reposted':
-        return 'reposted your post';
       case 'mention.created':
         return 'mentioned you';
-      case 'connection.requested':
-        return 'sent you a connection request';
-      case 'connection.accepted':
-        return 'accepted your connection request';
       // Stage 5: community notifications
       case 'community.invite_sent':
         return 'invited you to join a community';
@@ -442,7 +396,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
     // under activities (checked before the connection/user prefix rules).
     if (eventType.startsWith('community')) return 'activities';
     if (eventType.startsWith('post') || eventType.startsWith('comment')) return 'activities';
-    if (eventType.startsWith('connection') || eventType.startsWith('user')) return 'connections';
     if (eventType.startsWith('mention')) return 'mentions';
     return 'activities';
   }
@@ -455,14 +408,11 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   private isCategoryEnabled(
     settings: {
       newFollowers: boolean;
-      newConnections: boolean;
       mentions: boolean;
     },
     category: NotificationCategory,
   ): boolean {
     switch (category) {
-      case 'connections':
-        return settings.newConnections;
       case 'mentions':
         return settings.mentions;
       case 'activities':

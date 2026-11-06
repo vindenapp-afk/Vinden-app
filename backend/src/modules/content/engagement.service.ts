@@ -4,7 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { Prisma, ReactionType } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { postVisibilityPredicate } from '../../lib/content/visibility';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
@@ -13,7 +13,7 @@ import { generateId } from '../../lib/db/id.helper';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { ContentService } from './content.service';
 import { fileReport } from '../../lib/reports/report.helper';
-import { ReactDto, CreateCommentDto, ReportPostDto, ListCommentsDto } from './schemas/post.schema';
+import { CreateCommentDto, ReportPostDto, ListCommentsDto } from './schemas/post.schema';
 
 /** Max reply nesting: 3 levels → depths 0,1,2 (arch §10.1). */
 const MAX_COMMENT_DEPTH = 2;
@@ -27,73 +27,6 @@ export class EngagementService {
     private readonly dispatcher: EventDispatcher,
     private readonly content: ContentService,
   ) {}
-
-  // ---- Reactions ----------------------------------------------------------
-
-  async react(userId: string, postId: string, dto: ReactDto) {
-    const post = await this.requirePost(postId, userId);
-    // Stage 9 — vouch replaces Like on works only. Every other post type reacts
-    // exactly as before (regression-pinned); `unreact` stays allowed so users
-    // can clean up pre-existing likes on works.
-    if (post.postType === 'work') {
-      throw new DomainException('use_vouch_for_works', 'Use a vouch to endorse a work', 422);
-    }
-    const existing = await this.prisma.reaction.findUnique({
-      where: { postId_userId: { postId, userId } },
-    });
-
-    if (!existing) {
-      const event = createDomainEvent('post.liked', 'post', postId, userId, {
-        targetUserId: post.authorId,
-        reactionType: dto.reactionType,
-        isNewReaction: true,
-      });
-      try {
-        await this.prisma.$transaction(async (tx) => {
-          await tx.reaction.create({
-            data: {
-              id: generateId(),
-              postId,
-              userId,
-              reactionType: dto.reactionType as ReactionType,
-            },
-          });
-          await this.dispatcher.record(tx, event);
-        });
-      } catch (err) {
-        // Concurrent insert — fall through as a type change, no re-count.
-        if (!isUniqueViolation(err)) throw err;
-        await this.prisma.reaction.update({
-          where: { postId_userId: { postId, userId } },
-          data: { reactionType: dto.reactionType as ReactionType },
-        });
-        return { reacted: true, reactionType: dto.reactionType };
-      }
-      // Genuinely new reaction: increment counter + notify (isNewReaction gates both).
-      await this.dispatcher.emit(event);
-      return { reacted: true, reactionType: dto.reactionType };
-    }
-
-    // Changing the reaction type never re-increments the counter or re-notifies.
-    if (existing.reactionType !== dto.reactionType) {
-      await this.prisma.reaction.update({
-        where: { postId_userId: { postId, userId } },
-        data: { reactionType: dto.reactionType as ReactionType },
-      });
-    }
-    return { reacted: true, reactionType: dto.reactionType };
-  }
-
-  async unreact(userId: string, postId: string) {
-    const event = createDomainEvent('post.unliked', 'post', postId, userId, {});
-    const deleted = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.reaction.deleteMany({ where: { postId, userId } });
-      if (result.count > 0) await this.dispatcher.record(tx, event);
-      return result;
-    });
-    if (deleted.count > 0) await this.dispatcher.emit(event);
-    return { reacted: false };
-  }
 
   // ---- Comments -----------------------------------------------------------
 
@@ -237,24 +170,7 @@ export class EngagementService {
     return { liked: false };
   }
 
-  // ---- Repost / save / share ---------------------------------------------
-
-  async toggleRepost(userId: string, postId: string) {
-    const post = await this.requirePost(postId, userId);
-    const existing = await this.prisma.repost.findUnique({
-      where: { postId_userId: { postId, userId } },
-    });
-    if (existing) {
-      await this.prisma.repost.delete({ where: { postId_userId: { postId, userId } } });
-      await this.dispatcher.emit(createDomainEvent('post.unreposted', 'post', postId, userId, {}));
-      return { reposted: false };
-    }
-    await this.prisma.repost.create({ data: { postId, userId } });
-    await this.dispatcher.emit(
-      createDomainEvent('post.reposted', 'post', postId, userId, { targetUserId: post.authorId }),
-    );
-    return { reposted: true };
-  }
+  // ---- Save / share ---------------------------------------------
 
   async toggleSave(userId: string, postId: string) {
     await this.requirePost(postId, userId);

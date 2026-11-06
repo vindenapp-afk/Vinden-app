@@ -16,10 +16,6 @@ export type DomainEventType =
   | 'experience.added'
   | 'user.topics_set'
   | 'community.joined'
-  // Stage 2: Connections
-  | 'connection.requested'
-  | 'connection.accepted'
-  | 'connection.removed'
   | 'user.blocked'
   // Stage 3: Content lifecycle
   | 'post.published'
@@ -33,16 +29,11 @@ export type DomainEventType =
   // once the report clears the threshold and the post flips to `published`
   // (activity log distinguishes work vs post; search/match index off this).
   | 'work.published'
-  // Stage 3: Engagement. `post.liked` fires ONLY on a genuinely new reaction
-  // (payload.isNewReaction); changing a reaction type does not re-increment.
-  | 'post.liked'
-  | 'post.unliked'
+  // Engagement (works and job shares carry no likes or reposts).
   | 'comment.added' // canonical comment-created event (drives count + notify + activity)
   | 'comment.liked'
   | 'comment.unliked'
   | 'comment.deleted'
-  | 'post.reposted'
-  | 'post.unreposted'
   | 'post.saved'
   | 'post.unsaved'
   | 'post.shared'
@@ -50,17 +41,6 @@ export type DomainEventType =
   | 'mention.created'
   // Stage 3: Search
   | 'search.reindex'
-  // Stage 4: Messaging & Real-time
-  // `message.sent` payload: { conversationId, conversationType, senderId,
-  //   recipientIds: string[], preview: string } — the push worker never
-  //   re-queries participants.
-  // `conversation.created` payload: { conversationType, communityId?, memberIds }.
-  // `conversation.member_added`/`_removed` payload: { conversationId, userId (target), title? }.
-  | 'message.sent'
-  | 'message.deleted'
-  | 'conversation.created'
-  | 'conversation.member_added'
-  | 'conversation.member_removed'
   // Stage 5: Communities (full module)
   // `community.joined` (Stage 2) stays the canonical member-join event — every
   //   join path (onboarding, self-join, invite-accept, request-approve) emits it.

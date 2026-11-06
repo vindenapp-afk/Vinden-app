@@ -4,7 +4,6 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { QUEUES } from '../../lib/queue/queues';
 import {
-  SCHEDULED_POST_PUBLISH_JOB,
   COUNTER_RECONCILE_JOB,
   WORK_ANALYTICS_ROLLUP_JOB,
   ACCOUNT_PURGE_JOB,
@@ -24,7 +23,6 @@ import { IdentityService } from '../identity';
  * Stage 3 / WS7.2–7.3 — single consumer of the SCHEDULER queue. BullMQ binds one
  * worker per queue, so both delayed and repeatable jobs route through here by
  * job name:
- *   - scheduled-post.publish : promote one scheduled post at its fire time
  *   - counter.reconcile      : nightly recompute of denormalized counters from
  *                              source tables (corrects any counter-worker drift)
  */
@@ -96,9 +94,6 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
 
   async process(job: Job): Promise<void> {
     switch (job.name) {
-      case SCHEDULED_POST_PUBLISH_JOB:
-        await this.content.publishScheduledPost(job.data.postId);
-        return;
       case COUNTER_RECONCILE_JOB:
         await this.reconcileCounters();
         return;
@@ -200,15 +195,11 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
   private async reconcileCounters() {
     const posts = await this.prisma.$executeRaw`
       UPDATE "posts" p SET
-        "like_count"    = (SELECT count(*) FROM "reactions" r WHERE r."post_id" = p."id"),
         "comment_count" = (SELECT count(*) FROM "comments" c WHERE c."post_id" = p."id" AND c."deleted_at" IS NULL),
-        "repost_count"  = (SELECT count(*) FROM "reposts" rp WHERE rp."post_id" = p."id"),
         "save_count"    = (SELECT count(*) FROM "post_saves" s WHERE s."post_id" = p."id")
       WHERE p."deleted_at" IS NULL
         AND (
-          p."like_count"    IS DISTINCT FROM (SELECT count(*) FROM "reactions" r WHERE r."post_id" = p."id")
-          OR p."comment_count" IS DISTINCT FROM (SELECT count(*) FROM "comments" c WHERE c."post_id" = p."id" AND c."deleted_at" IS NULL)
-          OR p."repost_count"  IS DISTINCT FROM (SELECT count(*) FROM "reposts" rp WHERE rp."post_id" = p."id")
+          p."comment_count" IS DISTINCT FROM (SELECT count(*) FROM "comments" c WHERE c."post_id" = p."id" AND c."deleted_at" IS NULL)
           OR p."save_count"    IS DISTINCT FROM (SELECT count(*) FROM "post_saves" s WHERE s."post_id" = p."id")
         )`;
     const comments = await this.prisma.$executeRaw`

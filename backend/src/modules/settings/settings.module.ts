@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { SettingsController } from './settings.controller';
+import { BlocksController, SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';
 
 /**
@@ -8,7 +8,7 @@ import { SettingsService } from './settings.service';
  * global QueueModule.
  */
 @Module({
-  controllers: [SettingsController],
+  controllers: [SettingsController, BlocksController],
   providers: [SettingsService],
   exports: [SettingsService],
 })

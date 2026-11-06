@@ -47,8 +47,6 @@ export class AnalyticsRollupWorker extends IdempotentEventHandler {
         return 'members_left';
       case 'post.published':
         return 'posts_created';
-      case 'post.liked':
-        return 'reactions';
       case 'comment.added':
         return 'comments';
       default:
@@ -125,11 +123,7 @@ export class AnalyticsRollupWorker extends IdempotentEventHandler {
     const payload = (event.payload ?? {}) as { communityId?: string };
     if (payload.communityId) return payload.communityId;
 
-    if (
-      event.type === 'post.published' ||
-      event.type === 'post.liked' ||
-      event.type === 'comment.added'
-    ) {
+    if (event.type === 'post.published' || event.type === 'comment.added') {
       const post = await this.prisma.post.findUnique({
         where: { id: event.entity_id },
         select: { communityId: true },

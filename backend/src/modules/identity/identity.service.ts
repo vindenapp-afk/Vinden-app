@@ -137,7 +137,6 @@ export class IdentityService {
 
       await tx.identity.deleteMany({ where: { userId } });
       await tx.userSession.deleteMany({ where: { userId } });
-      await tx.userDevice.deleteMany({ where: { userId } });
       await tx.userRecentSearch.deleteMany({ where: { userId } });
       await tx.userTopic.deleteMany({ where: { userId } });
       await tx.userNotificationSettings.deleteMany({ where: { userId } });
@@ -146,8 +145,8 @@ export class IdentityService {
       await tx.postSave.deleteMany({ where: { userId } });
       await tx.jobSave.deleteMany({ where: { userId } });
       await tx.jobHide.deleteMany({ where: { userId } });
-      await tx.userConnection.deleteMany({
-        where: { OR: [{ userId }, { connectionId: userId }] },
+      await tx.userBlock.deleteMany({
+        where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
       });
       await tx.workVouch.deleteMany({ where: { voucherId: userId } });
       await tx.user.update({

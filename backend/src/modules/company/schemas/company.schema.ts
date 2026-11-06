@@ -171,7 +171,7 @@ export class InterviewListDto extends createZodDto(interviewListSchema) {}
 
 // ---- Share job ----
 export const shareJobSchema = z.object({
-  audience: z.enum(['everyone', 'connections']).default('everyone'),
+  audience: z.enum(['everyone']).default('everyone'),
   communityIds: z.array(z.string().uuid()).max(MAX_SHARE_COMMUNITIES).optional(),
 });
 export class ShareJobDto extends createZodDto(shareJobSchema) {}

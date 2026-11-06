@@ -5,7 +5,6 @@ import {
   OnGatewayInit,
   WebSocketServer,
   SubscribeMessage,
-  MessageBody,
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
@@ -18,10 +17,7 @@ import { isInfrastructureError } from '../../lib/db/infrastructure-error';
 import { HatchConfigService } from '../../lib/config/config.service';
 import { CACHE_REDIS } from '../../lib/redis/redis.provider';
 import { MetricsService } from '../../lib/metrics/metrics.service';
-import { SlidingWindowRateLimiter } from '../../lib/redis/rate-limiter';
 import { socketIoCorsOptions } from '../../lib/http/cors';
-import { MessagingService, MessageFlowService } from '../messaging';
-import { sendMessageSchema } from '../messaging';
 import { RealtimeEmitter } from '../../lib/realtime';
 
 /**
@@ -75,9 +71,6 @@ export class RealtimeGateway
     private prisma: PrismaService,
     private config: HatchConfigService,
     private emitter: RealtimeEmitter,
-    private messaging: MessagingService,
-    private flow: MessageFlowService,
-    private rateLimiter: SlidingWindowRateLimiter,
     private metrics: MetricsService,
     @Inject(CACHE_REDIS) private redis: Redis,
   ) {}
@@ -127,7 +120,9 @@ export class RealtimeGateway
       });
 
       if (!user) {
-        this.logger.warn(`Connection rejected: no user for authSubject=${authSubject} (webhook race)`);
+        this.logger.warn(
+          `Connection rejected: no user for authSubject=${authSubject} (webhook race)`,
+        );
         client.disconnect(true);
         return;
       }
@@ -192,139 +187,6 @@ export class RealtimeGateway
       await this.touchLastActive(userId);
     }
     return { event: 'pong', data: { timestamp: new Date().toISOString() } };
-  }
-
-  // ---- WS3.1: conversation rooms (ephemeral typing fan-out) -------------
-
-  @SubscribeMessage('CONVERSATION_OPEN')
-  async handleConversationOpen(
-    @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() data: { conversationId?: string },
-  ) {
-    const userId = client.data?.userId;
-    if (!userId || !data?.conversationId) return { event: 'ERROR', data: { code: 'bad_request' } };
-    try {
-      await this.messaging.resolveAccess(data.conversationId, userId);
-      client.join(`conversation:${data.conversationId}`);
-      return { event: 'CONVERSATION_OPENED', data: { conversationId: data.conversationId } };
-    } catch {
-      return { event: 'ERROR', data: { code: 'forbidden' } };
-    }
-  }
-
-  @SubscribeMessage('CONVERSATION_CLOSE')
-  handleConversationClose(
-    @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() data: { conversationId?: string },
-  ) {
-    if (data?.conversationId) client.leave(`conversation:${data.conversationId}`);
-    return { event: 'CONVERSATION_CLOSED', data: { conversationId: data?.conversationId } };
-  }
-
-  @SubscribeMessage('NEW_MESSAGE_SUBMIT')
-  async handleNewMessage(
-    @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() data: { conversationId?: string } & Record<string, unknown>,
-  ) {
-    const userId = client.data?.userId;
-    if (!userId) return { event: 'ERROR', data: { code: 'unauthenticated' } };
-    if (!data?.conversationId) return { event: 'ERROR', data: { code: 'bad_request' } };
-
-    // WS-side rate check (same key/class as the REST @RateLimit('messaging')).
-    const rl = await this.rateLimiter.check(`ratelimit:messaging:${userId}`, 30, 60_000);
-    if (!rl.allowed) {
-      client.emit('ERROR', { code: 'slow_down', message: 'You are sending messages too fast' });
-      return { event: 'ERROR', data: { code: 'slow_down' } };
-    }
-
-    const parsed = sendMessageSchema.safeParse(data);
-    if (!parsed.success) {
-      return { event: 'ERROR', data: { code: 'invalid_message', issues: parsed.error.issues } };
-    }
-
-    try {
-      const { message } = await this.flow.sendMessage(userId, data.conversationId, parsed.data);
-      // Ack frame to the sender (client reconciles its optimistic message by nonce).
-      return {
-        event: 'MESSAGE_ACK',
-        data: {
-          clientGeneratedNonce: parsed.data.clientGeneratedNonce,
-          messageId: message.id,
-          createdAt: message.createdAt,
-        },
-      };
-    } catch (err) {
-      return { event: 'ERROR', data: { code: 'send_failed', message: (err as Error).message } };
-    }
-  }
-
-  @SubscribeMessage('MESSAGES_DELIVERED')
-  async handleDelivered(
-    @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() data: { conversationId?: string; lastMessageId?: string },
-  ) {
-    const userId = client.data?.userId;
-    if (userId && data?.conversationId && data?.lastMessageId) {
-      await this.flow
-        .advanceDelivered(userId, data.conversationId, data.lastMessageId)
-        .catch(() => undefined);
-    }
-  }
-
-  @SubscribeMessage('TYPING_START')
-  async handleTypingStart(
-    @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() data: { conversationId?: string },
-  ) {
-    await this.emitTyping(client, data?.conversationId, true);
-  }
-
-  @SubscribeMessage('TYPING_STOP')
-  async handleTypingStop(
-    @ConnectedSocket() client: AuthedSocket,
-    @MessageBody() data: { conversationId?: string },
-  ) {
-    await this.emitTyping(client, data?.conversationId, false);
-  }
-
-  private async emitTyping(
-    client: AuthedSocket,
-    conversationId: string | undefined,
-    isTyping: boolean,
-  ) {
-    const userId = client.data?.userId;
-    if (!userId || !conversationId) return;
-
-    // Membership check, cached 60s to keep typing cheap.
-    const cacheKey = `member:cache:${conversationId}:${userId}`;
-    const cached = await this.redis.get(cacheKey);
-    if (cached !== 'ok') {
-      try {
-        await this.messaging.resolveAccess(conversationId, userId);
-        await this.redis.set(cacheKey, 'ok', 'EX', 60);
-      } catch {
-        return;
-      }
-    }
-
-    // Throttle: at most 1 typing frame / 2s per sender per conversation.
-    if (isTyping) {
-      const ok = await this.redis.set(
-        `typing:throttle:${userId}:${conversationId}`,
-        '1',
-        'EX',
-        2,
-        'NX',
-      );
-      if (ok !== 'OK') return;
-    }
-
-    this.emitter.emitToConversation(
-      conversationId,
-      'TYPING',
-      { conversationId, userId, isTyping },
-      userId,
-    );
   }
 
   /**

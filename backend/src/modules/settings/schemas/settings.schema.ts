@@ -4,9 +4,7 @@ import { createZodDto } from 'nestjs-zod';
 export const updateNotificationSettingsSchema = z.object({
   allEnabled: z.boolean().optional(),
   newFollowers: z.boolean().optional(),
-  newConnections: z.boolean().optional(),
   mentions: z.boolean().optional(),
-  messages: z.boolean().optional(),
 });
 export class UpdateNotificationSettingsDto extends createZodDto(updateNotificationSettingsSchema) {}
 
@@ -31,16 +29,16 @@ export const updateAccountSchema = z
 export class UpdateAccountDto extends createZodDto(updateAccountSchema) {}
 
 // ---- Privacy & Visibility ----
-export const POSTS_VISIBILITY = ['everyone', 'communities', 'connections'] as const;
-export const COMMUNITY_VISIBILITY = ['everyone', 'communities', 'connections', 'no_one'] as const;
-export const CONTACT_VISIBILITY = ['public', 'connections', 'no_one'] as const;
+export const POSTS_VISIBILITY = ['everyone', 'communities'] as const;
+export const COMMUNITY_VISIBILITY = ['everyone', 'communities', 'no_one'] as const;
+export const CONTACT_VISIBILITY = ['public', 'no_one'] as const;
 
 /** Mirrors DEFAULT_PRIVACY in frontend/lib/settings.ts — a user with no row. */
 export const DEFAULT_PRIVACY = {
   showOnProfile: { email: false, phone: false, location: true, school: true, companies: true },
   postsVisibility: 'everyone',
   communityVisibility: 'everyone',
-  contactVisibility: 'connections',
+  contactVisibility: 'no_one',
 } as const;
 
 export const updatePrivacySchema = z

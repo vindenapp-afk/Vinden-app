@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { blockedEitherWaySql } from '../privacy/blocks';
 
 /**
  * Shared post-visibility predicate (arch §4.6), reused by the home feed (WS6),
@@ -8,10 +9,9 @@ import { Prisma } from '@prisma/client';
  *
  * A post authored by A is visible to viewer V when:
  *   - visibility = 'everyone', OR
- *   - A = V (own posts always visible, any scope incl. only_me), OR
- *   - visibility = 'connections' AND V is an accepted connection of A
+ *   - A = V (own posts always visible, any scope incl. only_me)
  * …and is hidden when:
- *   - V and A have a `blocked` edge in either direction, OR
+ *   - V and A have blocked each other in either direction (user_blocks), OR
  *   - V has muted A (post_author_mutes), OR
  *   - A's account is suspended.
  *
@@ -53,19 +53,8 @@ export function postVisibilityPredicate(
   return Prisma.sql`(
     ${visCol} = 'everyone'
     OR ${authorCol} = ${viewerId}::uuid
-    OR (${visCol} = 'connections' AND EXISTS (
-      SELECT 1 FROM user_connections uc
-      WHERE uc.state = 'accepted'
-        AND ((uc.user_id = ${viewerId}::uuid AND uc.connection_id = ${authorCol})
-          OR (uc.user_id = ${authorCol} AND uc.connection_id = ${viewerId}::uuid))
-    ))
   )
-  AND NOT EXISTS (
-    SELECT 1 FROM user_connections b
-    WHERE b.state = 'blocked'
-      AND ((b.user_id = ${viewerId}::uuid AND b.connection_id = ${authorCol})
-        OR (b.user_id = ${authorCol} AND b.connection_id = ${viewerId}::uuid))
-  )
+  AND NOT ${blockedEitherWaySql(Prisma.sql`${viewerId}::uuid`, authorCol)}
   AND NOT EXISTS (
     SELECT 1 FROM post_author_mutes m
     WHERE m.muter_id = ${viewerId}::uuid AND m.muted_author_id = ${authorCol}

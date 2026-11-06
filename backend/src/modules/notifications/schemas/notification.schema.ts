@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 
 export const getNotificationsQuerySchema = z.object({
-  category: z.enum(['activities', 'connections', 'mentions']).optional(),
+  category: z.enum(['activities', 'mentions']).optional(),
   datePreset: z.enum(['today', 'last_7_days', 'last_30_days', 'all']).default('all'),
   cursor: z.string().optional(),
 });

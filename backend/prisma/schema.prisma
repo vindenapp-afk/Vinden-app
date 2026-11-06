@@ -39,9 +39,6 @@ enum MediaKind {
   post_media
   company_banner
   company_logo
-  chat_image
-  chat_audio
-  chat_document
   resume
   community_icon
   community_cover
@@ -59,7 +56,6 @@ enum MediaStatus {
 
 enum NotificationCategory {
   activities
-  connections
   mentions
 
   @@map("notification_category")
@@ -206,18 +202,9 @@ enum InterviewStatus {
   @@map("interview_status")
 }
 
-enum ConnectionState {
-  pending
-  accepted
-  blocked
-
-  @@map("connection_state")
-}
-
 enum PostsVisibility {
   everyone
   communities
-  connections
 
   @@map("posts_visibility")
 }
@@ -227,7 +214,6 @@ enum PostsVisibility {
 enum ProfileCommunityVisibility {
   everyone
   communities
-  connections
   no_one
 
   @@map("profile_community_visibility")
@@ -235,7 +221,6 @@ enum ProfileCommunityVisibility {
 
 enum ContactVisibility {
   public
-  connections
   no_one
 
   @@map("contact_visibility")
@@ -299,8 +284,6 @@ enum CommunityJoinRequestStatus {
 }
 
 enum PostType {
-  text
-  media
   work // portfolio (block-based)
   job // Stage 8 — share-job card projection
 
@@ -309,7 +292,6 @@ enum PostType {
 
 enum PostVisibility {
   everyone
-  connections
   only_me // portfolios only; posts validate to everyone|connections in Zod
 
   @@map("post_visibility")
@@ -326,17 +308,6 @@ enum PostStatus {
   pending_verification
 
   @@map("post_status")
-}
-
-enum ReactionType {
-  like
-  celebrate
-  support
-  love
-  insightful
-  funny
-
-  @@map("reaction_type")
 }
 
 enum WorkType {
@@ -442,58 +413,6 @@ enum WorkVerificationSourceType {
 
 // ---- Stage 4: Messaging & Real-time ----
 
-enum ConversationType {
-  direct
-  group
-  community
-
-  @@map("conversation_type")
-}
-
-enum ConversationPermission {
-  everyone
-  admins
-
-  @@map("conversation_permission")
-}
-
-enum ConversationRole {
-  member
-  admin
-
-  @@map("conversation_role")
-}
-
-enum MessageContentType {
-  text
-  image
-  audio
-  document
-  location
-
-  @@map("message_content_type")
-}
-
-enum MessageDeletedScope {
-  everyone // 'self' is represented by message_hides rows, see Stage 4 plan §0
-
-  @@map("message_deleted_scope")
-}
-
-enum MessageNotifLevel {
-  all
-  mentions
-
-  @@map("message_notif_level")
-}
-
-enum DevicePlatform {
-  ios
-  android
-
-  @@map("device_platform")
-}
-
 // ---- Identity & Auth ----
 
 model User {
@@ -516,7 +435,6 @@ model User {
   isHatchPro           Boolean       @default(false) @map("is_hatch_pro")
   isVerified           Boolean       @default(false) @map("is_verified")
   showOnlineStatus     Boolean       @default(true) @map("show_online_status")
-  connectionCount      Int           @default(0) @map("connection_count")
   isOnboardingComplete Boolean       @default(false) @map("is_onboarding_complete")
   onboardingStep       Int           @default(0) @map("onboarding_step")
   accountStatus        AccountStatus @default(pending_onboarding) @map("account_status")
@@ -550,17 +468,13 @@ model User {
   // Stage 3: Content, Feed & Search
   posts                    Post[]
   projects                 Project[]
-  reactions                Reaction[]
   comments                 Comment[]
   commentReactions         CommentReaction[]
   postSaves                PostSave[]
-  reposts                  Repost[]
   recentSearches           UserRecentSearch[]
   reports                  Report[]
-  // Stage 4: Messaging & Real-time
-  conversationParticipants ConversationParticipant[]
-  messages                 Message[]
-  devices                  UserDevice[]
+  blocksGiven              UserBlock[]               @relation("BlockBlocker")
+  blocksReceived           UserBlock[]               @relation("BlockBlocked")
   // Stage 7: Jobs & ATS
   createdCompanies         Company[]                 @relation("CompanyCreator")
   hiringContactJobs        Job[]                     @relation("JobHiringContact")
@@ -653,9 +567,7 @@ model UserNotificationSettings {
   userId         String  @id @map("user_id") @db.Uuid
   allEnabled     Boolean @default(true) @map("all_enabled")
   newFollowers   Boolean @default(true) @map("new_followers")
-  newConnections Boolean @default(true) @map("new_connections")
   mentions       Boolean @default(true)
-  messages       Boolean @default(true)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -676,7 +588,7 @@ model UserPrivacySettings {
   showCompanies       Boolean                    @default(true) @map("show_companies")
   postsVisibility     PostsVisibility            @default(everyone) @map("posts_visibility")
   communityVisibility ProfileCommunityVisibility @default(everyone) @map("community_visibility")
-  contactVisibility   ContactVisibility          @default(connections) @map("contact_visibility")
+  contactVisibility   ContactVisibility          @default(no_one) @map("contact_visibility")
   updatedAt           DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -779,19 +691,18 @@ model UserSocialLink {
 
 // ---- Connections ----
 
-model UserConnection {
-  id           String          @id @db.Uuid
-  userId       String          @map("user_id") @db.Uuid
-  connectionId String          @map("connection_id") @db.Uuid
-  state        ConnectionState
-  requestedBy  String          @map("requested_by") @db.Uuid
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz()
-  // CHECK (user_id <> connection_id) + normalized-pair UNIQUE added via raw SQL
+/// One row per block. The blocker hides the blocked user everywhere and vice versa.
+model UserBlock {
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
-  @@index([userId, state])
-  @@index([connectionId, state])
-  @@map("user_connections")
+  blocker User @relation("BlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }
 
 // ---- Activity log projection ----
@@ -938,12 +849,9 @@ model Post {
   location     String?
   status       PostStatus     @default(published)
   scheduledFor DateTime?      @map("scheduled_for") @db.Timestamptz()
-  isRepostOf   String?        @map("is_repost_of") @db.Uuid // self-ref kept raw; chk_repost_self in SQL
   jobId        String?        @map("job_id") @db.Uuid // Stage 8 — share-job card link (post_type='job')
   companyId    String?        @map("company_id") @db.Uuid // Stage 8 — Overview rails backing + share card
-  likeCount    Int            @default(0) @map("like_count")
   commentCount Int            @default(0) @map("comment_count")
-  repostCount  Int            @default(0) @map("repost_count")
   shareCount   Int            @default(0) @map("share_count")
   saveCount    Int            @default(0) @map("save_count")
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz()
@@ -953,13 +861,10 @@ model Post {
   author           User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
   job              Job?                 @relation(fields: [jobId], references: [id]) // Stage 8 — share-job card
   company          Company?             @relation(fields: [companyId], references: [id]) // Stage 8
-  media            PostMedia[]
   tags             PostTag[]
   portfolio        Portfolio?
   comments         Comment[]
-  reactions        Reaction[]
   saves            PostSave[]
-  reposts          Repost[]
   // Stage 9 — Work Section social/metadata tables (work posts only)
   workSkills       WorkSkill[]
   workVouches      WorkVouch[]
@@ -977,19 +882,6 @@ model Post {
   @@index([companyId, createdAt(sort: Desc)]) // Stage 8 — Overview rails
   @@index([status, scheduledFor])
   @@map("posts")
-}
-
-model PostMedia {
-  id      String @id @db.Uuid
-  postId  String @map("post_id") @db.Uuid
-  mediaId String @map("media_id") @db.Uuid
-  ordinal Int
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@unique([postId, ordinal])
-  @@index([postId])
-  @@map("post_media")
 }
 
 model PostTag {
@@ -1084,28 +976,12 @@ model PortfolioContributor {
 
 // ---- Content: engagement ----
 
-model Reaction {
-  id           String       @id @db.Uuid
-  postId       String       @map("post_id") @db.Uuid
-  userId       String       @map("user_id") @db.Uuid
-  reactionType ReactionType @map("reaction_type")
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz()
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([postId, userId]) // one active reaction per user per post
-  @@index([postId])
-  @@map("reactions")
-}
-
 model Comment {
   id              String    @id @db.Uuid
   postId          String    @map("post_id") @db.Uuid
   authorId        String    @map("author_id") @db.Uuid
   parentCommentId String?   @map("parent_comment_id") @db.Uuid
   contentText     String    @map("content_text") @db.VarChar(1000)
-  likeCount       Int       @default(0) @map("like_count")
   depth           Int       @default(0) // 0..2 (max 3 levels); chk_comment_depth in SQL
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
@@ -1143,18 +1019,6 @@ model PostSave {
   @@id([postId, userId])
   @@index([userId, createdAt(sort: Desc)]) // "saved posts" list
   @@map("post_saves")
-}
-
-model Repost {
-  postId    String   @map("post_id") @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([postId, userId])
-  @@map("reposts")
 }
 
 // Graph-like table (dual actor semantics) — follows user_connections precedent: raw ids, no relations.
@@ -1221,100 +1085,7 @@ model UserRecentSearch {
 
 // ---- Stage 4: Messaging & Real-time ----
 
-model Conversation {
-  id             String                 @id @db.Uuid
-  type           ConversationType
-  title          String?                @db.VarChar(120) // group/community only
-  avatarMediaId  String?                @map("avatar_media_id") @db.Uuid
-  communityId    String?                @unique @map("community_id") @db.Uuid // type=community only
-  createdBy      String?                @map("created_by") @db.Uuid
-  sendPermission ConversationPermission @default(everyone) @map("send_permission")
-  addPermission  ConversationPermission @default(everyone) @map("add_permission")
-  directKey      String?                @unique @map("direct_key") // "{minUserId}:{maxUserId}", type=direct only
-  lastMessageId  String?                @map("last_message_id") @db.Uuid
-  lastMessageAt  DateTime?              @map("last_message_at") @db.Timestamptz()
-  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz()
-  deletedAt      DateTime?              @map("deleted_at") @db.Timestamptz()
-
-  participants ConversationParticipant[]
-  messages     Message[]
-
-  @@index([type, lastMessageAt(sort: Desc)])
-  @@map("conversations")
-}
-
-model ConversationParticipant {
-  conversationId         String            @map("conversation_id") @db.Uuid
-  userId                 String            @map("user_id") @db.Uuid
-  role                   ConversationRole  @default(member)
-  isMuted                Boolean           @default(false) @map("is_muted")
-  isPinned               Boolean           @default(false) @map("is_pinned")
-  notifLevel             MessageNotifLevel @default(all) @map("notif_level")
-  showReadReceipts       Boolean           @default(true) @map("show_read_receipts")
-  lastReadMessageId      String?           @map("last_read_message_id") @db.Uuid
-  lastDeliveredMessageId String?           @map("last_delivered_message_id") @db.Uuid
-  joinedAt               DateTime          @default(now()) @map("joined_at") @db.Timestamptz()
-
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([conversationId, userId])
-  @@index([userId, isPinned]) // inbox: pinned-first per user
-  @@map("conversation_participants")
-}
-
-model Message {
-  id                 String               @id @db.Uuid // UUIDv7 ⇒ id order == time order
-  conversationId     String               @map("conversation_id") @db.Uuid
-  senderId           String               @map("sender_id") @db.Uuid
-  contentType        MessageContentType   @default(text) @map("content_type")
-  contentBody        String?              @map("content_body") @db.VarChar(5000)
-  attachmentMediaId  String?              @map("attachment_media_id") @db.Uuid
-  locationLat        Float?               @map("location_lat")
-  locationLng        Float?               @map("location_lng")
-  clientNonce        String?              @map("client_nonce") @db.VarChar(64)
-  replyToMessageId   String?              @map("reply_to_message_id") @db.Uuid
-  forwardOfMessageId String?              @map("forward_of_message_id") @db.Uuid
-  linkPreview        Json?                @map("link_preview") @db.JsonB
-  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz()
-  deletedAt          DateTime?            @map("deleted_at") @db.Timestamptz()
-  deletedScope       MessageDeletedScope? @map("deleted_scope")
-
-  conversation Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender       User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  hides        MessageHide[]
-
-  @@index([conversationId, id(sort: Desc)]) // history paging + sync backfill
-  @@map("messages")
-}
-
 // Per-user "delete for me" (see Stage 4 plan §0 — arch's deleted_scope=self can't say WHO hid it)
-model MessageHide {
-  messageId String   @map("message_id") @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-
-  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
-
-  @@id([messageId, userId])
-  @@index([userId])
-  @@map("message_hides")
-}
-
-model UserDevice {
-  id         String         @id @db.Uuid
-  userId     String         @map("user_id") @db.Uuid
-  platform   DevicePlatform
-  pushToken  String         @unique @map("push_token")
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz()
-  lastSeenAt DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("user_devices")
-}
-
 // ==== Stage 7: Jobs & ATS ====
 
 // Stage 8 — full Company entity. Ownership transferred jobs-module → CompanyModule

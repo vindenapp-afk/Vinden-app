@@ -282,9 +282,7 @@ export class PortfolioService {
       vouchCount: p.vouchCount,
       viewCount: p.viewCount,
       counts: {
-        like: post.likeCount,
         comment: post.commentCount,
-        repost: post.repostCount,
         share: post.shareCount,
         save: post.saveCount,
       },

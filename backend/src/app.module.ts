@@ -16,12 +16,9 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RealtimeEmitterModule } from './lib/realtime';
 import { OnboardingModule } from './modules/onboarding';
 import { ProfileModule } from './modules/profile';
-import { ConnectionsModule } from './modules/connections';
 import { SettingsModule } from './modules/settings';
 import { ContentModule } from './modules/content';
-import { FeedModule } from './modules/feed';
 import { SearchModule } from './modules/search';
-import { MessagingModule } from './modules/messaging';
 import { CommunitiesModule } from './modules/communities';
 import { SchedulerModule } from './modules/scheduler';
 import { JobsModule } from './modules/jobs';
@@ -73,12 +70,9 @@ import { MetricsModule } from './lib/metrics';
     RealtimeModule,
     OnboardingModule,
     ProfileModule,
-    ConnectionsModule,
     SettingsModule,
     ContentModule,
-    FeedModule,
     SearchModule,
-    MessagingModule,
     CommunitiesModule,
     SchedulerModule,
     JobsModule,

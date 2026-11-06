@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { MessagingModule } from '../messaging';
 import { ContentModule } from '../content';
 import { FeedModule } from '../feed';
 import { CommunitiesController } from './communities.controller';
@@ -12,13 +11,13 @@ import { CommunityAnalyticsService } from './community-analytics.service';
 
 /**
  * Stage 5: Communities (full module). Built on Stage-2 Communities-core.
- * Imports MessagingModule (invites ride Hatch DMs) and ContentModule (moderator
- * removal reuses the content soft-delete path). Prisma, EventDispatcher, and
+ * Imports ContentModule (moderator removal reuses the content soft-delete
+ * path). Invites are delivered as notifications. Prisma, EventDispatcher, and
  * the BullMQ queues are global. FeedModule is imported for the community feed
  * (WS6.3).
  */
 @Module({
-  imports: [MessagingModule, ContentModule, FeedModule],
+  imports: [ContentModule, FeedModule],
   controllers: [CommunitiesController, AdminController],
   providers: [
     CommunitiesService,

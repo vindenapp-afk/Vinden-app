@@ -114,9 +114,6 @@ const DEMO = {
   ada: '01900000-0000-7000-8000-000000000a01',
   grace: '01900000-0000-7000-8000-000000000a02',
   linus: '01900000-0000-7000-8000-000000000a03',
-  postAda: '01900000-0000-7000-8000-000000000b01',
-  postGrace: '01900000-0000-7000-8000-000000000b02',
-  postLinus: '01900000-0000-7000-8000-000000000b03',
   workAda: '01900000-0000-7000-8000-000000000b04',
 };
 
@@ -124,14 +121,11 @@ async function seedDemoContent() {
   console.log('🌱 Seeding demo content (users, posts, engagement, search)...');
   const userIds = [DEMO.ada, DEMO.grace, DEMO.linus];
 
-  // Clean slate for the demo set — FK cascades drop posts/reactions/comments.
-  // user_connections and search_documents hold raw ids (no FK), so delete them
-  // explicitly or a re-run trips the unique-pair / unique-doc constraints.
+  // Clean slate for the demo set — FK cascades drop posts and comments.
+  // search_documents hold raw ids (no FK), so delete them explicitly or a
+  // re-run trips the unique-doc constraint.
   await prisma.searchDocument.deleteMany({
     where: { entityId: { in: Object.values(DEMO) } },
-  });
-  await prisma.userConnection.deleteMany({
-    where: { OR: [{ userId: { in: userIds } }, { connectionId: { in: userIds } }] },
   });
   // Companies created by the demo users survive their own seeders' teardown
   // until later in this file, but `companies.created_by` has no cascade — so a
@@ -173,63 +167,7 @@ async function seedDemoContent() {
     ],
   });
 
-  // Reciprocal accepted connections: Ada<->Grace, Ada<->Linus.
-  await prisma.userConnection.createMany({
-    data: [
-      {
-        id: generateId(),
-        userId: DEMO.ada,
-        connectionId: DEMO.grace,
-        state: 'accepted',
-        requestedBy: DEMO.ada,
-      },
-      {
-        id: generateId(),
-        userId: DEMO.ada,
-        connectionId: DEMO.linus,
-        state: 'accepted',
-        requestedBy: DEMO.linus,
-      },
-    ],
-  });
-
-  // Text posts (Ada, Grace, Linus) and a portfolio (Ada).
-  await prisma.post.create({
-    data: {
-      id: DEMO.postAda,
-      authorId: DEMO.ada,
-      postType: 'text',
-      contentText:
-        'Kicking off Hatch — a network for builders. Who else is shipping this week? #AI #Startups',
-      visibility: 'everyone',
-      status: 'published',
-      likeCount: 1,
-      commentCount: 1,
-      tags: { create: [{ tag: 'AI' }, { tag: 'Startups' }] },
-    },
-  });
-  await prisma.post.create({
-    data: {
-      id: DEMO.postGrace,
-      authorId: DEMO.grace,
-      postType: 'text',
-      contentText:
-        'Just landed a tricky fix in the scheduler. Determinism beats cleverness every time.',
-      visibility: 'connections',
-      status: 'published',
-    },
-  });
-  await prisma.post.create({
-    data: {
-      id: DEMO.postLinus,
-      authorId: DEMO.linus,
-      postType: 'text',
-      contentText:
-        'On maintainer burnout: sustainable open source is a people problem, not a code problem.',
-      visibility: 'everyone',
-      status: 'published',
-    },
-  });
+  // A portfolio work (Ada).
   await prisma.post.create({
     data: {
       id: DEMO.workAda,
@@ -260,38 +198,20 @@ async function seedDemoContent() {
     },
   });
 
-  // Engagement on Ada's post: Grace reacts + comments.
-  await prisma.reaction.create({
-    data: { id: generateId(), postId: DEMO.postAda, userId: DEMO.grace, reactionType: 'celebrate' },
-  });
+  // Engagement on Ada's work: Grace comments.
   await prisma.comment.create({
     data: {
       id: generateId(),
-      postId: DEMO.postAda,
+      postId: DEMO.workAda,
       authorId: DEMO.grace,
       contentText: 'Love this. Count me in!',
     },
   });
+  await prisma.post.update({ where: { id: DEMO.workAda }, data: { commentCount: 1 } });
 
   // Search projection rows so local search has hits without waiting on the worker.
   await prisma.searchDocument.createMany({
     data: [
-      searchDoc(
-        'post',
-        DEMO.postAda,
-        null,
-        'Kicking off Hatch — a network for builders #AI #Startups',
-        DEMO.ada,
-        'everyone',
-      ),
-      searchDoc(
-        'post',
-        DEMO.postLinus,
-        null,
-        'On maintainer burnout: sustainable open source is a people problem',
-        DEMO.linus,
-        'everyone',
-      ),
       searchDoc(
         'portfolio',
         DEMO.workAda,
@@ -337,185 +257,6 @@ function searchDoc(
   visibility: string | null,
 ) {
   return { id: generateId(), entityType, entityId, title, body, authorId, visibility };
-}
-
-// Stage 4: demo messaging graph over the seeded users (Ada/Grace/Linus).
-const CONV = {
-  dm: '01900000-0000-7000-8000-0000000c0001',
-  group: '01900000-0000-7000-8000-0000000c0002',
-  community: '01900000-0000-7000-8000-0000000c0003',
-};
-const CHAT_MEDIA = '01900000-0000-7000-8000-00000000d001';
-
-async function seedMessaging() {
-  console.log('🌱 Seeding demo messaging (DM, group, community)...');
-
-  // Idempotent: wipe the fixed conversations (cascades participants + messages).
-  await prisma.conversation.deleteMany({ where: { id: { in: Object.values(CONV) } } });
-
-  // A ready chat_image owned by Ada, for the DM image message.
-  await prisma.mediaAsset.upsert({
-    where: { id: CHAT_MEDIA },
-    create: {
-      id: CHAT_MEDIA,
-      ownerUserId: DEMO.ada,
-      kind: 'chat_image',
-      storageKey: `chat_image/${DEMO.ada}/${CHAT_MEDIA}.jpg`,
-      cdnUrl: `https://cdn.hatch.demo/chat_image/${CHAT_MEDIA}.jpg`,
-      contentType: 'image/jpeg',
-      byteSize: 123456,
-      status: 'ready',
-      width: 800,
-      height: 600,
-    },
-    update: { status: 'ready' },
-  });
-
-  // ---- 1:1 DM: Ada <-> Grace (reply + read pointers) ----
-  const dmDirectKey = [DEMO.ada, DEMO.grace].sort().join(':');
-  await prisma.conversation.create({
-    data: { id: CONV.dm, type: 'direct', directKey: dmDirectKey, createdBy: DEMO.ada },
-  });
-  const dm1 = generateId();
-  const dm2 = generateId();
-  const dm3 = generateId();
-  await prisma.message.createMany({
-    data: [
-      {
-        id: dm1,
-        conversationId: CONV.dm,
-        senderId: DEMO.ada,
-        contentType: 'text',
-        contentBody: 'Hey Grace! Are you coming to the hackathon?',
-      },
-      {
-        id: dm2,
-        conversationId: CONV.dm,
-        senderId: DEMO.grace,
-        contentType: 'text',
-        contentBody: 'Absolutely — count me in.',
-        replyToMessageId: dm1,
-      },
-      {
-        id: dm3,
-        conversationId: CONV.dm,
-        senderId: DEMO.ada,
-        contentType: 'image',
-        contentBody: 'Here is the venue map',
-        attachmentMediaId: CHAT_MEDIA,
-      },
-    ],
-  });
-  await prisma.conversation.update({
-    where: { id: CONV.dm },
-    data: { lastMessageId: dm3, lastMessageAt: new Date() },
-  });
-  await prisma.conversationParticipant.createMany({
-    data: [
-      {
-        conversationId: CONV.dm,
-        userId: DEMO.ada,
-        lastReadMessageId: dm3,
-        lastDeliveredMessageId: dm3,
-      },
-      {
-        conversationId: CONV.dm,
-        userId: DEMO.grace,
-        lastReadMessageId: dm1,
-        lastDeliveredMessageId: dm3,
-      },
-    ],
-  });
-
-  // ---- Group: Ada (admin) + Grace (pinned) + Linus; incl. an everyone-delete tombstone ----
-  await prisma.conversation.create({
-    data: { id: CONV.group, type: 'group', title: 'Hackathon Team', createdBy: DEMO.ada },
-  });
-  const g1 = generateId();
-  const g2 = generateId();
-  const g3 = generateId();
-  await prisma.message.createMany({
-    data: [
-      {
-        id: g1,
-        conversationId: CONV.group,
-        senderId: DEMO.ada,
-        contentType: 'text',
-        contentBody: 'Welcome to the team channel!',
-      },
-      {
-        id: g2,
-        conversationId: CONV.group,
-        senderId: DEMO.linus,
-        contentType: 'text',
-        contentBody: 'Repo is up, link incoming.',
-      },
-      // deleted-for-everyone tombstone
-      {
-        id: g3,
-        conversationId: CONV.group,
-        senderId: DEMO.grace,
-        contentType: 'text',
-        contentBody: null,
-        deletedAt: new Date(),
-        deletedScope: 'everyone',
-      },
-    ],
-  });
-  await prisma.conversation.update({
-    where: { id: CONV.group },
-    data: { lastMessageId: g2, lastMessageAt: new Date() },
-  });
-  await prisma.conversationParticipant.createMany({
-    data: [
-      { conversationId: CONV.group, userId: DEMO.ada, role: 'admin' },
-      { conversationId: CONV.group, userId: DEMO.grace, isPinned: true },
-      { conversationId: CONV.group, userId: DEMO.linus },
-    ],
-  });
-
-  // ---- Community chat: on a seeded community, with a link-preview message ----
-  const community = await prisma.community.findFirst({ where: { name: 'Student Founders' } });
-  if (community) {
-    // Ada must be an active member for the community chat to be reachable.
-    await prisma.communityMember.upsert({
-      where: { communityId_userId: { communityId: community.id, userId: DEMO.ada } },
-      create: { communityId: community.id, userId: DEMO.ada, role: 'admin', status: 'active' },
-      update: { status: 'active' },
-    });
-    await prisma.conversation.create({
-      data: {
-        id: CONV.community,
-        type: 'community',
-        communityId: community.id,
-        title: community.name,
-        createdBy: DEMO.ada,
-      },
-    });
-    const c1 = generateId();
-    await prisma.message.create({
-      data: {
-        id: c1,
-        conversationId: CONV.community,
-        senderId: DEMO.ada,
-        contentType: 'text',
-        contentBody: 'Great read on early-stage fundraising: https://example.com/fundraising',
-        linkPreview: {
-          url: 'https://example.com/fundraising',
-          title: 'Fundraising 101',
-          description: 'A practical guide to raising your first round.',
-          siteName: 'Example',
-        },
-      },
-    });
-    await prisma.conversation.update({
-      where: { id: CONV.community },
-      data: { lastMessageId: c1, lastMessageAt: new Date() },
-    });
-    await prisma.conversationParticipant.create({
-      data: { conversationId: CONV.community, userId: DEMO.ada },
-    });
-  }
 }
 
 /**
@@ -1944,7 +1685,7 @@ async function seedJobsCatalog() {
       hiringContactId: DEMO.grace,
       postedDaysAgo: 13,
       description:
-        'Answer questions that change what we build: which cohorts stick, which alerts clinicians ignore, and whether last quarter\'s model actually helped. Heavy on causal reasoning and experiment design, lighter on dashboard maintenance than you might fear.',
+        "Answer questions that change what we build: which cohorts stick, which alerts clinicians ignore, and whether last quarter's model actually helped. Heavy on causal reasoning and experiment design, lighter on dashboard maintenance than you might fear.",
       skills: ['python', 'sql', 'statistics', 'experimentation', 'pandas'],
       locations: ['Remote'],
     },
@@ -2076,7 +1817,13 @@ async function seedJobsCatalog() {
       postedDaysAgo: 6,
       description:
         'Own the employee lifecycle for a 40-person studio: onboarding that does not lose people in week one, a compensation framework we can defend, and the policy work nobody volunteers for. You will report to the founder and have room to disagree with them.',
-      skills: ['people operations', 'recruiting', 'compensation', 'employee relations', 'hr policy'],
+      skills: [
+        'people operations',
+        'recruiting',
+        'compensation',
+        'employee relations',
+        'hr policy',
+      ],
       locations: ['Bengaluru'],
     },
     {
@@ -2270,7 +2017,6 @@ async function main() {
   console.log('🌱 Seeding...');
   await seedCommunities();
   await seedDemoContent();
-  await seedMessaging();
   await seedStage5Communities();
   await seedStage7Jobs();
   // After the Stage-7 fixtures: it resets Ada/Grace/Linus activity + preferences,

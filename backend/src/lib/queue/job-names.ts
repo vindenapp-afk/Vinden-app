@@ -3,15 +3,7 @@
  * Centralized so the producer (content.service) and consumer (scheduled-post
  * worker) agree on the string.
  */
-export const SCHEDULED_POST_PUBLISH_JOB = 'scheduled-post.publish';
 export const COUNTER_RECONCILE_JOB = 'counter.reconcile';
-
-/**
- * Stage 4: link-preview fetch. Enqueued directly by the messaging service
- * (a job, not a domain event — same pattern as SCHEDULER jobs), consumed by
- * the LinkPreviewWorker on the LINK_PREVIEW queue.
- */
-export const LINK_PREVIEW_FETCH_JOB = 'link-preview.fetch';
 
 /**
  * Stage 9: nightly Work-Section analytics rollup (03:30). Repeatable on the

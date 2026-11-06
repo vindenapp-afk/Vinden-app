@@ -86,7 +86,7 @@ export const createPortfolioSchema = z
     endDate: z.string().date().optional(),
     isCurrent: z.boolean().default(false),
     selfProject: z.boolean().default(false),
-    visibility: z.enum(['everyone', 'connections', 'only_me']).default('everyone'),
+    visibility: z.enum(['everyone', 'only_me']).default('everyone'),
     coverMediaId: z.string().uuid().optional(),
     projectId: z.string().uuid().optional(), // link existing project…
     newProject: newProjectSchema.optional(), // …or create one (mutually exclusive)
@@ -108,8 +108,7 @@ export const createPortfolioSchema = z
     // grid is the only readable proof the shot is the author's.
     dribbbleUrl: url
       .refine(isDribbbleShotUrl, {
-        message:
-          'Must be a Dribbble shot URL, e.g. https://dribbble.com/shots/1234567-My-Design',
+        message: 'Must be a Dribbble shot URL, e.g. https://dribbble.com/shots/1234567-My-Design',
       })
       .optional(),
     dribbbleProfileUrl: url

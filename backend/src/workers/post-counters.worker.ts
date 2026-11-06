@@ -45,18 +45,10 @@ export class PostCountersWorker extends IdempotentEventHandler {
 
   private async apply(event: DomainEvent, tx: Prisma.TransactionClient): Promise<void> {
     switch (event.type) {
-      case 'post.liked':
-        return this.bumpPost(tx, event.entity_id, 'like_count', +1);
-      case 'post.unliked':
-        return this.bumpPost(tx, event.entity_id, 'like_count', -1);
       case 'comment.added':
         return this.bumpPost(tx, event.entity_id, 'comment_count', +1);
       case 'comment.deleted':
         return this.bumpPost(tx, event.entity_id, 'comment_count', -1);
-      case 'post.reposted':
-        return this.bumpPost(tx, event.entity_id, 'repost_count', +1);
-      case 'post.unreposted':
-        return this.bumpPost(tx, event.entity_id, 'repost_count', -1);
       case 'post.saved':
         return this.bumpPost(tx, event.entity_id, 'save_count', +1);
       case 'post.unsaved':
@@ -80,7 +72,7 @@ export class PostCountersWorker extends IdempotentEventHandler {
   private async bumpPost(
     tx: Prisma.TransactionClient,
     postId: string,
-    column: 'like_count' | 'comment_count' | 'repost_count' | 'save_count' | 'share_count',
+    column: 'comment_count' | 'save_count' | 'share_count',
     delta: number,
   ) {
     const col = Prisma.raw(`"${column}"`);

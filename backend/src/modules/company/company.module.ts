@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { JobsModule } from '../jobs';
 import { ContentModule } from '../content';
 import { ProfileModule } from '../profile';
-import { ConnectionsModule } from '../connections';
 import {
   ApplicationsRecruiterController,
   CompanyController,
@@ -22,7 +21,7 @@ import { InterviewsService } from './interviews.service';
  * Services stay internal (no exports).
  */
 @Module({
-  imports: [JobsModule, ContentModule, ProfileModule, ConnectionsModule],
+  imports: [JobsModule, ContentModule, ProfileModule],
   controllers: [CompanyController, ApplicationsRecruiterController, InterviewsController],
   providers: [
     CompanyService,

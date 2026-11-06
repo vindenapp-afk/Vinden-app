@@ -108,11 +108,6 @@ export const configSchema = z
     // (namespace Hatch/Queues) so worker autoscaling can follow backlog.
     METRICS_EMF: environmentBoolean.default(false),
 
-    // Push (Stage 4) — 'log' driver is a no-op logger for dev/CI; 'fcm' requires the JSON key
-    PUSH_DRIVER: z.enum(['log', 'fcm']).default('log'),
-    FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
-    LINK_PREVIEW_ENABLED: environmentBoolean.default(true),
-
     // AI service (unified resume + vinden sidecar). AI_SERVICE_TOKEN must match
     // the sidecar's SERVICE_TOKEN. The dev defaults below are refused in
     // production by the superRefine — a deploy that forgets them fails at boot
@@ -214,13 +209,6 @@ export const configSchema = z
           code: 'custom',
           path: ['SMTP_URL'],
           message: 'SMTP_URL points at localhost (MailHog) in production — set a real SMTP relay',
-        });
-      }
-      if (env.PUSH_DRIVER === 'fcm' && !env.FCM_SERVICE_ACCOUNT_JSON) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['FCM_SERVICE_ACCOUNT_JSON'],
-          message: 'PUSH_DRIVER=fcm requires FCM_SERVICE_ACCOUNT_JSON',
         });
       }
       // The production bucket is private (Block Public Access on) and readable

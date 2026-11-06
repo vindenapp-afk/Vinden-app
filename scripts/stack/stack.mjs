@@ -6,7 +6,6 @@
  *   node scripts/stack/stack.mjs status
  *   node scripts/stack/stack.mjs scale api=3 worker=4
  *   node scripts/stack/stack.mjs smoke
- *   STACK_URL=... node scripts/stack/e2e-pass.mjs   (after `bypass on`; see file header)
  *   node scripts/stack/stack.mjs chaos <api-kill|worker-kill|redis-cache|redis-queue|postgres|minio|ai-service>
  *   node scripts/stack/stack.mjs backup
  *   node scripts/stack/stack.mjs restore-drill
@@ -171,34 +170,35 @@ async function smoke() {
     const r = await http('/api/v1/ready'); must(r.status === 200, `HTTP ${r.status} ${r.text?.slice(0, 100)}`);
   });
   await check('unauthenticated request rejected', async () => {
-    const r = await http('/api/v1/feed/home'); must(r.status === 401, `HTTP ${r.status}`);
+    const r = await http('/api/v1/works/feed'); must(r.status === 401, `HTTP ${r.status}`);
   });
   await check('login', async () => { token = await getToken(); });
   await check('session (/auth/me)', async () => {
     const r = await http('/api/v1/auth/me', { token }); must(r.status === 200 && r.json?.user?.id, `HTTP ${r.status}`);
   });
   let postId;
-  await check('write path: create post', async () => {
-    const r = await http('/api/v1/posts', { method: 'POST', token, body: { postType: 'text', contentText: `stack smoke ${new Date().toISOString()}` } });
-    must(r.status === 201 && r.json?.id, `HTTP ${r.status} ${r.text?.slice(0, 100)}`);
-    postId = r.json.id;
+  await check('write path: submit a work', async () => {
+    // A work with no source link: verification ends as `unverifiable` without
+    // calling the AI sidecar, so the async check below needs no provider keys.
+    const r = await http('/api/v1/portfolios', { method: 'POST', token, body: { title: 'Stack smoke', workType: 'other', selfProject: true, status: 'published' } });
+    must(r.status === 201 && (r.json?.id || r.json?.postId), `HTTP ${r.status} ${r.text?.slice(0, 100)}`);
+    postId = r.json.id ?? r.json.postId;
   });
-  await check('read path: fetch post + home feed', async () => {
+  await check('read path: fetch work + works feed', async () => {
     const a = await http(`/api/v1/posts/${postId}`, { token });
-    const b = await http('/api/v1/feed/home', { token });
-    must(a.status === 200 && b.status === 200, `post ${a.status} feed ${b.status}`);
+    const b = await http('/api/v1/works/feed', { token });
+    must(a.status === 200 && b.status === 200, `work ${a.status} feed ${b.status}`);
   });
-  await check('async path: post.published reached a worker (outbox → queue → consumer)', async () => {
-    // Activity log is written by a worker consumer; poll the author's activity.
+  await check('async path: work.submitted reached the verification worker (outbox → queue → consumer)', async () => {
     let ok = false;
+    let last = '';
     for (let i = 0; i < 15 && !ok; i++) {
-      const me = await http('/api/v1/auth/me', { token });
-      const u = me.json?.user?.username;
-      const r = u ? await http(`/api/v1/profiles/${u}/timeline-activities`, { token }) : { status: 0 };
-      ok = r.status === 200 && JSON.stringify(r.json).includes('post');
+      const r = await http(`/api/v1/works/${postId}/verification`, { token });
+      last = `${r.status} ${r.json?.status ?? ''}`;
+      ok = r.status === 200 && ['unverifiable', 'failed', 'completed'].includes(r.json?.status);
       if (!ok) await sleep(1000);
     }
-    must(ok, 'no activity row appeared within 15 s — workers are not consuming');
+    must(ok, `no verification result within 15 s (last: ${last}) — workers are not consuming`);
   });
   await check('object storage: presign → direct PUT → complete → CDN GET', async () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -223,7 +223,7 @@ async function smoke() {
     });
   });
   await check('rate limiter active (X-RateLimit-* headers)', async () => {
-    const r = await http('/api/v1/feed/home', { token });
+    const r = await http('/api/v1/works/feed', { token });
     must(r.headers.get('x-ratelimit-limit'), 'missing X-RateLimit-Limit');
   });
   if (!process.env.STACK_URL) await check('replicas: requests are spread across api containers', async () => {
@@ -269,8 +269,8 @@ async function chaos() {
     while (!stop) {
       const token = tokenFor(seq++);
       const r = kind === 'read'
-        ? await http('/api/v1/feed/home', { token, timeout: 6000 })
-        : await http('/api/v1/posts', { method: 'POST', token, body: { postType: 'text', contentText: `chaos ${Date.now()}` }, timeout: 6000 });
+        ? await http('/api/v1/works/feed', { token, timeout: 6000 })
+        : await http('/api/v1/portfolios', { method: 'POST', token, body: { title: `chaos ${Date.now() % 1e9}`, workType: 'other', selfProject: true, status: 'draft' }, timeout: 6000 });
       const b = buckets[Math.min(total - 1, Math.floor((Date.now() - t0) / 1000))];
       if (r.status >= 200 && r.status < 300) { b.ok++; b.lat.push(r.ms); }
       else if (r.status === 503 || r.status === 429) b.degraded++;
@@ -335,7 +335,7 @@ async function restoreDrill() {
     p.on('exit', (code) => (code === 0 ? res() : rej(new Error(`pg_restore exit ${code}`))));
   });
   psql(target, 'CREATE EXTENSION IF NOT EXISTS vector');
-  const tables = ['users', 'posts', 'comments', 'messages', 'conversations', 'communities', 'events', 'jobs', 'domain_event_outbox', 'user_sessions'];
+  const tables = ['users', 'posts', 'portfolios', 'comments', 'communities', 'jobs', 'job_applications', 'domain_event_outbox', 'user_sessions'];
   let bad = 0;
   console.log('\ntable                         live   restored');
   for (const t of tables) {

@@ -9,8 +9,6 @@ import { DlqService } from './dlq.service';
 import { DispatcherWorker } from '../../workers/dispatcher.worker';
 import { MediaPostProcWorker } from '../../workers/media-postproc.worker';
 import { NotificationFanOutWorker } from '../../workers/notification-fan-out.worker';
-import { PushWorker } from '../../workers/push.worker';
-import { LinkPreviewWorker } from '../../workers/link-preview.worker';
 import { AnalyticsRollupWorker } from '../../workers/analytics-rollup.worker';
 import { AtsScoringWorker } from '../../workers/ats-scoring.worker';
 import { ResumeParseWorker } from '../../workers/resume-parse.worker';
@@ -18,7 +16,6 @@ import { ExportWorker } from '../../workers/export.worker';
 import { VerificationWorker } from '../../workers/verification.worker';
 import { QueueMetricsService } from './queue-metrics.service';
 import { workerProviders } from './process-role';
-import { pushDriverProvider } from '../push/push-driver.provider';
 
 /**
  * Derive BullMQ connection *options* (not a live client) from a redis URL.
@@ -71,8 +68,6 @@ function redisConnectionOptions(url: string) {
       { name: QUEUES.MEDIA_POSTPROC },
       { name: QUEUES.SEARCH_INDEXER },
       { name: QUEUES.POST_COUNTERS },
-      { name: QUEUES.PUSH },
-      { name: QUEUES.LINK_PREVIEW },
       { name: QUEUES.ANALYTICS },
       // Stage 7: ATS was reserved since Stage 0 but never registered; RESUME_PARSE is new.
       { name: QUEUES.ATS },
@@ -110,7 +105,6 @@ function redisConnectionOptions(url: string) {
     EventOutbox,
     DelayedJobHelper,
     QueueMetricsService,
-    pushDriverProvider,
     // Stage 10: workers only run when PROCESS_ROLE ∈ {worker, all}. On `api`
     // tasks these are omitted, so no @Processor binds and no queue is consumed.
     // DlqService also only runs alongside workers to avoid duplicate captures.
@@ -119,8 +113,6 @@ function redisConnectionOptions(url: string) {
       DispatcherWorker,
       MediaPostProcWorker,
       NotificationFanOutWorker,
-      PushWorker,
-      LinkPreviewWorker,
       AnalyticsRollupWorker,
       AtsScoringWorker,
       ResumeParseWorker,

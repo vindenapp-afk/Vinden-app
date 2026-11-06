@@ -21,14 +21,10 @@ export class DispatcherWorker extends WorkerHost {
     ['user.deleted', [QUEUES.SEARCH_INDEXER]],
     ['user.updated', [QUEUES.ACTIVITY_LOG]],
 
+    ['user.blocked', [QUEUES.ACTIVITY_LOG]],
+
     // Media events
     ['media.uploaded', [QUEUES.MEDIA_POSTPROC]],
-
-    // Connection events
-    ['connection.requested', [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG]],
-    ['connection.accepted', [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG]],
-    ['connection.removed', [QUEUES.ACTIVITY_LOG]],
-    ['user.blocked', [QUEUES.ACTIVITY_LOG]],
 
     // Stage 2: Onboarding & Profile events (community.joined route lives in the
     // Stage 5 section below — it now also fans out to ANALYTICS).
@@ -55,31 +51,16 @@ export class DispatcherWorker extends WorkerHost {
     // Stage 3: Engagement — counter events ride POST_COUNTERS; social ones also notify.
     // ANALYTICS is appended for the community rollup (worker no-ops for non-community posts).
     [
-      'post.liked',
-      [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG, QUEUES.POST_COUNTERS, QUEUES.ANALYTICS],
-    ],
-    ['post.unliked', [QUEUES.POST_COUNTERS]],
-    [
       'comment.added',
       [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG, QUEUES.POST_COUNTERS, QUEUES.ANALYTICS],
     ],
     ['comment.deleted', [QUEUES.POST_COUNTERS]],
     ['comment.liked', [QUEUES.NOTIFICATIONS, QUEUES.POST_COUNTERS]],
     ['comment.unliked', [QUEUES.POST_COUNTERS]],
-    ['post.reposted', [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG, QUEUES.POST_COUNTERS]],
-    ['post.unreposted', [QUEUES.POST_COUNTERS]],
     ['post.saved', [QUEUES.POST_COUNTERS]],
     ['post.unsaved', [QUEUES.POST_COUNTERS]],
     ['post.shared', [QUEUES.POST_COUNTERS]],
     ['mention.created', [QUEUES.NOTIFICATIONS]],
-
-    // Stage 4: Messaging & Real-time. WS fan-out is in the request path; only
-    // the async side effects ride queues here.
-    ['message.sent', [QUEUES.PUSH]],
-    ['message.deleted', []], // WS emit is in the request path; nothing async yet
-    ['conversation.created', [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG]],
-    ['conversation.member_added', [QUEUES.NOTIFICATIONS]],
-    ['conversation.member_removed', []],
 
     // Stage 5: Communities (full module)
     ['community.created', [QUEUES.ACTIVITY_LOG, QUEUES.ANALYTICS]],
@@ -158,7 +139,6 @@ export class DispatcherWorker extends WorkerHost {
     @InjectQueue(QUEUES.ACTIVITY_LOG) private activityLogQueue: Queue,
     @InjectQueue(QUEUES.SEARCH_INDEXER) private searchIndexerQueue: Queue,
     @InjectQueue(QUEUES.POST_COUNTERS) private postCountersQueue: Queue,
-    @InjectQueue(QUEUES.PUSH) private pushQueue: Queue,
     @InjectQueue(QUEUES.ANALYTICS) private analyticsQueue: Queue,
     // Stage 7: the first stage to actually consume the reserved ATS queue.
     @InjectQueue(QUEUES.ATS) private atsQueue: Queue,
@@ -184,8 +164,6 @@ export class DispatcherWorker extends WorkerHost {
         return this.searchIndexerQueue;
       case QUEUES.POST_COUNTERS:
         return this.postCountersQueue;
-      case QUEUES.PUSH:
-        return this.pushQueue;
       case QUEUES.ANALYTICS:
         return this.analyticsQueue;
       case QUEUES.ATS:

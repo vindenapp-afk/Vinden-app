@@ -6,8 +6,8 @@
  * DB-only.
  *
  * Most child tables cascade off users.id; this script also sweeps the raw-id
- * projection tables that have no FK (user_connections, activity_log,
- * post_author_mutes, message_hides, community invites/join-requests,
+ * projection tables that have no FK (activity_log, post_author_mutes,
+ * community invites/join-requests,
  * work_views/work_link_clicks, search_documents).
  *
  * Usage: npx ts-node scripts/delete-user.ts <email>
@@ -54,14 +54,10 @@ async function main() {
   }
 
   const results = await prisma.$transaction([
-    prisma.userConnection.deleteMany({
-      where: { OR: [{ userId: user.id }, { connectionId: user.id }] },
-    }),
     prisma.activityLog.deleteMany({ where: { userId: user.id } }),
     prisma.postAuthorMute.deleteMany({
       where: { OR: [{ muterId: user.id }, { mutedAuthorId: user.id }] },
     }),
-    prisma.messageHide.deleteMany({ where: { userId: user.id } }),
     prisma.communityInvite.deleteMany({
       where: { OR: [{ inviterId: user.id }, { inviteeId: user.id }] },
     }),
@@ -74,7 +70,7 @@ async function main() {
       },
     }),
     // Cascades take everything else: identities, profile, posts, comments,
-    // reactions, messages, memberships, notifications, media, etc.
+    // blocks, memberships, notifications, media, etc.
     prisma.user.delete({ where: { id: user.id } }),
   ]);
 

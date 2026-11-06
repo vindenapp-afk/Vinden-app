@@ -27,7 +27,6 @@ export interface WorkScoreInput {
   linkClicks: number;
   createdAt: Date;
   anchor: Date; // recency measured against the cursor-carried t0
-  isConnection: boolean;
   sharedCommunity: boolean;
   skillOverlap: number; // |viewer.skills ∩ work.skills|
 }
@@ -54,7 +53,7 @@ export function scoreComponents(i: WorkScoreInput): Record<keyof WorkFeedWeights
     comment: lnSaturate(i.commentCount, COMMENT_CAP),
     engagement: lnSaturate(i.viewCount + i.linkClicks, ENGAGEMENT_CAP),
     recency: Math.exp(-ageHours / RECENCY_HALFLIFE_HOURS),
-    affinity: (i.isConnection ? 0.6 : 0) + (i.sharedCommunity ? 0.4 : 0),
+    affinity: i.sharedCommunity ? 1 : 0,
     skillMatch: Math.min(i.skillOverlap, SKILL_OVERLAP_CAP) / SKILL_OVERLAP_CAP,
   };
 }

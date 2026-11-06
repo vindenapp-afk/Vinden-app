@@ -138,14 +138,13 @@ export class CompanyService {
   /** Company header (GET /companies/:id). Live or 404. */
   async getHeader(viewerId: string, companyId: string) {
     const company = await this.loadLive(companyId);
-    const [urls, employeeCount, follow, role, mutuals, locations] = await Promise.all([
+    const [urls, employeeCount, follow, role, locations] = await Promise.all([
       this.mediaUrls([company.logoMediaId, company.bannerMediaId]),
       this.prisma.companyMember.count({ where: { companyId } }),
       this.prisma.companyFollow.findUnique({
         where: { companyId_userId: { companyId, userId: viewerId } },
       }),
       getCompanyRole(this.prisma, companyId, viewerId),
-      this.people.mutualPreview(viewerId, companyId),
       this.prisma.companyLocation.findMany({ where: { companyId }, select: { location: true } }),
     ]);
     return {
@@ -161,7 +160,6 @@ export class CompanyService {
       followerCount: company.followerCount,
       isVerified: company.isVerified, // always false in V1 (README unverified badge)
       viewer: { isFollowing: !!follow, role },
-      mutualConnections: mutuals,
     };
   }
 

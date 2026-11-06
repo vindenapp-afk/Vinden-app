@@ -233,15 +233,13 @@ export class InterviewsService {
         firstName: string | null;
         lastName: string | null;
         headline: string | null;
-        connectionCount: number;
       }[]
     >`
       SELECT i.id AS "id", i.application_id AS "applicationId", i.scheduled_at AS "scheduledAt",
              i.duration_minutes AS "durationMinutes", i.mode AS "mode", i.status AS "status",
              i.assigned_to AS "assignedTo",
              a.applicant_id AS "applicantId", j.role_title AS "roleTitle",
-             u.first_name AS "firstName", u.last_name AS "lastName", u.headline AS "headline",
-             u.connection_count AS "connectionCount"
+             u.first_name AS "firstName", u.last_name AS "lastName", u.headline AS "headline"
       FROM interviews i
       JOIN job_applications a ON a.id = i.application_id
       JOIN jobs j ON j.id = a.job_id
@@ -272,7 +270,6 @@ export class InterviewsService {
           userId: r.applicantId,
           name: [r.firstName, r.lastName].filter(Boolean).join(' ').trim() || null,
           headline: r.headline,
-          connectionCount: r.connectionCount,
         },
       })),
       nextCursor,

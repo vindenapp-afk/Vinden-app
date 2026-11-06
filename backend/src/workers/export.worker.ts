@@ -94,7 +94,6 @@ export class ExportWorker extends IdempotentEventHandler {
       topics,
       posts,
       comments,
-      connections,
       communityMemberships,
       jobApplications,
       vouchesGiven,
@@ -140,10 +139,6 @@ export class ExportWorker extends IdempotentEventHandler {
         select: { id: true, postId: true, content: true, createdAt: true },
         orderBy: { createdAt: 'asc' },
       }),
-      this.prisma.userConnection.findMany({
-        where: { userId, state: 'accepted' },
-        select: { connectionId: true, createdAt: true },
-      }),
       this.prisma.communityMember.findMany({
         where: { userId },
         select: { communityId: true, role: true, status: true, createdAt: true },
@@ -170,7 +165,6 @@ export class ExportWorker extends IdempotentEventHandler {
       topics,
       posts,
       comments,
-      connections,
       communityMemberships,
       jobApplications,
       vouchesGiven,

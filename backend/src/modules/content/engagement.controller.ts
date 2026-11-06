@@ -2,10 +2,10 @@ import { Controller, Get, Post, Delete, Param, Query, Body } from '@nestjs/commo
 import { EngagementService } from './engagement.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Principal } from '../../common/guards/auth.guard';
-import { ReactDto, CreateCommentDto, ReportPostDto, ListCommentsDto } from './schemas/post.schema';
+import { CreateCommentDto, ReportPostDto, ListCommentsDto } from './schemas/post.schema';
 
 /**
- * WS5 — engagement (reactions, comments, reposts, saves, share, report, mute).
+ * WS5 — engagement (comments, saves, share, report, mute).
  *
  * NOTE: this controller is registered BEFORE ContentController in the module's
  * `controllers` array so the static route `GET /posts/saved` is matched ahead of
@@ -20,17 +20,6 @@ export class EngagementController {
   @Get('posts/saved')
   async listSaved(@CurrentUser() user: Principal, @Query('cursor') cursor?: string) {
     return this.engagement.listSaved(user.userId, cursor);
-  }
-
-  // --- reactions ---
-  @Post('posts/:id/react')
-  async react(@CurrentUser() user: Principal, @Param('id') id: string, @Body() body: ReactDto) {
-    return this.engagement.react(user.userId, id, body);
-  }
-
-  @Delete('posts/:id/react')
-  async unreact(@CurrentUser() user: Principal, @Param('id') id: string) {
-    return this.engagement.unreact(user.userId, id);
   }
 
   // --- comments ---
@@ -67,12 +56,7 @@ export class EngagementController {
     return this.engagement.unlikeComment(user.userId, id);
   }
 
-  // --- repost / save / share ---
-  @Post('posts/:id/repost')
-  async repost(@CurrentUser() user: Principal, @Param('id') id: string) {
-    return this.engagement.toggleRepost(user.userId, id);
-  }
-
+  // --- save / share ---
   @Post('posts/:id/save')
   async save(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.engagement.toggleSave(user.userId, id);

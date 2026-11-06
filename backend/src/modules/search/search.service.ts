@@ -4,6 +4,7 @@ import { PrismaService } from '../../lib/db/prisma.service';
 import { generateId } from '../../lib/db/id.helper';
 import { postVisibilityPredicate } from '../../lib/content/visibility';
 import { postsAudiencePredicate } from '../../lib/privacy/audience';
+import { blockedEitherWaySql } from '../../lib/privacy/blocks';
 import { SearchQueryDto } from './schemas/search.schema';
 
 const PAGE = 20;
@@ -127,11 +128,7 @@ export class SearchService {
           OR u.username::text ILIKE ${prefix}
           OR (coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) % ${q}
           OR (coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) ILIKE ${substr})
-        AND NOT EXISTS (
-          SELECT 1 FROM user_connections b WHERE b.state = 'blocked'
-            AND ((b.user_id = ${viewerId}::uuid AND b.connection_id = u.id)
-              OR (b.user_id = u.id AND b.connection_id = ${viewerId}::uuid))
-        )
+        AND NOT ${blockedEitherWaySql(Prisma.sql`${viewerId}::uuid`, Prisma.raw('u.id'))}
       ORDER BY GREATEST(
         similarity(coalesce(u.username::text, ''), ${q}),
         similarity(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, ''), ${q})
@@ -235,7 +232,9 @@ export class SearchService {
 
   private paged(type: string, results: unknown[], offset: number) {
     const nextCursor =
-      results.length === PAGE && offset + PAGE <= MAX_OFFSET ? this.encodeCursor(offset + PAGE) : undefined;
+      results.length === PAGE && offset + PAGE <= MAX_OFFSET
+        ? this.encodeCursor(offset + PAGE)
+        : undefined;
     return { type, results, nextCursor };
   }
 
@@ -246,7 +245,8 @@ export class SearchService {
   private decodeCursor(raw: string | undefined): number {
     if (!raw) return 0;
     const n = Number(Buffer.from(raw, 'base64url').toString('utf8'));
-    if (!Number.isInteger(n) || n < 0 || n > MAX_OFFSET) throw new BadRequestException('Invalid cursor');
+    if (!Number.isInteger(n) || n < 0 || n > MAX_OFFSET)
+      throw new BadRequestException('Invalid cursor');
     return n;
   }
 }

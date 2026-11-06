@@ -43,7 +43,6 @@ export class DispatcherWorker extends WorkerHost {
     ['post.published', [QUEUES.ACTIVITY_LOG, QUEUES.SEARCH_INDEXER, QUEUES.ANALYTICS]],
     ['post.updated', [QUEUES.SEARCH_INDEXER]],
     ['post.deleted', [QUEUES.ACTIVITY_LOG, QUEUES.SEARCH_INDEXER]],
-    ['blog.published', [QUEUES.ACTIVITY_LOG, QUEUES.SEARCH_INDEXER]],
     // Vinden V1 — the work-publish pair. `submitted` fires when the author
     // presses Publish and the post enters `pending_verification`: VERIFICATION
     // only, because nothing world-facing (activity, search, matching) may react
@@ -100,18 +99,6 @@ export class DispatcherWorker extends WorkerHost {
     ['community.join_declined', [QUEUES.NOTIFICATIONS]],
     ['comment.reported', []], // moderation reads the reports table; no async consumer (MVP)
     ['user.reported', []],
-
-    // Stage 6: Events
-    [
-      'event.created',
-      [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG, QUEUES.SEARCH_INDEXER, QUEUES.ANALYTICS],
-    ],
-    ['event.updated', [QUEUES.NOTIFICATIONS, QUEUES.SEARCH_INDEXER]],
-    ['event.cancelled', [QUEUES.NOTIFICATIONS, QUEUES.SEARCH_INDEXER]],
-    ['event.rsvp', [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG, QUEUES.ANALYTICS]],
-    ['event.withdrawn', []], // net attendance lives on the event row; daily analytics are gross
-    ['event.reminder', [QUEUES.NOTIFICATIONS]],
-    ['event.reported', []], // moderation reads the reports table (MVP, same as comment.reported)
 
     // Stage 7: Jobs & ATS
     ['application.submitted', [QUEUES.ATS, QUEUES.NOTIFICATIONS]],

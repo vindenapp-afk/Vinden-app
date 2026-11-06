@@ -2,7 +2,6 @@
 import { useApi } from "./ApiProvider";
 import {
   createPost,
-  createBlog,
   createPortfolio,
   updatePortfolio,
 } from "./content";
@@ -41,19 +40,6 @@ export function useCreatePost() {
             ]
           : []),
       ]),
-  });
-}
-
-/** Publish a blog (`POST /blogs`). Returns the created blog. */
-export function useCreateBlog() {
-  const client = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Record<string, unknown>) => createBlog(client, body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: feedKeys.all });
-      qc.invalidateQueries({ queryKey: ["profile"] });
-    },
   });
 }
 

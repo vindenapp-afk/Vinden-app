@@ -1,5 +1,7 @@
 # Vinden — Product Requirements Document
 
+> **6 Nov 2026 scope change:** Events, blogs/articles, podcast and product posts, billing, integrations and campus representatives were removed, and the UI was redesigned (dense and professional). Sections 3 and 6 reflect this; user stories, data models and acceptance criteria below that still mention events or blogs are historical.
+
 **Status:** Draft v2, 24 October 2026. **Owner:** Piyush Soni. **Format:** AI-prototyping-ready PRD (JTBD, stories, components, data, API, acceptance criteria).
 
 > **Reverse-engineered.** Vinden was built before this PRD. Everything below was reconstructed from the code (`backend/prisma/schema.prisma`, `docs/api/routes.md`, `frontend/`, `mobile/`, `infra/`), the repo docs, the staging QA report of 18 Oct 2026 and live health checks on 24 Oct 2026. Where the repo gives no answer (business targets, pricing, legal text) the section says **Not defined** or marks a value **Proposed**. Jobs-to-be-done and metrics are inferred and need owner sign-off.
@@ -25,7 +27,7 @@ A network where members publish work with portfolio evidence, collect peer vouch
 
 ## 2. Goals & Success Metrics
 
-**Primary Goal:** A member can prove a skill with real work and turn that proof into a connection, an event seat or a job application.
+**Primary Goal:** A member can prove a skill with real work and turn that proof into a connection, a community or a job application.
 
 **Success Metrics** *(Proposed. The repo defines none; owner to confirm. Production was live from 18 to 25 Oct 2026 without real users, so there is no baseline yet. Set numeric targets after at least 4 weeks of production data, not before.)*
 
@@ -58,14 +60,14 @@ A network where members publish work with portfolio evidence, collect peer vouch
 
 **In scope**
 - Auth (email + OTP, Google), onboarding, profiles, connections and blocking.
-- Posts (text, media, podcast, product, article), blogs, portfolio work, reactions, comments, saves, reposts, search.
-- Communities (public/private, roles, moderation), events (RSVP, capacity, reminders).
+- Posts (text, media), portfolio work, reactions, comments, saves, reposts, search.
+- Communities (public/private, roles, moderation).
 - Work verification and peer vouches; jobs, résumés, company recruiting, applicants, interviews.
 - Direct and group messaging, notifications and push; settings, privacy, data export and account deletion.
 
 **Out of scope for the first release**
-- Billing and subscriptions (server adapters exist, launch is without billing); GitHub, Figma and LinkedIn integrations.
-- Apple sign-in, campus-representative services, password change, Settings > Advanced.
+- Billing and subscriptions, GitHub/Figma/LinkedIn integrations, campus representatives, events, blogs and podcast/product posts: **removed from the product on 6 Nov 2026** (code, tables and screens deleted; see migration `20261106120000_remove_events_blogs_billing`).
+- Apple sign-in, password change, Settings > Advanced.
 - Editing a published post (screen says "not available yet").
 - iOS acceptance (WebSocket origin behaviour verified on Android only).
 
@@ -114,19 +116,19 @@ A network where members publish work with portfolio evidence, collect peer vouch
 ## 6. Proposed Experience
 
 **Design Direction:**
-Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise" for native and onboarding, "Horizon" for web (Night Navy `#07142F`, Horizon Blue `#1565D8`, Dawn Orange `#F7841E`, Sun Gold `#FFD23F`). Inter typography, lowercase heavy wordmark. Desktop gets persistent sidebar navigation (Home, Community, Events, Work, Jobs, Messages, Notifications, Search, Profile, Settings); below 1024 px a five-tab bottom bar.
+Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise" for native and onboarding, "Horizon" for web (Night Navy `#07142F`, Horizon Blue `#1565D8`, Dawn Orange `#F7841E`, Sun Gold `#FFD23F`). Inter typography, lowercase heavy wordmark. Visual direction since 6 Nov 2026: dense and professional (slate neutrals, one blue accent, hairline borders, small radii; tokens in `frontend/src/design.css` and `mobile/src/brand/tokens.ts`). From 768 px the web app has a top bar (search, Home, Work, Jobs, Communities, Messages, Notifications, Create, account menu) and a centred column with an optional right rail; below 768 px a four-tab bottom bar (Home, Community, Work, Jobs).
 
 **Key Screens / States** (65 web routes; main groups)
 - Auth and onboarding: email-first login, OTP, reset, role, interests, username, communities.
 - Home feed, post composer, post detail, comments, notifications, search.
 - Work: discover, My Work, Saved, composer (source, details, intent, community, publish), detail with vouches and analytics.
-- Communities (6 screens), Events (4), Jobs (3), Company (10), Messages (2), Profile (19 screens including editors), Settings.
+- Communities (6 screens), Jobs (3), Company (10), Messages (2), Profile (editors included), Settings.
 - **Empty states:** actionable empty feed, "No conversations yet", "No comments yet. Be the first.", "Nothing here yet" in notifications.
 - **Error states:** retryable error panel with rate-limit variant ("Slow down a moment"), "Could not connect" with a retry that keeps the saved session, field-level messages from the server.
 - **Loading states:** content-only loader inside a screen; full-shell loader only while a route chunk downloads.
 
 **Interaction Model**
-- Primary flow: email, OTP, onboarding, home, then post, work, community, event or job.
+- Primary flow: email, OTP, onboarding, home, then post, work, community or job.
 - Optimistic UI with server reconciliation (TanStack Query); realtime events invalidate queries.
 - Unavailable features show a plain "not available yet" screen, never a fake success.
 - Undo/redo: none.

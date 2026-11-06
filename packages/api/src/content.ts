@@ -1,6 +1,5 @@
 /**
- * Content authoring — ported from frontend/src/services/content.js. Blogs
- * aren't ported (no blog reader/composer on mobile yet); portfolios (M5) are
+ * Content authoring — ported from frontend/src/services/content.js. Portfolios (M5) are
  * text-block only here — the block editor's `image` block type is dropped
  * pending M8's media pipeline, matching PostComposerScreen's text-only scope.
  * Backend: src/modules/content/content.controller.ts.
@@ -15,12 +14,6 @@ export const VISIBILITY_OPTIONS = [
 
 /** `body`: { postType:'text'|'media', contentText?, visibility?, communityId?, mediaIds? } */
 export const createPost = (client: ApiClient, body: Record<string, unknown>) => client.post('/posts', body)
-
-// ---- blogs ---------------------------------------------------------------
-
-export const createBlog = (client: ApiClient, body: Record<string, unknown>) => client.post('/blogs', body)
-export const updateBlog = (client: ApiClient, id: string, body: Record<string, unknown>) => client.patch(`/blogs/${id}`, body)
-export const getBlog = (client: ApiClient, id: string) => client.get(`/blogs/${id}`)
 
 // ---- portfolios (work) -------------------------------------------------
 

@@ -32,9 +32,10 @@ export function authorName(a: any) {
 
 // Deterministic avatar colour from a stable id, so authors without an avatar
 // image still get a consistent colour instead of a flat grey.
+// Muted, professional tones; all keep white initials above 4.5:1 contrast.
 const AVATAR_COLORS = [
-  '#5558F0', '#0A75A6', '#D21673', '#167F3D', '#B45309',
-  '#7C3AED', '#DC2626', '#0891B2', '#4F46E5', '#DB2777',
+  '#334155', '#1E4E8C', '#0F5E59', '#5B4B8A', '#7A4B2A',
+  '#3F5F2A', '#7A2E4A', '#28536B', '#4B5563', '#1F6F5C',
 ]
 export function avatarColorFor(id = '') {
   let hash = 0
@@ -45,7 +46,6 @@ export function avatarColorFor(id = '') {
 export type FeedCard = {
   id: string
   postType: string
-  publication?: { kind: 'podcast' | 'product'; title: string; url: string; subtitle?: string; durationMinutes?: number } | null
   name: string
   role: string
   time: string
@@ -66,7 +66,6 @@ export type FeedCard = {
   isSaved: boolean
   isReposted: boolean
   connectionState: string
-  event: unknown
   location: unknown
   tags: string[]
   createdAt: string
@@ -81,7 +80,6 @@ export function mapFeedItemToCard(item: any): FeedCard {
   return {
     id: item.id,
     postType: item.postType,
-    publication: item.publication ?? null,
     name: authorName(item.author),
     role: item.author?.headline ?? '',
     time: timeAgo(item.createdAt),
@@ -102,7 +100,6 @@ export function mapFeedItemToCard(item: any): FeedCard {
     isSaved: item.isSaved ?? false,
     isReposted: item.isReposted ?? false,
     connectionState: item.connectionState ?? (item.signals?.fromConnection ? 'accepted' : 'none'),
-    event: item.event ?? null,
     location: item.location ?? null,
     tags: (item.tags ?? []).map((t: any) => (typeof t === 'string' ? t : t.tag)).filter(Boolean),
     createdAt: item.createdAt,

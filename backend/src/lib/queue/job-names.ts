@@ -14,17 +14,6 @@ export const COUNTER_RECONCILE_JOB = 'counter.reconcile';
 export const LINK_PREVIEW_FETCH_JOB = 'link-preview.fetch';
 
 /**
- * Stage 6: per-event lifecycle materialization + reminders. Enqueued as delayed
- * jobs on the SCHEDULER queue with deterministic jobIds (`evlive:`/`evpast:`/
- * `evremind:` + eventId) so a time-edit re-schedule is idempotent (BullMQ
- * dedupes on jobId). Reads never trust the materialized status — they re-derive
- * effective state from start_at/end_at — so a late job can't surface staleness.
- */
-export const EVENT_GO_LIVE_JOB = 'event-lifecycle.live';
-export const EVENT_GO_PAST_JOB = 'event-lifecycle.past';
-export const EVENT_REMINDER_JOB = 'event.reminder';
-
-/**
  * Stage 9: nightly Work-Section analytics rollup (03:30). Repeatable on the
  * SCHEDULER queue; jobId = the job name (no colons — BullMQ jobId rule). The
  * handler delegates to WorkAnalyticsService.rollupDaily (idempotent upsert).

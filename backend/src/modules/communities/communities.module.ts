@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { MessagingModule } from '../messaging';
 import { ContentModule } from '../content';
 import { FeedModule } from '../feed';
-import { EventsModule } from '../events';
 import { CommunitiesController } from './communities.controller';
 import { AdminController } from './admin.controller';
 import { CommunitiesService } from './communities.service';
@@ -19,7 +18,7 @@ import { CommunityAnalyticsService } from './community-analytics.service';
  * (WS6.3).
  */
 @Module({
-  imports: [MessagingModule, ContentModule, FeedModule, EventsModule],
+  imports: [MessagingModule, ContentModule, FeedModule],
   controllers: [CommunitiesController, AdminController],
   providers: [
     CommunitiesService,

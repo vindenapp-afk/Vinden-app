@@ -37,8 +37,6 @@ export class CommunityAnalyticsService {
         acc.postsCreated += r.postsCreated;
         acc.reactions += r.reactions;
         acc.comments += r.comments;
-        acc.eventsCreated += r.eventsCreated;
-        acc.rsvps += r.rsvps;
         return acc;
       },
       {
@@ -47,8 +45,6 @@ export class CommunityAnalyticsService {
         postsCreated: 0,
         reactions: 0,
         comments: 0,
-        eventsCreated: 0,
-        rsvps: 0,
       },
     );
 
@@ -58,7 +54,7 @@ export class CommunityAnalyticsService {
     let mostActiveDay: { date: string; total: number } | null = null;
     const growthSeries = rows.map((r) => {
       const total =
-        r.membersJoined + r.postsCreated + r.reactions + r.comments + r.eventsCreated + r.rsvps;
+        r.membersJoined + r.postsCreated + r.reactions + r.comments;
       const iso = r.date.toISOString().slice(0, 10);
       dayOfWeek[r.date.getUTCDay()] += total;
       const h = (r.hourlyActivity ?? {}) as Record<string, number>;
@@ -91,8 +87,6 @@ export class CommunityAnalyticsService {
         postsCreated: totals.postsCreated,
         reactions: totals.reactions,
         comments: totals.comments,
-        eventsCreated: totals.eventsCreated,
-        rsvps: totals.rsvps,
       },
       mostActiveDay,
       peakHours,

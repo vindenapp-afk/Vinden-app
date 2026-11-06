@@ -23,7 +23,6 @@ export const MEDIA_CAPS: Record<MediaKind, MediaCap> = {
     maxBytes: 50_000_000,
     allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'],
   },
-  event_poster: { maxBytes: 10_000_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] },
   company_banner: { maxBytes: 10_000_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] },
   company_logo: {
     maxBytes: 5_000_000,

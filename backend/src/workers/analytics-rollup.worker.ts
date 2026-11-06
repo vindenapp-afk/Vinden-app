@@ -51,11 +51,6 @@ export class AnalyticsRollupWorker extends IdempotentEventHandler {
         return 'reactions';
       case 'comment.added':
         return 'comments';
-      // Stage 6: the two reserved community-analytics columns light up.
-      case 'event.created':
-        return 'events_created';
-      case 'event.rsvp':
-        return 'rsvps';
       default:
         return null;
     }

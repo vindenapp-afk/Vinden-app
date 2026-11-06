@@ -74,9 +74,6 @@ export class ActivityLogWorker extends IdempotentEventHandler {
       case 'post.published':
         displayString = 'Published a post';
         break;
-      case 'blog.published':
-        displayString = 'Published an article';
-        break;
       case 'work.published':
         displayString = 'Added a work item';
         break;
@@ -89,10 +86,6 @@ export class ActivityLogWorker extends IdempotentEventHandler {
       case 'post.reposted':
         displayString = 'Reposted a post';
         break;
-      // Stage 6: events (actor = creator / attendee)
-      case 'event.created':
-        displayString = 'Created an event';
-        break;
       // Stage 8: company (public facts only). Deliberately NO arms for
       // application.status_changed / interview.* — a public timeline saying
       // "rejected an applicant" leaks both sides of §15.2's wall.
@@ -101,9 +94,6 @@ export class ActivityLogWorker extends IdempotentEventHandler {
         break;
       case 'company.followed':
         displayString = 'Started following a company';
-        break;
-      case 'event.rsvp':
-        displayString = 'Attending an event';
         break;
       // Stage 9: work section (public facts). No arm for work.* views — a private
       // signal, not timeline material.

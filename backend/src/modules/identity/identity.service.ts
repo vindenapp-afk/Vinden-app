@@ -144,7 +144,6 @@ export class IdentityService {
       await tx.userPrivacySettings.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: { recipientId: userId } });
       await tx.postSave.deleteMany({ where: { userId } });
-      await tx.eventSave.deleteMany({ where: { userId } });
       await tx.jobSave.deleteMany({ where: { userId } });
       await tx.jobHide.deleteMany({ where: { userId } });
       await tx.userConnection.deleteMany({

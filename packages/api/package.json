@@ -19,8 +19,6 @@
     "./content": "./src/content.ts",
     "./engagement.hooks": "./src/engagement.hooks.ts",
     "./engagement": "./src/engagement.ts",
-    "./events.hooks": "./src/events.hooks.ts",
-    "./events": "./src/events.ts",
     "./feed.hooks": "./src/feed.hooks.ts",
     "./feed": "./src/feed.ts",
     "./identity.hooks": "./src/identity.hooks.ts",

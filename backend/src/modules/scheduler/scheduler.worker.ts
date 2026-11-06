@@ -6,9 +6,6 @@ import { QUEUES } from '../../lib/queue/queues';
 import {
   SCHEDULED_POST_PUBLISH_JOB,
   COUNTER_RECONCILE_JOB,
-  EVENT_GO_LIVE_JOB,
-  EVENT_GO_PAST_JOB,
-  EVENT_REMINDER_JOB,
   WORK_ANALYTICS_ROLLUP_JOB,
   ACCOUNT_PURGE_JOB,
   ACCOUNT_PURGE_RECONCILE_JOB,
@@ -20,7 +17,6 @@ import { MetricsService } from '../../lib/metrics/metrics.service';
 // module, which provides this worker — going through it forms an import cycle
 // that leaves the service undefined at injection time.
 import { ContentService } from '../content';
-import { EventsService } from './events.service';
 import { WorkAnalyticsService } from '../works';
 import { IdentityService } from '../identity';
 
@@ -41,7 +37,6 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
 
   constructor(
     private readonly content: ContentService,
-    private readonly events: EventsService,
     private readonly prisma: PrismaService,
     private readonly workAnalytics: WorkAnalyticsService,
     private readonly identity: IdentityService,
@@ -103,18 +98,6 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
     switch (job.name) {
       case SCHEDULED_POST_PUBLISH_JOB:
         await this.content.publishScheduledPost(job.data.postId);
-        return;
-      // Stage 6: per-event lifecycle materialization + reminders. The delegate
-      // methods are idempotent (WHERE-guarded / skip-guarded), so a redelivery
-      // or a stale re-schedule is a safe no-op.
-      case EVENT_GO_LIVE_JOB:
-        await this.events.goLive(job.data.eventId);
-        return;
-      case EVENT_GO_PAST_JOB:
-        await this.events.goPast(job.data.eventId);
-        return;
-      case EVENT_REMINDER_JOB:
-        await this.events.remind(job.data.eventId);
         return;
       case COUNTER_RECONCILE_JOB:
         await this.reconcileCounters();
@@ -248,19 +231,6 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
           SELECT count(*) FROM "community_members" m
           WHERE m."community_id" = c."id" AND m."status" = 'active'
         )`;
-    // Stage 6 (WS8.3): recompute attendee_count from the attending rows (C4 rule
-    // — every denormalized counter gets a nightly reconcile).
-    const eventCounts = await this.prisma.$executeRaw`
-      UPDATE "events" e SET
-        "attendee_count" = (
-          SELECT count(*) FROM "event_attendees" a
-          WHERE a."event_id" = e."id" AND a."state" = 'attending'
-        )
-      WHERE e."deleted_at" IS NULL
-        AND e."attendee_count" IS DISTINCT FROM (
-          SELECT count(*) FROM "event_attendees" a
-          WHERE a."event_id" = e."id" AND a."state" = 'attending'
-        )`;
     // Stage 8 (WS3.4): recompute company follower_count from company_follows
     // (C4 rule — every denormalized counter gets a nightly reconcile).
     const companyFollowers = await this.prisma.$executeRaw`
@@ -287,26 +257,12 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
       FROM "posts" p WHERE p."id" = pf."post_id" AND p."deleted_at" IS NULL
         AND pf."view_count" IS DISTINCT FROM
             (SELECT count(*) FROM "work_views" w WHERE w."post_id" = pf."post_id")`;
-    // Stage 6 (WS5.4): belt-and-braces lifecycle catch-up for jobs lost to a
-    // queue-Redis incident. `past` first so an event past its end never lingers
-    // as `live`. Reads already derive effective state — this only fixes the
-    // materialized column that feeds indexes/analytics.
-    const pastFlips = await this.prisma.$executeRaw`
-      UPDATE "events" SET "status" = 'past'
-      WHERE "status" IN ('upcoming', 'live') AND "end_at" <= now() AND "deleted_at" IS NULL`;
-    const liveFlips = await this.prisma.$executeRaw`
-      UPDATE "events" SET "status" = 'live'
-      WHERE "status" = 'upcoming' AND "start_at" <= now() AND "end_at" > now()
-        AND "deleted_at" IS NULL`;
     // WS2.2: publish the per-counter drift so the dashboard and the
-    // `counter_drift_corrections > 100` alert have real numbers. Lifecycle
-    // flips are deliberately NOT drift — an event crossing start_at is normal
-    // state progression, not a lost message.
+    // `counter_drift_corrections > 100` alert have real numbers.
     for (const [counter, rows] of [
       ['posts', posts],
       ['comments', comments],
       ['communities', communities],
-      ['event_attendees', eventCounts],
       ['company_followers', companyFollowers],
       ['work_vouches', workVouchCounts],
       ['work_views', workViewCounts],
@@ -316,10 +272,9 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
 
     this.logger.log(
       `Counter reconciliation done — DRIFT CORRECTED (posts=${posts}, comments=${comments}, ` +
-        `communities=${communities}, eventCounts=${eventCounts}, ` +
+        `communities=${communities}, ` +
         `companyFollowers=${companyFollowers}, ` +
-        `workVouchCounts=${workVouchCounts}, workViewCounts=${workViewCounts}), ` +
-        `lifecycle flips: past=${pastFlips}, live=${liveFlips}`,
+        `workVouchCounts=${workVouchCounts}, workViewCounts=${workViewCounts})`,
     );
   }
 }

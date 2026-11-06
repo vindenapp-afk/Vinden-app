@@ -2,8 +2,8 @@ import { PrismaService } from '../db/prisma.service';
 import { VERIFIED_THRESHOLD } from '../verification/constants';
 
 /**
- * Stage 9 (WS7.4) — shared work-card metadata hydration. Kept in `lib/` (the
- * `lib/events/event-card.helper.ts` precedent) so the home feed (`FeedService`)
+ * Stage 9 (WS7.4) — shared work-card metadata hydration. Kept in `lib/` so
+ * the home feed (`FeedService`)
  * and the ranked works feed (`WorkFeedService`) hydrate work cards from ONE
  * copy without a cross-module import.
  *

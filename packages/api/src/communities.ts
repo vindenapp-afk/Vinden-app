@@ -160,8 +160,6 @@ export function mapDetail(d: any) {
     pendingInviteId: d.pendingInvite?.inviteId ?? null,
     createdBy: d.createdBy ?? null,
     adminIds: d.adminIds ?? [],
-    eventsEnabled: d.eventsEnabled ?? true,
-    eventAccess: d.eventAccess ?? "everyone",
     discussionsEnabled: d.discussionsEnabled ?? true,
     discussionAccess: d.discussionAccess ?? "everyone",
     createdAt: d.createdAt ?? null,

@@ -2,7 +2,7 @@
 
 Hatch is a professional networking app built around demonstrated work: share projects, receive peer vouches, connect through communities and events, and apply for jobs. **Vinden** is its proof-of-work verification subsystem; `Vinden-app` is the repository name. These are not three separate products.
 
-The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, events, portfolios, jobs and company recruiting. The project is **in development**: nothing is deployed and there is no release plan for now. See [QUALITY](docs/QUALITY.md#release-blockers) for the open gaps.
+The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, portfolios (work with verification and vouches), jobs and company recruiting. Events, blogs, podcast/product posts, billing, integrations and campus representatives were removed on 6 Nov 2026. The project is **in development**: nothing is deployed and there is no release plan for now. See [QUALITY](docs/QUALITY.md#release-blockers) for the open gaps.
 
 | Part | Location | Stack / responsibility |
 |---|---|---|

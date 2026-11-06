@@ -45,19 +45,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
       return;
     }
 
-    // Stage 6: events fan out to UNBOUNDED recipient sets (community members /
-    // attendees). Ids never ride the payload — the worker queries at consume
-    // time in batches (it already owns a Prisma handle).
-    if (
-      event.type === 'event.created' ||
-      event.type === 'event.updated' ||
-      event.type === 'event.cancelled' ||
-      event.type === 'event.reminder'
-    ) {
-      await this.handleEventFanOut(event);
-      return;
-    }
-
     // Stage 8: job fan-out to followers (published) / applicants (updated,
     // deleted). Recipients resolved at consume time in batches (never in payload).
     if (
@@ -90,7 +77,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
       case 'community.join_approved':
       case 'community.join_declined':
       case 'community.role_changed':
-      case 'event.rsvp': // Stage 6: creator notified an attendee RSVP'd
       case 'application.submitted': // Stage 7: hiring contact notified of an apply
       case 'application.status_changed': // Stage 8: recruiter → applicant arms
       case 'interview.scheduled':
@@ -224,78 +210,11 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   }
 
   /**
-   * WS2.3 — multi-recipient event fan-out. Resolves the recipient set at consume
-   * time (never from the payload) in 500-row batches:
-   *   - event.created  → active community members minus the creator (standalone
-   *                      events notify nobody in MVP — no follower graph yet).
-   *   - event.updated  → attendees, but ONLY when changedFields is non-empty
-   *                      (cosmetic edits re-index search but notify no one).
-   *   - event.cancelled / event.reminder → attendees (state='attending').
-   */
-  private async handleEventFanOut(event: DomainEvent): Promise<void> {
-    const payload = (event.payload ?? {}) as {
-      communityId?: string | null;
-      companyId?: string | null;
-      changedFields?: string[];
-    };
-    const BATCH = 500;
-
-    const deliver = async (recipientIds: string[]) => {
-      for (const recipientId of recipientIds) {
-        if (recipientId === event.actor_id) continue;
-        await this.deliverNotification(event, recipientId);
-      }
-    };
-
-    if (event.type === 'event.created') {
-      // Community events notify active community members (Stage 6). Company
-      // events (Stage 8) notify company followers. A standalone event with
-      // neither notifies nobody (no follower graph — MVP).
-      if (payload.communityId) {
-        for (let skip = 0; ; skip += BATCH) {
-          const members = await this.prisma.communityMember.findMany({
-            where: { communityId: payload.communityId, status: 'active' },
-            select: { userId: true },
-            orderBy: { userId: 'asc' },
-            take: BATCH,
-            skip,
-          });
-          if (members.length === 0) break;
-          await deliver(members.map((m) => m.userId));
-          if (members.length < BATCH) break;
-        }
-      }
-      if (payload.companyId) {
-        await this.deliverToCompanyFollowers(event, payload.companyId, deliver, BATCH);
-      }
-      return;
-    }
-
-    // event.updated: only major changes (non-empty changedFields) notify.
-    if (event.type === 'event.updated' && (payload.changedFields ?? []).length === 0) {
-      return;
-    }
-
-    for (let skip = 0; ; skip += BATCH) {
-      const attendees = await this.prisma.eventAttendee.findMany({
-        where: { eventId: event.entity_id, state: 'attending' },
-        select: { userId: true },
-        orderBy: { userId: 'asc' },
-        take: BATCH,
-        skip,
-      });
-      if (attendees.length === 0) break;
-      await deliver(attendees.map((a) => a.userId));
-      if (attendees.length < BATCH) break;
-    }
-  }
-
-  /**
    * WS2.3 — job fan-out. `job.published` notifies the company's followers (the
    * aggregation entity is the COMPANY so "posted a new job — and N others"
    * collapses per company). `job.updated`/`job.deleted` notify the job's
    * applicants (aggregation on the job); `job.updated` only when changedFields
-   * is non-empty (the event.updated rule). Recipients resolved here, never in
+   * is non-empty. Recipients resolved here, never in
    * the payload.
    */
   private async handleJobFanOut(event: DomainEvent): Promise<void> {
@@ -465,17 +384,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
         return 'declined your request to join';
       case 'community.role_changed':
         return 'changed your community role';
-      // Stage 6: events
-      case 'event.created':
-        return 'posted a new event';
-      case 'event.rsvp':
-        return 'is attending your event';
-      case 'event.updated':
-        return "updated an event you're attending";
-      case 'event.cancelled':
-        return 'cancelled an event you were attending';
-      case 'event.reminder':
-        return "an event you're attending starts soon";
       // Stage 7: jobs
       case 'application.submitted':
         return 'applied to your job';
@@ -535,7 +443,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
     if (eventType.startsWith('community')) return 'activities';
     if (eventType.startsWith('post') || eventType.startsWith('comment')) return 'activities';
     if (eventType.startsWith('connection') || eventType.startsWith('user')) return 'connections';
-    if (eventType.startsWith('event')) return 'events';
     if (eventType.startsWith('mention')) return 'mentions';
     return 'activities';
   }
@@ -550,15 +457,12 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
       newFollowers: boolean;
       newConnections: boolean;
       mentions: boolean;
-      events: boolean;
     },
     category: NotificationCategory,
   ): boolean {
     switch (category) {
       case 'connections':
         return settings.newConnections;
-      case 'events':
-        return settings.events;
       case 'mentions':
         return settings.mentions;
       case 'activities':

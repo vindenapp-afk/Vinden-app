@@ -5,7 +5,6 @@ import { ContentService } from '../content';
 import { StorageService } from '../../lib/storage/storage.service';
 import { ownVisibleStatusPredicate, postVisibilityPredicate } from '../../lib/content/visibility';
 import { postsAudiencePredicate } from '../../lib/privacy/audience';
-import { EVENT_CARD_SELECT, mapEventCard, EventCardRow } from '../../lib/events/event-card.helper';
 import { buildWorkMeta, loadWorkMetaParts } from '../../lib/work-card/work-card.helper';
 import {
   resolveViewerConnectionState,
@@ -16,12 +15,11 @@ import { HomeFeedQueryDto } from './schemas/feed.schema';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface FeedRow extends EventCardRow, ViewerConnectionRow {
+interface FeedRow extends ViewerConnectionRow {
   id: string;
   author_id: string;
   post_type: string;
   content_text: string | null;
-  publication: { kind: string; title: string; url: string; subtitle?: string; durationMinutes?: number } | null;
   // Vinden V1: 'published' everywhere except the author's own profile feed,
   // which also carries their 'pending_verification' works.
   status: string;
@@ -42,8 +40,6 @@ interface FeedRow extends EventCardRow, ViewerConnectionRow {
   avatar_url: string | null;
   headline: string | null;
   is_verified: boolean;
-  blog_title: string | null;
-  blog_description: string | null;
   work_title: string | null;
   work_description: string | null;
   // Stage 9 — works-only denorm counters (null for non-work rows via the LEFT JOIN)
@@ -83,15 +79,13 @@ export class FeedService {
 
     const rows = await this.prisma.$queryRaw<FeedRow[]>`
       SELECT
-        p.id, p.author_id, p.post_type, p.content_text, p.publication, p.status::text AS status, p.visibility, p.community_id,
+        p.id, p.author_id, p.post_type, p.content_text, p.status::text AS status, p.visibility, p.community_id,
         p.location, p.like_count, p.comment_count, p.repost_count, p.share_count,
         p.save_count, p.created_at, p.edited_at, p.is_repost_of,
         u.username, u.first_name, u.last_name, u.avatar_url, u.headline, u.is_verified,
-        bl.title AS blog_title, bl.description AS blog_description,
         pf.title AS work_title, pf.short_description AS work_description,
         pf.vouch_count AS work_vouch_count, pf.view_count AS work_view_count,
         p.created_at AS sort_ts,
-        ${EVENT_CARD_SELECT},
         ${viewerConnectionStateSelect(viewerId, Prisma.raw('p.author_id'))},
         EXISTS (
           SELECT 1 FROM post_tags pt
@@ -100,9 +94,7 @@ export class FeedService {
         ) AS topic_match
       FROM posts p
       JOIN users u ON u.id = p.author_id
-      LEFT JOIN blogs bl ON bl.post_id = p.id
       LEFT JOIN portfolios pf ON pf.post_id = p.id
-      LEFT JOIN events ev ON ev.post_id = p.id
       WHERE p.status = 'published' AND p.deleted_at IS NULL
         AND ${visibility}
         ${keyset}
@@ -115,7 +107,7 @@ export class FeedService {
   /**
    * Stage 10 — profile "posts" tab. Same read model + card DTO as home(), but
    * filtered to a single author's own published content (all post types: text,
-   * media, article, work, event, job cards). Community-scoped posts are excluded
+   * media, work, job cards). Community-scoped posts are excluded
    * (`community_id IS NULL`) so a profile visitor can't enumerate which
    * communities the user posts in — a work shared to a community still shows
    * because the work post itself is personal (the share is a separate row). The
@@ -143,22 +135,18 @@ export class FeedService {
 
     const rows = await this.prisma.$queryRaw<FeedRow[]>`
       SELECT
-        p.id, p.author_id, p.post_type, p.content_text, p.publication, p.status::text AS status, p.visibility, p.community_id,
+        p.id, p.author_id, p.post_type, p.content_text, p.status::text AS status, p.visibility, p.community_id,
         p.location, p.like_count, p.comment_count, p.repost_count, p.share_count,
         p.save_count, p.created_at, p.edited_at, p.is_repost_of,
         u.username, u.first_name, u.last_name, u.avatar_url, u.headline, u.is_verified,
-        bl.title AS blog_title, bl.description AS blog_description,
         pf.title AS work_title, pf.short_description AS work_description,
         pf.vouch_count AS work_vouch_count, pf.view_count AS work_view_count,
         p.created_at AS sort_ts,
-        ${EVENT_CARD_SELECT},
         ${viewerConnectionStateSelect(viewerId, Prisma.raw('p.author_id'))},
         false AS topic_match
       FROM posts p
       JOIN users u ON u.id = p.author_id
-      LEFT JOIN blogs bl ON bl.post_id = p.id
       LEFT JOIN portfolios pf ON pf.post_id = p.id
-      LEFT JOIN events ev ON ev.post_id = p.id
       WHERE ${ownVisibleStatusPredicate(viewerId, Prisma.raw('p.author_id'), Prisma.raw('p.status'))}
         AND p.deleted_at IS NULL
         AND p.author_id = ${authorId}::uuid
@@ -198,22 +186,18 @@ export class FeedService {
 
     const rows = await this.prisma.$queryRaw<FeedRow[]>`
       SELECT
-        p.id, p.author_id, p.post_type, p.content_text, p.publication, p.status::text AS status, p.visibility, p.community_id,
+        p.id, p.author_id, p.post_type, p.content_text, p.status::text AS status, p.visibility, p.community_id,
         p.location, p.like_count, p.comment_count, p.repost_count, p.share_count,
         p.save_count, p.created_at, p.edited_at, p.is_repost_of,
         u.username, u.first_name, u.last_name, u.avatar_url, u.headline, u.is_verified,
-        bl.title AS blog_title, bl.description AS blog_description,
         pf.title AS work_title, pf.short_description AS work_description,
         pf.vouch_count AS work_vouch_count, pf.view_count AS work_view_count,
         COALESCE(wcs.created_at, p.created_at) AS sort_ts,
-        ${EVENT_CARD_SELECT},
         ${viewerConnectionStateSelect(viewerId, Prisma.raw('p.author_id'))},
         false AS topic_match
       FROM posts p
       JOIN users u ON u.id = p.author_id
-      LEFT JOIN blogs bl ON bl.post_id = p.id
       LEFT JOIN portfolios pf ON pf.post_id = p.id
-      LEFT JOIN events ev ON ev.post_id = p.id
       LEFT JOIN work_community_shares wcs
         ON wcs.post_id = p.id AND wcs.community_id = ${communityId}::uuid
       WHERE p.status = 'published' AND p.deleted_at IS NULL
@@ -291,18 +275,16 @@ export class FeedService {
           isVerified: r.is_verified,
         },
         contentText: r.content_text,
-        publication: r.publication ?? null,
         // Always 'published' except on the author's own profile feed, where a
         // work awaiting verification comes back as 'pending_verification'.
         status: r.status,
-        title: r.blog_title ?? r.work_title ?? r.publication?.title ?? null,
-        summary: r.blog_description ?? r.work_description ?? r.publication?.subtitle ?? null,
+        title: r.work_title ?? null,
+        summary: r.work_description ?? null,
         visibility: r.visibility,
         communityId: r.community_id,
         location: r.location,
         isRepostOf: r.is_repost_of,
         media: media[r.id] ?? [],
-        event: mapEventCard(r), // non-null iff post_type='event'
         // non-null iff post_type='work' (skills/intents/vouchCount/viewCount/myVouchedSkills)
         workMeta: isWork
           ? buildWorkMeta(workMetaParts[r.id], r.work_vouch_count ?? 0, r.work_view_count ?? 0)

@@ -7,7 +7,6 @@ export const updateNotificationSettingsSchema = z.object({
   newConnections: z.boolean().optional(),
   mentions: z.boolean().optional(),
   messages: z.boolean().optional(),
-  events: z.boolean().optional(),
 });
 export class UpdateNotificationSettingsDto extends createZodDto(updateNotificationSettingsSchema) {}
 

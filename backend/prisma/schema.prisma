@@ -37,7 +37,6 @@ enum MediaKind {
   avatar
   cover_image
   post_media
-  event_poster
   company_banner
   company_logo
   chat_image
@@ -61,7 +60,6 @@ enum MediaStatus {
 enum NotificationCategory {
   activities
   connections
-  events
   mentions
 
   @@map("notification_category")
@@ -276,7 +274,7 @@ enum CommunityPostingAccess {
   @@map("community_posting_access")
 }
 
-// Shared by event_access / discussion_access feature toggles
+// Used by the discussion_access feature toggle
 enum CommunityFeatureAccess {
   everyone
   admins
@@ -303,12 +301,8 @@ enum CommunityJoinRequestStatus {
 enum PostType {
   text
   media
-  podcast
-  product
-  article // blog (Markdown)
   work // portfolio (block-based)
-  event // reserved: body table built in Stage 6; surfaced as a card only
-  job // Stage 8 — share-job card projection (createJobCard mirrors createEventCard)
+  job // Stage 8 — share-job card projection
 
   @@map("post_type")
 }
@@ -370,7 +364,6 @@ enum ReportEntityType {
   comment
   profile
   community
-  event
   job
   company // Stage 8
 
@@ -384,57 +377,6 @@ enum ReportStatus {
   dismissed
 
   @@map("report_status")
-}
-
-// ---- Stage 6: Events ----
-
-enum EventCategory {
-  technology
-  business
-  design
-  marketing
-  career
-  education
-  networking
-  other
-
-  @@map("event_category") // option list TBD — Appendix C
-}
-
-// The event_type IS the Discover section bucket (server-tagged, §0).
-enum EventType {
-  mega_event
-  cohort
-  ama
-  workshop
-  career
-  other
-
-  @@map("event_type") // option list TBD — Appendix C
-}
-
-enum EventPriceType {
-  free
-  paid // display-only in V1; checkout is V2 billing
-
-  @@map("event_price_type")
-}
-
-enum EventStatus {
-  draft
-  upcoming // set at publish
-  live // materialized by delayed job; reads always re-derive
-  past // materialized by delayed job; reads always re-derive
-  cancelled
-
-  @@map("event_status")
-}
-
-enum EventAttendeeState {
-  attending
-  withdrawn
-
-  @@map("event_attendee_state")
 }
 
 // ---- Stage 9: Work Section (Social & Engagement Layer) ----
@@ -572,7 +514,6 @@ model User {
   aboutMe              String?       @map("about_me") @db.VarChar(1500)
   coverImageUrl        String?       @map("cover_image_url")
   isHatchPro           Boolean       @default(false) @map("is_hatch_pro")
-  isCampusRep          Boolean       @default(false) @map("is_campus_rep")
   isVerified           Boolean       @default(false) @map("is_verified")
   showOnlineStatus     Boolean       @default(true) @map("show_online_status")
   connectionCount      Int           @default(0) @map("connection_count")
@@ -620,9 +561,6 @@ model User {
   conversationParticipants ConversationParticipant[]
   messages                 Message[]
   devices                  UserDevice[]
-  // Stage 6: Events
-  eventAttendances         EventAttendee[]
-  eventSaves               EventSave[]
   // Stage 7: Jobs & ATS
   createdCompanies         Company[]                 @relation("CompanyCreator")
   hiringContactJobs        Job[]                     @relation("JobHiringContact")
@@ -718,7 +656,6 @@ model UserNotificationSettings {
   newConnections Boolean @default(true) @map("new_connections")
   mentions       Boolean @default(true)
   messages       Boolean @default(true)
-  events         Boolean @default(true)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -883,8 +820,6 @@ model Community {
   coverMediaId       String?                @map("cover_media_id") @db.Uuid
   visibility         CommunityVisibility    @default(public)
   postingAccess      CommunityPostingAccess @default(everyone) @map("posting_access")
-  eventsEnabled      Boolean                @default(true) @map("events_enabled")
-  eventAccess        CommunityFeatureAccess @default(everyone) @map("event_access")
   discussionsEnabled Boolean                @default(true) @map("discussions_enabled")
   discussionAccess   CommunityFeatureAccess @default(everyone) @map("discussion_access")
   memberCount        Int                    @default(0) @map("member_count")
@@ -984,8 +919,6 @@ model CommunityAnalyticsDaily {
   postsCreated        Int      @default(0) @map("posts_created")
   reactions           Int      @default(0)
   comments            Int      @default(0)
-  eventsCreated       Int      @default(0) @map("events_created") // Stage-6 producers; reserved
-  rsvps               Int      @default(0) // Stage-6 producers; reserved
   memberCountSnapshot Int      @default(0) @map("member_count_snapshot")
   hourlyActivity      Json     @default("{}") @map("hourly_activity") @db.JsonB // {"0":n,…,"23":n}
 
@@ -1000,7 +933,6 @@ model Post {
   authorId     String         @map("author_id") @db.Uuid
   postType     PostType       @map("post_type")
   contentText  String?        @map("content_text") @db.VarChar(10000) // ≤10,000 chars
-  publication  Json?         @db.JsonB
   visibility   PostVisibility @default(everyone)
   communityId  String?        @map("community_id") @db.Uuid // single community per post (V1)
   location     String?
@@ -1023,7 +955,6 @@ model Post {
   company          Company?             @relation(fields: [companyId], references: [id]) // Stage 8
   media            PostMedia[]
   tags             PostTag[]
-  blog             Blog?
   portfolio        Portfolio?
   comments         Comment[]
   reactions        Reaction[]
@@ -1046,21 +977,6 @@ model Post {
   @@index([companyId, createdAt(sort: Desc)]) // Stage 8 — Overview rails
   @@index([status, scheduledFor])
   @@map("posts")
-}
-
-model BillingAccount {
-  userId           String @id @map("user_id") @db.Uuid
-  stripeCustomerId String @unique @map("stripe_customer_id")
-  subscriptionId   String? @map("subscription_id")
-  status           String @default("free")
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz()
-  @@map("billing_accounts")
-}
-
-model BillingWebhookReceipt {
-  id          String @id
-  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz()
-  @@map("billing_webhook_receipts")
 }
 
 model PostMedia {
@@ -1087,19 +1003,7 @@ model PostTag {
   @@map("post_tags")
 }
 
-// ---- Content: editors (blog + portfolio) ----
-
-model Blog {
-  postId       String  @id @map("post_id") @db.Uuid
-  title        String  @db.VarChar(200)
-  description  String? @db.VarChar(300)
-  contentMd    String  @map("content_md") // Markdown TEXT — no block JSON
-  coverMediaId String? @map("cover_media_id") @db.Uuid
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@map("blogs")
-}
+// ---- Content: editors (portfolio) ----
 
 model Portfolio {
   postId             String         @id @map("post_id") @db.Uuid
@@ -1289,7 +1193,7 @@ model Report {
 // Projection table (like activity_log): raw ids, no relations. tsv column added via raw SQL.
 model SearchDocument {
   id         String   @id @db.Uuid
-  entityType String   @map("entity_type") // post | blog | portfolio | user | community
+  entityType String   @map("entity_type") // post | portfolio | user | community | company | job
   entityId   String   @map("entity_id") @db.Uuid
   title      String?
   body       String?
@@ -1411,112 +1315,6 @@ model UserDevice {
   @@map("user_devices")
 }
 
-// ---- Stage 6: Events ----
-
-model Event {
-  id            String         @id @db.Uuid
-  creatorId     String         @map("creator_id") @db.Uuid
-  communityId   String?        @map("community_id") @db.Uuid
-  companyId     String?        @map("company_id") @db.Uuid // Stage 8 — company events (FK + create path)
-  postId        String?        @unique @map("post_id") @db.Uuid // card link; set at publish
-  title         String         @db.VarChar(120)
-  description   String?        @db.VarChar(1000)
-  posterMediaId String?        @map("poster_media_id") @db.Uuid
-  startAt       DateTime       @map("start_at") @db.Timestamptz()
-  endAt         DateTime       @map("end_at") @db.Timestamptz()
-  timezone      String         @db.VarChar(64) // creator's IANA zone (display metadata)
-  venue         String?        @db.VarChar(300)
-  meetingUrl    String?        @map("meeting_url") @db.VarChar(500)
-  language      String?        @db.VarChar(40)
-  category      EventCategory
-  eventType     EventType      @map("event_type")
-  priceType     EventPriceType @default(free) @map("price_type")
-  capacity      Int? // NULL = unlimited
-  attendeeCount Int            @default(0) @map("attendee_count")
-  status        EventStatus    @default(draft)
-  cancelledAt   DateTime?      @map("cancelled_at") @db.Timestamptz()
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
-  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz() // moderation removal only
-
-  company    Company?         @relation(fields: [companyId], references: [id]) // Stage 8
-  speakers   EventSpeaker[]
-  guidelines EventGuideline[]
-  tags       EventTag[]
-  attendees  EventAttendee[]
-  saves      EventSave[]
-
-  @@index([status, startAt]) // discover default scan
-  @@index([communityId, startAt]) // community events tab
-  @@index([companyId, startAt]) // Stage 8 — company events tab + overview rail
-  @@index([creatorId, startAt(sort: Desc)])
-  @@map("events")
-}
-
-model EventSpeaker {
-  eventId     String  @map("event_id") @db.Uuid
-  ordinal     Int
-  name        String  @db.VarChar(80)
-  company     String? @db.VarChar(80)
-  designation String? @db.VarChar(80)
-  intro       String? @db.VarChar(100)
-
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, ordinal]) // atomic clear + batch-insert-by-ordinal (portfolio-blocks pattern)
-  @@map("event_speakers")
-}
-
-model EventGuideline {
-  eventId String @map("event_id") @db.Uuid
-  ordinal Int
-  text    String @db.VarChar(100) // arch §13.1: ≤100 (communities' is 300 — different spec)
-
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, ordinal])
-  @@map("event_guidelines")
-}
-
-model EventTag {
-  eventId String @map("event_id") @db.Uuid
-  tag     String @db.VarChar(40)
-
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, tag]) // ≤10 tags (app-enforced, mirrors post_tags)
-  @@index([tag])
-  @@map("event_tags")
-}
-
-model EventAttendee {
-  eventId   String             @map("event_id") @db.Uuid
-  userId    String             @map("user_id") @db.Uuid
-  state     EventAttendeeState @default(attending)
-  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz()
-
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, userId]) // UNIQUE (event_id, user_id) — double-RSVP killed at the constraint
-  @@index([userId, state]) // "My Events" read
-  @@map("event_attendees")
-}
-
-model EventSave {
-  eventId   String   @map("event_id") @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, userId])
-  @@index([userId]) // "Saved" chip
-  @@map("event_saves")
-}
-
 // ==== Stage 7: Jobs & ATS ====
 
 // Stage 8 — full Company entity. Ownership transferred jobs-module → CompanyModule
@@ -1551,7 +1349,6 @@ model Company {
   members      CompanyMember[]
   follows      CompanyFollow[]
   posts        Post[] // Stage 8 — Overview rails + share cards (posts.company_id)
-  events       Event[] // Stage 8 — company events (events.company_id)
 
   @@map("companies")
 }
@@ -1601,7 +1398,7 @@ model CompanyCultureMedia {
 }
 
 // §15.2 — the contextual-authorization table. Writes CompanyModule-only;
-// read via src/lib/company-access (shared with EventsModule).
+// read via src/lib/company-access.
 model CompanyMember {
   companyId String            @map("company_id") @db.Uuid
   userId    String            @map("user_id") @db.Uuid
@@ -2049,10 +1846,10 @@ model EventConsumerReceipt {
 
 // Only verified profile identity is retained. OAuth access tokens are not stored.
 model LinkedProfile {
-  userId String @map("user_id") @db.Uuid
-  provider String @db.VarChar(20)
-  externalId String @map("external_id") @db.VarChar(200)
-  displayName String @map("display_name") @db.VarChar(200)
+  userId      String   @map("user_id") @db.Uuid
+  provider    String   @db.VarChar(20)
+  externalId  String   @map("external_id") @db.VarChar(200)
+  displayName String   @map("display_name") @db.VarChar(200)
   connectedAt DateTime @default(now()) @map("connected_at") @db.Timestamptz()
 
   @@id([userId, provider])

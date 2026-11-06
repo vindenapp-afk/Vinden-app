@@ -116,7 +116,6 @@ export function usePostActions(postId: string) {
         qc.invalidateQueries({ queryKey: feedKeys.all }),
         qc.invalidateQueries({ queryKey: ["profile"] }),
         qc.invalidateQueries({ queryKey: ["communities"] }),
-        qc.invalidateQueries({ queryKey: ["blog"] }),
         qc.invalidateQueries({ queryKey: ["works"] }),
       ]),
   });

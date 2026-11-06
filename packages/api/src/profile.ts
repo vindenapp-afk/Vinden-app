@@ -57,7 +57,6 @@ export function activitySentence(a: any, who = "They") {
       `${who} made a new connection`,
     ],
     [/work|portfolio|vouch/, `${who} updated their work`],
-    [/event\.(rsvp|created|published)/, `${who} is going to an event`],
     [/community\.(joined|created)/, `${who} joined a community`],
   ];
   return map.find(([re]) => re.test(t))?.[1] ?? `${who} had activity`;
@@ -68,8 +67,6 @@ export function entityRoute(entityType: string, entityId: string) {
     case "post":
     case "comment":
       return `/posts/${entityId}`;
-    case "event":
-      return `/events/${entityId}`;
     case "community":
       return `/community/${entityId}`;
     case "portfolio":

@@ -8,7 +8,7 @@ export const reportMemberSchema = z.object({
 export class ReportMemberDto extends createZodDto(reportMemberSchema) {}
 
 export const listReportsSchema = z.object({
-  entityType: z.enum(['post', 'comment', 'profile', 'event']).optional(),
+  entityType: z.enum(['post', 'comment', 'profile']).optional(),
   status: z.enum(['pending', 'reviewed', 'actioned', 'dismissed']).default('pending'),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),

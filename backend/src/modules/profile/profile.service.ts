@@ -51,7 +51,6 @@ export class ProfileService {
         aboutMe: true,
         isVerified: true,
         isHatchPro: true,
-        isCampusRep: true,
         connectionCount: true,
         createdAt: true,
         experiences: { orderBy: [{ isCurrent: 'desc' }, { startDate: 'desc' }] },

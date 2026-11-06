@@ -107,46 +107,9 @@ export async function communityDiscussionSendAllowed(
 }
 
 /**
- * Stage 6 (WS3.2) — community-event create gate. Kept in `lib/` so EventsModule
- * enforces it without importing CommunitiesModule (which imports the events
- * barrel — importing back would be a cycle). Semantics mirror Stage 5's
- * `discussion_access`: the community must be live with `events_enabled`, the
- * caller must be an active member, and `event_access='everyone'` admits any
- * active member while `'admins'` admits admins-and-moderators (Appendix C.2).
- */
-export async function assertCanCreateCommunityEvent(
-  prisma: PrismaService,
-  communityId: string,
-  userId: string,
-): Promise<void> {
-  const community = await prisma.community.findFirst({
-    where: { id: communityId, deletedAt: null },
-    select: { eventsEnabled: true, eventAccess: true },
-  });
-  if (!community) throw new NotFoundException('Community not found');
-  if (!community.eventsEnabled) {
-    throw new ForbiddenException('Events are disabled in this community');
-  }
-  const member = await prisma.communityMember.findUnique({
-    where: { communityId_userId: { communityId, userId } },
-    select: { role: true, status: true },
-  });
-  if (!member || member.status !== 'active') {
-    throw new ForbiddenException('You must be an active member to create an event here');
-  }
-  if (
-    community.eventAccess === 'admins' &&
-    member.role !== 'admin' &&
-    member.role !== 'moderator'
-  ) {
-    throw new ForbiddenException('Only admins can create events in this community');
-  }
-}
-
-/**
- * Stage 6 (WS3.2) — the caller's active role in a community, or null when they
- * are not an active member. Used by the event edit/cancel authorization
- * (creator OR community admin). Same no-module-import rationale as above.
+ * The caller's active role in a community, or null when they are not an active
+ * member. Kept in `lib/` so other modules can check it without importing
+ * CommunitiesModule.
  */
 export async function getActiveCommunityRole(
   prisma: PrismaService,

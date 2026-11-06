@@ -2,7 +2,7 @@
  * Unified search — `GET /search` (src/modules/search). `type=all` returns a
  * bucket per entity type; a specific type returns a paged list.
  *
- *   GET    /search?q=&type=all|posts|people|communities|events|company|job&cursor=
+ *   GET    /search?q=&type=all|posts|people|communities|company|job&cursor=
  *   GET    /search/recent    → { recent: [{ query, createdAt }] }
  *   DELETE /search/recent
  *
@@ -15,7 +15,6 @@ export const SEARCH_TABS = [
   { key: 'posts', label: 'Posts' },
   { key: 'people', label: 'People' },
   { key: 'communities', label: 'Communities' },
-  { key: 'events', label: 'Events' },
 ]
 
 function compact(n: unknown) {
@@ -27,12 +26,6 @@ function compact(n: unknown) {
 
 function personName(a: any) {
   return [a.firstName, a.lastName].filter(Boolean).join(' ').trim() || a.username || 'Someone'
-}
-
-function eventDateLabel(startAt: string) {
-  const d = new Date(startAt)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 }
 
 // ---- mappers -------------------------------------------------------
@@ -58,14 +51,6 @@ export const mapPostResult = (p: any) => ({
   title: p.title ?? null,
   body: p.body ?? '',
   authorId: p.authorId ?? null,
-})
-
-export const mapEventResult = (e: any) => ({
-  id: e.id,
-  title: e.title,
-  dateLabel: eventDateLabel(e.startAt),
-  venue: e.venue ?? '',
-  attendeeLabel: `${compact(e.attendeeCount ?? 0)} going`,
 })
 
 // ---- requests -----------------------------------------------------

@@ -23,7 +23,7 @@ export class ContentController {
     @Query('type') type: string | undefined,
     @Query('cursor') cursor: string | undefined,
   ) {
-    const t = type === 'post' || type === 'blog' ? type : 'all';
+    const t = type === 'post' ? type : 'all';
     return this.content.listCompanyPostsPaged(companyId, t, cursor);
   }
 

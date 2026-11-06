@@ -16,7 +16,6 @@ import { parseMentions } from '../../lib/content/mention.util';
 import { postVisibilityPredicate } from '../../lib/content/visibility';
 import { assertCanPostInCommunity } from '../../lib/community/membership';
 import { SCHEDULED_POST_PUBLISH_JOB } from '../../lib/queue/job-names';
-import { mapEventCardEntity } from '../../lib/events/event-card.helper';
 import { buildWorkMeta, loadWorkMetaParts } from '../../lib/work-card/work-card.helper';
 import { loadViewerConnectionState } from '../../lib/connections/viewer-connection.helper';
 import { CreatePostDto, UpdatePostDto } from './schemas/post.schema';
@@ -67,7 +66,6 @@ export class ContentService {
           authorId: userId,
           postType: dto.postType,
           contentText: dto.contentText ?? null,
-          ...(dto.publication ? { publication: dto.publication } : {}),
           visibility: dto.visibility,
           communityId: dto.communityId ?? null,
           location: dto.location ?? null,
@@ -95,35 +93,7 @@ export class ContentService {
   }
 
   /**
-   * Stage 6 (WS3.2/3.3) — create the companion feed/community card for a
-   * published event. Called INSIDE the events module's publish transaction (the
-   * `tx` handle) so event + card commit atomically — no orphan-card window. The
-   * card carries no content text and is never authored through `POST /posts`
-   * (it's a projection of the event). Emits NO `post.published` — `event.created`
-   * alone drives activity/search/analytics (§0). Returns the new post id.
-   */
-  async createEventCard(
-    tx: Prisma.TransactionClient,
-    authorId: string,
-    communityId?: string | null,
-  ): Promise<string> {
-    const postId = generateId();
-    await tx.post.create({
-      data: {
-        id: postId,
-        authorId,
-        postType: 'event',
-        contentText: null,
-        visibility: 'everyone',
-        communityId: communityId ?? null,
-        status: 'published',
-      },
-    });
-    return postId;
-  }
-
-  /**
-   * Stage 8 (WS5.4) — share-job card projection. Twin of createEventCard:
+   * Stage 8 (WS5.4) — share-job card projection:
    * post_type='job', no content text, `job_id`/`company_id` set for hydration,
    * visibility per the chosen audience. Emits NO post.published — the job is
    * already announced/indexed via its own events (the projection precedent, §0).
@@ -156,17 +126,13 @@ export class ContentService {
 
   /**
    * Stage 8 (WS4.3) — Overview-rail read: published, everyone-visible posts
-   * backed by `posts.company_id`. `kind` splits the rail — 'blog' = article
-   * posts, 'post' = text/media/job cards, 'highlight' = the union. V1 reality:
+   * backed by `posts.company_id`. `kind` splits the rail — 'post' = text/media/job
+   * cards, 'highlight' = every type. V1 reality:
    * populated only by share-job cards until posting-as-company ships (V2).
    */
-  async listCompanyRail(companyId: string, kind: 'highlight' | 'post' | 'blog', limit: number) {
+  async listCompanyRail(companyId: string, kind: 'highlight' | 'post', limit: number) {
     const typeFilter =
-      kind === 'blog'
-        ? { postType: 'article' as const }
-        : kind === 'post'
-          ? { postType: { in: ['text', 'media', 'job'] as PostType[] } }
-          : {};
+      kind === 'post' ? { postType: { in: ['text', 'media', 'job'] as PostType[] } } : {};
     return this.prisma.post.findMany({
       where: {
         companyId,
@@ -191,17 +157,12 @@ export class ContentService {
   /** Stage 8 (WS4.3) — paginated view-all for the Overview rails. */
   async listCompanyPostsPaged(
     companyId: string,
-    type: 'all' | 'post' | 'blog',
+    type: 'all' | 'post',
     cursor: string | undefined,
     limit = 20,
   ) {
-    const kind = type === 'all' ? 'highlight' : type;
     const typeFilter =
-      kind === 'blog'
-        ? { postType: 'article' as const }
-        : kind === 'post'
-          ? { postType: { in: ['text', 'media', 'job'] as PostType[] } }
-          : {};
+      type === 'post' ? { postType: { in: ['text', 'media', 'job'] as PostType[] } } : {};
     const cursorId = cursor ? cursor : undefined;
     const items = await this.prisma.post.findMany({
       where: {
@@ -367,13 +328,6 @@ export class ContentService {
       post.authorId,
     );
 
-    // Stage 6: event cards carry the event block (single read-only lookup via
-    // the lib-defined shape — same read-model exception as the feed join).
-    if (post.postType === 'event') {
-      const ev = await this.prisma.event.findUnique({ where: { postId } });
-      (hydrated as any).event = ev ? mapEventCardEntity(ev) : null;
-    }
-
     // Stage 9: work posts carry their card metadata the same way the feeds do,
     // so a work read through this path (saved list, single post) renders as a
     // work card instead of a title-less husk.
@@ -390,7 +344,7 @@ export class ContentService {
     return hydrated;
   }
 
-  // ---- Shared helpers (reused by blog/portfolio/engagement services) ------
+  // ---- Shared helpers (reused by portfolio/engagement services) -----------
 
   /** Resolves `@username` tokens to real users and emits a mention per match. */
   async emitMentions(
@@ -430,10 +384,7 @@ export class ContentService {
    * orders it as freshly published, not as of when it was drafted.
    */
   async publishScheduledPost(postId: string) {
-    const post = await this.prisma.post.findUnique({
-      where: { id: postId },
-      include: { blog: true },
-    });
+    const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post || post.deletedAt || post.status !== 'scheduled') return;
 
     const now = new Date();
@@ -452,12 +403,7 @@ export class ContentService {
     });
 
     const actorId = post.authorId;
-    if (post.postType === 'article') {
-      await this.dispatcher.emit(
-        createDomainEvent('blog.published', 'blog', postId, actorId, { authorId: actorId }),
-      );
-      await this.emitMentions(actorId, post.blog?.contentMd, 'post', postId);
-    } else if (isWork) {
+    if (isWork) {
       await this.dispatcher.emit(
         createDomainEvent('work.submitted', 'portfolio', postId, actorId, { authorId: actorId }),
       );
@@ -510,9 +456,8 @@ export class ContentService {
       author: post.author,
       postType: post.postType,
       contentText: post.contentText,
-      publication: post.publication ?? null,
-      title: post.publication?.title ?? null,
-      summary: post.publication?.subtitle ?? null,
+      title: null,
+      summary: null,
       visibility: post.visibility,
       communityId: post.communityId,
       location: post.location,

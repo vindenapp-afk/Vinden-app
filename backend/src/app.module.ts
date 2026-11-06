@@ -1,8 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { requestRedaction } from './common/logging/request-redaction';
 import { ConfigModule } from './lib/config/config.module';
-import { IntegrationsModule } from './modules/integrations';
-import { BillingModule } from './modules/billing';
 import { HealthModule } from './modules/health/health.module';
 import { DbModule } from './lib/db/db.module';
 import { RedisModule } from './lib/redis/redis.module';
@@ -25,7 +23,7 @@ import { FeedModule } from './modules/feed';
 import { SearchModule } from './modules/search';
 import { MessagingModule } from './modules/messaging';
 import { CommunitiesModule } from './modules/communities';
-import { EventsModule } from './modules/events';
+import { SchedulerModule } from './modules/scheduler';
 import { JobsModule } from './modules/jobs';
 import { CompanyModule } from './modules/company';
 import { WorksModule } from './modules/works';
@@ -77,14 +75,12 @@ import { MetricsModule } from './lib/metrics';
     ProfileModule,
     ConnectionsModule,
     SettingsModule,
-    BillingModule,
-    IntegrationsModule,
     ContentModule,
     FeedModule,
     SearchModule,
     MessagingModule,
     CommunitiesModule,
-    EventsModule,
+    SchedulerModule,
     JobsModule,
     CompanyModule,
     WorksModule,

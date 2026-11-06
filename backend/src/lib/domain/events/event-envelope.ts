@@ -25,7 +25,6 @@ export type DomainEventType =
   | 'post.published'
   | 'post.updated'
   | 'post.deleted'
-  | 'blog.published'
   // Vinden V1 — a work is SUBMITTED (author pressed Publish) and now sits in
   // `pending_verification`. Routed to VERIFICATION only: nothing world-facing
   // may react to a work that is not live yet.
@@ -89,22 +88,6 @@ export type DomainEventType =
   // Reports the community itself; filed unscoped (community_id null) so it does
   // not surface in the reported community's own moderator panel.
   | 'community.reported'
-  // Stage 6: Events
-  // All event.* carry payload.eventId (== entity_id), payload.eventTitle, and
-  //   payload.communityId (null for standalone) so workers never re-query for
-  //   display text or analytics scoping.
-  // event.rsvp carries payload.targetUserId (creator — single-recipient arm).
-  // event.updated carries payload.changedFields: string[] (major-change notify).
-  // event.created / event.updated / event.cancelled / event.reminder fan out to
-  //   UNBOUNDED recipient sets (community members / attendees) — the worker
-  //   queries recipients at consume time in batches; ids never ride the payload.
-  | 'event.created'
-  | 'event.updated' // major change only (start/end/venue/meeting_url)
-  | 'event.cancelled'
-  | 'event.rsvp'
-  | 'event.withdrawn'
-  | 'event.reminder' // emitted by the SCHEDULER worker at start_at − 24h
-  | 'event.reported'
   // Stage 7: Jobs & ATS
   // application.submitted payload: { applicationId, jobId (== entity_id),
   //   roleTitle, companyId, companyName, applicantId,

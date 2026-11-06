@@ -1,7 +1,5 @@
 /**
- * Settings — ported from frontend/src/services/settings.js. No backend:
- * Integrations, Billing & Payments, Campus Representative (mobile skips
- * these screens entirely, same as web hiding their nav entries).
+ * Settings — ported from frontend/src/services/settings.js.
  * `client` is the object from `useApi()`.
  */
 import type { ApiClient } from './client'
@@ -11,7 +9,6 @@ export const NOTIFICATION_TOGGLES = [
   { key: 'newConnections', label: 'Connections', hint: 'Requests and accepted connections' },
   { key: 'mentions', label: 'Mentions', hint: 'When someone @mentions you' },
   { key: 'messages', label: 'Messages', hint: 'New direct messages' },
-  { key: 'events', label: 'Events', hint: 'Reminders and updates for events' },
 ]
 
 export const PROFILE_VISIBILITY_FIELDS = [

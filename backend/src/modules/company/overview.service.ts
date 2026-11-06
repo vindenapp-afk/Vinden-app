@@ -2,7 +2,6 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { StorageService } from '../../lib/storage/storage.service';
 import { ContentService } from '../content';
-import { EventsService } from '../events';
 import { RecruiterJobsService } from '../jobs';
 import { ListQueryDto } from './schemas/company.schema';
 
@@ -20,7 +19,6 @@ export class OverviewService {
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
     private readonly content: ContentService,
-    private readonly events: EventsService,
     private readonly recruiterJobs: RecruiterJobsService,
   ) {}
 
@@ -35,17 +33,13 @@ export class OverviewService {
 
   async overview(_viewerId: string, companyId: string) {
     await this.assertLive(companyId);
-    const [highlights, posts, blogs, events] = await Promise.all([
+    const [highlights, posts] = await Promise.all([
       this.content.listCompanyRail(companyId, 'highlight', RAIL_LIMIT),
       this.content.listCompanyRail(companyId, 'post', RAIL_LIMIT),
-      this.content.listCompanyRail(companyId, 'blog', RAIL_LIMIT),
-      this.events.listUpcomingByCompany(companyId, RAIL_LIMIT),
     ]);
     return {
       highlights: await this.hydrateRail(highlights),
       posts: await this.hydrateRail(posts),
-      blogs: await this.hydrateRail(blogs),
-      events,
       communities: [], // deferred — no company↔community association exists (§0, Appendix C #6)
     };
   }

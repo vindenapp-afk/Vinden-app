@@ -89,7 +89,7 @@ export default function TabsLayout() {
                   fontSize: labelSize,
                   lineHeight: 16,
                   fontFamily: "Graphik-Medium",
-                  color,
+                  color: String(color),
                   marginTop: 2,
                 }}
               >

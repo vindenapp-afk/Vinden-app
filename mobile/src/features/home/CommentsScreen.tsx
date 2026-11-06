@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ComponentRef, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -34,7 +34,7 @@ function Body({ postId }: { postId: string }) {
   const [draft, setDraft] = useState(""),
     [reply, setReply] = useState<any>(null),
     [deleting, setDeleting] = useState<any>(null);
-  const input = useRef<TextInput>(null),
+  const input = useRef<ComponentRef<typeof TextInput>>(null),
     sendLock = useRef(false);
   const send = async () => {
     const text = draft.trim();
@@ -128,7 +128,7 @@ function Body({ postId }: { postId: string }) {
               }
               onPress={() => comments.fetchNextPage()}
             />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item: c }) => (
           <View

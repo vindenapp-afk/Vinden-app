@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ComponentRef, useRef, useState } from 'react'
 import { Pressable, type TextInput } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Box, Text } from '@hatch/ui'
@@ -27,7 +27,7 @@ export default function LoginScreen() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [resetting, setResetting] = useState(false)
-  const emailRef = useRef<TextInput>(null)
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null)
 
   const emailValid = EMAIL_RE.test(email)
   const emailError = emailTouched && email.length > 0 && !emailValid ? 'Enter a valid email address' : ''

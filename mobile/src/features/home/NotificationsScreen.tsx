@@ -108,7 +108,7 @@ function List({
                 onPress={() => fetchNextPage()}
               />
             </View>
-          ) : null
+          ) : undefined
         }
       />
       <BottomSheet visible={!!selected} onClose={() => setSelected(null)}>

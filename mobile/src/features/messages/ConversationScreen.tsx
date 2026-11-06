@@ -317,7 +317,7 @@ function Thread({ conversationId }: { conversationId: string }) {
               >
                 typing…
               </Text>
-            ) : null
+            ) : undefined
           }
         />
 

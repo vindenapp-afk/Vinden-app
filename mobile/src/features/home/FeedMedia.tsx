@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ComponentRef, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@hatch/ui";
 import { FIcon } from "../../components/FIcon";
@@ -98,7 +98,7 @@ export function FeedMedia({
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const [ratios, setRatios] = useState<Record<number, number>>({});
-  const carousel = useRef<ScrollView>(null);
+  const carousel = useRef<ComponentRef<typeof ScrollView>>(null);
   const goTo = (next: number) => {
     setPage(next);
     carousel.current?.scrollTo({ x: width * next, animated: true });

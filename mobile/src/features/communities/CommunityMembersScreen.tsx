@@ -123,7 +123,7 @@ function MembersView({ id, roles = false }: { id: string; roles?: boolean }) {
               disabled={isFetchingNextPage}
               onPress={() => fetchNextPage()}
             />
-          ) : null
+          ) : undefined
         }
       />
       <BottomSheet visible={!!selected} onClose={() => setSelected(null)}>
@@ -245,7 +245,7 @@ function InviteView({ id }: { id: string }) {
               disabled={isFetchingNextPage}
               onPress={() => fetchNextPage()}
             />
-          ) : null
+          ) : undefined
         }
       />
     </View>

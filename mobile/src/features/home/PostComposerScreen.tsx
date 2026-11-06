@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ComponentRef, useRef, useState } from 'react'
 import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -19,7 +19,7 @@ export default function PostComposerScreen() {
   const insets = useSafeAreaInsets()
   const createPost = useCreatePost()
   const upload = useMediaUpload()
-  const input = useRef<TextInput>(null)
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
   const submitLock = useRef(false)
   const [image, setImage] = useState<PickedImage | null>(null)
   const [uploadedImage, setUploadedImage] = useState<{ uri: string; mediaId: string } | null>(null)

@@ -326,7 +326,7 @@ function FeedList({
                 }}
               />
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <FeedEmptyState
@@ -417,7 +417,9 @@ function FeedList({
             refreshing={isRefetching && !isFetchingNextPage}
             tintColor={HOME.blue}
             colors={[HOME.blue]}
-            onRefresh={() => refetch()}
+            onRefresh={() => {
+              void refetch();
+            }}
           />
         }
         onEndReachedThreshold={0.4}

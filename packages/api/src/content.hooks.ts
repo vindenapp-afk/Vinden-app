@@ -1,7 +1,6 @@
-﻿import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./ApiProvider";
 import {
-  createPost,
   createPortfolio,
   updatePortfolio,
 } from "./content";
@@ -18,27 +17,6 @@ export function useUpdatePortfolio(id: string) {
         qc.invalidateQueries({ queryKey: ["works"] }),
         qc.invalidateQueries({ queryKey: ["profile"] }),
         qc.invalidateQueries({ queryKey: feedKeys.all }),
-      ]),
-  });
-}
-
-/** Publish a post (`POST /posts`). */
-export function useCreatePost() {
-  const client = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Record<string, unknown>) => createPost(client, body),
-    onSuccess: (_result, body) =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: feedKeys.all }),
-        qc.invalidateQueries({ queryKey: ["profile"] }),
-        ...(typeof body.communityId === "string"
-          ? [
-              qc.invalidateQueries({
-                queryKey: ["communities", body.communityId, "feed"],
-              }),
-            ]
-          : []),
       ]),
   });
 }

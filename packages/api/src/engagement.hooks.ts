@@ -16,10 +16,7 @@ import {
   unlikeComment,
   deleteComment as deleteCommentReq,
   reportComment as reportCommentReq,
-  react,
-  unreact,
   toggleSave,
-  toggleRepost,
   sharePost,
   reportPost as reportPostReq,
   muteAuthor,
@@ -84,19 +81,8 @@ export function usePostActions(postId: string) {
     invalidate();
   };
 
-  const reactMutation = useMutation({
-    mutationFn: (reactionType: string | null) =>
-      reactionType
-        ? react(client, postId, reactionType)
-        : unreact(client, postId),
-    onSettled: invalidate,
-  });
   const toggleSaveMutation = useMutation({
     mutationFn: () => toggleSave(client, postId),
-    onSettled: invalidate,
-  });
-  const toggleRepostMutation = useMutation({
-    mutationFn: () => toggleRepost(client, postId),
     onSettled: invalidate,
   });
   const shareMutation = useMutation({
@@ -157,9 +143,7 @@ export function usePostActions(postId: string) {
   });
 
   return {
-    react: reactMutation,
     toggleSave: toggleSaveMutation,
-    toggleRepost: toggleRepostMutation,
     share: shareMutation,
     report: reportMutation,
     mute: muteMutation,

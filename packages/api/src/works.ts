@@ -26,7 +26,6 @@ import type { ApiClient } from "./client";
 
 export const WORK_SCOPES = [
   { key: "discover", label: "Discover" },
-  { key: "following", label: "Following" },
   { key: "communities", label: "My Communities" },
 ];
 export const WORK_SORTS = [

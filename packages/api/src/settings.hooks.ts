@@ -8,6 +8,8 @@ import {
   getPrivacy,
   updatePrivacy,
   listBlocked,
+  blockUser,
+  unblockUser,
   exportAccountData,
   requestAccountDeletion,
   cancelAccountDeletion,
@@ -73,6 +75,25 @@ export function useBlockedUsers() {
     queryFn: () => listBlocked(client),
     select: (res: any) => res.items ?? [],
   })
+}
+
+/**
+ * Block / unblock a user (POST|DELETE /users/:id/block). Refreshes the blocked
+ * list, the affected profile and every card list, since blocked authors drop out.
+ */
+export function useBlockActions(profileUsername?: string) {
+  const client = useApi()
+  const qc = useQueryClient()
+  const onSuccess = () => {
+    qc.invalidateQueries({ queryKey: settingsKeys.blocked })
+    qc.invalidateQueries({ queryKey: ['feed'] })
+    qc.invalidateQueries({ queryKey: ['works'] })
+    if (profileUsername) qc.invalidateQueries({ queryKey: ['profile', profileUsername] })
+  }
+  return {
+    block: useMutation({ mutationFn: (userId: string) => blockUser(client, userId), onSuccess }),
+    unblock: useMutation({ mutationFn: (userId: string) => unblockUser(client, userId), onSuccess }),
+  }
 }
 
 export function useAccountLifecycle() {

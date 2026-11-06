@@ -20,7 +20,6 @@ export const MEDIA_KINDS = {
   companyBanner: 'company_banner',
   communityIcon: 'community_icon',
   communityCover: 'community_cover',
-  chatImage: 'chat_image',
   resume: 'resume',
 }
 

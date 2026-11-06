@@ -50,12 +50,7 @@ export function activitySentence(a: any, who = "They") {
   const t = String(a.activityType || "").toLowerCase();
   const map: [RegExp, string][] = [
     [/post\.(created|published)/, `${who} shared a post`],
-    [/post\.reacted|reaction/, `${who} reacted to a post`],
     [/comment/, `${who} commented on a post`],
-    [
-      /connection\.(accepted|created|requested)/,
-      `${who} made a new connection`,
-    ],
     [/work|portfolio|vouch/, `${who} updated their work`],
     [/community\.(joined|created)/, `${who} joined a community`],
   ];

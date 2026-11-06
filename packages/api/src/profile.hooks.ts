@@ -80,8 +80,6 @@ export function useProfileMutations(username?: string) {
       qc.invalidateQueries({ queryKey: profileKeys.detail(username) });
     qc.invalidateQueries({ queryKey: feedKeys.all });
     qc.invalidateQueries({ queryKey: ["works"] });
-    qc.invalidateQueries({ queryKey: ["connections"] });
-    qc.invalidateQueries({ queryKey: ["messages", "conversations"] });
   };
 
   return {

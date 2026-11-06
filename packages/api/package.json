@@ -4,6 +4,10 @@
   "description": "Shared API client, TanStack Query hooks, and view-model mappers for the Hatch web (frontend/) and native (mobile/) clients.",
   "private": true,
   "main": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test test/"
+  },
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
@@ -13,8 +17,6 @@
     "./communities": "./src/communities.ts",
     "./company.hooks": "./src/company.hooks.ts",
     "./company": "./src/company.ts",
-    "./connections.hooks": "./src/connections.hooks.ts",
-    "./connections": "./src/connections.ts",
     "./content.hooks": "./src/content.hooks.ts",
     "./content": "./src/content.ts",
     "./engagement.hooks": "./src/engagement.hooks.ts",
@@ -27,8 +29,6 @@
     "./jobs": "./src/jobs.ts",
     "./media.hooks": "./src/media.hooks.ts",
     "./media": "./src/media.ts",
-    "./messages.hooks": "./src/messages.hooks.ts",
-    "./messages": "./src/messages.ts",
     "./notifications.hooks": "./src/notifications.hooks.ts",
     "./notifications": "./src/notifications.ts",
     "./profile.hooks": "./src/profile.hooks.ts",

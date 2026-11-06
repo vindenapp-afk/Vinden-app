@@ -5,8 +5,6 @@
  */
 import type { ApiClient } from './client'
 
-export const REACTION_KEYS = ['like', 'celebrate', 'support', 'love', 'insightful', 'funny'] as const
-
 export const REPORT_REASONS = [
   'Spam or misleading',
   'Harassment or hate',
@@ -39,10 +37,6 @@ export function mapComment(c: any) {
   }
 }
 
-export const react = (client: ApiClient, postId: string, reactionType: string) =>
-  client.post(`/posts/${postId}/react`, { reactionType })
-export const unreact = (client: ApiClient, postId: string) => client.del(`/posts/${postId}/react`)
-
 export const listComments = (client: ApiClient, postId: string, cursor?: string) =>
   client.get(`/posts/${postId}/comments${cursor ? `?cursor=${cursor}` : ''}`)
 export const addComment = (client: ApiClient, postId: string, contentText: string, parentCommentId?: string) =>
@@ -53,11 +47,9 @@ export const deleteComment = (client: ApiClient, commentId: string) => client.de
 export const reportComment = (client: ApiClient, commentId: string, reason: string, detail?: string) =>
   client.post(`/comments/${commentId}/report`, detail ? { reason, detail } : { reason })
 
-export const toggleRepost = (client: ApiClient, postId: string) => client.post(`/posts/${postId}/repost`)
 export const toggleSave = (client: ApiClient, postId: string) => client.post(`/posts/${postId}/save`)
 
 export const getPost = (client: ApiClient, postId: string) => client.get(`/posts/${postId}`)
-export const updatePost = (client: ApiClient, postId: string, body: unknown) => client.patch(`/posts/${postId}`, body)
 export const deletePost = (client: ApiClient, postId: string) => client.del(`/posts/${postId}`)
 
 export const sharePost = (client: ApiClient, postId: string) => client.post(`/posts/${postId}/share`)

@@ -105,13 +105,13 @@ export class CommunityAnalyticsService {
         deletedAt: null,
         ...(since ? { createdAt: { gte: since } } : {}),
       },
-      orderBy: [{ likeCount: 'desc' }, { commentCount: 'desc' }],
+      orderBy: [{ commentCount: 'desc' }, { saveCount: 'desc' }, { createdAt: 'desc' }],
       take: 5,
       select: {
         id: true,
         contentText: true,
-        likeCount: true,
         commentCount: true,
+        saveCount: true,
         authorId: true,
       },
     });

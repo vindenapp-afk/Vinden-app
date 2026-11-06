@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Heading, Box, IconButton, Button, Badge, Spinner } from '@radix-ui/themes'
 import { ArrowLeftIcon, PersonIcon } from '@radix-ui/react-icons'
-import { Users, TrendingUp, ThumbsUp, Trophy } from 'lucide-react'
+import { Users, TrendingUp, MessageSquare, Trophy } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import {
@@ -176,7 +176,7 @@ function AnalystTab({ id, canView }) {
       {(data.topPosts ?? []).length > 0 && (
         <Box>
           <Flex align="center" gap="2" mb="3">
-            <ThumbsUp size={14} color="var(--gray-11)" />
+            <MessageSquare size={14} color="var(--gray-11)" />
             <Heading as="h2" size="3">Top Posts</Heading>
           </Flex>
           <Flex direction="column" gap="2">
@@ -186,8 +186,8 @@ function AnalystTab({ id, canView }) {
                   {p.contentText || 'Untitled post'}
                 </Text>
                 <Flex align="center" gap="1">
-                  <ThumbsUp size={12} color="var(--gray-9)" />
-                  <Text size="1" color="gray">{p.likeCount ?? 0}</Text>
+                  <MessageSquare size={12} color="var(--gray-9)" aria-label="Comments" />
+                  <Text size="1" color="gray">{p.commentCount ?? 0}</Text>
                 </Flex>
               </Flex>
             ))}

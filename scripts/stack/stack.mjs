@@ -2,7 +2,7 @@
 /**
  * Hatch dev-stack operator CLI (cross-platform; no shell required).
  *
- *   node scripts/stack/stack.mjs up [--api N] [--worker N] [--no-build]
+ *   node scripts/stack/stack.mjs up [--api N] [--worker N] [--no-build] [--fake-llm]
  *   node scripts/stack/stack.mjs status
  *   node scripts/stack/stack.mjs scale api=3 worker=4
  *   node scripts/stack/stack.mjs smoke
@@ -24,6 +24,8 @@ import { createRequire } from 'node:module';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const COMPOSE_FILE = join(ROOT, 'infra', 'docker', 'docker-compose.yml');
+// Opt-in overlay: deterministic fake LLM in the AI sidecar (local/E2E only).
+const FAKE_LLM_FILE = join(ROOT, 'infra', 'docker', 'docker-compose.fake-llm.yml');
 const LOCAL = join(ROOT, '.local');
 const EDGE = process.env.STACK_URL || 'http://localhost:8080';
 const require = createRequire(import.meta.url);
@@ -53,8 +55,8 @@ function devEnv() {
   return env;
 }
 
-function compose(profiles, composeArgs, { env = devEnv(), stdio = 'inherit', capture = false } = {}) {
-  const base = ['compose', '-f', COMPOSE_FILE];
+function compose(profiles, composeArgs, { env = devEnv(), stdio = 'inherit', capture = false, files = [] } = {}) {
+  const base = ['compose', '-f', COMPOSE_FILE, ...files.flatMap((f) => ['-f', f])];
   for (const p of profiles) base.push('--profile', p);
   const r = spawnSync('docker', [...base, ...composeArgs], { env, stdio: capture ? ['ignore', 'pipe', 'pipe'] : stdio, encoding: 'utf8' });
   return r;
@@ -109,8 +111,9 @@ async function up() {
   const env = devEnv();
   const profiles = ['app'];
   const build = flag('no-build') ? [] : ['--build'];
-  console.log(c.d(`bringing up: api×${nApi} worker×${nWorker}`));
-  const r = compose(profiles, ['up', '-d', ...build, '--wait', '--wait-timeout', '300', '--scale', `api=${nApi}`, '--scale', `worker=${nWorker}`], { env });
+  const files = flag('fake-llm') ? [FAKE_LLM_FILE] : [];
+  console.log(c.d(`bringing up: api×${nApi} worker×${nWorker}${files.length ? ' (fake LLM)' : ''}`));
+  const r = compose(profiles, ['up', '-d', ...build, '--wait', '--wait-timeout', '300', '--scale', `api=${nApi}`, '--scale', `worker=${nWorker}`], { env, files });
   if (r.status !== 0) { console.error(c.r('compose up failed')); process.exit(r.status || 1); }
   // pg_stat_statements: lets `status --db` and the audit tooling see slow queries.
   compose(profiles, ['exec', '-T', 'postgres', 'psql', '-U', 'hatch', '-d', 'hatch', '-c', 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements;'], { env, stdio: 'ignore' });
@@ -120,6 +123,7 @@ async function up() {
   mail       http://localhost:8025
   minio      http://localhost:9001   (minioadmin / minioadmin)
   login      ${env.ADMIN_EMAIL || 'admin@hatch.local'} / devpass123
+  llm        ${files.length ? c.y('FAKE (deterministic, local only)') : 'real provider from backend/ai-service/.env (groq by default)'}
   next       node scripts/stack/stack.mjs smoke`);
 }
 

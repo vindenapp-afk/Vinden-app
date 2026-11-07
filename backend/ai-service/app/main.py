@@ -101,6 +101,9 @@ def health() -> dict:
     # Liveness for compose/ECS --- never returns secrets.
     return {
         "status": "ok",
+        # "fake" means answers are simulated (local/E2E only, see app/fake_llm.py).
+        "llm_provider": settings.llm_provider,
+        "app_env": settings.app_env,
         "models": {
             "resume": settings.groq_model,
             "fast": settings.groq_model_fast,

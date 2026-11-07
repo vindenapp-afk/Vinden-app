@@ -3,15 +3,27 @@ verification. The Groq key lives ONLY here, never in Nest."""
 from typing import Literal
 
 from pydantic import model_validator
+
+# Model id reported (in /health, responses and stored reports) when the fake
+# provider is active, so fake output is never mistaken for a real model's.
+FAKE_MODEL_ID = "fake-deterministic-v1"
+# Environments where LLM_PROVIDER=fake may start. Anything else, including an
+# unset APP_ENV, is treated as production and refuses the fake provider.
+FAKE_ALLOWED_ENVS = ("development", "test")
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Deployment environment. Defaults to production so that a missing value
+    # can never unlock test-only behaviour.
+    app_env: Literal["development", "test", "production"] = "production"
     # Provider switches. Defaults keep today's behaviour (Groq + Pinecone).
     # `bedrock` uses the task's IAM role: no API key to store or leak.
-    llm_provider: Literal["groq", "bedrock"] = "groq"
+    # `fake` is a deterministic, offline stand-in for local/E2E runs only
+    # (app/fake_llm.py); it is refused unless APP_ENV is development or test.
+    llm_provider: Literal["groq", "bedrock", "fake"] = "groq"
     embed_provider: Literal["pinecone", "bedrock"] = "pinecone"
     aws_region: str = "ap-south-1"
     bedrock_region: str = ""  # empty => aws_region
@@ -59,6 +71,15 @@ class Settings(BaseSettings):
     def _active_llm_models(self) -> "Settings":
         # Call sites and /health read groq_model*; under Bedrock those names
         # carry the active Bedrock model ids so nothing else has to branch.
+        if self.llm_provider == "fake":
+            if self.app_env not in FAKE_ALLOWED_ENVS:
+                raise ValueError(
+                    "LLM_PROVIDER=fake is only allowed with APP_ENV=development or "
+                    f"APP_ENV=test (got APP_ENV={self.app_env}); refusing to start"
+                )
+            self.groq_model = FAKE_MODEL_ID
+            self.groq_model_fast = FAKE_MODEL_ID
+            self.groq_model_analysis = FAKE_MODEL_ID
         if self.llm_provider == "bedrock":
             self.groq_model = self.bedrock_model
             self.groq_model_fast = self.bedrock_model_fast

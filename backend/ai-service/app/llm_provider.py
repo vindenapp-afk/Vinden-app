@@ -99,7 +99,16 @@ class BedrockChatClient:
 
 
 def make_client():
-    """The provider client for the configured `llm_provider`."""
+    """The provider client for the configured `llm_provider`.
+
+    Exactly one provider per process, chosen at startup. There is no fallback:
+    a Groq or Bedrock failure surfaces as an error, never as fake output.
+    """
+    if settings.llm_provider == "fake":
+        # config.Settings already refused this outside development/test.
+        from .fake_llm import FakeChatClient
+
+        return FakeChatClient()
     if settings.llm_provider == "bedrock":
         return BedrockChatClient()
     from groq import Groq

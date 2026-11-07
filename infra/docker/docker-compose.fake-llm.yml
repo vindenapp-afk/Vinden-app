@@ -1,0 +1,14 @@
+# Local/E2E overlay: the AI sidecar answers with the deterministic fake LLM
+# (backend/ai-service/app/fake_llm.py) instead of Groq or Bedrock. PDF/PPTX
+# extraction, Nest scoring, the publish gate and notifications stay real.
+#
+#   node scripts/stack/stack.mjs up --fake-llm     # on
+#   node scripts/stack/stack.mjs up                # back to the real provider
+#
+# The sidecar refuses LLM_PROVIDER=fake unless APP_ENV is development or test,
+# so this file is the only switch and it cannot take effect in production.
+services:
+  ai-service:
+    environment:
+      APP_ENV: development
+      LLM_PROVIDER: fake

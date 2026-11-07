@@ -11,19 +11,27 @@
  *   7. Communities       join counts; job card and work in the community feed
  *   8. Jobs + ATS        company, job, resume, apply, pipeline, interview
  *   9. Notifications     categories, verification notice, mark read
+ *  10. Cleanup           deletes the works this run created (20 per user max)
  *
- * The verification outcome depends on the AI sidecar. Without provider keys
- * (backend/ai-service/.env) the run ends `failed`, and the script asserts the
- * publish gate instead: the work stays visible to its author only. With keys
- * and a passing score it asserts that the work goes public. The summary says
- * which branch ran.
+ * The verification outcome depends on the AI sidecar's provider, read from its
+ * /health (AI_SERVICE_URL, default http://localhost:8000):
+ *
+ *   fake (`stack.mjs up --fake-llm`)  both paths, strictly: a strong PDF (byline,
+ *       sections, metadata author and dates) must score >= 60, publish, reach the
+ *       discover and communities feeds and be shareable; a weak PDF must score
+ *       < 60 and stay off every public surface. Extraction, scoring, the publish
+ *       gate and notifications are real; only the model answer is simulated.
+ *   groq / bedrock without keys  the run ends `failed` and only the publish gate
+ *       is asserted. With keys and a passing score the publish path runs.
+ *
+ * The summary notes which provider and branch ran.
  *
  * Accounts: three users (owner, viewer, recruiter) are registered through the
  * real email + OTP flow (codes read from MailHog) and onboarded. Credentials
  * are cached in .local/e2e/accounts.json so reruns log in instead of
  * registering again (auth is limited to 5 calls per 15 min per route).
  *
- *   EDGE_PORT=8088 node scripts/stack/stack.mjs up
+ *   EDGE_PORT=8088 node scripts/stack/stack.mjs up --fake-llm
  *   STACK_URL=http://localhost:8088 node scripts/stack/e2e.mjs
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -33,6 +41,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const API = (process.env.STACK_URL || 'http://localhost:8088') + '/api/v1'
 const MAILHOG = process.env.MAILHOG_URL || 'http://localhost:8025'
+const AI_HEALTH = (process.env.AI_SERVICE_URL || 'http://localhost:8000') + '/health'
 const CACHE = join(ROOT, '.local', 'e2e', 'accounts.json')
 const RUN = Date.now().toString(36)
 const VERIFY_TIMEOUT_MS = Number(process.env.E2E_VERIFY_TIMEOUT_MS || 90_000)
@@ -122,7 +131,8 @@ async function account(role, firstName) {
 async function me(role, token) {
   const r = await call(token, 'GET', '/auth/me')
   if (r.s !== 200) throw new Error(`${role}: /auth/me HTTP ${r.s}`)
-  return { token, id: r.j.user.id, username: r.j.user.username }
+  const u = r.j.user
+  return { token, id: u.id, username: u.username, name: [u.firstName, u.lastName].filter(Boolean).join(' ') }
 }
 
 async function upload(token, kind, contentType, bytes) {
@@ -133,29 +143,54 @@ async function upload(token, kind, contentType, bytes) {
   const done = await call(token, 'POST', `/media/${pre.j.mediaId}/complete`, {})
   return { ok: [200, 201].includes(done.s), step: 'complete', r: done, mediaId: pre.j.mediaId }
 }
-// A small but real PDF: one page of extractable text and a correct xref, so
-// the verification pipeline gets past text extraction.
-function pdf(label) {
-  const lines = [
-    `Vinden end-to-end verification sample ${label}`,
-    'Abstract: we measure query latency of a Postgres keyset feed under load.',
-    'Method: TypeScript service, NestJS, Prisma, BullMQ workers, Redis cache.',
-    'Result: p95 latency fell from 180 ms to 42 ms after adding a partial index.',
-  ]
-  const text = lines.map((l, i) => `BT /F1 12 Tf 72 ${720 - i * 18} Td (${l}) Tj ET`).join('\n')
+// A small but real PDF: one page of extractable text, an Info dictionary
+// (author + creation/modification dates) and a correct xref. pypdf in the
+// sidecar extracts it for real; only the LLM answer can be simulated.
+const STRONG_LINES = (label, author) => [
+  `Keyset pagination for a Postgres work feed (${label})`,
+  `Author: ${author}`,
+  'Abstract',
+  'We measure query latency of a PostgreSQL keyset feed under load in a TypeScript service.',
+  'Methodology',
+  'A NestJS API with Prisma, BullMQ workers and a Redis cache was load tested for an hour.',
+  'Results',
+  'p95 latency fell from 180 ms to 42 ms after adding a partial index on the feed.',
+  'Conclusion',
+  'Partial indexes keep keyset pagination fast as the posts table grows.',
+  'References',
+  '[1] PostgreSQL documentation, Indexes. [2] Use the index, Luke.',
+]
+const WEAK_LINES = (label) => [
+  `Loose notes ${label}`,
+  'These are a few loose thoughts written quickly without any real structure at all.',
+  'There is no byline, no sections and nothing that looks like a finished piece here.',
+  'It keeps going for a while so that it has enough characters to be extracted fine.',
+  'Another line of filler text to pass the minimum extraction length of the sidecar.',
+]
+const pdfDate = (d) => 'D:' + d.toISOString().replace(/[-:T]/g, '').slice(0, 14) + 'Z'
+
+function pdf(label, { lines = STRONG_LINES(label, 'Unknown'), author = null, created = null, modified = null } = {}) {
+  const esc = (s) => s.replace(/[\\()]/g, (ch) => '\\' + ch)
+  const text = lines.map((l, i) => `BT /F1 11 Tf 60 ${740 - i * 18} Td (${esc(l)}) Tj ET`).join('\n')
+  const info = [
+    author ? `/Author (${esc(author)})` : '',
+    created ? `/CreationDate (${pdfDate(created)})` : '',
+    modified ? `/ModDate (${pdfDate(modified)})` : '',
+  ].join('')
   const objs = [
     '<</Type/Catalog/Pages 2 0 R>>',
     '<</Type/Pages/Kids[3 0 R]/Count 1>>',
     '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>',
     `<</Length ${Buffer.byteLength(text)}>>stream\n${text}\nendstream`,
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    `<<${info}>>`,
   ]
   let out = '%PDF-1.4\n'
   const offsets = []
   objs.forEach((o, i) => { offsets.push(Buffer.byteLength(out)); out += `${i + 1} 0 obj\n${o}\nendobj\n` })
   const xref = Buffer.byteLength(out)
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('')
-  out += `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`
+  out += `trailer<</Size ${objs.length + 1}/Root 1 0 R/Info ${objs.length} 0 R>>\nstartxref\n${xref}\n%%EOF\n`
   return Buffer.from(out)
 }
 
@@ -191,57 +226,123 @@ const notifSettings = ok('notification settings readable', await call(V.token, '
 log(!('messages' in notifSettings) && !('newConnections' in notifSettings), 'no messages / newConnections toggles', short(notifSettings))
 
 console.log('\n== 3. Work: PDF upload -> submit -> async verification -> result ==')
-const up = await upload(W.token, 'post_media', 'application/pdf', pdf(RUN))
-log(up.ok, 'PDF uploads as post_media (presign, PUT, complete)', `${up.step} HTTP ${up.r?.s} ${short(up.r?.j)}`)
+// The sidecar says which LLM provider it runs. With the fake provider the
+// outcome is decided by the document, so both paths are asserted strictly.
+let health = {}
+for (let i = 0; i < 30 && !health.llm_provider; i++) {
+  health = await fetch(AI_HEALTH, { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).catch(() => ({}))
+  if (!health.llm_provider) await sleep(1000)
+}
+// Never guess the branch: an unreadable provider would silently skip the
+// strict fake-provider assertions.
+log(!!health.llm_provider, 'AI sidecar /health reports its LLM provider', `${AI_HEALTH} unreachable`)
+const FAKE = health.llm_provider === 'fake'
+notes.push(`AI sidecar provider: ${health.llm_provider ?? 'unknown'}${FAKE ? ` (models ${health.models?.analysis})` : ''}`)
+
 const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 const pptxPre = await call(W.token, 'POST', '/media/presign', { kind: 'post_media', contentType: PPTX, byteSize: 2048 })
 log(pptxPre.s === 201, 'PPTX accepted as post_media', `HTTP ${pptxPre.s} ${short(pptxPre.j)}`)
 const chatPre = await call(W.token, 'POST', '/media/presign', { kind: 'chat_document', contentType: 'application/pdf', byteSize: 2048 })
 log(chatPre.s === 400 || chatPre.s === 422, 'chat_* media kinds rejected', `HTTP ${chatPre.s}`)
 
-const created = ok('owner submits a work with the PDF', await call(W.token, 'POST', '/portfolios', {
-  title: `E2E work ${RUN}`,
-  workType: 'research',
-  description: 'End-to-end verification run',
-  selfProject: true,
-  status: 'published',
-  blocks: [
-    { ordinal: 0, blockType: 'paragraph', contentText: 'Research write-up attached as a PDF.' },
-    { ordinal: 1, blockType: 'file', mediaId: up.mediaId },
-  ],
-}), [201]).j
-const workId = created.id ?? created.postId
-const ownView = await call(W.token, 'GET', `/posts/${workId}`)
-eq('submitted work is pending_verification for its author', ownView.j.status, 'pending_verification')
-const hidden = await call(V.token, 'GET', `/posts/${workId}`)
-log(hidden.s === 404, 'pending work is hidden from others', `HTTP ${hidden.s}`)
+const createdWorks = []
+async function submitWork(label, file, title) {
+  const up = await upload(W.token, 'post_media', 'application/pdf', file)
+  log(up.ok, `${label}: PDF uploads as post_media (presign, PUT, complete)`, `${up.step} HTTP ${up.r?.s} ${short(up.r?.j)}`)
+  const created = ok(`${label}: owner submits a work with the PDF`, await call(W.token, 'POST', '/portfolios', {
+    title,
+    workType: 'research',
+    description: 'End-to-end verification run',
+    selfProject: true,
+    status: 'published',
+    skills: ['PostgreSQL', 'TypeScript'],
+    blocks: [
+      { ordinal: 0, blockType: 'paragraph', contentText: 'Research write-up attached as a PDF.' },
+      { ordinal: 1, blockType: 'file', mediaId: up.mediaId },
+    ],
+  }), [201]).j
+  const id = created.id ?? created.postId
+  createdWorks.push(id)
+  eq(`${label}: submitted work is pending_verification for its author`, (await call(W.token, 'GET', `/posts/${id}`)).j.status, 'pending_verification')
+  const hidden = await call(V.token, 'GET', `/posts/${id}`)
+  log(hidden.s === 404, `${label}: pending work is hidden from others`, `HTTP ${hidden.s}`)
+  let rep
+  await settle(`${label}: verification reaches a terminal state (outbox -> queue -> worker -> sidecar)`, async () => {
+    rep = (await call(W.token, 'GET', `/works/${id}/verification`)).j
+    return rep?.status
+  }, (st) => ['completed', 'failed', 'unverifiable'].includes(st), VERIFY_TIMEOUT_MS)
+  eq(`${label}: the PDF is the verification source`, rep?.sourceType, 'pdf')
+  log(rep?.failureReason !== 'no_extractable_text', `${label}: text was extracted from the PDF`, `failureReason ${rep?.failureReason}`)
+  if (rep?.failureReason) notes.push(`${label}: verification failureReason ${rep.failureReason}`)
+  return { id, rep }
+}
 
-let report
-await settle('verification reaches a terminal state (outbox -> queue -> worker)', async () => {
-  report = (await call(W.token, 'GET', `/works/${workId}/verification`)).j
-  return report?.status
-}, (s) => ['completed', 'failed', 'unverifiable'].includes(s), VERIFY_TIMEOUT_MS)
-eq('the PDF is the verification source', report?.sourceType, 'pdf')
-log(report?.failureReason !== 'no_extractable_text', 'text was extracted from the PDF', `failureReason ${report?.failureReason}`)
-if (report?.failureReason) notes.push(`verification failureReason: ${report.failureReason}`)
+const twoDaysAgo = new Date(Date.now() - 3 * 864e5)
+const strong = await submitWork('strong', pdf(RUN, {
+  lines: STRONG_LINES(RUN, W.name), author: W.name, created: twoDaysAgo, modified: new Date(),
+}), `E2E work ${RUN}`)
+const workId = strong.id
+let report = strong.rep
+
+if (FAKE) {
+  eq('strong: sidecar ran to completion', report?.status, 'completed')
+  const steps = report?.stepOutputs ?? {}
+  eq('strong: stored report names the fake model', steps.models?.analysis, health.models?.analysis)
+  eq('strong: real extraction saw the PDF metadata author', steps.meta?.author, W.name)
+  log(steps.text_signals?.has_methodology === true && steps.text_signals?.has_references === true, 'strong: structure signals reached Nest', short(steps.text_signals))
+  log(Array.isArray(steps.extracted_authors) && steps.extracted_authors.includes(W.name), 'strong: fake byline matches the author', short(steps.extracted_authors))
+  log(['metadata_author', 'byline_author'].every((m) => steps.ownership?.matched?.includes(m)), 'strong: ownership matched metadata + byline', short(steps.ownership))
+  log(typeof report?.confidence === 'number' && report.confidence >= 60, 'strong: Nest scoring clears the 60 threshold', `confidence ${report?.confidence}`)
+  notes.push(`strong: confidence ${report?.confidence}, workScore ${report?.workScore}, components ${short(report?.scoreComponents)}`)
+  eq('strong: verified', report?.verified, true)
+}
 
 const published = report?.verified === true
 if (published) {
-  notes.push('verification PASSED: asserted the publish branch')
-  await settle('verified work is published', async () => (await call(W.token, 'GET', `/posts/${workId}`)).j.status, (s) => s === 'published')
+  await settle('verified work is published', async () => (await call(W.token, 'GET', `/posts/${workId}`)).j.status, (st) => st === 'published')
   ok('verified work is visible to others', await call(V.token, 'GET', `/posts/${workId}`), [200])
   const pub = await call(V.token, 'GET', `/works/${workId}/verification`)
   log(pub.s === 200 && pub.j.verified === true && pub.j.published === true, 'public report shows verified + published', short(pub.j))
+  log(pub.j.failureReason === undefined && pub.j.stepOutputs === undefined, 'public report hides owner-only fields')
+  await settle('discover feed shows the published work', async () =>
+    list((await call(V.token, 'GET', '/works/feed?scope=discover&sort=newest')).j).some((w) => w.id === workId), Boolean)
+  await settle('owner is told the work is live', async () =>
+    list((await call(W.token, 'GET', '/notifications')).j).some((n) => n.entityId === workId && /verified and now live/i.test(n.templateDisplayText ?? '')),
+  Boolean)
 } else {
-  notes.push(`verification ended '${report?.status}' (verified=${report?.verified}): asserted the publish gate (no AI provider key, or score below threshold)`)
+  if (!FAKE) notes.push(`verification ended '${report?.status}' (verified=${report?.verified}): asserted the publish gate only (no AI provider key, or score below threshold)`)
   eq('owner report says not published', report?.published, false)
   eq('unverified work stays pending_verification', (await call(W.token, 'GET', `/posts/${workId}`)).j.status, 'pending_verification')
   const still = await call(V.token, 'GET', `/posts/${workId}`)
   log(still.s === 404, 'unverified work stays hidden from others', `HTTP ${still.s}`)
+  await settle('owner is notified of the verification result', async () =>
+    list((await call(W.token, 'GET', '/notifications')).j).filter((n) => n.entityId === workId).length, (n) => n >= 1)
 }
-await settle('owner is notified of the verification result', async () =>
-  list((await call(W.token, 'GET', '/notifications')).j).filter((n) => n.entityId === workId).length,
-(n) => n >= 1)
+
+let weakId = null
+if (FAKE) {
+  // Same pipeline, a document with no byline, no sections and no metadata:
+  // real scoring must keep it below the threshold and off every public surface.
+  const weak = await submitWork('weak', pdf(RUN, { lines: WEAK_LINES(RUN) }), `E2E weak work ${RUN}`)
+  const wr = weak.rep
+  eq('weak: sidecar ran to completion', wr?.status, 'completed')
+  log(typeof wr?.confidence === 'number' && wr.confidence < 60, 'weak: Nest scoring stays below 60', `confidence ${wr?.confidence}`)
+  notes.push(`weak: confidence ${wr?.confidence}, components ${short(wr?.scoreComponents)}`)
+  eq('weak: not verified', wr?.verified, false)
+  eq('weak: not published', wr?.published, false)
+  log(Array.isArray(wr?.improvementSuggestions) && wr.improvementSuggestions.length > 0, 'weak: owner gets improvement suggestions', short(wr?.improvementSuggestions))
+  eq('weak: stays pending_verification', (await call(W.token, 'GET', `/posts/${weak.id}`)).j.status, 'pending_verification')
+  const vw = await call(V.token, 'GET', `/posts/${weak.id}`)
+  log(vw.s === 404, 'weak: hidden from others', `HTTP ${vw.s}`)
+  const vr = await call(V.token, 'GET', `/works/${weak.id}/verification`)
+  log(vr.s === 404, 'weak: report hidden from others', `HTTP ${vr.s}`)
+  const feed = JSON.stringify((await call(V.token, 'GET', '/works/feed?scope=discover&sort=newest')).j)
+  log(!feed.includes(weak.id), 'weak: not in the discover feed')
+  weakId = weak.id
+  await settle('weak: owner is told it did not pass', async () =>
+    list((await call(W.token, 'GET', '/notifications')).j).some((n) => n.entityId === weak.id && /didn.t pass verification/i.test(n.templateDisplayText ?? '')),
+  Boolean)
+}
 
 console.log('\n== 4. Works feed ==')
 const disc = ok('works feed: discover', await call(V.token, 'GET', '/works/feed?scope=discover&sort=newest'), [200]).j
@@ -304,9 +405,18 @@ if (published) {
   const sh = ok('owner shares the verified work into the community', await call(W.token, 'POST', `/works/${workId}/share`, { communityIds: [cid] })).j
   log(JSON.stringify(sh).includes('shared'), 'share result: shared', short(sh))
   await settle('community feed shows the work', async () => JSON.stringify((await call(V.token, 'GET', `/communities/${cid}/feed`)).j).includes(workId), Boolean)
+  await settle("member's communities works feed shows the work", async () =>
+    list((await call(V.token, 'GET', '/works/feed?scope=communities&sort=newest')).j).some((w) => w.id === workId), Boolean)
 } else {
   const sh = await call(W.token, 'POST', `/works/${workId}/share`, { communityIds: [cid] })
   log(!JSON.stringify(sh.j).includes('"shared"'), 'an unverified work cannot be shared into a community', `HTTP ${sh.s} ${short(sh.j)}`)
+}
+if (weakId) {
+  // The failed work, into the same real community the owner belongs to.
+  const sh = await call(W.token, 'POST', `/works/${weakId}/share`, { communityIds: [cid] })
+  log(!JSON.stringify(sh.j).includes('"shared"'), 'weak: cannot be shared into the community', `HTTP ${sh.s} ${short(sh.j)}`)
+  const cf = JSON.stringify((await call(V.token, 'GET', `/communities/${cid}/feed`)).j)
+  log(!cf.includes(weakId), 'weak: not in the community feed')
 }
 
 console.log('\n== 8. Company, jobs, applications ==')
@@ -357,6 +467,10 @@ log(badCat.s === 400 || badCat.s === 422, "category 'connections' rejected", `HT
 const ids = list((await call(V.token, 'GET', '/notifications')).j).map((n) => n.id).slice(0, 100)
 ok(`mark ${ids.length} read`, await call(V.token, 'PUT', '/notifications/mark-read', { notificationIds: ids }))
 await settle('viewer unread = 0', async () => (await call(V.token, 'GET', '/notifications/unread-counts')).j.all, (n) => n === 0)
+
+console.log('\n== 10. Cleanup ==')
+// Each user may hold 20 works; remove the ones this run created.
+for (const id of createdWorks) ok(`delete work ${id.slice(0, 8)}`, await call(W.token, 'DELETE', `/posts/${id}`))
 
 // ---------------------------------------------------------------------------
 console.log(`\n${fail === 0 ? 'ALL PASS' : fail + ' FAILED'}  -  ${pass} passed, ${fail} failed`)

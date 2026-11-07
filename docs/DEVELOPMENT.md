@@ -128,7 +128,11 @@ One command brings up the production topology at small scale: edge → 2× `api`
 npm ci                                    # once (CLI uses socket.io-client for the realtime check)
 node scripts/stack/stack.mjs up --obs     # build + start everything, wait for health
 node scripts/stack/stack.mjs smoke        # 13 end-to-end checks through the edge
+node scripts/stack/stack.mjs up --fake-llm   # same, with the deterministic fake LLM in ai-service
+STACK_URL=http://localhost:8080 node scripts/stack/e2e.mjs   # multi-user product E2E
 ```
+
+**Fake LLM (local/E2E only).** `--fake-llm` adds `infra/docker/docker-compose.fake-llm.yml`, which sets `LLM_PROVIDER=fake` and `APP_ENV=development` on the sidecar. Answers come from rules over the input text (`backend/ai-service/app/fake_llm.py`) in the real response shape; PDF/PPTX extraction, Nest scoring, the publish gate and notifications stay real, so the E2E can prove a verified work goes public and a weak one does not. The sidecar refuses to start with `LLM_PROVIDER=fake` unless `APP_ENV` is `development` or `test` (`APP_ENV` defaults to `production`), never falls back to it from Groq or Bedrock, and labels it everywhere as model `fake-deterministic-v1` (`/health`, responses, stored reports, a WARNING log line per call without document text). A plain `up` returns to the real provider.
 `npm run stack -- <command>` is the same CLI. Open <http://localhost:8080>; log in `admin@hatch.local` / `devpass123` (dev-only credentials; the hash is the committed one in `backend/.env.development`).
 
 Requirements: Docker Desktop (Windows/macOS) or Docker Engine (Linux), Node 22. First build takes several minutes (API image `npm ci`, web build); later starts reuse layers.
@@ -149,7 +153,7 @@ Presigned upload URLs are signed for one host that **both** the api container an
 | `postgres` | PostgreSQL 16 + pgvector, `pg_stat_statements` | 5433 | healthcheck, slow-query log > 500 ms |
 | `redis-cache` / `redis-queue` | LRU cache / AOF + noeviction queue | 6379 / 6380 | |
 | `minio` + `createbuckets` | S3-compatible storage, `hatch-uploads`, `hatch-backups` | 9000 / 9001 | |
-| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`) |
+| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`); `/health` shows `llm_provider` |
 | `mailhog` | SMTP catcher | 8025 | OTP emails |
 | `prometheus`, `alertmanager`, `tempo`, `grafana`, exporters | `--obs` | 9090, 9093, 3200, **3001** | api/worker replicas discovered via DNS; postgres/redis exporters |
 
@@ -212,7 +216,7 @@ Single AZ; no TLS; MinIO instead of S3/CloudFront (so `NODE_ENV=staging` — `pr
 
 Run commands from the directory shown; use separate commands so one failure is not hidden by a later successful command in PowerShell.
 
-**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts frontend/src frontend/e2e frontend/vitest.config.js frontend/playwright.config.js backend/ai-service/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `backend/package.json` and `frontend/package.json`. The checks that remain are typecheck, lint, builds, the `@hatch/api` route contract and mapper tests, the mobile contrast check, the release-bundle guards and the secret scan.
+**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts frontend/src frontend/e2e frontend/vitest.config.js frontend/playwright.config.js backend/ai-service/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `backend/package.json` and `frontend/package.json`. The checks that remain are typecheck, lint, builds, the ai-service pytest suite (`backend/ai-service/tests`), the `@hatch/api` route contract and mapper tests, the mobile contrast check, the release-bundle guards and the secret scan.
 
 | Directory | Commands / intent |
 |---|---|

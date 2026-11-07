@@ -6,7 +6,7 @@
 
 > **Reverse-engineered.** Vinden was built before this PRD. Everything below was reconstructed from the code (`backend/prisma/schema.prisma`, `docs/api/routes.md`, `frontend/`, `mobile/`, `infra/`), the repo docs, the staging QA report of 18 Oct 2026 and live health checks on 24 Oct 2026. Where the repo gives no answer (business targets, pricing, legal text) the section says **Not defined** or marks a value **Proposed**. Jobs-to-be-done and metrics are inferred and need owner sign-off.
 >
-> Status tags: **Built** (source exists and is connected) · **Fixed** (fixed 24 Oct, retest pending) · **Partial** · **Deferred** (deliberately not built) · **Unverified** (built, not accepted end-to-end). "Hatch" is the old codename: `hatch-*` AWS resources, `@hatch/ui` and `@hatch/api` still use it.
+> Status tags: **Built** (source exists and is connected) · **Fixed** (fixed 24 Oct, retest pending) · **Partial** · **Deferred** (deliberately not built) · **Unverified** (built, not accepted end-to-end). "Hatch" is the old codename: `hatch-*` AWS resources and `@hatch/api` still use it.
 
 ---
 
@@ -136,7 +136,7 @@ Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise
 **Accessibility Notes**
 - Keyboard: custom clickable elements get a tab stop, role and Enter/Space activation.
 - Screen reader: icon-only controls need `aria-label`; legal links are real links.
-- Contrast: checked by the design-system `check:contrast` script. Some tap targets are under 44 px (open decision).
+- Contrast: checked by `npm run check:contrast -w mobile` (base and branded themes, light and dark). Some tap targets are under 44 px (open decision).
 
 **Figma / Design Link:** not in repo (source export was a local folder; removed inventory is in git history).
 
@@ -157,7 +157,7 @@ Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise
 | PasswordRules, EmptyState, QueryBoundary, RouteFallback | Form / Display | Password rules, empty and error states, loading boundary | US1 |
 | Logo, StatusBar, FIcon | Display | Brand mark, status bar, generated icon set | all |
 
-**Design system** (`@hatch/ui`, used by mobile): 22 atoms (Button, Avatar, Badge, Checkbox, IconButton, Progress, ...) and 22 components (Dialog, DropdownMenu, Card, PostCard, FeedHeader, Callout, Popover, ...), 40 specs, light and dark themes.
+**Mobile UI kit** (`mobile/src/ui`): restyle theme with light and dark modes, tokens, and the atoms the app uses (Box, Text, Button, IconButton, Badge, Tag, TextField, TextArea, Select, Checkbox, Avatar, Icon, Spinner). The standalone `@hatch/ui` design-system package was removed on 7 Nov 2026.
 
 ---
 
@@ -293,7 +293,7 @@ Reliability tables (not user-facing): `DomainEventOutbox`, `EventConsumerReceipt
 |-------|--------|-----------|
 | Web | React 19, Vite, React Router, TanStack Query | Fast SPA, one data layer shared with mobile hooks |
 | Web UI | Radix Themes, Lucide icons | Accessible primitives |
-| Mobile | Expo 57, React Native 0.86, `@hatch/ui` (restyle) | One codebase, tested on Expo Go |
+| Mobile | Expo 58, React Native 0.88, restyle UI kit in `mobile/src/ui` | One codebase, tested on Expo Go |
 | Shared client | `@hatch/api` package | Same hooks and types on both clients |
 | Backend | NestJS 11 modular monolith, Zod, Prisma 6 | One image, role chosen by `PROCESS_ROLE` |
 | Realtime and jobs | Socket.IO, BullMQ | Redis adapter, 15 queues |
@@ -318,8 +318,7 @@ Vinden-app/
 │   ├── src/lib/        # config, db, queue, privacy, storage
 │   └── ai-service/     # FastAPI sidecar
 ├── frontend/           # React web app (features/<area>, components, services)
-├── mobile/             # Expo app (src/features, src/brand)
-├── design-system/      # @hatch/ui tokens, atoms, components, specs
+├── mobile/             # Expo app (src/features, src/ui, src/brand)
 ├── packages/api/       # @hatch/api shared client and hooks
 ├── infra/              # terraform, codebuild, docker, observability
 ├── scripts/            # stack, aws, ci tooling

@@ -11,7 +11,7 @@ Status: 11 October 2026. Component-level design of the backend and its runtime c
 | Auth state | each client's `src/state/AuthProvider` | session bootstrap, sliding-token storage, route decision, expiry/offline handling, account isolation |
 | Shared networking | `packages/api/src/client.ts` | bearer tokens, cancellation/deadlines, operation keys, upload requests, `onSessionRenewed` |
 | Shared data hooks | `packages/api/src/*.hooks.ts` | TanStack Query keys, pagination, response mapping, mutation invalidation |
-| Native UI | `design-system/src/`, `mobile/src/components/` | token-based primitives, native components, exported SVG paths |
+| Native UI | `mobile/src/ui/`, `mobile/src/components/` | restyle theme and primitives, native components, exported SVG paths |
 | Browser UI | `frontend/src/components/` | web components; generated subset of the same reference SVG paths |
 
 The fetch client takes token access by injection rather than owning storage (web: localStorage; native: SecureStore). Session scopes abort stale requests and stop a response from a former account updating current state. Fonts are bundled Inter fallbacks; licensed Graphik is not supplied, so exact design alignment cannot be inferred from font aliases or token checks.
@@ -45,7 +45,7 @@ backend/
   src/workers/                   BullMQ consumers (+ modules/profile/activity-log.worker.ts)
   prisma/                        schema.prisma (80 models), migrations/ (28 applied)
   ai-service/                    FastAPI sidecar (Python 3.12)
-frontend/ (web)   mobile/ (Expo)   packages/api (shared client + hooks)   design-system/
+frontend/ (web)   mobile/ (Expo, UI kit in src/ui)   packages/api (shared client + hooks)
 infra/{docker,edge,observability,terraform}   scripts/stack/stack.mjs
 ```
 
@@ -221,7 +221,7 @@ Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_
 
 ## 12. Testing strategy (what existed)
 
-**All automated suites below were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`; the k6 load suite separately under `tests-archive-load-2026-10-25`). The table describes the repository as of 11 Oct 2026; none of these paths exist in the current tree. What remains: typecheck, lint, builds, the design-system gates, the release-bundle guards and the secret scan (see [DEVELOPMENT](../DEVELOPMENT.md#commands-and-verification)).
+**All automated suites below were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`; the k6 load suite separately under `tests-archive-load-2026-10-25`). The table describes the repository as of 11 Oct 2026; none of these paths exist in the current tree. What remains: typecheck, lint, builds, the `@hatch/api` tests, the mobile contrast check, the release-bundle guards and the secret scan (see [DEVELOPMENT](../DEVELOPMENT.md#commands-and-verification)).
 
 | Layer | Where (historical) | Count (11 Oct) |
 |---|---|---|

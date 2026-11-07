@@ -8,7 +8,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Context:** API, browser, native UI and an earlier nested Expo app had divergent histories and dependency/layout conventions.
 
-**Decision:** keep root npm workspaces for `backend`, `frontend`, `mobile`, `design-system` and `packages/api`; platform infrastructure lives at `infra/`. Browser is Vite/React; the current root-level Expo app is a new client, not the removed `backend/frontend` app.
+**Decision:** keep root npm workspaces for `backend`, `frontend`, `mobile` and `packages/api` (the `design-system` workspace was removed on 7 Nov 2026; its used subset moved to `mobile/src/ui`); platform infrastructure lives at `infra/`. Browser is Vite/React; the current root-level Expo app is a new client, not the removed `backend/frontend` app.
 
 **Reasoning/alternatives:** shared API hooks and compatible dependency resolution reduce duplicated networking and version drift. A single UI implementation was not selected; separate clients allow native and browser behavior. Separate repositories or vendored UI/API copies would add synchronization work.
 

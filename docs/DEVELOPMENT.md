@@ -15,7 +15,7 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 | `frontend/src/features/`, `components/`, `state/` | Browser screens, UI and client lifecycle |
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
 | `packages/api/src/` | Shared fetch clients, hooks and response mapping |
-| `design-system/` | Native UI source, tokens, specs and verification tools |
+| `mobile/src/ui/` | Mobile UI kit: restyle theme, tokens and atoms (formerly `design-system/`) |
 | `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`), CI scripts (`scripts/ci`), QA tooling (`scripts/qa`). The AWS Terraform/deploy scripts and the observability stack are removed (git tags `aws-infra-archive-2026-10-25`, `tooling-cleanup-2026-10-25`) |
 
 ## Environment setup
@@ -212,14 +212,15 @@ Single AZ; no TLS; MinIO instead of S3/CloudFront (so `NODE_ENV=staging` — `pr
 
 Run commands from the directory shown; use separate commands so one failure is not hidden by a later successful command in PowerShell.
 
-**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts frontend/src frontend/e2e frontend/vitest.config.js frontend/playwright.config.js backend/ai-service/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `backend/package.json` and `frontend/package.json`. The checks that remain are typecheck, lint, builds, the design-system gates, the release-bundle guards and the secret scan.
+**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts frontend/src frontend/e2e frontend/vitest.config.js frontend/playwright.config.js backend/ai-service/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `backend/package.json` and `frontend/package.json`. The checks that remain are typecheck, lint, builds, the `@hatch/api` route contract and mapper tests, the mobile contrast check, the release-bundle guards and the secret scan.
 
 | Directory | Commands / intent |
 |---|---|
 | `backend/` | `npm run typecheck`, `npm run lint`, `npm run build` |
 | `frontend/` | `npm run lint`, `npm run build` |
 | `mobile/` | `npm run typecheck`; `npx expo export --platform web --platform android --output-dir ../.local/exports` |
-| `design-system/` | `npm run verify`, `npm run lint`, `npm run test:visual` when golden fixtures exist |
+| `mobile/` | `npm run check:contrast` — WCAG AA pairs for the base and branded light/dark themes |
+| `packages/api/` | `npm run typecheck`, `npm test` (route contract + mappers) |
 | Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
 | Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
 | Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation. It runs in the CI `tooling` job |
@@ -231,9 +232,8 @@ Run commands from the directory shown; use separate commands so one failure is n
 - Use DTO schemas for validation and service-level authorization. Cross-module imports go through public barrels. Do not bypass global guards to hide an auth bug.
 - Keep session/query/socket state isolated across logout/login; ensure mutations invalidate related profile/feed/community/notification views.
 - For effects that must survive retries, use transactions, operation/outbox records and effect-specific receipts. A Redis claim alone is not proof of a completed external effect.
-- Before modifying native UI components, read [the registry](../design-system/INDEX.md), relevant [atom/component specs](../design-system/specs/), and [token dictionary](../design-system/tokens/tokens.md). Specs are machine-readable build inputs; retain their frontmatter and paths.
-- Edit `design-system/tokens/tokens.json`, regenerate primitives, use semantic tokens in component source, compose existing atoms, and cover loading/empty/error/overflow states. New components need a spec before implementation. Use accessible controls and at least 44-point touch targets.
-- `npm run verify` rebuilds tokens/registry, typechecks, lints token use, validates spec/code contracts and checks contrast. Inspect generated diffs. `INDEX.md` contains generator-owned sections.
+- Native UI lives in `mobile/src/ui` (theme, tokens, atoms) with brand overrides in `mobile/src/brand/brandTheme.ts`. `mobile/src/ui/theme/tokens.ts` is the hand-maintained source of colours, spacing and text variants; use semantic theme keys in components, compose existing atoms, and cover loading/empty/error/overflow states. Use accessible controls and at least 44-point touch targets.
+- After changing a colour, run `npm run check:contrast -w mobile`. The former design-system specs, registry and token generator were removed on 7 Nov 2026 (git history before `d7bf223`).
 - Component acceptance also requires frontmatter/anatomy/token/state coverage, a matching export, registry/gallery inclusion, Dynamic Type/reduced-motion support, and visual comparisons. The historical UI target was at most 2% pixel deviation with golden fixtures; a ready harness without captured fixtures does not meet that target.
 - Reference screen assets/inventory support comparisons; no pixel-accuracy claim is valid without actual comparisons. Graphik is licensed and absent; current Inter fallback is deliberate.
 - Git: `main` is the integration branch; work on a short-lived branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request so CI runs. Conventional-commit messages (`feat:`, `fix:`, `docs:`, `chore:`). Do not push to `main` directly once branch protection is on; releases are tags `vX.Y.Z` (which trigger the gated CD). Consult `backend/AGENTS.md` for agent-specific rules.
@@ -256,7 +256,7 @@ Do not paste secrets into logs. The API uses redacted Pino logging and request I
 
 ## Build, release and recovery workflow
 
-CI is local only: `bash scripts/ci/local.sh` runs one check per changed area (backend typecheck and lint, frontend lint and build, mobile typecheck, web and Android exports and the release-bundle guard, design-system gates, docs and scripts, secret scan), picking the areas changed against `origin/development`. `--install-hook` installs it as a `pre-push` git hook so it runs automatically before every push. GitHub Actions (`ci.yml`, `image.yml`) was removed on 25 Oct 2026 — the account's $0 usage budget blocked every job before it could start (archived under git tag `github-actions-archive-2026-10-25`). There are no test suites at the moment (see above) and no deployment pipeline: the project is in development only.
+CI is local only: `bash scripts/ci/local.sh` runs one check per changed area (backend typecheck and lint, frontend lint and build, mobile typecheck, web and Android exports and the release-bundle guard and contrast check, `@hatch/api` typecheck and tests, docs and scripts, secret scan), picking the areas changed against `origin/development`. `--install-hook` installs it as a `pre-push` git hook so it runs automatically before every push. GitHub Actions (`ci.yml`, `image.yml`) was removed on 25 Oct 2026 — the account's $0 usage budget blocked every job before it could start (archived under git tag `github-actions-archive-2026-10-25`). There are no test suites at the moment (see above) and no deployment pipeline: the project is in development only.
 
 The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 

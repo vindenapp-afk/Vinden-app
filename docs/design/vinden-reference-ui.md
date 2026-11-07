@@ -15,7 +15,7 @@ The user supplied `hatch all` and `Vinden Brand Pitch.pdf` on 17 October 2026. T
 
 Native uses the Sunrise artwork exported directly from page 8 of the pitch into a 1024×1024 PNG. Web uses a scalable SVG rendition of the page 11 Horizon mark, paired with a lowercase heavy wordmark. The SVG is bundled and also used for the favicon; no external image service or font fetch is needed. The pitch's wordmark font was not supplied as an editable font, so the bundled Inter Bold is used for live wordmark text.
 
-App-owned native branding lives in `mobile/src/brand`. It wraps the existing design-system theme without changing shared primitives, package identifiers, URL schemes, API payloads, stored tokens, or service keys such as `hatch` and `isHatchPro`. Status colours remain distinct from the brand palette. Visible product copy now says Vinden.
+App-owned native branding lives in `mobile/src/brand`. It wraps the UI kit theme in `mobile/src/ui` without changing its primitives, package identifiers, URL schemes, API payloads, stored tokens, or service keys such as `hatch` and `isHatchPro`. Status colours remain distinct from the brand palette. Visible product copy now says Vinden.
 
 ## Reference coverage
 

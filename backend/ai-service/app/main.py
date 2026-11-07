@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .logging_setup import configure_logging
-from . import model_check
+from . import model_check, provider_errors
 
 # Before anything logs: without it INFO lines under hatch.* never reach stdout.
 configure_logging(settings.log_level)
@@ -563,6 +563,31 @@ async def _download(url: str) -> bytes:
                 return bytes(chunks)
     except httpx.HTTPError:
         raise HTTPException(status_code=422, detail={"reason": "download_failed"})
+
+
+def _provider_error_response(request: Request, exc: Exception) -> JSONResponse:
+    """A provider SDK failure as a classified, retry-aware answer instead of a
+    bare 500 (see app/provider_errors.py for the table)."""
+    failure = provider_errors.classify(exc)
+    if failure is None:
+        raise exc
+    provider_errors.log_failure(failure, request.url.path)
+    return JSONResponse(status_code=failure.http_status, content=failure.body(), headers=failure.headers())
+
+
+def _register_provider_error_handlers() -> None:
+    import groq
+
+    app.add_exception_handler(groq.APIError, _provider_error_response)
+    try:
+        from botocore.exceptions import BotoCoreError, ClientError
+    except ImportError:  # pragma: no cover - boto3 ships in the image
+        return
+    app.add_exception_handler(ClientError, _provider_error_response)
+    app.add_exception_handler(BotoCoreError, _provider_error_response)
+
+
+_register_provider_error_handlers()
 
 
 @app.exception_handler(HTTPException)

@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     # (<= 20 skill scores / <= 15-item lists ~ well under 1k tokens); without a cap a
     # hostile document can steer the model into a long, slow, billable completion.
     llm_max_output_tokens: int = 2048
+    # Retry ownership: the Nest worker (BullMQ) retries whole verification and
+    # resume jobs, so the provider SDKs make exactly one attempt per call;
+    # otherwise SDK retries x BullMQ attempts multiply. Per-call timeout keeps
+    # the worst document route (up to 6 sequential calls: three operations,
+    # each with one corrective re-ask) inside Nest's 120 s sidecar timeout.
+    llm_max_retries: int = 0
+    llm_timeout_s: float = 20.0
     resume_max_output_tokens: int = 1024
     port: int = 8000
     max_file_mb: int = 25

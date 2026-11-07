@@ -2,7 +2,7 @@
 verification. The Groq key lives ONLY here, never in Nest."""
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 # Model id reported (in /health, responses and stored reports) when the fake
 # provider is active, so fake output is never mistaken for a real model's.
@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # `fake` is a deterministic, offline stand-in for local/E2E runs only
     # (app/fake_llm.py); it is refused unless APP_ENV is development or test.
     llm_provider: Literal["groq", "bedrock", "fake"] = "groq"
+    # Level for the service's own `hatch.*` loggers (app/logging_setup.py).
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     embed_provider: Literal["pinecone", "bedrock"] = "pinecone"
     aws_region: str = "ap-south-1"
     bedrock_region: str = ""  # empty => aws_region
@@ -66,6 +68,11 @@ class Settings(BaseSettings):
     # Must equal the vector(N) column width in the Nest migration. Changing it
     # invalidates every stored vector --- re-embed before flipping this.
     embed_dimension: int = 1024
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_log_level(cls, v):
+        return v.strip().upper() if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def _active_llm_models(self) -> "Settings":

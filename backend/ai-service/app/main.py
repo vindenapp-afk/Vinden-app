@@ -10,6 +10,10 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .config import settings
+from .logging_setup import configure_logging
+
+# Before anything logs: without it INFO lines under hatch.* never reach stdout.
+configure_logging(settings.log_level)
 
 # Resume imports (module-level for monkeypatch-ability in tests).
 from .resume.extractor import NoExtractableText as ResumeNoExtractableText, UnsupportedFormat as ResumeUnsupportedFormat, extract_text

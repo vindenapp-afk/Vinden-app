@@ -21,6 +21,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "openapi:export": "ts-node --transpile-only scripts/api/export-openapi.ts",
     "typecheck": "tsc --noEmit",
+    "test": "node -r ts-node/register/transpile-only --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "prisma:migrate": "npx prisma migrate dev",
     "prisma:deploy": "npx prisma migrate deploy",
     "prisma:generate": "npx prisma generate",

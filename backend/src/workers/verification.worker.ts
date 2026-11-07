@@ -32,6 +32,14 @@ import {
 import { selectVerificationSource, startVerificationRun } from '../lib/verification/source';
 import { VERIFIED_THRESHOLD } from '../lib/verification/constants';
 import { MAX_WORK_SKILLS } from '../lib/work/work.constants';
+import {
+  classifySidecarFailure,
+  exhaustedReason,
+  SidecarFailure,
+  SidecarPermanentError,
+  SidecarRetryableError,
+  verificationBackoff,
+} from '../lib/verification/sidecar-failures';
 
 // Github path now also downloads a code-sample tarball + sends larger prompts.
 const SIDECAR_TIMEOUT_MS = 120_000;
@@ -42,8 +50,11 @@ const SIDECAR_TIMEOUT_MS = 120_000;
 // (e.g. "MIT License" scoring 30) never land on the card.
 const VERIFIED_SKILL_MIN_SCORE = 61;
 
-// Sidecar 422 reasons are terminal (no retry). Everything else throws → BullMQ
-// retries (3 attempts, exponential backoff) → onFailed marks `failed`.
+// Sidecar 422 reasons are terminal (no retry). Other failures follow the
+// provider error taxonomy in lib/verification/sidecar-failures.ts: provider
+// configuration errors and rejected requests fail at once (UnrecoverableError),
+// invalid model output gets one retry, transient ones ride BullMQ retries
+// (3 attempts, exponential backoff or Retry-After) → onFailed marks `failed`.
 const UNVERIFIABLE_REASONS = new Set([
   'invalid_repo_url',
   'repo_not_accessible',
@@ -83,7 +94,12 @@ const UNVERIFIABLE_REASONS = new Set([
  * failed, unverifiable, no source at all — leaves it unpublished so the author
  * can fix the work and re-submit.
  */
-@Processor(QUEUES.VERIFICATION, { concurrency: 2 })
+@Processor(QUEUES.VERIFICATION, {
+  concurrency: 2,
+  // The queue's backoff type is 'verification' (queue.module): exponential,
+  // stretched to the provider's Retry-After on a 429.
+  settings: { backoffStrategy: verificationBackoff },
+})
 export class VerificationWorker extends IdempotentEventHandler {
   private readonly logger = new Logger(VerificationWorker.name);
 
@@ -100,7 +116,7 @@ export class VerificationWorker extends IdempotentEventHandler {
     super();
   }
 
-  async handle(event: DomainEvent): Promise<void> {
+  async handle(event: DomainEvent, job?: Job<DomainEvent>): Promise<void> {
     if (event.type === 'work.submitted') return this.autoRequest(event);
     if (event.type !== 'work.verification.requested') return;
     const { postId } = (event.payload ?? {}) as { postId?: string };
@@ -201,12 +217,16 @@ export class VerificationWorker extends IdempotentEventHandler {
       return;
     }
     if (!res.ok) {
-      // 429 (GitHub rate limit) / 5xx (Groq etc.) ⇒ throw so BullMQ retries.
-      throw new Error(`vinden-service returned ${res.status}`);
+      const failure = classifySidecarFailure(
+        res.status,
+        await this.safeJson(res),
+        res.headers.get('retry-after'),
+      );
+      return this.onSidecarFailure(postId, post.authorId, failure, res.status, job);
     }
 
     const payload = await this.safeJson(res);
-    if (!payload) throw new Error('vinden-service returned unparseable JSON');
+    if (!payload) throw new SidecarRetryableError('sidecar_unavailable', null, 'unparseable JSON');
 
     let score: VerificationScore;
     let detectedSkills: string[];
@@ -379,6 +399,33 @@ export class VerificationWorker extends IdempotentEventHandler {
   }
 
   /**
+   * Act on a classified sidecar failure. Permanent ones are recorded on the
+   * run now and fail the job without retries (UnrecoverableError, so BullMQ
+   * neither retries nor waits for attempts to run out); the work stays
+   * unpublished. Retryable ones throw for BullMQ; onFailed records them if
+   * the retries run out.
+   */
+  private async onSidecarFailure(
+    postId: string,
+    authorId: string,
+    failure: SidecarFailure,
+    status: number,
+    job?: Job<DomainEvent>,
+  ): Promise<never> {
+    const attempt = (job?.attemptsMade ?? 0) + 1;
+    const lastAttempt = failure.decision === 'invalid_output' && attempt >= 2; // one retry
+    if (failure.decision === 'provider_config' || failure.decision === 'permanent' || lastAttempt) {
+      this.logger.warn(
+        `Verification for ${postId} failed permanently: ${failure.reason} (HTTP ${status}, attempt ${attempt}); not retried`,
+      );
+      await this.markTerminal(postId, 'failed', failure.reason, authorId);
+      throw new SidecarPermanentError(failure.reason);
+    }
+    const retryAfterMs = failure.decision === 'transient' ? failure.retryAfterMs : null;
+    throw new SidecarRetryableError(failure.reason, retryAfterMs, `HTTP ${status}`);
+  }
+
+  /**
    * Promote a work that just passed verification: `pending_verification` →
    * `published`, then emit `work.published` (activity log, search index, match
    * index). `created_at` is reset to the go-live moment so the feed's recency
@@ -526,8 +573,10 @@ export class VerificationWorker extends IdempotentEventHandler {
    * clobbered).
    */
   @OnWorkerEvent('failed')
-  async onFailed(job: Job<DomainEvent>): Promise<void> {
+  async onFailed(job: Job<DomainEvent>, err?: Error): Promise<void> {
     if (job.name !== 'work.verification.requested') return;
+    // Permanent failures were already recorded with their reason in handle().
+    if (err instanceof SidecarPermanentError) return;
     const maxAttempts = job.opts.attempts ?? 1;
     if (job.attemptsMade < maxAttempts) return; // more retries pending
     const { postId, authorId } = (job.data.payload ?? {}) as {
@@ -535,7 +584,9 @@ export class VerificationWorker extends IdempotentEventHandler {
       authorId?: string;
     };
     if (!postId) return;
-    await this.markTerminal(postId, 'failed', 'sidecar_unavailable', authorId ?? null);
+    // The last attempt's reason (llm_unavailable, llm_rate_limited, ...);
+    // 'sidecar_unavailable' when the sidecar itself could not be reached.
+    await this.markTerminal(postId, 'failed', exhaustedReason(err), authorId ?? null);
   }
 
   private async callSidecar(path: string, body: unknown): Promise<Response> {
@@ -551,7 +602,7 @@ export class VerificationWorker extends IdempotentEventHandler {
       });
     } catch (err) {
       // Network error / timeout ⇒ throw so BullMQ retries.
-      throw new Error(`vinden-service unreachable: ${(err as Error).message}`);
+      throw new SidecarRetryableError('sidecar_unavailable', null, (err as Error).name);
     }
   }
 

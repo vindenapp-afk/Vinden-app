@@ -16,6 +16,10 @@ import { ExportWorker } from '../../workers/export.worker';
 import { VerificationWorker } from '../../workers/verification.worker';
 import { QueueMetricsService } from './queue-metrics.service';
 import { workerProviders } from './process-role';
+import {
+  VERIFICATION_BACKOFF_BASE_MS,
+  VERIFICATION_BACKOFF_TYPE,
+} from '../verification/sidecar-failures';
 
 /**
  * Derive BullMQ connection *options* (not a live client) from a redis URL.
@@ -92,9 +96,13 @@ function redisConnectionOptions(url: string) {
         name: QUEUES.VERIFICATION,
         // Vinden V1: transient sidecar/GitHub-rate/Groq failures ride BullMQ
         // retries; terminal 422s are handled in-worker without throwing (WS4).
+        // Provider configuration errors fail on the first attempt and invalid
+        // model output gets one retry (lib/verification/sidecar-failures.ts).
+        // The custom backoff is exponential from 2 s, or the provider's
+        // Retry-After when longer; VerificationWorker registers the strategy.
         defaultJobOptions: {
           attempts: 3,
-          backoff: { type: 'exponential', delay: 2000 },
+          backoff: { type: VERIFICATION_BACKOFF_TYPE, delay: VERIFICATION_BACKOFF_BASE_MS },
         },
       },
     ),

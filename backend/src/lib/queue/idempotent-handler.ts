@@ -77,7 +77,7 @@ export abstract class IdempotentEventHandler extends WorkerHost {
     renew.unref?.();
 
     try {
-      await this.handle(job.data);
+      await this.handle(job.data, job);
       await this.redis.set(doneKey, '1', 'EX', DONE_TTL_SECONDS);
     } finally {
       clearInterval(renew);
@@ -86,5 +86,6 @@ export abstract class IdempotentEventHandler extends WorkerHost {
   }
 
   abstract get consumerName(): string;
-  abstract handle(event: DomainEvent): Promise<void>;
+  /** `job` is the BullMQ delivery (attempt counters), for handlers whose retry policy depends on it. */
+  abstract handle(event: DomainEvent, job?: Job<DomainEvent>): Promise<void>;
 }

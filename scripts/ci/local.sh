@@ -49,7 +49,7 @@ run() { # name, command...
 tooling()  { node scripts/docs/check-links.cjs && for f in scripts/ci/*.sh; do bash -n "$f" || return 1; done; }
 ai()       { docker build -q -t hatch-ai:ci backend/ai-service >/dev/null && docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD/backend/ai-service:/app" -w /app hatch-ai:ci python -m pytest -q -p no:cacheprovider; }
 secrets()  { docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.21.2 detect --source . --config .gitleaks.toml --redact --no-banner; }
-backend()  { need_install && (cd backend && npx prisma generate && npm run typecheck && npm run lint); }
+backend()  { need_install && (cd backend && npx prisma generate && npm run typecheck && npm run lint && npm test); }
 api()      { need_install && npm run typecheck -w packages/api && npm test -w packages/api; }
 frontend() { need_install && (cd frontend && npm run lint && npm run build && bash ../scripts/ci/web-bundle-guard.sh); }
 mobile()   { need_install && (cd mobile && npm run typecheck && npm run check:contrast && node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/ci-web && node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android) && bash scripts/ci/android-bundle-guard.sh; }

@@ -9,8 +9,11 @@ import { HatchConfigService } from '../lib/config/config.service';
 import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../lib/domain/events/event-factory';
 import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
+import { classifySidecarFailure, SidecarPermanentError } from '../lib/verification/sidecar-failures';
 
-const SIDECAR_TIMEOUT_MS = 30_000;
+// Download (small presigned file) + at most two LLM calls (one corrective
+// re-ask) of the sidecar's 20 s per-call timeout (ai-service llm_timeout_s).
+const SIDECAR_TIMEOUT_MS = 60_000;
 const MAX_KEYWORDS = 10;
 
 /**
@@ -95,8 +98,19 @@ export class ResumeParseWorker extends IdempotentEventHandler {
       return;
     }
     if (!res.ok) {
+      // Provider configuration errors (key rejected, model missing) and
+      // rejected requests cannot succeed on retry: record and stop (the same
+      // taxonomy as verification, lib/verification/sidecar-failures.ts).
+      const failure = classifySidecarFailure(res.status, await this.safeJson(res), res.headers.get('retry-after'));
+      if (failure.decision === 'provider_config' || failure.decision === 'permanent') {
+        // The stored reason is shown to the user verbatim (mobile), so it
+        // stays the existing 'service_unavailable'; the cause goes to the log.
+        this.logger.warn(`Résumé parse for ${userId} failed permanently: ${failure.reason}; not retried`);
+        await this.markFailed(userId, resumeMediaId, 'service_unavailable');
+        throw new SidecarPermanentError(failure.reason);
+      }
       // 5xx / Groq-side failure ⇒ throw so BullMQ retries.
-      throw new Error(`resume-service returned ${res.status}`);
+      throw new Error(`resume-service returned ${res.status} (${failure.reason})`);
     }
 
     const body = await this.safeJson(res);
@@ -135,8 +149,9 @@ export class ResumeParseWorker extends IdempotentEventHandler {
    * later successful re-upload is never clobbered.
    */
   @OnWorkerEvent('failed')
-  async onFailed(job: Job<DomainEvent>): Promise<void> {
+  async onFailed(job: Job<DomainEvent>, err?: Error): Promise<void> {
     if (job.name !== 'resume.uploaded') return;
+    if (err instanceof SidecarPermanentError) return; // recorded in handle()
     const maxAttempts = job.opts.attempts ?? 1;
     if (job.attemptsMade < maxAttempts) return; // more retries pending
     const { userId, resumeMediaId } = (job.data.payload ?? {}) as {

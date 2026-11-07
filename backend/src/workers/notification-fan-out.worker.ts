@@ -9,6 +9,7 @@ import { Job } from 'bullmq';
 import { unreadCounts } from '../lib/notifications/unread-counts';
 import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
 import { RealtimeEmitter } from '../lib/realtime';
+import { verificationFailedCopy } from '../lib/verification/sidecar-failures';
 
 /**
  * Worker that processes domain events and fans them out into notifications.
@@ -370,7 +371,9 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
           ? 'Your work is verified and now live'
           : 'Your work didn’t pass verification — update it to publish';
       case 'work.verification.failed':
-        return 'We couldn’t verify your work — update it to publish';
+        // A provider/sidecar outage is never the author's fault: say so, and
+        // that the work is safe, instead of asking them to change it.
+        return verificationFailedCopy((payload as { reason?: unknown })?.reason);
       default:
         return `New activity: ${eventType}`;
     }

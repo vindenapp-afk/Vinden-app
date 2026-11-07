@@ -79,8 +79,11 @@ export class DlqService implements OnModuleInit, OnModuleDestroy {
     const job = await queue.getJob(jobId);
     if (!job) return;
 
+    // Final failures only: retries spent, or failed on purpose before that
+    // (UnrecoverableError, e.g. a provider configuration error) — the job is
+    // then in the failed set although attemptsMade < attempts.
     const maxAttempts = job.opts.attempts ?? 1;
-    if (job.attemptsMade < maxAttempts) return;
+    if (job.attemptsMade < maxAttempts && !(await job.isFailed())) return;
 
     await this.prisma.deadLetterJob.create({
       data: {

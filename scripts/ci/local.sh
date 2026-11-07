@@ -51,7 +51,7 @@ secrets()  { docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.21
 backend()  { need_install && (cd backend && npx prisma generate && npm run typecheck && npm run lint); }
 api()      { need_install && npm run typecheck -w packages/api && npm test -w packages/api; }
 frontend() { need_install && (cd frontend && npm run lint && npm run build && bash ../scripts/ci/web-bundle-guard.sh); }
-mobile()   { need_install && (cd mobile && npm run typecheck && node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/ci-web && node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android) && bash scripts/ci/android-bundle-guard.sh; }
+mobile()   { need_install && (cd mobile && npm run typecheck && npm run check:contrast && node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/ci-web && node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android) && bash scripts/ci/android-bundle-guard.sh; }
 design()   { need_install && (cd design-system && npm run typecheck && npm run verify && npm run lint && git diff --exit-code -- src/theme/tokens.ts INDEX.md); }
 for area in "${want[@]}"; do
   case "$area" in

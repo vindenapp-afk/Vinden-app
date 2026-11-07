@@ -10,6 +10,7 @@
     "ios:native": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "check:contrast": "node scripts/check-contrast.mjs",
     "android:configure-sdk": "node scripts/configure-android-sdk.mjs"
   },
   "dependencies": {

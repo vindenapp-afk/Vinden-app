@@ -1,7 +1,7 @@
 import { Platform, View } from "react-native";
 import { useEffect } from "react";
 import { Redirect, Slot, usePathname } from "expo-router";
-import { Box, Spinner } from "@hatch/ui";
+import { Box, Spinner } from "../src/ui";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { FONT_SOURCES } from "../src/utils/fonts";
@@ -60,7 +60,7 @@ function SessionRoutes() {
 
 export default function RootLayout() {
   // The design uses Graphik (licensed, not in the repo). Inter is loaded under
-  // Graphik's names because @hatch/ui's text variants already reference
+  // Graphik's names because src/ui's text variants already reference
   // 'Graphik-Regular' / 'Graphik-Medium' — swap these two lines if the real
   // font files are ever supplied.
   const [fontsLoaded, fontError] = useFonts(FONT_SOURCES);

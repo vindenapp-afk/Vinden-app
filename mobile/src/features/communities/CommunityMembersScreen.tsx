@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import {
   useCommunity,

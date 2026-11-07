@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { router } from "expo-router";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";

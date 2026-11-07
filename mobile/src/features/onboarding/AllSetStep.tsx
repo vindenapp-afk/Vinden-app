@@ -1,5 +1,5 @@
 import { Image, View } from 'react-native'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, ONB } from './onbUi'
 
 /**

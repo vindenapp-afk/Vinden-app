@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker'
 import { Image, Pressable, View } from 'react-native'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, ONB } from './onbUi'
 import { AVATAR_GRID, PRESET_AVATARS } from '../../data/onboardingData'
 import type { StepProps } from './types'

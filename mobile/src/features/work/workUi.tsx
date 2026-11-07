@@ -1,5 +1,5 @@
 ﻿import { Image, Pressable, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { C, Label } from "../communities/communityUi";
 import { CircleAvatar } from "../home/homeUi";

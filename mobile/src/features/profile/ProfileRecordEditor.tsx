@@ -1,6 +1,6 @@
 ﻿import { useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Text, Checkbox } from "@hatch/ui";
+import { Text, Checkbox } from "../../ui";
 import { router, useLocalSearchParams } from "expo-router";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";

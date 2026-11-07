@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Text } from "@hatch/ui";
+import { Text } from "../ui";
 import { FIcon } from "./FIcon";
 import { CircleAvatar, HOME } from "../features/home/homeUi";
 import { useAuth } from "../state/AuthProvider";

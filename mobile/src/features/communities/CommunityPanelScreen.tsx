@@ -2,7 +2,7 @@ import { CommunityForm } from "./NewCommunityScreen";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import Svg, { Circle, Polyline } from "react-native-svg";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";

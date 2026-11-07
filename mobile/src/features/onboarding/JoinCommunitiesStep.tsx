@@ -1,6 +1,6 @@
 import { Image, Pressable, View, useWindowDimensions } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, CheckGlyph, ONB } from './onbUi'
 import { ONBOARDING_COMMUNITIES, type OnboardingCommunity } from '../../data/onboardingData'
 import type { StepProps } from './types'

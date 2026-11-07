@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Box, Text } from '@hatch/ui'
+import { Box, Text } from '../../src/ui'
 import { useAuth } from '../../src/state/AuthProvider'
 import { AuthScreen, PillButton, FieldError, LinkRow, AUTH_COLORS } from '../../src/features/auth/authUi'
 import { PillField } from '../../src/features/auth/PillField'

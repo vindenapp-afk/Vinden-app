@@ -1,5 +1,5 @@
 import { Pressable, TextInput, View } from 'react-native'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, Field, Chip, ChipWrap, SelectPill, RadioRow, SearchGlyph, PinGlyph, ONB } from './onbUi'
 import { PillField } from '../auth/PillField'
 import { ROLE_FORMS, type FormField } from '../../data/roleForms'

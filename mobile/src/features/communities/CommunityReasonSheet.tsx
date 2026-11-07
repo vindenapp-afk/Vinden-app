@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { BottomSheet } from "../../components/BottomSheet";
 import { FIcon } from "../../components/FIcon";
 import { C, Field, Label, Notice, Pill } from "./communityUi";

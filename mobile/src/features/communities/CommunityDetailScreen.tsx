@@ -3,7 +3,7 @@ import { pickImage } from "../../utils/pickImage";
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Share, View } from "react-native";
 import { router } from "expo-router";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { QueryBoundary } from "../../components/QueryBoundary";

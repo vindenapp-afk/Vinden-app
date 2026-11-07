@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryBoundary } from "../../components/QueryBoundary";

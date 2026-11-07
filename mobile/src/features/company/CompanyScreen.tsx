@@ -2,7 +2,7 @@ import { Header } from "../communities/communityUi";
 import { useState } from "react";
 import { ImageBackground, Pressable, ScrollView } from "react-native";
 import { router } from "expo-router";
-import { Box, Text, IconButton, Button, Badge, Icon } from "@hatch/ui";
+import { Box, Text, IconButton, Button, Badge, Icon } from "../../ui";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import {
   useCompany,

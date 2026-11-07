@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pressable, ScrollView } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text, IconButton, Badge, Button, Tag } from '@hatch/ui'
+import { Box, Text, IconButton, Badge, Button, Tag } from '../../ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import { useCompanyInterviews } from '../../services/recruiting.hooks'
 import { INTERVIEW_TABS, interviewTimeLabel } from '../../services/recruiting'

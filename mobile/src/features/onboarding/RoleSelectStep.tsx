@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, Checkbox15, ONB } from './onbUi'
 import { RoleIcon } from '../../components/RoleIcon'
 import { ROLE_OPTIONS, type RoleId } from '../../data/onboardingData'

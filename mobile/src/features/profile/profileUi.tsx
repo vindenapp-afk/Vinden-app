@@ -1,6 +1,6 @@
 ﻿import { useState, type ReactNode } from "react";
 import { Image, Pressable, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { CircleAvatar } from "../home/homeUi";
 import { FIcon } from "../../components/FIcon";
 import { C, Label, Field } from "../communities/communityUi";

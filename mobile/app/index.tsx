@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { Box, Spinner } from "@hatch/ui";
+import { Box, Spinner } from "../src/ui";
 import { useAuth } from "../src/state/AuthProvider";
 import { SessionRecovery } from "../src/components/SessionRecovery";
 

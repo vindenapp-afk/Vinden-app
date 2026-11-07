@@ -8,7 +8,7 @@ import {
   Share,
   View,
 } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { router } from "expo-router";
 import { createURL } from "expo-linking";
 import { setStringAsync } from "expo-clipboard";

@@ -8,7 +8,7 @@ import {
   type TextInputProps,
   useWindowDimensions,
 } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIcon } from "../../components/FIcon";

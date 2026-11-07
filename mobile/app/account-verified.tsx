@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Box } from '@hatch/ui'
+import { Box } from '../src/ui'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 import { AuthScreen, PillButton } from '../src/features/auth/authUi'
 

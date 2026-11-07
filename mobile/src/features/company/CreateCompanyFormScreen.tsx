@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, TextArea, Button, Select } from '@hatch/ui'
+import { Box, Text, IconButton, TextField, TextArea, Button, Select } from '../../ui'
 import { useCreateCompany } from '../../services/company.hooks'
 import { COMPANY_SIZES, SIZE_LABELS, COMPANY_TYPES, TYPE_LABELS, INVESTMENT_STAGES, STAGE_LABELS } from '../../services/company'
 

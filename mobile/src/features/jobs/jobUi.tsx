@@ -1,6 +1,6 @@
 import { BRAND } from "../../brand/palette";
 ﻿import { Image, Pressable, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { C, Label } from "../communities/communityUi";
 import { FIcon } from "../../components/FIcon";
 export {

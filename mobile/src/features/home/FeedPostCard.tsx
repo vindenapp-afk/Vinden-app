@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { FIcon } from "../../components/FIcon";
 import { CheckGlyph } from "../onboarding/onbUi";
 import { CircleAvatar, HOME } from "./homeUi";

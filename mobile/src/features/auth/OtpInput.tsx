@@ -1,8 +1,8 @@
 import { type ComponentRef, useRef, useState } from 'react'
 import { TextInput } from 'react-native'
 import { useTheme } from '@shopify/restyle'
-import { Box } from '@hatch/ui'
-import type { Theme } from '@hatch/ui'
+import { Box } from '../../ui'
+import type { Theme } from '../../ui'
 import { AUTH_COLORS } from './authUi'
 
 export const OTP_DIGITS = 6

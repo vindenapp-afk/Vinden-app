@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useColorScheme } from 'react-native'
 import { ThemeProvider } from '@shopify/restyle'
-import { theme, darkTheme, type Theme } from '@hatch/ui'
+import { theme, darkTheme, type Theme } from '../ui'
 import { BRAND } from './palette'
 
 function branded(base: Theme, dark: boolean): Theme {

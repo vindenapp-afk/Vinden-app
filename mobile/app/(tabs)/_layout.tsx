@@ -1,7 +1,7 @@
 import { T } from "../../src/brand/tokens";
 ﻿import type { ComponentProps } from "react";
 import { Pressable, useWindowDimensions } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../src/ui";
 import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FIcon } from "../../src/components/FIcon";

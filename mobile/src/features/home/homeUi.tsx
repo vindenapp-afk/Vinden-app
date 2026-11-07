@@ -2,7 +2,7 @@ import { BRAND } from "../../brand/palette";
 import { T } from "../../brand/tokens";
 import { useState } from "react";
 import { Image, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 
 /** Colours/measures shared by the Home screens (Figma: Home/* frames, 393pt wide @2x). */
 export const HOME = {

@@ -1,6 +1,6 @@
 import { Pressable, ScrollView } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text, IconButton, Button, Badge, Tag, Avatar } from '@hatch/ui'
+import { Box, Text, IconButton, Button, Badge, Tag, Avatar } from '../../ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import { useApplication, useApplicationActions } from '../../services/recruiting.hooks'
 import { APPLICATION_ACTIONS, statusMeta, interviewTimeLabel } from '../../services/recruiting'

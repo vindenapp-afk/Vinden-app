@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Pressable, ScrollView } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Box, Text, IconButton, TextField, Tag, Avatar, Icon } from '@hatch/ui'
+import { Box, Text, IconButton, TextField, Tag, Avatar, Icon } from '../../ui'
 import { useSearchResults, useRecentSearches, useClearRecentSearches, useDebounced } from '../../services/search.hooks'
 import { SEARCH_TABS } from '../../services/search'
 

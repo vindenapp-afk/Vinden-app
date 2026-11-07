@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Box, Text, IconButton, Button } from '@hatch/ui'
+import { Box, Text, IconButton, Button } from '../../ui'
 
 // Port of frontend/src/features/company/CreateCompanyIntroScreen.jsx —
 // Figma's "Create a Company" intro frame.

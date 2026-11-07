@@ -4,6 +4,7 @@ requests bearing a matching X-Service-Token (constant-time compare)."""
 import asyncio
 import hmac
 import json
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -11,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .logging_setup import configure_logging
+from . import model_check
 
 # Before anything logs: without it INFO lines under hatch.* never reach stdout.
 configure_logging(settings.log_level)
@@ -87,7 +89,17 @@ from .vinden.schemas import (
     PdfVerifyResponse,
 )
 
-app = FastAPI(title="hatch-ai-service")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Ask Groq whether the configured models exist, in the background: a slow
+    # or unreachable model list must never delay or block startup.
+    model_check.refresh_in_background()
+    yield
+
+
+app = FastAPI(title="hatch-ai-service", lifespan=lifespan)
 
 DOWNLOAD_TIMEOUT_S = 30
 README_DIGEST_CHARS = 3000
@@ -102,9 +114,13 @@ def _check_token(token: str | None) -> None:
 
 @app.get("/health")
 def health() -> dict:
-    # Liveness for compose/ECS --- never returns secrets.
+    # Liveness for compose/ECS --- never returns secrets. Always HTTP 200 so a
+    # model problem never restarts the container or blocks dependants; the
+    # body says "degraded" (with the reason) when configured models are
+    # unusable. An "unknown" model check is not degraded (see model_check).
+    models_check = model_check.snapshot()
     return {
-        "status": "ok",
+        "status": "degraded" if models_check["status"] == "degraded" else "ok",
         # "fake" means answers are simulated (local/E2E only, see app/fake_llm.py).
         "llm_provider": settings.llm_provider,
         "app_env": settings.app_env,
@@ -116,6 +132,7 @@ def health() -> dict:
             # a semantic layer or is running lexical-only.
             "embed": active_embed_model() if embeddings_configured() else None,
         },
+        "model_check": models_check,
     }
 
 

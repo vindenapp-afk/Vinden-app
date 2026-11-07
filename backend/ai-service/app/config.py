@@ -10,15 +10,25 @@ FAKE_MODEL_ID = "fake-deterministic-v1"
 # Environments where LLM_PROVIDER=fake may start. Anything else, including an
 # unset APP_ENV, is treated as production and refuses the fake provider.
 FAKE_ALLOWED_ENVS = ("development", "test")
+# Environments that must name their Groq models explicitly. Repository defaults
+# are a development convenience; a deployed service never falls back to them.
+STRICT_MODEL_ENVS = ("staging", "production")
+GROQ_MODEL_ENV_VARS = {
+    "groq_model": "GROQ_MODEL",
+    "groq_model_fast": "GROQ_MODEL_FAST",
+    "groq_model_analysis": "GROQ_MODEL_ANALYSIS",
+}
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors: a startup ValidationError must never print the
+    # input values, which include GROQ_API_KEY and other secrets.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # Deployment environment. Defaults to production so that a missing value
-    # can never unlock test-only behaviour.
-    app_env: Literal["development", "test", "production"] = "production"
+    # can never unlock test-only behaviour or the repository model defaults.
+    app_env: Literal["development", "test", "staging", "production"] = "production"
     # Provider switches. Defaults keep today's behaviour (Groq + Pinecone).
     # `bedrock` uses the task's IAM role: no API key to store or leak.
     # `fake` is a deterministic, offline stand-in for local/E2E runs only
@@ -42,6 +52,11 @@ class Settings(BaseSettings):
     # Vinden verification (two models: fast for classification, analysis for complexity).
     groq_model_fast: str = "llama-3.1-8b-instant"
     groq_model_analysis: str = "llama-3.3-70b-versatile"
+    # Startup/health check that the configured Groq models exist for this key
+    # (app/model_check.py). TTLs are seconds; the list call has its own timeout.
+    model_check_ttl_s: int = 600
+    model_check_retry_s: int = 60
+    model_check_timeout_s: float = 5.0
     # Hard ceiling on completion length. Every prompt asks for a small JSON object
     # (<= 20 skill scores / <= 15-item lists ~ well under 1k tokens); without a cap a
     # hostile document can steer the model into a long, slow, billable completion.
@@ -76,6 +91,20 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _active_llm_models(self) -> "Settings":
+        # Staging/production must name every Groq model. A default here would
+        # be a model nobody chose for that deployment (and may not exist for
+        # its key), so a missing value refuses to start instead.
+        if self.llm_provider == "groq" and self.app_env in STRICT_MODEL_ENVS:
+            missing = [
+                env
+                for field, env in GROQ_MODEL_ENV_VARS.items()
+                if field not in self.model_fields_set or not str(getattr(self, field)).strip()
+            ]
+            if missing:
+                raise ValueError(
+                    f"APP_ENV={self.app_env} requires {', '.join(missing)} to be set explicitly; "
+                    "repository model defaults are only used in development and test; refusing to start"
+                )
         # Call sites and /health read groq_model*; under Bedrock those names
         # carry the active Bedrock model ids so nothing else has to branch.
         if self.llm_provider == "fake":

@@ -78,9 +78,11 @@ def test_fake_is_refused_in_production():
         Settings(_env_file=None, llm_provider="fake", app_env="production")
 
 
-def test_fake_is_refused_when_app_env_is_unset():
+def test_fake_is_refused_when_app_env_is_unset(monkeypatch):
     # APP_ENV defaults to production, so forgetting it cannot unlock the fake.
-    with pytest.raises(ValidationError):
+    # (conftest sets APP_ENV=test for the session; unset it for this case.)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    with pytest.raises(ValidationError, match="only allowed with APP_ENV"):
         Settings(_env_file=None, llm_provider="fake")
 
 

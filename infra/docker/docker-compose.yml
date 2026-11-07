@@ -169,6 +169,11 @@ services:
     ports: ['8000:8000']
     environment:
       SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-dev-ai-service-token}
+      # This stack is local development: repository model defaults are allowed
+      # and an unavailable model is a warning. Unset, the sidecar assumes
+      # production and requires explicit GROQ_MODEL* values. Does not enable
+      # the fake LLM (that also needs LLM_PROVIDER=fake, see --fake-llm).
+      APP_ENV: development
     env_file:
       - path: ../../backend/ai-service/.env # provider keys (optional)
         required: false

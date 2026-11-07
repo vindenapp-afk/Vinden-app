@@ -105,8 +105,13 @@ def make_client():
     a Groq or Bedrock failure surfaces as an error, never as fake output.
     """
     if settings.llm_provider == "fake":
-        # config.Settings already refused this outside development/test.
+        # config.Settings already refuses this outside development/test at
+        # startup; check again here so a mutated settings object cannot slip by.
+        from .config import FAKE_ALLOWED_ENVS
         from .fake_llm import FakeChatClient
+
+        if settings.app_env not in FAKE_ALLOWED_ENVS:
+            raise RuntimeError("LLM_PROVIDER=fake refused: APP_ENV is not development or test")
 
         return FakeChatClient()
     if settings.llm_provider == "bedrock":

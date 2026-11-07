@@ -102,6 +102,12 @@ def test_make_client_returns_fake_only_when_configured(fake):
     assert isinstance(llm_provider.make_client(), FakeChatClient)
 
 
+def test_make_client_rechecks_app_env(fake, monkeypatch):
+    monkeypatch.setattr(settings, "app_env", "production")
+    with pytest.raises(RuntimeError, match="refused"):
+        llm_provider.make_client()
+
+
 def test_unknown_prompt_raises_instead_of_inventing(fake):
     with pytest.raises(FakeProviderError):
         fake.chat.completions.create(model="x", messages=[{"role": "system", "content": "Hi"}])

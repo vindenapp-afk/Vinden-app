@@ -12,6 +12,4 @@ backend/test
 mobile/assets
 mobile/app
 mobile/src
-design-system/src
-design-system/assets
 **/*.log

@@ -17,7 +17,6 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo/metro-runtime": "~58.0.15",
     "@hatch/api": "*",
-    "@hatch/ui": "*",
     "@shopify/restyle": "^2.4.5",
     "@tanstack/react-query": "^5.104.0",
     "expo": "~58.0.19",

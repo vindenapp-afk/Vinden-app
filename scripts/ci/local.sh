@@ -7,7 +7,7 @@
 #   bash scripts/ci/local.sh backend frontend    just those areas
 #   bash scripts/ci/local.sh --install-hook  run the changed areas automatically before every `git push`
 #
-# Areas: tooling  secrets  backend  api  frontend  mobile  design
+# Areas: tooling  secrets  backend  api  frontend  mobile
 # Needs: Node 22, and Docker for secrets (it pulls a pinned gitleaks image). `npm ci` runs once if node_modules is missing
 # (several GB: delete the node_modules folders when you are done). The only unit tests are packages/api's (route contract + mappers);
 # the stack E2E is separate: node scripts/stack/e2e.mjs against a running stack.
@@ -31,10 +31,9 @@ if [ ${#want[@]} -eq 0 ]; then
   has '^(backend/|packages/|package(-lock)?\.json|docs/api/|docs/architecture/generated/)' && want+=(backend)
   has '^(packages/|backend/src/modules/|frontend/src/|mobile/(src|app)/|package(-lock)?\.json)' && want+=(api)
   has '^(frontend/|packages/|package(-lock)?\.json|scripts/ci/)' && want+=(frontend)
-  has '^(mobile/|packages/|design-system/|package(-lock)?\.json|scripts/mobile/|scripts/ci/)' && want+=(mobile)
-  has '^(design-system/|package(-lock)?\.json)' && want+=(design)
+  has '^(mobile/|packages/|package(-lock)?\.json|scripts/mobile/|scripts/ci/)' && want+=(mobile)
 elif [ "${want[0]}" = all ]; then
-  want=(tooling secrets backend api frontend mobile design)
+  want=(tooling secrets backend api frontend mobile)
 fi
 echo "areas: ${want[*]}"
 
@@ -52,10 +51,9 @@ backend()  { need_install && (cd backend && npx prisma generate && npm run typec
 api()      { need_install && npm run typecheck -w packages/api && npm test -w packages/api; }
 frontend() { need_install && (cd frontend && npm run lint && npm run build && bash ../scripts/ci/web-bundle-guard.sh); }
 mobile()   { need_install && (cd mobile && npm run typecheck && npm run check:contrast && node ../node_modules/expo/bin/cli export --platform web --output-dir ../.local/ci-web && node ../node_modules/expo/bin/cli export --platform android --output-dir ../.local/ci-android) && bash scripts/ci/android-bundle-guard.sh; }
-design()   { need_install && (cd design-system && npm run typecheck && npm run verify && npm run lint && git diff --exit-code -- src/theme/tokens.ts INDEX.md); }
 for area in "${want[@]}"; do
   case "$area" in
-    tooling|secrets|backend|api|frontend|mobile|design) run "$area" "$area" ;;
+    tooling|secrets|backend|api|frontend|mobile) run "$area" "$area" ;;
     *) echo "unknown area: $area"; skipped+=("$area") ;;
   esac
 done

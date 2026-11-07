@@ -1,6 +1,7 @@
-// Monorepo-aware Metro config: mobile/ consumes @hatch/ui from ../design-system
-// via the root npm workspace (hoisted to root node_modules, not vendored here —
-// see mobile/README or docs/development for the ADR this avoids repeating).
+// Monorepo-aware Metro config: mobile/ consumes @hatch/api from ../packages/api
+// via the root npm workspace (hoisted to root node_modules, not vendored here).
+// The UI kit lives in mobile/src/ui. Keep watchFolders, the root node_modules
+// path and package exports below: @hatch/api needs all three.
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 
@@ -16,8 +17,8 @@ config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
 ];
-// @hatch/ui's package.json uses "exports" (not "main") to point consumers at
-// its TS source — "main" is reserved for its own `expo start` gallery entry.
+// @hatch/api's package.json uses "exports" to point consumers at its TS source
+// (`@hatch/api/feed`, `@hatch/api/works.hooks`, ...).
 config.resolver.unstable_enablePackageExports = true;
 
 module.exports = config;

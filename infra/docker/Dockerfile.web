@@ -10,7 +10,6 @@ COPY package.json package-lock.json ./
 COPY frontend/package.json frontend/
 COPY backend/package.json backend/
 COPY mobile/package.json mobile/
-COPY design-system/package.json design-system/
 COPY packages/api/package.json packages/api/
 RUN npm ci --workspace frontend --include-workspace-root --ignore-scripts
 

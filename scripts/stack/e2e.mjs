@@ -317,6 +317,16 @@ if (published) {
   log(still.s === 404, 'unverified work stays hidden from others', `HTTP ${still.s}`)
   await settle('owner is notified of the verification result', async () =>
     list((await call(W.token, 'GET', '/notifications')).j).filter((n) => n.entityId === workId).length, (n) => n >= 1)
+  // Provider / sidecar outages (rejected key, missing model, Groq down) are
+  // never the author's fault: the notice must say verification is
+  // temporarily unavailable and the work is safe, not "update your work".
+  if (report?.status === 'failed' && /^(llm_|sidecar_unavailable$)/.test(report?.failureReason ?? '')) {
+    const notice = list((await call(W.token, 'GET', '/notifications')).j).find((n) => n.entityId === workId)?.templateDisplayText ?? ''
+    log(/temporarily unavailable/i.test(notice) && /saved and stays private/i.test(notice) && !/update/i.test(notice),
+      'outage notice says temporarily unavailable + work is safe, not "update your work"', notice)
+    const mc = health.model_check
+    if (mc?.status === 'degraded' && /rejected the API key/.test(mc.reason ?? '')) eq('a rejected API key is recorded as llm_auth_failed', report.failureReason, 'llm_auth_failed')
+  }
 }
 
 let weakId = null

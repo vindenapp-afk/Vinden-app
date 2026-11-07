@@ -133,6 +133,8 @@ STACK_URL=http://localhost:8080 node scripts/stack/e2e.mjs   # multi-user produc
 ```
 
 **Fake LLM (local/E2E only).** `--fake-llm` adds `infra/docker/docker-compose.fake-llm.yml`, which sets `LLM_PROVIDER=fake` and `APP_ENV=development` on the sidecar. Answers come from rules over the input text (`backend/ai-service/app/fake_llm.py`) in the real response shape; PDF/PPTX extraction, Nest scoring, the publish gate and notifications stay real, so the E2E can prove a verified work goes public and a weak one does not. The sidecar refuses to start with `LLM_PROVIDER=fake` unless `APP_ENV` is `development` or `test` (`APP_ENV` defaults to `production`), never falls back to it from Groq or Bedrock, and labels it everywhere as model `fake-deterministic-v1` (`/health`, responses, stored reports, a WARNING log line per call without document text). A plain `up` returns to the real provider.
+
+**AI sidecar environment and models.** `APP_ENV` is `development`, `test`, `staging` or `production`; unset means `production`. The compose stack sets `APP_ENV=development` and the pytest suite runs as `test`; both may use the repository model defaults. `staging` and `production` refuse to start unless `GROQ_MODEL`, `GROQ_MODEL_FAST` and `GROQ_MODEL_ANALYSIS` are set explicitly: which models a deployment uses is a deployment decision, not a code default. At startup a background check asks Groq's model list whether the configured models exist for the key, and `/health` reports it under `model_check`: `ok`; `degraded` (top-level `status` too) with a reason when a model is missing or the key is rejected, logged as ERROR in staging/production and WARNING locally; `unknown` when the list cannot be fetched (network, 429, 5xx), which is retried after a minute and is not treated as invalid; `skipped` for the fake and Bedrock providers. `/health` always answers 200. `LOG_LEVEL` (default `INFO`) sets the level of the sidecar's `hatch.*` loggers, which write to stdout; each LLM call logs one `llm_usage` line with prompt, completion, reasoning and answer tokens (reasoning is part of completion; `None` when the provider does not report it). Logs never contain document text, prompts, keys or model reasoning text.
 `npm run stack -- <command>` is the same CLI. Open <http://localhost:8080>; log in `admin@hatch.local` / `devpass123` (dev-only credentials; the hash is the committed one in `backend/.env.development`).
 
 Requirements: Docker Desktop (Windows/macOS) or Docker Engine (Linux), Node 22. First build takes several minutes (API image `npm ci`, web build); later starts reuse layers.
@@ -153,7 +155,7 @@ Presigned upload URLs are signed for one host that **both** the api container an
 | `postgres` | PostgreSQL 16 + pgvector, `pg_stat_statements` | 5433 | healthcheck, slow-query log > 500 ms |
 | `redis-cache` / `redis-queue` | LRU cache / AOF + noeviction queue | 6379 / 6380 | |
 | `minio` + `createbuckets` | S3-compatible storage, `hatch-uploads`, `hatch-backups` | 9000 / 9001 | |
-| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`); `/health` shows `llm_provider` |
+| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`); `/health` shows `llm_provider`, `app_env` and `model_check` |
 | `mailhog` | SMTP catcher | 8025 | OTP emails |
 | `prometheus`, `alertmanager`, `tempo`, `grafana`, exporters | `--obs` | 9090, 9093, 3200, **3001** | api/worker replicas discovered via DNS; postgres/redis exporters |
 

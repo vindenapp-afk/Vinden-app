@@ -215,7 +215,8 @@ State machine: `pending → ready | failed`. `presign` validates kind/type/size 
 | `queue_jobs` | gauge | queue, state | waiting > 1 000 / 10 000; failed increase |
 | `counter_drift_corrections` | gauge | — | > 100 or absent |
 | `nodejs_eventloop_lag_p99_seconds` | gauge | — | > 0.2 s |
-| `llm_usage` log line | log | operation, model, tokens, latency, finish_reason | cost model input |
+| `llm_usage` log line | log | operation, model, prompt/completion/reasoning/answer tokens, latency, finish_reason | cost model input |
+| `llm_models` log line | log | status (ok / degraded / unknown), app_env, reason | degraded: ERROR in staging/production |
 
 Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`); console exporter is opt-in.
 

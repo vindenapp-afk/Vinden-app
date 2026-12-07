@@ -9,6 +9,8 @@ import {
   useUpdatePortfolio,
 } from "../../services/content.hooks";
 import { useMediaUpload } from "../../services/media.hooks";
+import { githubErrorMessage, type GithubRepo } from "@hatch/api/github";
+import { useGithubRepos, useGithubStatus } from "@hatch/api/github.hooks";
 import { pickImage, type PickedImage } from "../../utils/pickImage";
 import {
   WORK_TYPES,
@@ -35,7 +37,64 @@ type Block = {
   mediaId?: string;
   meta?: Record<string, unknown>;
 };
+const GITHUB_SOURCE = "GitHub project";
+
+/** Repositories shared with the Vinden GitHub App; the commit is locked at publish. */
+function GithubRepoChoices({
+  repoId,
+  setRepoId,
+}: {
+  repoId: string;
+  setRepoId: (id: string) => void;
+}) {
+  const status = useGithubStatus();
+  const s = status.data;
+  const repos = useGithubRepos(!!s?.connected);
+  if (status.isPending) return <Copy muted>Checking GitHub…</Copy>;
+  if (status.isError || !s) return <Copy muted>Could not check your GitHub connection.</Copy>;
+  if (!s.configured) return <Copy muted>GitHub projects are not available yet.</Copy>;
+  if (!s.connected)
+    return (
+      <>
+        <Copy muted>
+          {s.status === "revoked" ? "Your GitHub access expired. " : ""}
+          Connect GitHub from the Vinden web app (Settings, GitHub), then come back.
+        </Copy>
+        <Pill label="GitHub settings" onPress={() => router.push("/settings/github" as any)} />
+      </>
+    );
+  const full = s.projects.used >= s.projects.limit;
+  if (repos.isPending) return <Copy muted>Loading repositories…</Copy>;
+  if (repos.isError) return <Copy muted>{githubErrorMessage(repos.error)}</Copy>;
+  return (
+    <>
+      {repos.data.items.map((r: GithubRepo) => (
+        <Choice
+          key={r.id}
+          label={r.fullName}
+          detail={`${r.private ? "Private" : "Public"} · ${r.defaultBranch}`}
+          selected={repoId === r.id}
+          onPress={() => (full && repoId !== r.id ? undefined : setRepoId(repoId === r.id ? "" : r.id))}
+        />
+      ))}
+      {repos.data.items.length === 0 ? (
+        <Copy muted>No repositories shared with Vinden yet.</Copy>
+      ) : null}
+      <Copy muted>
+        {full
+          ? `You have used all ${s.projects.limit} free project submissions.`
+          : `${s.projects.used} of ${s.projects.limit} free project submissions used. The latest commit is locked when you publish and cannot be changed later.`}
+      </Copy>
+    </>
+  );
+}
+
 const sources = [
+  {
+    label: GITHUB_SOURCE,
+    detail: "A repository you shared with the Vinden GitHub App",
+    key: "",
+  },
   {
     label: "Figma",
     detail: "Design files, prototypes, and case studies",
@@ -110,7 +169,8 @@ export default function PortfolioComposerScreen({
     [coverId, setCoverId] = useState<string | undefined>(initial?.coverMediaId),
     [busy, setBusy] = useState(false),
     [createdId, setCreatedId] = useState(""),
-    [communities, setCommunities] = useState<string[]>([]);
+    [communities, setCommunities] = useState<string[]>([]),
+    [repoId, setRepoId] = useState("");
   const [startDate, setStartDate] = useState<string>(
     String(initial?.startDate || "").slice(0, 10),
   );
@@ -151,7 +211,12 @@ export default function PortfolioComposerScreen({
     authorAvatarUrl: user?.avatarUrl,
     authorUsername: user?.username,
   };
+  const githubRepoId = source === GITHUB_SOURCE && repoId ? repoId : "";
   async function submit(status: "draft" | "published") {
+    if (githubRepoId && status === "draft") {
+      setError("A GitHub project is locked when you publish. Publish the work to submit it.");
+      return;
+    }
     if (!title.trim()) {
       setError("Give your work a title.");
       setStep(1);
@@ -236,6 +301,7 @@ export default function PortfolioComposerScreen({
           )
           .map((b, ordinal) => ({ ...b, ordinal })),
         ...(mediaId ? { coverMediaId: mediaId } : {}),
+        ...(githubRepoId ? { githubRepoId } : {}),
         ...Object.fromEntries(
           Object.entries(links)
             .filter(([, v]) => v.trim())
@@ -350,6 +416,9 @@ export default function PortfolioComposerScreen({
                 onPress={() => setSource(s.label)}
               />
             ))}
+            {source === GITHUB_SOURCE ? (
+              <GithubRepoChoices repoId={repoId} setRepoId={setRepoId} />
+            ) : null}
             {selectedSource?.key ? (
               <Field
                 accessibilityLabel="Source URL"

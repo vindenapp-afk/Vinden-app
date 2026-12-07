@@ -24,6 +24,7 @@ const items: {
     icon: "lock",
     path: "/settings/security",
   },
+  { label: "GitHub", icon: "layers", path: "/settings/github" },
   {
     label: "Data & Legal",
     icon: "communityFeed",

@@ -150,6 +150,8 @@ export class IdentityService {
       });
       await tx.workVouch.deleteMany({ where: { voucherId: userId } });
       await tx.githubConnection.deleteMany({ where: { userId } });
+      // Evidence the candidate shared with companies goes with the account.
+      await tx.applicationEvidence.deleteMany({ where: { application: { applicantId: userId } } });
       await tx.user.update({
         where: { id: userId },
         data: {

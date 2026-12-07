@@ -1324,6 +1324,7 @@ model JobApplication {
   job        Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
   applicant  User        @relation("JobApplicant", fields: [applicantId], references: [id], onDelete: Cascade)
   interviews Interview[] // Stage 8
+  evidence   ApplicationEvidence?
 
   @@unique([jobId, applicantId]) // duplicate apply killed at the constraint
   @@index([applicantId, appliedAt(sort: Desc)]) // applied list
@@ -1681,4 +1682,36 @@ model WorkSubmission {
   @@unique([userId, githubRepoId, commitSha])
   @@index([userId])
   @@map("work_submissions")
+}
+
+// Company delivery (blueprint 2.1): an immutable snapshot of the candidate's
+// evidence (verified works, their public reports, the GitHub submission and
+// commit) taken in the same transaction as the application. The company reads
+// it, never edits it; a database trigger refuses UPDATE. Deleted with the
+// candidate's account (privacy default).
+model ApplicationEvidence {
+  applicationId String   @id @map("application_id") @db.Uuid
+  schemaVersion Int      @map("schema_version")
+  payload       Json
+  payloadSha256 String   @map("payload_sha256") @db.Char(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  application JobApplication      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  accessLog   EvidenceAccessLog[]
+
+  @@map("application_evidence")
+}
+
+// Audit trail: who at the company opened a candidate's evidence, and when.
+model EvidenceAccessLog {
+  id            String   @id @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  viewerId      String   @map("viewer_id") @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  viewedAt      DateTime @default(now()) @map("viewed_at") @db.Timestamptz()
+
+  evidence ApplicationEvidence @relation(fields: [applicationId], references: [applicationId], onDelete: Cascade)
+
+  @@index([applicationId, viewedAt])
+  @@map("evidence_access_log")
 }

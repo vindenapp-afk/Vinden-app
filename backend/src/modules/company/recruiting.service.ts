@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../../lib/db/prisma.service';
 import { StorageService } from '../../lib/storage/storage.service';
 import { withTransaction } from '../../lib/db/transaction.helper';
+import { generateId } from '../../lib/db/id.helper';
 import { assertRecruiter } from '../../lib/company-access';
 import { assertCanPostInCommunity } from '../../lib/community/membership';
 import { JobsService, RecruiterJobsService } from '../jobs';
@@ -110,14 +111,32 @@ export class RecruitingService {
     const core = await this.recruiterJobs.getApplicationCore(applicationId);
     await assertRecruiter(this.prisma, core.job.companyId, userId);
 
-    const [snapshot, resumeUrl, interviews] = await Promise.all([
+    const [snapshot, resumeUrl, interviews, evidence] = await Promise.all([
       this.profile.getApplicantSnapshot(core.applicantId),
       this.resumeUrl(core.resumeMediaId),
       this.prisma.interview.findMany({
         where: { applicationId },
         orderBy: { scheduledAt: 'asc' },
       }),
+      this.prisma.applicationEvidence.findUnique({
+        where: { applicationId },
+        select: { payload: true, payloadSha256: true, createdAt: true },
+      }),
     ]);
+    if (evidence) {
+      // Audit trail of company access to the candidate's evidence (best effort:
+      // a failed log write must not hide the application from the recruiter).
+      await this.prisma.evidenceAccessLog
+        .create({
+          data: {
+            id: generateId(),
+            applicationId,
+            viewerId: userId,
+            companyId: core.job.companyId,
+          },
+        })
+        .catch(() => undefined);
+    }
 
     return {
       applicationId: core.id,
@@ -135,6 +154,15 @@ export class RecruitingService {
         profileCompleteness: core.profileCompletenessScore,
       },
       interviews,
+      // Frozen when the candidate applied; read-only (null for applications
+      // made before evidence snapshots existed).
+      evidence: evidence
+        ? {
+            ...(evidence.payload as object),
+            sha256: evidence.payloadSha256,
+            sharedAt: evidence.createdAt,
+          }
+        : null,
     };
   }
 

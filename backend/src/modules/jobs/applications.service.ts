@@ -10,6 +10,7 @@ import { PrismaService } from '../../lib/db/prisma.service';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { generateId } from '../../lib/db/id.helper';
+import { writeEvidenceSnapshot } from '../../lib/evidence';
 import { CARD_COLS, CardRow, DiscoveryService } from './discovery.service';
 import { ApplyDto, ListJobsDto } from './schemas/job.schema';
 
@@ -63,15 +64,20 @@ export class ApplicationsService {
 
     const applicationId = generateId();
     try {
-      await this.prisma.jobApplication.create({
-        data: {
-          id: applicationId,
-          jobId,
-          applicantId: viewerId,
-          resumeMediaId: resume.resumeMediaId,
-          coverLetter: dto.coverLetter ?? null,
-          status: 'applied',
-        },
+      // The application and the frozen evidence package commit together, so a
+      // company never sees an application without the evidence it was sent.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.jobApplication.create({
+          data: {
+            id: applicationId,
+            jobId,
+            applicantId: viewerId,
+            resumeMediaId: resume.resumeMediaId,
+            coverLetter: dto.coverLetter ?? null,
+            status: 'applied',
+          },
+        });
+        await writeEvidenceSnapshot(tx, applicationId, viewerId);
       });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -97,6 +103,16 @@ export class ApplicationsService {
       select: { id: true, status: true, appliedAt: true, resumeMediaId: true },
     });
     return created;
+  }
+
+  /** What the candidate shared with the company when applying (their own snapshot). */
+  async sharedEvidence(viewerId: string, applicationId: string) {
+    const row = await this.prisma.applicationEvidence.findFirst({
+      where: { applicationId, application: { applicantId: viewerId } },
+      select: { payload: true, payloadSha256: true, createdAt: true },
+    });
+    if (!row) throw new NotFoundException('Application not found');
+    return { ...(row.payload as object), sha256: row.payloadSha256, sharedAt: row.createdAt };
   }
 
   /** WS5.3 — applied list; keeps soft-deleted jobs as tombstones. */

@@ -81,6 +81,11 @@ export class JobsController {
     return this.applications.appliedList(user.userId, query);
   }
 
+  @Get('applied/:applicationId/evidence')
+  sharedEvidence(@CurrentUser() user: Principal, @Param('applicationId') applicationId: string) {
+    return this.applications.sharedEvidence(user.userId, applicationId);
+  }
+
   @Get(':id')
   detail(@CurrentUser() user: Principal, @Param('id') id: string) {
     return this.discovery.getDetail(user.userId, id);

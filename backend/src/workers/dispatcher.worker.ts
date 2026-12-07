@@ -128,6 +128,8 @@ export class DispatcherWorker extends WorkerHost {
     // A failed/unverifiable run leaves the work UNPUBLISHED, so silence is not
     // an option any more — the owner is notified to fix the source and retry.
     ['work.verification.failed', [QUEUES.NOTIFICATIONS]],
+    // Blueprint 5: the assessment report built when the interview ends.
+    ['work.assessment.ready', [QUEUES.NOTIFICATIONS]],
 
     // Test event (kept for integration testing)
     ['sample.test_event', [QUEUES.NOTIFICATIONS]],

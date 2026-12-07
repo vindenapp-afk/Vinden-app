@@ -478,6 +478,7 @@ model User {
   githubConnection         GithubConnection?
   workSubmissions          WorkSubmission[]
   aiInterviews             AiInterviewSession[]
+  assessmentReports        AssessmentReport[]
   // Stage 7: Jobs & ATS
   createdCompanies         Company[]                 @relation("CompanyCreator")
   hiringContactJobs        Job[]                     @relation("JobHiringContact")
@@ -880,6 +881,7 @@ model Post {
   workVerification WorkVerification?
   workSubmission   WorkSubmission?
   aiInterview      AiInterviewSession?
+  assessmentReport AssessmentReport?
 
   @@index([visibility, createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
@@ -1818,4 +1820,27 @@ model AiProviderCall {
 
   @@unique([sessionId, turnIdx, kind, attempt])
   @@map("ai_provider_calls")
+}
+
+// Role-specific assessment report (blueprint section 5), built once when the
+// work's interview ends. Traceable to the submitted commit, the verification
+// run and the interview session. `report` holds the company view; the
+// candidate view is derived from it and never includes company-only fields.
+model AssessmentReport {
+  id           String   @id @db.Uuid
+  postId       String   @unique @map("post_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  sessionId    String?  @unique @map("session_id") @db.Uuid
+  commitSha    String?  @map("commit_sha") @db.Char(40)
+  roleFamily   String   @map("role_family") @db.VarChar(20)
+  version      String   @db.VarChar(30)
+  report       Json
+  roleFitScore Int?     @map("role_fit_score")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("assessment_reports")
 }

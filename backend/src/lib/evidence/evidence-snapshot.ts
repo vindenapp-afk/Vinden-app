@@ -8,7 +8,8 @@ import { VERIFIED_THRESHOLD } from '../verification/constants';
  * one-time GitHub submission they were verified at. Never included: raw
  * sidecar output (stepOutputs), failure reasons, emails, tokens.
  */
-export const EVIDENCE_SCHEMA_VERSION = 1;
+/** v2: each work also carries its assessment report (company view) if one exists. */
+export const EVIDENCE_SCHEMA_VERSION = 2;
 /** Upper bound on works in one package (the per-user work cap is 20). */
 const MAX_WORKS = 20;
 
@@ -41,6 +42,8 @@ export interface EvidenceWorkRow {
     commitSha: string;
     lockedAt: Date;
   } | null;
+  /** Company view of the assessment report, as stored. */
+  assessment?: unknown | null;
 }
 
 export interface EvidencePayload {
@@ -73,6 +76,7 @@ export interface EvidencePayload {
       reportVersion: string;
       completedAt: string | null;
     };
+    assessment: unknown | null;
   }>;
 }
 
@@ -110,6 +114,7 @@ export function toEvidencePayload(rows: EvidenceWorkRow[], capturedAt: Date): Ev
         reportVersion: r.verification.reportVersion,
         completedAt: r.verification.completedAt?.toISOString() ?? null,
       },
+      assessment: r.assessment ?? null,
     }));
   return { schemaVersion: EVIDENCE_SCHEMA_VERSION, capturedAt: capturedAt.toISOString(), works };
 }
@@ -171,6 +176,7 @@ export async function loadEvidenceRows(db: Db, userId: string): Promise<Evidence
           lockedAt: true,
         },
       },
+      assessmentReport: { select: { report: true } },
     },
   });
   const ids = posts.map((p) => p.id);
@@ -193,6 +199,7 @@ export async function loadEvidenceRows(db: Db, userId: string): Promise<Evidence
       skills: byPost.get(p.id) ?? [],
       verification: { ...p.workVerification!, sourceType: p.workVerification!.sourceType },
       submission: p.workSubmission,
+      assessment: p.assessmentReport?.report ?? null,
     }));
 }
 

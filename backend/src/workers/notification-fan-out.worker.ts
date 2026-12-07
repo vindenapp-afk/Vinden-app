@@ -77,6 +77,7 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
       case 'account.export_ready': // Stage 10: actor-less (ExportWorker-emitted)
       case 'work.verification.completed': // Vinden V1: actor-less (VerificationWorker-emitted)
       case 'work.verification.failed': // …and notified too: it leaves the work unpublished
+      case 'work.assessment.ready': // actor-less (AssessmentService-emitted)
         recipientId = (event.payload as any)?.targetUserId;
         break;
       default:
@@ -370,6 +371,8 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
         return (payload as { verified?: boolean })?.verified
           ? 'Your work is verified and now live'
           : 'Your work didn’t pass verification — update it to publish';
+      case 'work.assessment.ready':
+        return 'Your project assessment report is ready';
       case 'work.verification.failed':
         // A provider/sidecar outage is never the author's fault: say so, and
         // that the work is safe, instead of asking them to change it.

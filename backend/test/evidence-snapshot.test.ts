@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canonicalJson,
+  EVIDENCE_SCHEMA_VERSION,
   EvidenceWorkRow,
   payloadSha256,
   toEvidencePayload,
@@ -43,7 +44,8 @@ const row = (over: Partial<EvidenceWorkRow> = {}, confidence = 72): EvidenceWork
 
 test('only verified works go into the package, with the submission commit', () => {
   const p = toEvidencePayload([row(), row({ postId: 'p2' }, 40)], new Date('2026-12-08T00:00:00Z'));
-  assert.equal(p.schemaVersion, 1);
+  assert.equal(p.schemaVersion, EVIDENCE_SCHEMA_VERSION);
+  assert.equal(p.works[0].assessment, null);
   assert.deepEqual(
     p.works.map((w) => w.postId),
     ['p1'],

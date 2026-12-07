@@ -23,6 +23,8 @@ const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   verification: { limit: 5, windowMs: 86_400_000 },
   // GitHub connect/complete: each start writes a state key and calls GitHub.
   github: { limit: 20, windowMs: 3_600_000 },
+  // AI interview start/answer: each call reaches paid providers.
+  interview: { limit: 60, windowMs: 3_600_000 },
 };
 
 @Injectable()

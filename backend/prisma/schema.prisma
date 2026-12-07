@@ -477,6 +477,7 @@ model User {
   blocksReceived           UserBlock[]               @relation("BlockBlocked")
   githubConnection         GithubConnection?
   workSubmissions          WorkSubmission[]
+  aiInterviews             AiInterviewSession[]
   // Stage 7: Jobs & ATS
   createdCompanies         Company[]                 @relation("CompanyCreator")
   hiringContactJobs        Job[]                     @relation("JobHiringContact")
@@ -878,6 +879,7 @@ model Post {
   // Vinden V1 — one verification report per work (upserted on re-verify)
   workVerification WorkVerification?
   workSubmission   WorkSubmission?
+  aiInterview      AiInterviewSession?
 
   @@index([visibility, createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
@@ -1714,4 +1716,106 @@ model EvidenceAccessLog {
 
   @@index([applicationId, viewedAt])
   @@map("evidence_access_log")
+}
+
+enum AiInterviewStatus {
+  in_progress
+  completed
+  budget_exhausted // stopped cleanly: the next step would have exceeded the budget
+  abandoned
+
+  @@map("ai_interview_status")
+}
+
+enum AiInterviewTurnStatus {
+  asked
+  answered // answer stored, evaluation pending or being retried
+  evaluated
+
+  @@map("ai_interview_turn_status")
+}
+
+enum AiProviderCallKind {
+  stt
+  llm
+  tts
+
+  @@map("ai_provider_call_kind")
+}
+
+enum AiProviderCallStatus {
+  reserved
+  settled
+  failed
+
+  @@map("ai_provider_call_status")
+}
+
+// AI interview (blueprint section 4): one session per submitted work (the
+// one-time rule), grounded in its verification. Budget in paise (1200 = Rs 12)
+// is enforced by reserving each step's estimated cost before the call.
+model AiInterviewSession {
+  id                   String            @id @db.Uuid
+  postId               String            @unique @map("post_id") @db.Uuid
+  userId               String            @map("user_id") @db.Uuid
+  roleFamily           String            @map("role_family") @db.VarChar(20)
+  status               AiInterviewStatus @default(in_progress)
+  budgetPaise          Int               @map("budget_paise")
+  spentPaise           Int               @default(0) @map("spent_paise")
+  reservedPaise        Int               @default(0) @map("reserved_paise")
+  maxQuestions         Int               @map("max_questions")
+  maxDurationSec       Int               @map("max_duration_sec")
+  consentPolicyVersion String?           @map("consent_policy_version") @db.VarChar(40)
+  consentedAt          DateTime?         @map("consented_at") @db.Timestamptz()
+  startedAt            DateTime          @default(now()) @map("started_at") @db.Timestamptz()
+  lastActivityAt       DateTime          @default(now()) @map("last_activity_at") @db.Timestamptz()
+  completedAt          DateTime?         @map("completed_at") @db.Timestamptz()
+
+  post  Post              @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns AiInterviewTurn[]
+  calls AiProviderCall[]
+
+  @@index([userId])
+  @@map("ai_interview_sessions")
+}
+
+model AiInterviewTurn {
+  sessionId   String                @map("session_id") @db.Uuid
+  idx         Int
+  question    String
+  focus       String                @db.VarChar(30)
+  answer      String?
+  status      AiInterviewTurnStatus @default(asked)
+  evaluation  Json?
+  askedAt     DateTime              @default(now()) @map("asked_at") @db.Timestamptz()
+  answeredAt  DateTime?             @map("answered_at") @db.Timestamptz()
+  evaluatedAt DateTime?             @map("evaluated_at") @db.Timestamptz()
+
+  session AiInterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, idx])
+  @@map("ai_interview_turns")
+}
+
+// Cost ledger: one row per provider call attempt. The unique key means a retry
+// or a resume can never bill the same step twice.
+model AiProviderCall {
+  id             String               @id @db.Uuid
+  sessionId      String               @map("session_id") @db.Uuid
+  turnIdx        Int                  @map("turn_idx") // -1 = the opening question
+  kind           AiProviderCallKind
+  provider       String               @db.VarChar(40)
+  attempt        Int
+  units          Float?
+  estimatedPaise Int                  @map("estimated_paise")
+  actualPaise    Int?                 @map("actual_paise")
+  status         AiProviderCallStatus @default(reserved)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+  settledAt      DateTime?            @map("settled_at") @db.Timestamptz()
+
+  session AiInterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, turnIdx, kind, attempt])
+  @@map("ai_provider_calls")
 }

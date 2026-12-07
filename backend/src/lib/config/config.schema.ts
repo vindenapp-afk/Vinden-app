@@ -38,6 +38,11 @@ export const configSchema = z
     GITHUB_TOKEN_ENC_KEY: z.preprocess(blankAsUnset, z.string().optional()),
     // Free one-time GitHub project submissions per user (paid expansion later).
     FREE_PROJECT_LIMIT: z.coerce.number().int().min(0).max(100).default(3),
+    // AI interview (blueprint 4): budget in paise (1200 = Rs 12), question and
+    // duration caps. The budget is a hard ceiling enforced by reservation.
+    INTERVIEW_BUDGET_PAISE: z.coerce.number().int().min(1).max(100_000).default(1200),
+    INTERVIEW_MAX_QUESTIONS: z.coerce.number().int().min(1).max(20).default(6),
+    INTERVIEW_MAX_DURATION_SEC: z.coerce.number().int().min(60).max(7200).default(1800),
 
     // Stage 10: one image, two ECS services. `api` serves HTTP/WS and registers
     // NO BullMQ workers; `worker` runs the workers (+ health/metrics) and no

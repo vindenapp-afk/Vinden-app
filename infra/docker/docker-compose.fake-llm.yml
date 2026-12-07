@@ -1,5 +1,5 @@
 # Local/E2E overlay: the AI sidecar answers with the deterministic fake LLM
-# (backend/ai-service/app/fake_llm.py) instead of Groq or Bedrock. PDF/PPTX
+# (services/ai/app/fake_llm.py) instead of Groq or Bedrock. PDF/PPTX
 # extraction, Nest scoring, the publish gate and notifications stay real.
 #
 #   node scripts/stack/stack.mjs up --fake-llm     # on

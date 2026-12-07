@@ -8,7 +8,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Context:** API, browser, native UI and an earlier nested Expo app had divergent histories and dependency/layout conventions.
 
-**Decision:** keep root npm workspaces for `backend`, `frontend`, `mobile` and `packages/api` (the `design-system` workspace was removed on 7 Nov 2026; its used subset moved to `mobile/src/ui`); platform infrastructure lives at `infra/`. Browser is Vite/React; the current root-level Expo app is a new client, not the removed `backend/frontend` app.
+**Decision:** keep root npm workspaces for `services/api`, `apps/web`, `apps/mobile` and `packages/api-client` (folders renamed from `backend`, `frontend`, `mobile`, `packages/api` on 9 Dec 2026) (the `design-system` workspace was removed on 7 Nov 2026; its used subset moved to `apps/mobile/src/ui`); platform infrastructure lives at `infra/`. Browser is Vite/React; the current root-level Expo app is a new client, not the removed `backend/frontend` app.
 
 **Reasoning/alternatives:** shared API hooks and compatible dependency resolution reduce duplicated networking and version drift. A single UI implementation was not selected; separate clients allow native and browser behavior. Separate repositories or vendored UI/API copies would add synchronization work.
 
@@ -50,7 +50,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Reasoning/alternatives:** moving every marker after the effect allows duplicates; keeping a marker before it allows crash loss. A global Redis-only or blanket exactly-once claim is insufficient.
 
-**Update (12 Oct 2026):** every base-class consumer now uses a renewed lease plus a post-effect completion marker (a dead worker's event is re-driven after lease expiry; at-least-once, so push/export can rarely repeat). `work.submitted` writes its row and outbox record in one transaction. Delivered outbox rows are kept 7 days, then swept. **Queue loss is recoverable:** `backend/scripts/replay-outbox.ts --since <t> --apply` resets delivery for the window; deterministic job ids and replay-safe consumers make it idempotent (verified: flush the queue, effects lost, replay, recovered; a second replay creates no duplicates).
+**Update (12 Oct 2026):** every base-class consumer now uses a renewed lease plus a post-effect completion marker (a dead worker's event is re-driven after lease expiry; at-least-once, so push/export can rarely repeat). `work.submitted` writes its row and outbox record in one transaction. Delivered outbox rows are kept 7 days, then swept. **Queue loss is recoverable:** `services/api/scripts/replay-outbox.ts --since <t> --apply` resets delivery for the window; deterministic job ids and replay-safe consumers make it idempotent (verified: flush the queue, effects lost, replay, recovered; a second replay creates no duplicates).
 
 **Consequences:** at-least-once means each new consumer must document its replay story (SQL receipt, guarded write or lease). Provider calls may repeat after crashes. ElastiCache has no AOF, so queue durability on AWS relies on the replay tool plus failover notifications (D9).
 
@@ -148,7 +148,7 @@ Low priority; none blocks a staging deploy.
 | Earlier claim | Current interpretation |
 |---|---|
 | Three-package monorepo | Five workspaces, including mobile and shared API |
-| Removed nested Expo means no mobile client | Root `mobile/` is the current Expo app |
+| Removed nested Expo means no mobile client | Root `apps/mobile/` is the current Expo app |
 | Web auth deferred / Clerk required | Real email/OTP/reset and optional Google with local JWT/SQL sessions |
 | Stateless single-admin JWTs with no session controls | SQL-backed sessions and revocation are implemented |
 | Nested CI/deploy workflows run from repository root | All workflows now live in the root `.github/` (`ci`, `cd`, `design-system`); the nested copies were removed |

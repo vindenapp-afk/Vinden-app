@@ -8,19 +8,19 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 
 | Directory | Where to work |
 |---|---|
-| `backend/src/modules/` | Controllers, Zod DTOs, domain services |
-| `backend/src/lib/`, `common/`, `workers/` | Infrastructure, guards/interceptors, asynchronous effects |
-| `backend/prisma/` | Authoritative data model/migrations |
-| `backend/ai-service/` | Private FastAPI app, extraction/adapters/provider mocks |
-| `frontend/src/features/`, `components/`, `state/` | Browser screens, UI and client lifecycle |
-| `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
-| `packages/api/src/` | Shared fetch clients, hooks and response mapping |
-| `mobile/src/ui/` | Mobile UI kit: restyle theme, tokens and atoms (formerly `design-system/`) |
+| `services/api/src/modules/` | Controllers, Zod DTOs, domain services |
+| `services/api/src/lib/`, `common/`, `workers/` | Infrastructure, guards/interceptors, asynchronous effects |
+| `services/api/prisma/` | Authoritative data model/migrations |
+| `services/ai/` | Private FastAPI app, extraction/adapters/provider mocks |
+| `apps/web/src/features/`, `components/`, `state/` | Browser screens, UI and client lifecycle |
+| `apps/mobile/app/`, `apps/mobile/src/` | Expo routes and native implementations |
+| `packages/api-client/src/` | Shared fetch clients, hooks and response mapping |
+| `apps/mobile/src/ui/` | Mobile UI kit: restyle theme, tokens and atoms (formerly `design-system/`) |
 | `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`), CI scripts (`scripts/ci`), QA tooling (`scripts/qa`). The AWS Terraform/deploy scripts and the observability stack are removed (git tags `aws-infra-archive-2026-10-25`, `tooling-cleanup-2026-10-25`) |
 
 ## Environment setup
 
-Copy examples to local `.env` files only if absent; do not replace existing credentials. Backend schema: [config.schema.ts](../backend/src/lib/config/config.schema.ts). Do not print `.env` contents into reports. Local sample secrets are not production-safe credentials.
+Copy examples to local `.env` files only if absent; do not replace existing credentials. Backend schema: [config.schema.ts](../services/api/src/lib/config/config.schema.ts). Do not print `.env` contents into reports. Local sample secrets are not production-safe credentials.
 
 | Package / settings | Purpose |
 |---|---|
@@ -51,7 +51,7 @@ docker compose -f infra/docker/docker-compose.yml up -d
 
 The `createbuckets` service provisions the development upload bucket. Compose ports: PostgreSQL 5433, cache Redis 6379, queue Redis 6380, MinIO 9000/9001, SMTP/MailHog 1025/8025 and AI 8000. The default Compose file does not run the NestJS API.
 
-In `backend/`:
+In `services/api/`:
 
 ```sh
 npx prisma generate
@@ -62,13 +62,13 @@ npm run dev
 
 Use seed only with a local development DB. For a schema change, use `npm run prisma:migrate` in your development database, inspect generated SQL, and test fresh migrations in disposable containers. Never reset a shared or production database to make a test pass.
 
-Browser from root: `npm run dev --workspace frontend`. Open `http://localhost:5173`. Vite proxies `/api` and `/socket.io` to port 3000. If configuring an absolute API origin, configure backend CORS appropriately.
+Browser from root: `npm run dev --workspace apps/web`. Open `http://localhost:5173`. Vite proxies `/api` and `/socket.io` to port 3000. If configuring an absolute API origin, configure backend CORS appropriately.
 
 ## Mobile: Expo Go on a physical phone (default)
 
 Day-to-day mobile work runs in **Expo Go** on a physical Android phone. No emulator, Android Studio or Gradle build is needed. The app works in Expo Go because all of its native code ships inside Expo Go: Expo SDK 57 modules, `react-native-screens`, `react-native-gesture-handler`, `react-native-safe-area-context` and `react-native-svg`. There is no `expo-dev-client`, and there is no committed `android/` or `ios/` project. Verified on an Android phone on 12 October 2026.
 
-| Command (in `mobile/`) | What it does |
+| Command (in `apps/mobile/`) | What it does |
 |---|---|
 | `npm start` | `expo start --go`: Metro dev server for Expo Go; scan the QR code with Expo Go |
 | `npm run start:lan` | Same, bound to the LAN on port 8082. Use this for a phone on the same Wi-Fi |
@@ -76,7 +76,7 @@ Day-to-day mobile work runs in **Expo Go** on a physical Android phone. No emula
 | `npm run typecheck` | `tsc --noEmit` for the app and `@hatch/api` |
 | `npm run android:native` / `ios:native` | `expo run:<platform>`: a full native build (prebuild + Gradle/Xcode) that installs on an emulator or device. Only needed for release work or for a native module Expo Go does not contain |
 
-**Configuration.** Copy `mobile/.env.example` to `mobile/.env` when absent. `EXPO_PUBLIC_*` values are **inlined when Metro bundles**, so restart with `npx expo start --go --clear` after changing them.
+**Configuration.** Copy `apps/mobile/.env.example` to `apps/mobile/.env` when absent. `EXPO_PUBLIC_*` values are **inlined when Metro bundles**, so restart with `npx expo start --go --clear` after changing them.
 
 | Target | `EXPO_PUBLIC_API_URL` | `EXPO_PUBLIC_WS_URL` |
 |---|---|---|
@@ -98,8 +98,8 @@ Day-to-day mobile work runs in **Expo Go** on a physical Android phone. No emula
 - Expo Go supports one SDK at a time. "Incompatible SDK version" means the installed Expo Go doesn't match SDK 57.
 
 **Development token.** `EXPO_PUBLIC_DEV_TOKEN` (mobile) and `VITE_DEV_TOKEN` (web) let a development build start signed in. Never set them when building a release.
-- **Mobile:** `mobile/src/utils/config.ts` reads the token only when `__DEV__` is true (`typeof __DEV__ !== 'undefined' && __DEV__`, so non-React-Native importers such as the frontend tests don't crash).
-- **Web:** `frontend/src/utils/config.js` reads it only when `import.meta.env.DEV` is true. Every variable is read as `import.meta.env.VITE_X`, never through a saved `import.meta.env` object, which would inline every `VITE_*` value into production bundles.
+- **Mobile:** `apps/mobile/src/utils/config.ts` reads the token only when `__DEV__` is true (`typeof __DEV__ !== 'undefined' && __DEV__`, so non-React-Native importers such as the frontend tests don't crash).
+- **Web:** `apps/web/src/utils/config.js` reads it only when `import.meta.env.DEV` is true. Every variable is read as `import.meta.env.VITE_X`, never through a saved `import.meta.env` object, which would inline every `VITE_*` value into production bundles.
 - **CI:** guards both production bundles (see [QUALITY](QUALITY.md#release-bundle-guards)).
 
 Use only throwaway local tokens.
@@ -132,12 +132,12 @@ node scripts/stack/stack.mjs up --fake-llm   # same, with the deterministic fake
 STACK_URL=http://localhost:8080 node scripts/stack/e2e.mjs   # multi-user product E2E
 ```
 
-**Fake LLM (local/E2E only).** `--fake-llm` adds `infra/docker/docker-compose.fake-llm.yml`, which sets `LLM_PROVIDER=fake` and `APP_ENV=development` on the sidecar. Answers come from rules over the input text (`backend/ai-service/app/fake_llm.py`) in the real response shape; PDF/PPTX extraction, Nest scoring, the publish gate and notifications stay real, so the E2E can prove a verified work goes public and a weak one does not. The sidecar refuses to start with `LLM_PROVIDER=fake` unless `APP_ENV` is `development` or `test` (`APP_ENV` defaults to `production`), never falls back to it from Groq or Bedrock, and labels it everywhere as model `fake-deterministic-v1` (`/health`, responses, stored reports, a WARNING log line per call without document text). A plain `up` returns to the real provider.
+**Fake LLM (local/E2E only).** `--fake-llm` adds `infra/docker/docker-compose.fake-llm.yml`, which sets `LLM_PROVIDER=fake` and `APP_ENV=development` on the sidecar. Answers come from rules over the input text (`services/ai/app/fake_llm.py`) in the real response shape; PDF/PPTX extraction, Nest scoring, the publish gate and notifications stay real, so the E2E can prove a verified work goes public and a weak one does not. The sidecar refuses to start with `LLM_PROVIDER=fake` unless `APP_ENV` is `development` or `test` (`APP_ENV` defaults to `production`), never falls back to it from Groq or Bedrock, and labels it everywhere as model `fake-deterministic-v1` (`/health`, responses, stored reports, a WARNING log line per call without document text). A plain `up` returns to the real provider.
 
 **AI sidecar environment and models.** `APP_ENV` is `development`, `test`, `staging` or `production`; unset means `production`. The compose stack sets `APP_ENV=development` and the pytest suite runs as `test`; both may use the repository model defaults. `staging` and `production` refuse to start unless `GROQ_MODEL`, `GROQ_MODEL_FAST` and `GROQ_MODEL_ANALYSIS` are set explicitly: which models a deployment uses is a deployment decision, not a code default. At startup a background check asks Groq's model list whether the configured models exist for the key, and `/health` reports it under `model_check`: `ok`; `degraded` (top-level `status` too) with a reason when a model is missing or the key is rejected, logged as ERROR in staging/production and WARNING locally; `unknown` when the list cannot be fetched (network, 429, 5xx), which is retried after a minute and is not treated as invalid; `skipped` for the fake and Bedrock providers. `/health` always answers 200. `LOG_LEVEL` (default `INFO`) sets the level of the sidecar's `hatch.*` loggers, which write to stdout; each LLM call logs one `llm_usage` line with prompt, completion, reasoning and answer tokens (reasoning is part of completion; `None` when the provider does not report it). Logs never contain document text, prompts, keys or model reasoning text.
 
-**AI provider failures and recovery.** The sidecar classifies every Groq / Bedrock error (`backend/ai-service/app/provider_errors.py`) and answers with a stable `reason`: `llm_auth_failed` (401/403) and `llm_model_unavailable` (404, retired model) are provider configuration errors; `llm_request_rejected` (other 4xx) is permanent too; `llm_rate_limited` (429, `Retry-After` passed on), `llm_timeout` and `llm_unavailable` (connection failure, 5xx) are transient; `llm_invalid_output` (502) is an unusable model answer. Each failure logs one `llm_provider_error` line (reason, provider status, exception type; never the provider message). The provider SDKs make one attempt per call (`LLM_MAX_RETRIES=0`, `LLM_TIMEOUT_S=20`) because BullMQ owns retries. The verification worker (`backend/src/lib/verification/sidecar-failures.ts`) records configuration errors and rejected requests on the first attempt and fails the job with `UnrecoverableError` (still captured in the DLQ), retries invalid output once, and retries transient failures up to 3 attempts with exponential backoff from 2 s, waiting at least the provider's `Retry-After` (capped at 60 s). The run ends `failed` with that reason and the work stays unpublished. The author is told verification is temporarily unavailable and that the work is saved and private, never to update the work; web and mobile show "Verification temporarily unavailable". Once the key or the model ids are fixed, requeue the affected works from `backend/`: `npx ts-node --transpile-only scripts/requeue-provider-failures.ts` lists them (dry run, the default), `--apply` requeues them. It only touches runs that are `failed` with `llm_auth_failed` / `llm_model_unavailable` on live works, refuses to apply unless the sidecar `/health` reports `model_check` `ok` (or `skipped`; `--force` overrides), flips each run `failed → processing` and records `work.verification.requested` in one guarded transaction, so a second run requeues nothing. Options: `--reason`, `--since <iso>`, `--post <id,id>`, `--limit <n>`. Publication stays with the worker's publish gate. Résumé parsing uses the same taxonomy: configuration errors are not retried and the résumé shows `service_unavailable`.
-`npm run stack -- <command>` is the same CLI. Open <http://localhost:8080>; log in `admin@hatch.local` / `devpass123` (dev-only credentials; the hash is the committed one in `backend/.env.development`).
+**AI provider failures and recovery.** The sidecar classifies every Groq / Bedrock error (`services/ai/app/provider_errors.py`) and answers with a stable `reason`: `llm_auth_failed` (401/403) and `llm_model_unavailable` (404, retired model) are provider configuration errors; `llm_request_rejected` (other 4xx) is permanent too; `llm_rate_limited` (429, `Retry-After` passed on), `llm_timeout` and `llm_unavailable` (connection failure, 5xx) are transient; `llm_invalid_output` (502) is an unusable model answer. Each failure logs one `llm_provider_error` line (reason, provider status, exception type; never the provider message). The provider SDKs make one attempt per call (`LLM_MAX_RETRIES=0`, `LLM_TIMEOUT_S=20`) because BullMQ owns retries. The verification worker (`services/api/src/lib/verification/sidecar-failures.ts`) records configuration errors and rejected requests on the first attempt and fails the job with `UnrecoverableError` (still captured in the DLQ), retries invalid output once, and retries transient failures up to 3 attempts with exponential backoff from 2 s, waiting at least the provider's `Retry-After` (capped at 60 s). The run ends `failed` with that reason and the work stays unpublished. The author is told verification is temporarily unavailable and that the work is saved and private, never to update the work; web and mobile show "Verification temporarily unavailable". Once the key or the model ids are fixed, requeue the affected works from `services/api/`: `npx ts-node --transpile-only scripts/requeue-provider-failures.ts` lists them (dry run, the default), `--apply` requeues them. It only touches runs that are `failed` with `llm_auth_failed` / `llm_model_unavailable` on live works, refuses to apply unless the sidecar `/health` reports `model_check` `ok` (or `skipped`; `--force` overrides), flips each run `failed → processing` and records `work.verification.requested` in one guarded transaction, so a second run requeues nothing. Options: `--reason`, `--since <iso>`, `--post <id,id>`, `--limit <n>`. Publication stays with the worker's publish gate. Résumé parsing uses the same taxonomy: configuration errors are not retried and the résumé shows `service_unavailable`.
+`npm run stack -- <command>` is the same CLI. Open <http://localhost:8080>; log in `admin@hatch.local` / `devpass123` (dev-only credentials; the hash is the committed one in `services/api/.env.development`).
 
 Requirements: Docker Desktop (Windows/macOS) or Docker Engine (Linux), Node 22. First build takes several minutes (API image `npm ci`, web build); later starts reuse layers.
 
@@ -157,7 +157,7 @@ Presigned upload URLs are signed for one host that **both** the api container an
 | `postgres` | PostgreSQL 16 + pgvector, `pg_stat_statements` | 5433 | healthcheck, slow-query log > 500 ms |
 | `redis-cache` / `redis-queue` | LRU cache / AOF + noeviction queue | 6379 / 6380 | |
 | `minio` + `createbuckets` | S3-compatible storage, `hatch-uploads`, `hatch-backups` | 9000 / 9001 | |
-| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`); `/health` shows `llm_provider`, `app_env` and `model_check` |
+| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`services/ai/.env`); `/health` shows `llm_provider`, `app_env` and `model_check` |
 | `mailhog` | SMTP catcher | 8025 | OTP emails |
 | `prometheus`, `alertmanager`, `tempo`, `grafana`, exporters | `--obs` | 9090, 9093, 3200, **3001** | api/worker replicas discovered via DNS; postgres/redis exporters |
 
@@ -208,7 +208,7 @@ median 82 ms, p95 332 ms, max 548 ms, **0 % errors**, 600 checks all green. The 
 | Symptom | Cause | Fix |
 |---|---|---|
 | Upload `PUT` fails / `complete` 503 | presign host unreachable from where the PUT runs | set `S3_PUBLIC_HOST` (Linux) |
-| `npm ci` fails in the api build | `backend/package-lock.json` out of sync (generate it with the **same npm major as the image**: run `npm install --package-lock-only` inside `node:22-alpine`) | regenerate lockfile |
+| `npm ci` fails in the api build | `services/api/package-lock.json` out of sync (generate it with the **same npm major as the image**: run `npm install --package-lock-only` inside `node:22-alpine`) | regenerate lockfile |
 | Everything 429 | one identity above 100 req/min | `bypass on` for load/chaos; never in production |
 | Port in use (3000/8080/5433…) | a host-run API/dev server | stop it; the stack uses 8080 for the app |
 | `compose up` waits on `migrate` | schema migration failing | `docker compose -f infra/docker/docker-compose.yml logs migrate` |
@@ -220,15 +220,15 @@ Single AZ; no TLS; MinIO instead of S3/CloudFront (so `NODE_ENV=staging` — `pr
 
 Run commands from the directory shown; use separate commands so one failure is not hidden by a later successful command in PowerShell.
 
-**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts frontend/src frontend/e2e frontend/vitest.config.js frontend/playwright.config.js backend/ai-service/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `backend/package.json` and `frontend/package.json`. The checks that remain are typecheck, lint, builds, the backend `node --test` suite (`backend/test`: provider failure handling), the ai-service pytest suite (`backend/ai-service/tests`), the `@hatch/api` route contract and mapper tests, the mobile contrast check, the release-bundle guards and the secret scan.
+**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- services/api/src services/api/test services/api/jest.config.ts services/api/jest.integration.config.ts apps/web/src apps/web/e2e apps/web/vitest.config.js apps/web/playwright.config.js services/ai/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `services/api/package.json` and `apps/web/package.json`. The checks that remain are typecheck, lint, builds, the backend `node --test` suite (`services/api/test`: provider failure handling), the ai-service pytest suite (`services/ai/tests`), the `@hatch/api` route contract and mapper tests, the mobile contrast check, the release-bundle guards and the secret scan.
 
 | Directory | Commands / intent |
 |---|---|
-| `backend/` | `npm run typecheck`, `npm run lint`, `npm run build`, `npm test` (verification failure handling and the requeue command; the BullMQ retry cases need the queue Redis on 6380 and are skipped without it) |
-| `frontend/` | `npm run lint`, `npm run build` |
-| `mobile/` | `npm run typecheck`; `npx expo export --platform web --platform android --output-dir ../.local/exports` |
-| `mobile/` | `npm run check:contrast` — WCAG AA pairs for the base and branded light/dark themes |
-| `packages/api/` | `npm run typecheck`, `npm test` (route contract + mappers) |
+| `services/api/` | `npm run typecheck`, `npm run lint`, `npm run build`, `npm test` (verification failure handling and the requeue command; the BullMQ retry cases need the queue Redis on 6380 and are skipped without it) |
+| `apps/web/` | `npm run lint`, `npm run build` |
+| `apps/mobile/` | `npm run typecheck`; `npx expo export --platform web --platform android --output-dir ../.local/exports` |
+| `apps/mobile/` | `npm run check:contrast` — WCAG AA pairs for the base and branded light/dark themes |
+| `packages/api-client/` | `npm run typecheck`, `npm test` (route contract + mappers) |
 | Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
 | Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
 | Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation. It runs in the CI `tooling` job |
@@ -240,11 +240,11 @@ Run commands from the directory shown; use separate commands so one failure is n
 - Use DTO schemas for validation and service-level authorization. Cross-module imports go through public barrels. Do not bypass global guards to hide an auth bug.
 - Keep session/query/socket state isolated across logout/login; ensure mutations invalidate related profile/feed/community/notification views.
 - For effects that must survive retries, use transactions, operation/outbox records and effect-specific receipts. A Redis claim alone is not proof of a completed external effect.
-- Native UI lives in `mobile/src/ui` (theme, tokens, atoms) with brand overrides in `mobile/src/brand/brandTheme.ts`. `mobile/src/ui/theme/tokens.ts` is the hand-maintained source of colours, spacing and text variants; use semantic theme keys in components, compose existing atoms, and cover loading/empty/error/overflow states. Use accessible controls and at least 44-point touch targets.
-- After changing a colour, run `npm run check:contrast -w mobile`. The former design-system specs, registry and token generator were removed on 7 Nov 2026 (git history before `d7bf223`).
+- Native UI lives in `apps/mobile/src/ui` (theme, tokens, atoms) with brand overrides in `apps/mobile/src/brand/brandTheme.ts`. `apps/mobile/src/ui/theme/tokens.ts` is the hand-maintained source of colours, spacing and text variants; use semantic theme keys in components, compose existing atoms, and cover loading/empty/error/overflow states. Use accessible controls and at least 44-point touch targets.
+- After changing a colour, run `npm run check:contrast -w apps/mobile`. The former design-system specs, registry and token generator were removed on 7 Nov 2026 (git history before `d7bf223`).
 - Component acceptance also requires frontmatter/anatomy/token/state coverage, a matching export, registry/gallery inclusion, Dynamic Type/reduced-motion support, and visual comparisons. The historical UI target was at most 2% pixel deviation with golden fixtures; a ready harness without captured fixtures does not meet that target.
 - Reference screen assets/inventory support comparisons; no pixel-accuracy claim is valid without actual comparisons. Graphik is licensed and absent; current Inter fallback is deliberate.
-- Git: `main` is the integration branch; work on a short-lived branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request so CI runs. Conventional-commit messages (`feat:`, `fix:`, `docs:`, `chore:`). Do not push to `main` directly once branch protection is on; releases are tags `vX.Y.Z` (which trigger the gated CD). Consult `backend/AGENTS.md` for agent-specific rules.
+- Git: `main` is the integration branch; work on a short-lived branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request so CI runs. Conventional-commit messages (`feat:`, `fix:`, `docs:`, `chore:`). Do not push to `main` directly once branch protection is on; releases are tags `vX.Y.Z` (which trigger the gated CD). Consult `services/api/AGENTS.md` for agent-specific rules.
 
 ## Debugging
 
@@ -266,11 +266,11 @@ Do not paste secrets into logs. The API uses redacted Pino logging and request I
 
 CI is local only: `bash scripts/ci/local.sh` runs one check per changed area (backend typecheck, lint and tests, frontend lint and build, mobile typecheck, web and Android exports and the release-bundle guard and contrast check, `@hatch/api` typecheck and tests, docs and scripts, secret scan), picking the areas changed against `origin/development`. `--install-hook` installs it as a `pre-push` git hook so it runs automatically before every push. GitHub Actions (`ci.yml`, `image.yml`) was removed on 25 Oct 2026 — the account's $0 usage budget blocked every job before it could start (archived under git tag `github-actions-archive-2026-10-25`). There are no test suites at the moment (see above) and no deployment pipeline: the project is in development only.
 
-The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
+The API Dockerfile builds with `services/api/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local services/api`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 
 Before any approved release: build/test the final candidate, record immutable digests/migration version, verify production config without exposing secrets, review the infrastructure plan, and execute the [release checklist](QUALITY.md#release-checklist). Public client hosting/build distribution requires its own selected provider and production configuration.
 
-Operational diagnostics should first inspect readiness, API errors, queue depth/age, pending outbox and dead letters without changing data. Restore drills use a fresh isolated database/bucket and compare records/object bytes plus user journeys. Rollback must use a previously verified compatible artifact and account for additive migrations. RTO/RPO, provider backup retention, on-call routing and queue-loss reconciliation are not yet accepted production guarantees. `backend/scripts/` contains debugging, DLQ/reliability and load tools; inspect each tool before executing it against shared services.
+Operational diagnostics should first inspect readiness, API errors, queue depth/age, pending outbox and dead letters without changing data. Restore drills use a fresh isolated database/bucket and compare records/object bytes plus user journeys. Rollback must use a previously verified compatible artifact and account for additive migrations. RTO/RPO, provider backup retention, on-call routing and queue-loss reconciliation are not yet accepted production guarantees. `services/api/scripts/` contains debugging, DLQ/reliability and load tools; inspect each tool before executing it against shared services.
 
 ## Incident response
 
@@ -282,7 +282,7 @@ These are investigation steps, not authorization to mutate production. Record th
 | API latency | Per-route RED traces, DB pool/query time, CPU, external calls | Identify the bottleneck before scaling; record p95/p99 and data/request mix |
 | Queue backlog / worker down | Worker process role, Redis connectivity/memory, oldest job and pending outbox age | Restore connectivity/consumer first; approved scaling must preserve receipt/cutover assumptions |
 | AI provider key / model broken | Sidecar `/health` `model_check`, `llm_provider_error` log lines, runs `failed` with `llm_auth_failed` / `llm_model_unavailable` | Fix the key or the `GROQ_MODEL*` ids, wait for `model_check` `ok`, then `npx ts-node --transpile-only scripts/requeue-provider-failures.ts` (dry run) and `--apply` |
-| Dead letters | From `backend/`, `npx ts-node scripts/replay-dlq.ts --list`; inspect error cause and source state | Replay only scoped events whose effects can safely retry; never blindly purge or replay everything |
+| Dead letters | From `services/api/`, `npx ts-node scripts/replay-dlq.ts --list`; inspect error cause and source state | Replay only scoped events whose effects can safely retry; never blindly purge or replay everything |
 | Socket storm / missing history | Active connection count, account isolation, reconnect rate and persisted message history | Recover history from SQL; confirm client backoff and server limits before changing capacity |
 | Counter drift | Current source rows versus derived counters, receipt and reconciliation evidence | Investigate missing/duplicate effects; source reconciliation and receipt rollout require a reviewed plan |
 | Redis memory / queue loss | Distinguish LRU cache from noeviction queue; persistence, volume and backlog | Cache loss is harmless. For queue loss run `npx ts-node scripts/replay-outbox.ts --since <loss time − 5 min>` (dry run), then `--apply`: it re-delivers outbox rows and consumers are replay-safe |

@@ -6,13 +6,13 @@ Status: 11 October 2026. Component-level design of the backend and its runtime c
 
 | Layer | Source | Responsibilities |
 |---|---|---|
-| Browser routes/screens | `frontend/src/App.jsx`, `frontend/src/features/` | React Router, lazy screens, Radix UI, responsive desktop shell |
-| Expo routes/screens | `mobile/app/`, `mobile/src/features/` | Expo Router, native lifecycle, permissions, platform-specific screens |
+| Browser routes/screens | `apps/web/src/App.jsx`, `apps/web/src/features/` | React Router, lazy screens, Radix UI, responsive desktop shell |
+| Expo routes/screens | `apps/mobile/app/`, `apps/mobile/src/features/` | Expo Router, native lifecycle, permissions, platform-specific screens |
 | Auth state | each client's `src/state/AuthProvider` | session bootstrap, sliding-token storage, route decision, expiry/offline handling, account isolation |
-| Shared networking | `packages/api/src/client.ts` | bearer tokens, cancellation/deadlines, operation keys, upload requests, `onSessionRenewed` |
-| Shared data hooks | `packages/api/src/*.hooks.ts` | TanStack Query keys, pagination, response mapping, mutation invalidation |
-| Native UI | `mobile/src/ui/`, `mobile/src/components/` | restyle theme and primitives, native components, exported SVG paths |
-| Browser UI | `frontend/src/components/` | web components; generated subset of the same reference SVG paths |
+| Shared networking | `packages/api-client/src/client.ts` | bearer tokens, cancellation/deadlines, operation keys, upload requests, `onSessionRenewed` |
+| Shared data hooks | `packages/api-client/src/*.hooks.ts` | TanStack Query keys, pagination, response mapping, mutation invalidation |
+| Native UI | `apps/mobile/src/ui/`, `apps/mobile/src/components/` | restyle theme and primitives, native components, exported SVG paths |
+| Browser UI | `apps/web/src/components/` | web components; generated subset of the same reference SVG paths |
 
 The fetch client takes token access by injection rather than owning storage (web: localStorage; native: SecureStore). Session scopes abort stale requests and stop a response from a former account updating current state. Fonts are bundled Inter fallbacks; licensed Graphik is not supplied, so exact design alignment cannot be inferred from font aliases or token checks.
 
@@ -27,14 +27,14 @@ The fetch client takes token access by injection rather than owning storage (web
 
 Domain services must perform object-level ownership and membership checks themselves; the global guards authenticate but do not authorise resources. Cross-module imports should go through the module's public barrel; the remaining deep imports, the one module cycle and the domain code still in `lib/` are listed in [ARCHITECTURE.md](ARCHITECTURE.md) with the cleanup order.
 
-Data families (authoritative schema: `backend/prisma/schema.prisma`, 80 models, plus `migrations/`): account/social (users, sessions, role profiles, preferences, connections/blocks) · content/evidence (posts, blogs, portfolios, media, reactions/comments/saves/reposts, vouches, verification results/skills) · groups (communities, members, invites, moderation, events, attendees, waitlists) · recruiting (companies, jobs, preferences, applications, résumés, interviews) · communications (conversations, participants, messages, notifications, devices) · operational (domain outbox, idempotency records, consumer receipts, dead-letter records, search/vector projections). pgvector holds job/candidate vectors; Pinecone Inference only produces embeddings and is not the vector store.
+Data families (authoritative schema: `services/api/prisma/schema.prisma`, 80 models, plus `migrations/`): account/social (users, sessions, role profiles, preferences, connections/blocks) · content/evidence (posts, blogs, portfolios, media, reactions/comments/saves/reposts, vouches, verification results/skills) · groups (communities, members, invites, moderation, events, attendees, waitlists) · recruiting (companies, jobs, preferences, applications, résumés, interviews) · communications (conversations, participants, messages, notifications, devices) · operational (domain outbox, idempotency records, consumer receipts, dead-letter records, search/vector projections). pgvector holds job/candidate vectors; Pinecone Inference only produces embeddings and is not the vector store.
 
 External services: the private FastAPI sidecar (`X-Service-Token`, stateless, no DB) for résumé/verification/embedding; Groq, Pinecone Inference, GitHub/Medium/Dribbble/Google metadata as configured; SMTP and FCM for delivery. Swagger is generated at `/api/docs` outside production.
 
 ## 1. Repository and runtime layout
 
 ```
-backend/
+services/api/
   src/main.ts                    bootstrap: helmet, 1 MB JSON, /api/v1 prefix, CORS allowlist, shutdown hooks,
                                  Swagger (non-prod), private /metrics server on METRICS_PORT
   src/app.module.ts              global guards + interceptors (order matters), module graph
@@ -44,8 +44,8 @@ backend/
   src/modules/<domain>/          controllers, services, Zod schemas, per-module specs
   src/workers/                   BullMQ consumers (+ modules/profile/activity-log.worker.ts)
   prisma/                        schema.prisma (80 models), migrations/ (28 applied)
-  ai-service/                    FastAPI sidecar (Python 3.12)
-frontend/ (web)   mobile/ (Expo, UI kit in src/ui)   packages/api (shared client + hooks)
+  services/ai/                    FastAPI sidecar (Python 3.12)
+apps/web/ (web)   apps/mobile/ (Expo, UI kit in src/ui)   packages/api-client (shared client + hooks)
 infra/{docker,edge,observability,terraform}   scripts/stack/stack.mjs
 ```
 
@@ -225,16 +225,16 @@ Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_
 
 ## 12. Testing strategy (what existed)
 
-**All automated suites below were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`; the k6 load suite separately under `tests-archive-load-2026-10-25`). The table describes the repository as of 11 Oct 2026; none of these paths exist in the current tree. What remains: typecheck, lint, builds, `backend/test` (provider failure handling, `npm test`), the ai-service pytest suite, the `@hatch/api` tests, the mobile contrast check, the release-bundle guards and the secret scan (see [DEVELOPMENT](../DEVELOPMENT.md#commands-and-verification)).
+**All automated suites below were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`; the k6 load suite separately under `tests-archive-load-2026-10-25`). The table describes the repository as of 11 Oct 2026; none of these paths exist in the current tree. What remains: typecheck, lint, builds, `services/api/test` (provider failure handling, `npm test`), the ai-service pytest suite, the `@hatch/api` tests, the mobile contrast check, the release-bundle guards and the secret scan (see [DEVELOPMENT](../DEVELOPMENT.md#commands-and-verification)).
 
 | Layer | Where (historical) | Count (11 Oct) |
 |---|---|---|
-| Unit (services, guards, interceptors, workers) | `backend/src/**/*.spec.ts` | 1 048 (82 suites) |
-| Integration (real Postgres/Redis via Testcontainers, incl. browser journeys) | `backend/test/integration` | 22 suites, 200 tests |
-| AI sidecar | `ai-service/tests` | 168 |
-| Frontend component/hooks | `frontend/src/**/*.test.jsx` | 137 |
-| E2E smoke (real stack) | `frontend/e2e/smoke.spec.js`, `scripts/stack/stack.mjs smoke` | 4 + 13 checks |
-| Load | `backend/test/load/*.js` (k6) | smoke, feed, write, messaging, works, ws-storm |
+| Unit (services, guards, interceptors, workers) | `services/api/src/**/*.spec.ts` | 1 048 (82 suites) |
+| Integration (real Postgres/Redis via Testcontainers, incl. browser journeys) | `services/api/test/integration` | 22 suites, 200 tests |
+| AI sidecar | `services/ai/tests` | 168 |
+| Frontend component/hooks | `apps/web/src/**/*.test.jsx` | 137 |
+| E2E smoke (real stack) | `apps/web/e2e/smoke.spec.js`, `scripts/stack/stack.mjs smoke` | 4 + 13 checks |
+| Load | `services/api/test/load/*.js` (k6) | smoke, feed, write, messaging, works, ws-storm |
 | Fault injection | `stack.mjs chaos <fault>` | 7 scenarios |
 | Recovery | `stack.mjs restore-drill` | backup → restore → row-count parity |
 

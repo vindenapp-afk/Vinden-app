@@ -15,7 +15,7 @@ The user supplied `hatch all` and `Vinden Brand Pitch.pdf` on 17 October 2026. T
 
 Native uses the Sunrise artwork exported directly from page 8 of the pitch into a 1024×1024 PNG. Web uses a scalable SVG rendition of the page 11 Horizon mark, paired with a lowercase heavy wordmark. The SVG is bundled and also used for the favicon; no external image service or font fetch is needed. The pitch's wordmark font was not supplied as an editable font, so the bundled Inter Bold is used for live wordmark text.
 
-App-owned native branding lives in `mobile/src/brand`. It wraps the UI kit theme in `mobile/src/ui` without changing its primitives, package identifiers, URL schemes, API payloads, stored tokens, or service keys such as `hatch` and `isHatchPro`. Status colours remain distinct from the brand palette. Visible product copy now says Vinden.
+App-owned native branding lives in `apps/mobile/src/brand`. It wraps the UI kit theme in `apps/mobile/src/ui` without changing its primitives, package identifiers, URL schemes, API payloads, stored tokens, or service keys such as `hatch` and `isHatchPro`. Status colours remain distinct from the brand palette. Visible product copy now says Vinden.
 
 ## Reference coverage
 
@@ -45,7 +45,7 @@ The local web preview uses a temporary, uncommitted proxy to the live staging AP
 
 All 58 route checks passed: 29 authenticated routes at both 393×852 and 1440×1000, with no horizontal overflow, failed API responses or unhandled page errors. Work library switching and anonymous auth layouts were also checked. All 158 frontend tests across 38 files passed, including My Work/Saved separation, search and pagination. Mobile type checking, the Android JS export and staging release-bundle checks passed. Frontend lint completed with existing warnings and the production build passed. Native Sunrise artwork, the Vinden feed icon, main tabs, profile, settings and sign-out were inspected on the API 36 Android emulator. Startup required a cold boot after the emulator crash reporter failed; Metro also needed an IPv4-reachable listener for the adb reverse tunnel. These were local emulator/server issues, not backend changes.
 
-The follow-up scope explicitly authorizes backend/schema changes: additive publication metadata, billing records and verified profile links. This document?s earlier route audit predates those follow-up changes and is not proof of their live deployment. Launcher/splash changes take effect in the next native build; Expo Go does not replace its own launcher icon.
+The follow-up scope explicitly authorizes services/api/schema changes: additive publication metadata, billing records and verified profile links. This document?s earlier route audit predates those follow-up changes and is not proof of their live deployment. Launcher/splash changes take effect in the next native build; Expo Go does not replace its own launcher icon.
 
 ## Follow-up validation (2026-10-17)
 

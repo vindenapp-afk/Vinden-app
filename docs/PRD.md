@@ -4,7 +4,7 @@
 
 **Status:** Draft v2, 24 October 2026. **Owner:** Piyush Soni. **Format:** AI-prototyping-ready PRD (JTBD, stories, components, data, API, acceptance criteria).
 
-> **Reverse-engineered.** Vinden was built before this PRD. Everything below was reconstructed from the code (`backend/prisma/schema.prisma`, `docs/api/routes.md`, `frontend/`, `mobile/`, `infra/`), the repo docs, the staging QA report of 18 Oct 2026 and live health checks on 24 Oct 2026. Where the repo gives no answer (business targets, pricing, legal text) the section says **Not defined** or marks a value **Proposed**. Jobs-to-be-done and metrics are inferred and need owner sign-off.
+> **Reverse-engineered.** Vinden was built before this PRD. Everything below was reconstructed from the code (`services/api/prisma/schema.prisma`, `docs/api/routes.md`, `apps/web/`, `apps/mobile/`, `infra/`), the repo docs, the staging QA report of 18 Oct 2026 and live health checks on 24 Oct 2026. Where the repo gives no answer (business targets, pricing, legal text) the section says **Not defined** or marks a value **Proposed**. Jobs-to-be-done and metrics are inferred and need owner sign-off.
 >
 > Status tags: **Built** (source exists and is connected) · **Fixed** (fixed 24 Oct, retest pending) · **Partial** · **Deferred** (deliberately not built) · **Unverified** (built, not accepted end-to-end). "Hatch" is the old codename: `hatch-*` AWS resources and `@hatch/api` still use it.
 
@@ -116,7 +116,7 @@ A network where members publish work with portfolio evidence, collect peer vouch
 ## 6. Proposed Experience
 
 **Design Direction:**
-Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise" for native and onboarding, "Horizon" for web (Night Navy `#07142F`, Horizon Blue `#1565D8`, Dawn Orange `#F7841E`, Sun Gold `#FFD23F`). Inter typography, lowercase heavy wordmark. Visual direction since 6 Nov 2026: dense and professional (slate neutrals, one blue accent, hairline borders, small radii; tokens in `frontend/src/design.css` and `mobile/src/brand/tokens.ts`). From 768 px the web app has a top bar (search, Home, Work, Jobs, Communities, Messages, Notifications, Create, account menu) and a centred column with an optional right rail; below 768 px a four-tab bottom bar (Home, Community, Work, Jobs).
+Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise" for native and onboarding, "Horizon" for web (Night Navy `#07142F`, Horizon Blue `#1565D8`, Dawn Orange `#F7841E`, Sun Gold `#FFD23F`). Inter typography, lowercase heavy wordmark. Visual direction since 6 Nov 2026: dense and professional (slate neutrals, one blue accent, hairline borders, small radii; tokens in `apps/web/src/design.css` and `apps/mobile/src/brand/tokens.ts`). From 768 px the web app has a top bar (search, Home, Work, Jobs, Communities, Messages, Notifications, Create, account menu) and a centred column with an optional right rail; below 768 px a four-tab bottom bar (Home, Community, Work, Jobs).
 
 **Key Screens / States** (65 web routes; main groups)
 - Auth and onboarding: email-first login, OTP, reset, role, interests, username, communities.
@@ -136,7 +136,7 @@ Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise
 **Accessibility Notes**
 - Keyboard: custom clickable elements get a tab stop, role and Enter/Space activation.
 - Screen reader: icon-only controls need `aria-label`; legal links are real links.
-- Contrast: checked by `npm run check:contrast -w mobile` (base and branded themes, light and dark). Some tap targets are under 44 px (open decision).
+- Contrast: checked by `npm run check:contrast -w apps/mobile` (base and branded themes, light and dark). Some tap targets are under 44 px (open decision).
 
 **Figma / Design Link:** not in repo (source export was a local folder; removed inventory is in git history).
 
@@ -144,7 +144,7 @@ Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise
 
 ## 7. Component Inventory
 
-**Web shared components** (`frontend/src/components`)
+**Web shared components** (`apps/web/src/components`)
 
 | Component | Type | Description | Linked Stories |
 |-----------|------|-------------|----------------|
@@ -157,13 +157,13 @@ Mobile-first, one responsive web app plus a native app, same API. Brand "Sunrise
 | PasswordRules, EmptyState, QueryBoundary, RouteFallback | Form / Display | Password rules, empty and error states, loading boundary | US1 |
 | Logo, StatusBar, FIcon | Display | Brand mark, status bar, generated icon set | all |
 
-**Mobile UI kit** (`mobile/src/ui`): restyle theme with light and dark modes, tokens, and the atoms the app uses (Box, Text, Button, IconButton, Badge, Tag, TextField, TextArea, Select, Checkbox, Avatar, Icon, Spinner). The standalone `@hatch/ui` design-system package was removed on 7 Nov 2026.
+**Mobile UI kit** (`apps/mobile/src/ui`): restyle theme with light and dark modes, tokens, and the atoms the app uses (Box, Text, Button, IconButton, Badge, Tag, TextField, TextArea, Select, Checkbox, Avatar, Icon, Spinner). The standalone `@hatch/ui` design-system package was removed on 7 Nov 2026.
 
 ---
 
 ## 8. Data Models
 
-Simplified from `backend/prisma/schema.prisma` (83 models). Core entities only.
+Simplified from `services/api/prisma/schema.prisma` (83 models). Core entities only.
 
 ```typescript
 interface User {
@@ -293,7 +293,7 @@ Reliability tables (not user-facing): `DomainEventOutbox`, `EventConsumerReceipt
 |-------|--------|-----------|
 | Web | React 19, Vite, React Router, TanStack Query | Fast SPA, one data layer shared with mobile hooks |
 | Web UI | Radix Themes, Lucide icons | Accessible primitives |
-| Mobile | Expo 58, React Native 0.88, restyle UI kit in `mobile/src/ui` | One codebase, tested on Expo Go |
+| Mobile | Expo 58, React Native 0.88, restyle UI kit in `apps/mobile/src/ui` | One codebase, tested on Expo Go |
 | Shared client | `@hatch/api` package | Same hooks and types on both clients |
 | Backend | NestJS 11 modular monolith, Zod, Prisma 6 | One image, role chosen by `PROCESS_ROLE` |
 | Realtime and jobs | Socket.IO, BullMQ | Redis adapter, 15 queues |
@@ -310,16 +310,16 @@ Reliability tables (not user-facing): `DomainEventOutbox`, `EventConsumerReceipt
 
 ```
 Vinden-app/
-├── backend/            # NestJS API + workers
+├── services/api/            # NestJS API + workers
 │   ├── prisma/         # schema.prisma, migrations
 │   ├── src/modules/    # identity, profile, content, communities, events, works,
 │   │                   # jobs, company, messaging, notifications, settings, ...
 │   ├── src/workers/    # BullMQ consumers (notifications, search, verification, ...)
 │   ├── src/lib/        # config, db, queue, privacy, storage
-│   └── ai-service/     # FastAPI sidecar
-├── frontend/           # React web app (features/<area>, components, services)
-├── mobile/             # Expo app (src/features, src/ui, src/brand)
-├── packages/api/       # @hatch/api shared client and hooks
+│   └── services/ai/     # FastAPI sidecar
+├── apps/web/           # React web app (features/<area>, components, services)
+├── apps/mobile/             # Expo app (src/features, src/ui, src/brand)
+├── packages/api-client/       # @hatch/api shared client and hooks
 ├── infra/              # terraform, codebuild, docker, observability
 ├── scripts/            # stack, aws, ci tooling
 └── docs/               # PRD, DECISIONS, DEVELOPMENT, QUALITY, architecture, api, deployment
@@ -439,4 +439,4 @@ Legend: `[x]` passed in staging QA on 18 Oct 2026 · `[ ]` not yet verified, or 
 
 ---
 
-*Sources: `backend/prisma/schema.prisma`, `docs/api/routes.md`, `docs/architecture/HLD.md`, `docs/DECISIONS.md`, `docs/QUALITY.md`, `docs/design/vinden-reference-ui.md`, the 18 Oct QA report, and live health checks on 24 Oct 2026. The old `PROJECT.md` and earlier PRD draft are in git history.*
+*Sources: `services/api/prisma/schema.prisma`, `docs/api/routes.md`, `docs/architecture/HLD.md`, `docs/DECISIONS.md`, `docs/QUALITY.md`, `docs/design/vinden-reference-ui.md`, the 18 Oct QA report, and live health checks on 24 Oct 2026. The old `PROJECT.md` and earlier PRD draft are in git history.*

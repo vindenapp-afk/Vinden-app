@@ -14,7 +14,7 @@ For a GitHub-submitted work, after verification completes, the API emits `work.s
 
 Results land in `sandbox_runs` and feed the *functional correctness* dimension of the assessment report. Without a run that dimension is reported as "not assessed", never as zero.
 
-Code: `sandbox-runner/` (runner, fixtures, self-check), `backend/src/workers/sandbox.worker.ts`.
+Code: `services/sandbox-runner/` (runner, fixtures, self-check), `services/api/src/workers/sandbox.worker.ts`.
 
 ## Assets and trust boundaries
 
@@ -42,7 +42,7 @@ Code: `sandbox-runner/` (runner, fixtures, self-check), `backend/src/workers/san
 | Unauthorised use of the runner | service token (constant-time compare), port bound to 127.0.0.1 | self-check |
 | Token leakage | token only in the runner's HTTP call to GitHub; a cross-origin redirect drops the header | unit test (worker), code review |
 
-Run the checks: `SANDBOX_ALLOW_FIXTURES=true docker compose -f infra/docker/docker-compose.yml --profile sandbox up -d --build sandbox-runner`, then `node sandbox-runner/selfcheck.mjs` (6 checks; all passed on 9 Dec 2026, Docker Desktop on WSL2, runc).
+Run the checks: `SANDBOX_ALLOW_FIXTURES=true docker compose -f infra/docker/docker-compose.yml --profile sandbox up -d --build sandbox-runner`, then `node services/sandbox-runner/selfcheck.mjs` (6 checks; all passed on 9 Dec 2026, Docker Desktop on WSL2, runc).
 
 ## Known gaps (why this is not production-ready)
 

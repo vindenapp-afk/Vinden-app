@@ -17,10 +17,10 @@ function files(relative) {
   return result.sort();
 }
 const publicNames = new Set(["index", "account-verified", "verify-otp"]);
-const routes = files("mobile/app")
+const routes = files("apps/mobile/app")
   .filter((f) => f.endsWith(".tsx") && !f.endsWith("/_layout.tsx"))
   .map((file) => {
-    const name = file.slice("mobile/app/".length, -4);
+    const name = file.slice("apps/mobile/app/".length, -4);
     const route =
       "/" +
       name
@@ -37,7 +37,7 @@ const routes = files("mobile/app")
           : "authenticated; domain permissions require verification",
     };
   });
-const backend = files("backend/src/modules");
+const backend = files("services/api/src/modules");
 const inventory = {
   description:
     "Static source inventory; route presence is not proof of working behavior or permissions. " +
@@ -45,7 +45,7 @@ const inventory = {
     "and tests-archive-load-2026-10-25), so this inventory no longer counts them.",
   mobileRoutes: routes,
   backendControllers: backend.filter((f) => f.endsWith(".controller.ts")),
-  migrations: files("backend/prisma/migrations").filter((f) =>
+  migrations: files("services/api/prisma/migrations").filter((f) =>
     f.endsWith("/migration.sql"),
   ),
   workflows: files(".github/workflows"),

@@ -42,11 +42,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const c = { g: (s) => `\x1b[32m${s}\x1b[0m`, r: (s) => `\x1b[31m${s}\x1b[0m`, y: (s) => `\x1b[33m${s}\x1b[0m`, d: (s) => `\x1b[2m${s}\x1b[0m` };
 
 function devEnv() {
-  // The committed dev admin hash (backend/.env.development) so login works
+  // The committed dev admin hash (services/api/.env.development) so login works
   // without any manual step. Never used outside local development.
   const env = { ...process.env };
   try {
-    const t = readFileSync(join(ROOT, 'backend', '.env.development'), 'utf8');
+    const t = readFileSync(join(ROOT, 'services', 'api', '.env.development'), 'utf8');
     const m = t.match(/^ADMIN_PASSWORD_HASH=(.+)$/m);
     if (m && !env.ADMIN_PASSWORD_HASH) env.ADMIN_PASSWORD_HASH = m[1].trim().replace(/^["']|["']$/g, '');
     const e = t.match(/^ADMIN_EMAIL=(.+)$/m);
@@ -123,7 +123,7 @@ async function up() {
   mail       http://localhost:8025
   minio      http://localhost:9001   (minioadmin / minioadmin)
   login      ${env.ADMIN_EMAIL || 'admin@hatch.local'} / devpass123
-  llm        ${files.length ? c.y('FAKE (deterministic, local only)') : 'real provider from backend/ai-service/.env (groq by default)'}
+  llm        ${files.length ? c.y('FAKE (deterministic, local only)') : 'real provider from services/ai/.env (groq by default)'}
   next       node scripts/stack/stack.mjs smoke`);
 }
 
@@ -368,7 +368,7 @@ function bypass() {
   const env = devEnv();
   if (on) {
     console.log(c.d('seeding 50 fixture users via the published Postgres port…'));
-    const seed = spawnSync('npx', ['ts-node', 'scripts/seed-load-users.ts', '--users', '50', '--posts', '300'], { cwd: join(ROOT, 'backend'), stdio: 'inherit', shell: process.platform === 'win32', env: { ...env, DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch', DIRECT_DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch' } });
+    const seed = spawnSync('npx', ['ts-node', 'scripts/seed-load-users.ts', '--users', '50', '--posts', '300'], { cwd: join(ROOT, 'services', 'api'), stdio: 'inherit', shell: process.platform === 'win32', env: { ...env, DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch', DIRECT_DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch' } });
     if (seed.status !== 0) process.exit(seed.status || 1);
   }
   env.LOAD_TEST_AUTH_BYPASS = on ? 'true' : 'false';

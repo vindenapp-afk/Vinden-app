@@ -40,7 +40,7 @@ UI evidence from 5 October (108 registry icons at 320/393/430 px, home/comments 
 
 `EXPO_PUBLIC_*` and `VITE_*` values are compiled into the JavaScript bundle, so a release built on a machine with a dev token or a LAN API URL in its environment ships them. Both clients read their dev token only in development builds (see [DEVELOPMENT](DEVELOPMENT.md#mobile-expo-go-on-a-physical-phone-default)), and CI checks both production bundles.
 
-**Web (Frontend job, since #17):** builds with a sentinel `VITE_DEV_TOKEN` and a CI API URL. It fails if the sentinel is in the output, or if the API URL is **missing** (proving the build saw the environment). `frontend/src/utils/config.test.js` covers development versus production behaviour.
+**Web (Frontend job, since #17):** builds with a sentinel `VITE_DEV_TOKEN` and a CI API URL. It fails if the sentinel is in the output, or if the API URL is **missing** (proving the build saw the environment). `apps/web/src/utils/config.test.js` covers development versus production behaviour.
 
 **Mobile (Mobile job, since #15):**
 - `scripts/mobile/check-release-bundle.mjs` (7 `node --test` cases) runs in the CI Mobile job. It makes a production Android export (`--no-bytecode --clear`) with a **sentinel** token and a CI API URL, then fails if any of these hold:
@@ -124,7 +124,7 @@ Use isolated data and at least two accounts. The 18 Oct pass covered single-acco
 ## Release checklist
 
 - [ ] Close High blockers and record accepted risks with owners.
-- [ ] Run the regression checklist plus the full backend/integration/stack suites against the **final** candidate; preserve failures and skips.
+- [ ] Run the regression checklist plus the full services/api/integration/stack suites against the **final** candidate; preserve failures and skips.
 - [ ] Physical Android (Expo Go/native permissions, lifecycle, performance) and responsive browser states.
 - [ ] Rebuild and re-audit API/client images; record immutable digests and migration versions.
 - [ ] Validate production environment separation, auth/CORS/storage/provider settings and secret handling (the config guard refuses unsafe combinations at boot).

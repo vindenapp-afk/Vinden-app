@@ -20,7 +20,7 @@ coordinated client release or `/api/v2`, with the client call sites that would c
 
 ## (b) Breaking — proposals
 
-| # | Proposal | Today | Why | Clients affected (`packages/api/src`) |
+| # | Proposal | Today | Why | Clients affected (`packages/api-client/src`) |
 |---|---|---|---|---|
 | B1 | DELETE returns **204** without body. | 26 DELETE endpoints return 200 (some with a body). | HTTP semantics; smaller responses. | every `delete*` call that reads the response: check `client.ts` `request()` handling of empty bodies first. |
 | B2 | One paging vocabulary: `cursor` + `limit`, response `nextCursor` always present (`null` at the end). | `GET /conversations/{id}/messages` uses `before`; `GET /messages/sync` uses snake_case `since_id`; `nextCursor` is sometimes `null`, sometimes absent. | Predictable client hooks. | `messaging.ts` (history, sync); every `*.hooks.ts` infinite query relying on a falsy `nextCursor`. |

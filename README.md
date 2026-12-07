@@ -6,12 +6,12 @@ The repository contains a browser app and an Expo mobile app on one backend and 
 
 | Part | Location | Stack / responsibility |
 |---|---|---|
-| Browser | `frontend/` | React 19, Vite, Radix Themes, React Router |
-| Mobile | `mobile/` | Expo SDK 57, React Native, Expo Router |
-| Shared client | `packages/api/` | TanStack Query/fetch hooks used by web and mobile |
-| Mobile UI kit | `mobile/src/ui/`, `mobile/src/brand/` | restyle theme, tokens and atoms; Vinden brand overrides |
-| API and workers | `backend/` | NestJS, Prisma, PostgreSQL/pgvector, Redis ×2, BullMQ, Socket.IO |
-| AI sidecar | `backend/ai-service/` | FastAPI; résumé extraction, embeddings, work verification |
+| Browser | `apps/web/` | React 19, Vite, Radix Themes, React Router |
+| Mobile | `apps/mobile/` | Expo SDK 57, React Native, Expo Router |
+| Shared client | `packages/api-client/` | TanStack Query/fetch hooks used by web and mobile |
+| Mobile UI kit | `apps/mobile/src/ui/`, `apps/mobile/src/brand/` | restyle theme, tokens and atoms; Vinden brand overrides |
+| API and workers | `services/api/` | NestJS, Prisma, PostgreSQL/pgvector, Redis ×2, BullMQ, Socket.IO |
+| AI sidecar | `services/ai/` | FastAPI; résumé extraction, embeddings, work verification |
 | Infrastructure | `infra/` | Docker (local stack), Terraform (AWS), observability, edge config |
 | Tooling | `scripts/` | `stack/` (run, smoke, chaos, load, restore), `qa/`, `reliability/`, `docs/` |
 
@@ -33,11 +33,11 @@ Run only the data services in Docker and the apps on the host:
 
 ```sh
 docker compose -f infra/docker/docker-compose.yml up -d
-cd backend && npx prisma generate && npx prisma migrate deploy && npm run prisma:seed && npm run dev
-npm run dev --workspace frontend        # http://localhost:5173
+cd services/api && npx prisma generate && npx prisma migrate deploy && npm run prisma:seed && npm run dev
+npm run dev --workspace apps/web        # http://localhost:5173
 ```
 
-API: **http://localhost:3000/api/v1** (reference: `/api/docs`). Mobile runs in **Expo Go** on a physical phone. No emulator or Gradle is needed: copy `mobile/.env.example` to `mobile/.env`, then run `npm run start:lan` in `mobile/`. The phone must reach the API and the storage host. Setup and troubleshooting: [DEVELOPMENT](docs/DEVELOPMENT.md).
+API: **http://localhost:3000/api/v1** (reference: `/api/docs`). Mobile runs in **Expo Go** on a physical phone. No emulator or Gradle is needed: copy `apps/mobile/.env.example` to `apps/mobile/.env`, then run `npm run start:lan` in `apps/mobile/`. The phone must reach the API and the storage host. Setup and troubleshooting: [DEVELOPMENT](docs/DEVELOPMENT.md).
 
 ## Documentation
 
@@ -52,4 +52,4 @@ API: **http://localhost:3000/api/v1** (reference: `/api/docs`). Mobile runs in *
 | [DECISIONS](docs/DECISIONS.md) | significant choices, superseded decisions, open decisions |
 | [Google sign-in](docs/google-oauth.md) | OAuth client setup for local development |
 
-The mobile UI kit is `mobile/src/ui` (moved from the removed `design-system` package on 7 Nov 2026; `npm run check:contrast -w mobile` checks its colours). Earlier plans and the pre-consolidation documents are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`).
+The mobile UI kit is `apps/mobile/src/ui` (moved from the removed `design-system` package on 7 Nov 2026; `npm run check:contrast -w apps/mobile` checks its colours). Earlier plans and the pre-consolidation documents are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`).

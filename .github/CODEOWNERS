@@ -1,10 +1,10 @@
-# Paths are repository-root relative. The previous file lived in backend/.github
+# Paths are repository-root relative. The previous file lived in services/api/.github
 # (never read by GitHub) with backend-relative paths. The @hatch-app/* teams must
 # exist in the organisation, otherwise GitHub reports them as unknown owners.
 *                                  @hatch-app/backend
-/backend/                          @hatch-app/backend
-/backend/src/modules/identity/     @hatch-app/backend
-/backend/src/lib/auth/             @hatch-app/backend
-/frontend/                         @hatch-app/frontend
+/services/api/                     @hatch-app/backend
+/services/api/src/modules/identity/     @hatch-app/backend
+/services/api/src/lib/auth/        @hatch-app/backend
+/apps/web/                         @hatch-app/frontend
 /infra/                            @hatch-app/infra
 /.github/                          @hatch-app/infra

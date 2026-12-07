@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Working rules the owner has set for this repository. They apply to every session and override defaults. Backend specifics live in `backend/AGENTS.md`.
+Working rules the owner has set for this repository. They apply to every session and override defaults. Backend specifics live in `services/api/AGENTS.md`.
 
 ## Communication
 
@@ -51,7 +51,7 @@ Working rules the owner has set for this repository. They apply to every session
 
 - Rate limits are per organization. Never rotate or load-balance across several accounts or keys to raise limits.
 - Record 429s separately from model failures. After a daily limit, check the reset with one minimal call and do not retry in a loop.
-- Keep the local GPT-OSS overrides in `backend/ai-service/.env`: `GROQ_MODEL=openai/gpt-oss-20b`, `GROQ_MODEL_FAST=openai/gpt-oss-20b`, `GROQ_MODEL_ANALYSIS=openai/gpt-oss-120b`.
+- Keep the local GPT-OSS overrides in `services/ai/.env`: `GROQ_MODEL=openai/gpt-oss-20b`, `GROQ_MODEL_FAST=openai/gpt-oss-20b`, `GROQ_MODEL_ANALYSIS=openai/gpt-oss-120b`.
 
 ## Local stack
 
@@ -59,7 +59,7 @@ Working rules the owner has set for this repository. They apply to every session
 - App http://localhost:8080, mail http://localhost:8025, admin login `admin@hatch.local` / `devpass123`.
 - Always restart through `stack.mjs`. A plain `docker compose up` drops the admin password hash and admin login fails.
 - The stack runs `NODE_ENV=staging` on http://localhost. Auth routes allow 5 calls per 15 minutes.
-- GitHub App values for the stack go in the git-ignored `backend/.env.github` (see `backend/.env.example`).
+- GitHub App values for the stack go in the git-ignored `services/api/.env.github` (see `services/api/.env.example`).
 
 ## Product decisions already made
 

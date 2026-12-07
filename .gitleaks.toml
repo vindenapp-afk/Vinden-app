@@ -15,8 +15,9 @@ paths = [
   '''backend/frontend/eas\.json''',
   # Unit-test fixtures (fake JWT secrets used to exercise config validation).
   '''.*\.spec\.ts''',
-  # Documented local-only defaults for the Docker dev stack.
-  '''backend/\.env\.development''',
-  '''backend/\.env\.example''',
+  # Documented local-only defaults for the Docker dev stack. `backend/` is the
+  # pre-9-Dec-2026 location, still present in git history.
+  '''(backend|services/api)/\.env\.development''',
+  '''(backend|services/api)/\.env\.example''',
   '''infra/docker/docker-compose\.yml''',
 ]

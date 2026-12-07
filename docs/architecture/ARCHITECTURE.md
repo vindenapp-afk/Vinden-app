@@ -1,7 +1,7 @@
 # Backend architecture: current state and target
 
-Scope: `backend/src` (NestJS API + workers). The facts below are generated from the code by
-`backend/scripts/architecture/module-graph.mjs` into [generated/module-map.md](generated/module-map.md),
+Scope: `services/api/src` (NestJS API + workers). The facts below are generated from the code by
+`services/api/scripts/architecture/module-graph.mjs` into [generated/module-map.md](generated/module-map.md),
 which a unit test keeps current. [HLD](HLD.md) covers the system; [LLD](LLD.md) covers mechanisms
 (request pipeline, auth, events, queues, caching). This document is about **structure**: what may
 depend on what, who owns which data, and the cleanup that gets the code there.

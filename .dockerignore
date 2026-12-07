@@ -7,9 +7,9 @@
 **/dist
 **/.expo
 docs
-backend/ai-service
-backend/test
-mobile/assets
-mobile/app
-mobile/src
+services/ai
+services/api/test
+apps/mobile/assets
+apps/mobile/app
+apps/mobile/src
 **/*.log

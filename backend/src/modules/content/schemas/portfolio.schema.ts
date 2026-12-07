@@ -90,7 +90,13 @@ export const createPortfolioSchema = z
     coverMediaId: z.string().uuid().optional(),
     projectId: z.string().uuid().optional(), // link existing project…
     newProject: newProjectSchema.optional(), // …or create one (mutually exclusive)
-    githubUrl: url.optional(),
+    // GitHub project: the id of a repository the user granted to the Vinden
+    // GitHub App. The server resolves the repo URL and locks the commit SHA at
+    // publish (one-time submission); clients never send the URL or the SHA.
+    githubRepoId: z
+      .string()
+      .regex(/^\d{1,20}$/)
+      .optional(),
     figmaUrl: url.optional(),
     youtubeUrl: url.optional(),
     docsUrl: url.optional(), // Google Docs/Slides link (vinden gdrive verification)

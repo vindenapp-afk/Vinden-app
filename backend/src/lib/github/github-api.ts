@@ -27,6 +27,13 @@ export class GithubCodeError extends Error {
     this.name = 'GithubCodeError';
   }
 }
+/** The repository or branch is not visible to this user through the app. */
+export class GithubNotFoundError extends Error {
+  constructor(public readonly detail: string) {
+    super(`github not found: ${detail}`);
+    this.name = 'GithubNotFoundError';
+  }
+}
 /** GitHub is unreachable, slow, rate limited, or rejected our app credentials. */
 export class GithubUnavailableError extends Error {
   constructor(public readonly detail: string) {
@@ -60,6 +67,20 @@ interface RawRepo {
   default_branch?: unknown;
   html_url?: unknown;
   pushed_at?: unknown;
+}
+
+function toRepo(r: RawRepo): GithubRepo | null {
+  if (typeof r.id !== 'number' || typeof r.full_name !== 'string') return null;
+  const fullName = r.full_name;
+  return {
+    id: String(r.id),
+    fullName,
+    ownerLogin: String(r.owner?.login ?? fullName.split('/')[0]),
+    private: r.private === true,
+    defaultBranch: typeof r.default_branch === 'string' ? r.default_branch : 'main',
+    htmlUrl: typeof r.html_url === 'string' ? r.html_url : `https://github.com/${fullName}`,
+    pushedAt: typeof r.pushed_at === 'string' ? r.pushed_at : null,
+  };
 }
 
 export interface GithubApiOptions {
@@ -133,22 +154,43 @@ export class GithubApi {
         const repos = res.repositories ?? [];
         for (const r of repos) {
           if (seen.size >= MAX_REPOS) break;
-          if (typeof r.id !== 'number' || typeof r.full_name !== 'string') continue;
-          const fullName = r.full_name;
-          seen.set(String(r.id), {
-            id: String(r.id),
-            fullName,
-            ownerLogin: String(r.owner?.login ?? fullName.split('/')[0]),
-            private: r.private === true,
-            defaultBranch: typeof r.default_branch === 'string' ? r.default_branch : 'main',
-            htmlUrl: typeof r.html_url === 'string' ? r.html_url : `https://github.com/${fullName}`,
-            pushedAt: typeof r.pushed_at === 'string' ? r.pushed_at : null,
-          });
+          const repo = toRepo(r);
+          if (repo) seen.set(repo.id, repo);
         }
         if (repos.length < PAGE) break;
       }
     }
     return [...seen.values()].sort((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''));
+  }
+
+  /** A repository the user granted to the app, by its numeric id; null if not reachable. */
+  async getRepo(token: string, repoId: string): Promise<GithubRepo | null> {
+    if (!/^\d{1,20}$/.test(repoId)) return null;
+    let body: RawRepo;
+    try {
+      body = (await this.api(token, `/repositories/${repoId}`)) as RawRepo;
+    } catch (e) {
+      if (e instanceof GithubNotFoundError) return null;
+      throw e;
+    }
+    return toRepo(body);
+  }
+
+  /** The commit SHA at the head of `branch`; null if the branch does not exist or is empty. */
+  async getBranchHeadSha(token: string, fullName: string, branch: string): Promise<string | null> {
+    const [owner, repo] = fullName.split('/');
+    let body: { commit?: { sha?: unknown } };
+    try {
+      body = (await this.api(
+        token,
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches/${encodeURIComponent(branch)}`,
+      )) as { commit?: { sha?: unknown } };
+    } catch (e) {
+      if (e instanceof GithubNotFoundError) return null;
+      throw e;
+    }
+    const sha = body.commit?.sha;
+    return typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) ? sha : null;
   }
 
   /**
@@ -254,6 +296,7 @@ export class GithubApi {
       throw new GithubUnavailableError(e instanceof Error ? e.name : 'network');
     }
     if (res.status === 401) throw new GithubAuthError(`http 401 ${path.split('?')[0]}`);
+    if (res.status === 404) throw new GithubNotFoundError(`http 404 ${path.split('?')[0]}`);
     if (!res.ok) throw new GithubUnavailableError(`http ${res.status} ${path.split('?')[0]}`);
     return res.json();
   }

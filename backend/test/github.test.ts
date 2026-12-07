@@ -199,6 +199,7 @@ function fakes() {
       : [...rows.values()].find((r) => r.githubUserId === where.githubUserId);
   const matches = (r: Row, where: Row) => Object.entries(where).every(([k, v]) => r[k] === v);
   const prisma = {
+    workSubmission: { count: async () => 0 },
     githubConnection: {
       findUnique: async ({ where, select }: Row) => structuredClone(pick(find(where), select)),
       upsert: async ({ where, create, update }: Row) => {

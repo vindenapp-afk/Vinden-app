@@ -33,6 +33,17 @@ export interface GithubStatus {
   login: string | null;
   connectedAt: Date | null;
   installUrl: string | null;
+  /** One-time project submissions used / allowed (FREE_PROJECT_LIMIT). */
+  projects: { used: number; limit: number };
+}
+
+/** A repository + commit resolved server-side for a one-time submission. */
+export interface ResolvedSubmission {
+  githubRepoId: string;
+  repoFullName: string;
+  repoUrl: string;
+  branch: string;
+  commitSha: string;
 }
 
 /**
@@ -86,10 +97,13 @@ export class GithubService {
 
   async status(userId: string): Promise<GithubStatus> {
     const s = this.configuredOrNull();
-    const row = await this.prisma.githubConnection.findUnique({
-      where: { userId },
-      select: { login: true, status: true, connectedAt: true },
-    });
+    const [row, used] = await Promise.all([
+      this.prisma.githubConnection.findUnique({
+        where: { userId },
+        select: { login: true, status: true, connectedAt: true },
+      }),
+      this.prisma.workSubmission.count({ where: { userId } }),
+    ]);
     return {
       configured: s !== null,
       connected: row?.status === 'active',
@@ -97,7 +111,32 @@ export class GithubService {
       login: row?.login ?? null,
       connectedAt: row?.connectedAt ?? null,
       installUrl: s?.installUrl ?? null,
+      projects: { used, limit: this.config.get('FREE_PROJECT_LIMIT') },
     };
+  }
+
+  /**
+   * Resolve a repository the user granted to the app (by id) and the commit
+   * at the head of its default branch. The client never supplies the SHA.
+   */
+  async resolveSubmission(userId: string, githubRepoId: string): Promise<ResolvedSubmission> {
+    const { api } = this.settings();
+    const token = await this.getAccessToken(userId);
+    try {
+      const repo = await api.getRepo(token, githubRepoId);
+      if (!repo) throw githubErrors.repoNotAccessible();
+      const sha = await api.getBranchHeadSha(token, repo.fullName, repo.defaultBranch);
+      if (!sha) throw githubErrors.repoEmpty();
+      return {
+        githubRepoId: repo.id,
+        repoFullName: repo.fullName,
+        repoUrl: repo.htmlUrl,
+        branch: repo.defaultBranch,
+        commitSha: sha,
+      };
+    } catch (e) {
+      throw await this.handleApiError(userId, e, 'resolve');
+    }
   }
 
   async start(userId: string): Promise<{ url: string; state: string }> {

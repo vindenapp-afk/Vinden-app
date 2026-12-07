@@ -13,6 +13,8 @@ import { postVisibilityPredicate } from '../../lib/content/visibility';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { ContentService, EDIT_WINDOW_MS } from './content.service';
 import { CreatePortfolioDto, UpdatePortfolioDto } from './schemas/portfolio.schema';
+import { GithubService, ResolvedSubmission } from '../github';
+import { HatchConfigService } from '../../lib/config/config.service';
 
 /** Stage 9 — intent replace-set item accepted by the barrel + create/update flow. */
 export interface WorkIntentInput {
@@ -43,7 +45,72 @@ export class PortfolioService {
     private readonly prisma: PrismaService,
     private readonly dispatcher: EventDispatcher,
     private readonly content: ContentService,
+    private readonly github: GithubService,
+    private readonly config: HatchConfigService,
   ) {}
+
+  /**
+   * GitHub project for a publish: resolve the repo and its head commit (network,
+   * outside any transaction). Choosing a repository only makes sense when the
+   * work is being submitted, because that is when the commit is locked.
+   */
+  private async resolveGithubProject(
+    userId: string,
+    githubRepoId: string | undefined,
+    submitting: boolean,
+  ): Promise<ResolvedSubmission | null> {
+    if (!githubRepoId) return null;
+    if (!submitting) {
+      throw new DomainException(
+        'github_project_on_publish',
+        'A GitHub project is locked when you publish. Publish the work to submit the repository.',
+        422,
+      );
+    }
+    return this.github.resolveSubmission(userId, githubRepoId);
+  }
+
+  /**
+   * Record the one-time submission inside the work's transaction. A per-user
+   * advisory lock serialises concurrent publishes so the allowance cannot be
+   * overrun; the unique (user, repo, sha) index rejects a repeat submission.
+   */
+  private async recordSubmission(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    postId: string,
+    s: ResolvedSubmission,
+  ) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`submission:${userId}`}, 0))`;
+    const limit = this.config.get('FREE_PROJECT_LIMIT');
+    const used = await tx.workSubmission.count({ where: { userId } });
+    if (used >= limit) {
+      throw new DomainException(
+        'project_limit_reached',
+        `You have used all ${limit} free project submissions.`,
+        422,
+        { used, limit },
+      );
+    }
+    const clash = await tx.workSubmission.findUnique({
+      where: {
+        userId_githubRepoId_commitSha: {
+          userId,
+          githubRepoId: s.githubRepoId,
+          commitSha: s.commitSha,
+        },
+      },
+      select: { postId: true },
+    });
+    if (clash) {
+      throw new DomainException(
+        'project_already_submitted',
+        'This repository is already submitted at its latest commit. Push new work to submit it again.',
+        409,
+      );
+    }
+    await tx.workSubmission.create({ data: { postId, userId, ...s } });
+  }
 
   async createPortfolio(userId: string, dto: CreatePortfolioDto) {
     const count = await this.prisma.portfolio.count({
@@ -56,6 +123,11 @@ export class PortfolioService {
     }
     await this.content.assertOwnedMedia(userId, dto.coverMediaId);
     await this.validateProject(userId, dto.projectId);
+    const submission = await this.resolveGithubProject(
+      userId,
+      dto.githubRepoId,
+      dto.status === 'published',
+    );
 
     const postId = generateId();
     await this.prisma.$transaction(async (tx) => {
@@ -83,7 +155,7 @@ export class PortfolioService {
           visibility: dto.visibility,
           coverMediaId: dto.coverMediaId ?? null,
           projectId,
-          githubUrl: dto.githubUrl ?? null,
+          githubUrl: submission?.repoUrl ?? null,
           figmaUrl: dto.figmaUrl ?? null,
           youtubeUrl: dto.youtubeUrl ?? null,
           docsUrl: dto.docsUrl ?? null,
@@ -92,6 +164,7 @@ export class PortfolioService {
           dribbbleProfileUrl: dto.dribbbleProfileUrl ?? null,
         },
       });
+      if (submission) await this.recordSubmission(tx, userId, postId, submission);
       await this.writeBlocks(tx, postId, dto.blocks);
       await this.writeContributors(tx, postId, dto.contributorUserIds);
       // Stage 9 — authored skills/intents ship with the create form.
@@ -131,6 +204,29 @@ export class PortfolioService {
     const nextStatus: PostStatus =
       post.status === 'draft' && dto.status === 'published' ? SUBMITTED_STATUS : post.status;
 
+    // One-time submission: a submitted repository and commit never change.
+    // The repo URL is server-owned, so an edit keeps whatever is stored.
+    const existing = await this.prisma.workSubmission.findUnique({
+      where: { postId },
+      select: { githubRepoId: true, commitSha: true },
+    });
+    let submission: ResolvedSubmission | null = null;
+    if (dto.githubRepoId && existing) {
+      if (dto.githubRepoId !== existing.githubRepoId) {
+        throw new DomainException(
+          'project_submission_locked',
+          `This project is already submitted at commit ${existing.commitSha.slice(0, 7)}. Create a new work to submit another repository or a newer commit.`,
+          409,
+        );
+      }
+    } else if (dto.githubRepoId) {
+      submission = await this.resolveGithubProject(
+        userId,
+        dto.githubRepoId,
+        nextStatus === SUBMITTED_STATUS,
+      );
+    }
+
     await this.prisma.$transaction(async (tx) => {
       const projectId = await this.resolveProjectId(tx, userId, dto);
       await tx.post.update({
@@ -150,7 +246,7 @@ export class PortfolioService {
           visibility: dto.visibility,
           coverMediaId: dto.coverMediaId ?? null,
           projectId,
-          githubUrl: dto.githubUrl ?? null,
+          ...(submission ? { githubUrl: submission.repoUrl } : {}),
           figmaUrl: dto.figmaUrl ?? null,
           youtubeUrl: dto.youtubeUrl ?? null,
           docsUrl: dto.docsUrl ?? null,
@@ -159,6 +255,7 @@ export class PortfolioService {
           dribbbleProfileUrl: dto.dribbbleProfileUrl ?? null,
         },
       });
+      if (submission) await this.recordSubmission(tx, userId, postId, submission);
       // Atomic clear-and-batch-insert: last full save wins, no interleaving.
       await tx.portfolioBlock.deleteMany({ where: { portfolioId: postId } });
       await this.writeBlocks(tx, postId, dto.blocks);
@@ -230,7 +327,7 @@ export class PortfolioService {
 
     const p = post.portfolio;
     const flags = await this.content.viewerFlags(viewerId, [postId]);
-    const [skills, intents] = await Promise.all([
+    const [skills, intents, submission] = await Promise.all([
       this.prisma.workSkill.findMany({
         where: { postId },
         select: { skill: true },
@@ -239,6 +336,16 @@ export class PortfolioService {
       this.prisma.workIntent.findMany({
         where: { postId },
         orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.workSubmission.findUnique({
+        where: { postId },
+        select: {
+          repoFullName: true,
+          repoUrl: true,
+          branch: true,
+          commitSha: true,
+          lockedAt: true,
+        },
       }),
     ]);
     return {
@@ -257,6 +364,8 @@ export class PortfolioService {
       coverMediaId: p.coverMediaId,
       project: p.project,
       githubUrl: p.githubUrl,
+      // The one-time GitHub submission (repo + locked commit), if any.
+      submission,
       figmaUrl: p.figmaUrl,
       youtubeUrl: p.youtubeUrl,
       docsUrl: p.docsUrl,

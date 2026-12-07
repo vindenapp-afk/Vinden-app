@@ -9,13 +9,14 @@ import { PortfolioService } from './portfolio.service';
 import { EngagementService } from './engagement.service';
 import { PostCountersWorker } from '../../workers/post-counters.worker';
 import { workerProviders } from '../../lib/queue/process-role';
+import { GithubModule } from '../github';
 
 @Module({
   // A module that declares a @Processor must register its queue here, or
   // @nestjs/bullmq instantiates the worker but never binds it to the queue.
   // The SchedulerWorker lives in SchedulerModule, which imports this module
   // (importing back would form a cycle).
-  imports: [BullModule.registerQueue({ name: QUEUES.POST_COUNTERS })],
+  imports: [BullModule.registerQueue({ name: QUEUES.POST_COUNTERS }), GithubModule],
   // EngagementController is first so `GET /posts/saved` registers before the
   // parameterized `GET /posts/:id` in ContentController.
   controllers: [EngagementController, ContentController, EditorController],

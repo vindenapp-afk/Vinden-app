@@ -30,6 +30,18 @@ export const githubErrors = {
       'This GitHub account is already connected to another Vinden account.',
       409,
     ),
+  repoNotAccessible: () =>
+    new DomainException(
+      'github_repo_not_accessible',
+      'Vinden cannot see this repository. Choose it in the GitHub app settings, then try again.',
+      422,
+    ),
+  repoEmpty: () =>
+    new DomainException(
+      'github_repo_empty',
+      'This repository has no commits on its default branch yet.',
+      422,
+    ),
   unavailable: () =>
     new DomainException(
       'github_unavailable',

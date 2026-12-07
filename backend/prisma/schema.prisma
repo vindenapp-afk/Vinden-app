@@ -476,6 +476,7 @@ model User {
   blocksGiven              UserBlock[]               @relation("BlockBlocker")
   blocksReceived           UserBlock[]               @relation("BlockBlocked")
   githubConnection         GithubConnection?
+  workSubmissions          WorkSubmission[]
   // Stage 7: Jobs & ATS
   createdCompanies         Company[]                 @relation("CompanyCreator")
   hiringContactJobs        Job[]                     @relation("JobHiringContact")
@@ -876,6 +877,7 @@ model Post {
   workDailyStats   WorkDailyStat[]
   // Vinden V1 — one verification report per work (upserted on re-verify)
   workVerification WorkVerification?
+  workSubmission   WorkSubmission?
 
   @@index([visibility, createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
@@ -1656,4 +1658,27 @@ model GithubConnection {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("github_connections")
+}
+
+// One-time project submission (blueprint: submit once, verify once at a
+// commit). Written when a GitHub work is published; the commit SHA is resolved
+// by the server from the repository's branch head and never changes after.
+// Rows survive a soft-deleted work so a deleted project still counts toward
+// the free submission allowance.
+model WorkSubmission {
+  postId       String   @id @map("post_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  githubRepoId String   @map("github_repo_id") @db.VarChar(32)
+  repoFullName String   @map("repo_full_name") @db.VarChar(200)
+  repoUrl      String   @map("repo_url") @db.VarChar(300)
+  branch       String   @db.VarChar(255)
+  commitSha    String   @map("commit_sha") @db.Char(40)
+  lockedAt     DateTime @default(now()) @map("locked_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, githubRepoId, commitSha])
+  @@index([userId])
+  @@map("work_submissions")
 }

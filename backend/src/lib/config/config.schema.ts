@@ -37,6 +37,8 @@ export const configSchema = z
     GITHUB_APP_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
     // 32 random bytes, base64. Encrypts stored GitHub tokens (AES-256-GCM).
     GITHUB_TOKEN_ENC_KEY: z.preprocess(blankAsUnset, z.string().optional()),
+    // Free one-time GitHub project submissions per user (paid expansion later).
+    FREE_PROJECT_LIMIT: z.coerce.number().int().min(0).max(100).default(3),
     FIGMA_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
     FIGMA_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
     LINKEDIN_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),

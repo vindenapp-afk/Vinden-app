@@ -4,11 +4,9 @@ import { PrismaService } from '../db/prisma.service';
 
 /**
  * Shared community-membership predicate. Kept in `lib/` — not inside a module —
- * so MessagingModule can derive community-chat access without a foreign JOIN
- * into the communities tables (Stage 4 boundary rule; mirrors the
- * `lib/content/visibility.ts` shared-lib pattern). Community chats derive
- * participants from `community_members` at check time, so leaving/banning
- * (Stage 5) revokes chat access instantly with zero messaging-side work.
+ * so other modules can check membership without a foreign JOIN into the
+ * communities tables (Stage 4 boundary rule; mirrors the
+ * `lib/content/visibility.ts` shared-lib pattern).
  *
  * Active = a `community_members` row with `status='active'` (banned users fail).
  */

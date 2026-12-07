@@ -16,7 +16,6 @@ import { createHash } from 'node:crypto';
 const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   default: { limit: 100, windowMs: 60_000 },
   auth: { limit: 5, windowMs: 900_000 },
-  messaging: { limit: 30, windowMs: 60_000 },
   // Stage 9: Work Section anti-abuse (userId-keyed via the interceptor).
   vouch: { limit: 10, windowMs: 86_400_000 }, // spec §17.1 — 10 vouches/day
   engagement: { limit: 240, windowMs: 60_000 }, // views + link-clicks

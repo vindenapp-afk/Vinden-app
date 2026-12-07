@@ -5,7 +5,7 @@ import { CACHE_REDIS } from '../redis/redis.provider';
 
 /**
  * The single injectable that owns all outbound WS emits (WS3.2). Exported
- * through the realtime barrel so MessagingModule and the workers emit through
+ * through the realtime barrel so feature modules and the workers emit through
  * it and never touch the raw Socket.IO `Server`.
  *
  * The gateway registers its `Server` here in `afterInit`; because the Socket.IO

@@ -501,9 +501,16 @@ test('config: GitHub App values are all or nothing and validated', () => {
   assert.ok(
     issues({
       ...ENV,
-      NODE_ENV: 'staging',
+      NODE_ENV: 'production',
       GITHUB_APP_WEB_ORIGIN: 'http://localhost:8080',
     }).includes('GITHUB_APP_WEB_ORIGIN'),
+  );
+  // The local Docker stack runs NODE_ENV=staging on http://localhost.
+  assert.deepEqual(
+    issues({ ...ENV, NODE_ENV: 'staging', GITHUB_APP_WEB_ORIGIN: 'http://localhost:8080' }).filter(
+      (p) => p.startsWith('GITHUB'),
+    ),
+    [],
   );
   assert.deepEqual(
     issues({ ...ENV, GITHUB_APP_WEB_ORIGIN: 'https://app.example.com' }).filter((p) =>

@@ -176,19 +176,21 @@ export const configSchema = z
     if (env.GITHUB_APP_WEB_ORIGIN !== undefined) {
       const origin = new URL(env.GITHUB_APP_WEB_ORIGIN);
       const local = origin.hostname === 'localhost' || origin.hostname === '127.0.0.1';
-      const deployed = env.NODE_ENV === 'staging' || env.NODE_ENV === 'production';
+      // The local Docker stack runs NODE_ENV=staging on http://localhost, so
+      // plain http is refused only in production (and never off localhost).
+      const production = env.NODE_ENV === 'production';
       if (
         origin.pathname !== '/' ||
         origin.search ||
         origin.hash ||
         origin.username ||
-        (origin.protocol !== 'https:' && (deployed || !local))
+        (origin.protocol !== 'https:' && (production || !local))
       ) {
         ctx.addIssue({
           code: 'custom',
           path: ['GITHUB_APP_WEB_ORIGIN'],
           message:
-            'GITHUB_APP_WEB_ORIGIN must be a bare origin, https (http only for localhost in development)',
+            'GITHUB_APP_WEB_ORIGIN must be a bare origin, https (http only for localhost outside production)',
         });
       }
     }

@@ -19,7 +19,7 @@ import {
   MAX_REPOS,
   TokenDecryptError,
 } from '../src/lib/github';
-import { GithubService } from '../src/modules/github/github.service';
+import { GithubService } from '../src/lib/github';
 
 const KEY_B64 = randomBytes(32).toString('base64');
 const KEY = Buffer.from(KEY_B64, 'base64');

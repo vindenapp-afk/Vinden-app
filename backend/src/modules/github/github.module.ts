@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
+import { GithubCoreModule } from '../../lib/github';
 import { GithubController } from './github.controller';
-import { GithubService } from './github.service';
 
 @Module({
+  imports: [GithubCoreModule],
   controllers: [GithubController],
-  providers: [GithubService],
-  exports: [GithubService],
+  // Re-exported so feature modules that import GithubModule get GithubService.
+  exports: [GithubCoreModule],
 })
 export class GithubModule {}

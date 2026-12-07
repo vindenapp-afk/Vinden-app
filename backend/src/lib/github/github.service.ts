@@ -2,20 +2,17 @@ import { HttpException, Inject, Injectable, Logger, Optional } from '@nestjs/com
 import { createHash, randomBytes } from 'node:crypto';
 import Redis from 'ioredis';
 import { Prisma } from '@prisma/client';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { CACHE_REDIS } from '../../lib/redis/redis.provider';
+import { HatchConfigService } from '../config/config.service';
+import { PrismaService } from '../db/prisma.service';
+import { CACHE_REDIS } from '../redis/redis.provider';
 import {
-  decryptToken,
-  encryptToken,
   GithubApi,
   GithubAuthError,
   GithubCodeError,
   GithubRepo,
   GithubTokens,
-  parseTokenKey,
-  TokenDecryptError,
-} from '../../lib/github';
+} from './github-api';
+import { decryptToken, encryptToken, parseTokenKey, TokenDecryptError } from './token-crypto';
 import { githubErrors } from './github.errors';
 
 export const GITHUB_API = Symbol('GITHUB_API');

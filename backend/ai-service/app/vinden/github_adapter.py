@@ -1,9 +1,15 @@
-"""GitHub source adapter (WS1). Everything here is ANONYMOUS access to public
-URLs --- no PAT, no OAuth, no auth header, ever. Repo/owner metadata
-comes from ~3 unauthenticated api.github.com GETs (60 req/h anonymous cap is
-fine at V1 volume); commit author names/emails/dates/messages come from an
-anonymous shallow `git clone` of the public https clone URL --- the only reliable
-public source of commit emails, with no API rate cap."""
+"""GitHub source adapter (WS1).
+
+Two modes:
+- Legacy (no token): ANONYMOUS access to public URLs. Repo/owner metadata comes
+  from ~3 unauthenticated api.github.com GETs (60 req/h anonymous cap); commit
+  authors/dates/messages come from an anonymous shallow `git clone`.
+- Submission (token + ref): the author's GitHub App user token reads the repo
+  (private ones too) at exactly the locked commit. The token travels only in
+  request headers and in git's environment (never argv, never a URL), is not
+  stored, and never appears in logs or errors.
+"""
+import base64
 import os
 import re
 import shutil
@@ -57,6 +63,38 @@ class GithubRateLimited(Exception):
     """Anonymous api.github.com rate limit hit --- caller returns 429 (Nest retries)."""
 
 
+class GithubTokenRejected(Exception):
+    """The author's token was rejected (401): revoked, expired or app uninstalled."""
+
+
+class CommitNotFound(Exception):
+    """The locked commit is not in the repository (force-pushed away or wrong repo)."""
+
+
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _api_headers(token: str | None) -> dict[str, str]:
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "hatch-ai-service"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+        headers["X-GitHub-Api-Version"] = "2022-11-28"
+    return headers
+
+
+def _git_auth_env(token: str | None) -> dict[str, str]:
+    """git config through the environment (git >= 2.31), so the token is never
+    on a command line. Scoped to https://github.com/ only."""
+    if not token:
+        return {}
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+    }
+
+
 def parse_repo_url(url: str) -> tuple[str, str]:
     m = _REPO_URL_RE.match(url.strip())
     if not m:
@@ -65,6 +103,8 @@ def parse_repo_url(url: str) -> tuple[str, str]:
 
 
 def _raise_for_github(resp: httpx.Response) -> None:
+    if resp.status_code == 401:
+        raise GithubTokenRejected()
     if resp.status_code in (404, 451):
         raise RepoNotAccessible()
     if resp.status_code == 429:
@@ -77,16 +117,27 @@ def _raise_for_github(resp: httpx.Response) -> None:
         raise RepoNotAccessible()
 
 
-async def fetch_public_metadata(owner: str, repo: str) -> tuple[dict, dict[str, int], OwnerInfo, str]:
-    """Anonymous GETs of public JSON/raw endpoints. Returns (repo_json,
-    languages, owner_info, readme_text) --- readme truncated to MAX_TEXT_CHARS."""
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "hatch-ai-service"}
-    async with httpx.AsyncClient(timeout=settings.http_timeout_s, headers=headers) as client:
+async def fetch_public_metadata(
+    owner: str, repo: str, token: str | None = None, ref: str | None = None
+) -> tuple[dict, dict[str, int], OwnerInfo, str]:
+    """GETs of repo JSON, languages, owner and README. Returns (repo_json,
+    languages, owner_info, readme_text) --- readme truncated to MAX_TEXT_CHARS.
+    With a token the calls are authenticated; with a ref the commit must exist
+    and the README is read at that commit."""
+    async with httpx.AsyncClient(timeout=settings.http_timeout_s, headers=_api_headers(token)) as client:
         repo_resp = await client.get(f"{API_BASE}/repos/{owner}/{repo}")
         _raise_for_github(repo_resp)
         if repo_resp.status_code != 200:
             raise RepoNotAccessible()
         repo_json = repo_resp.json()
+
+        if ref:
+            commit_resp = await client.get(f"{API_BASE}/repos/{owner}/{repo}/commits/{ref}")
+            if commit_resp.status_code in (404, 422):
+                raise CommitNotFound()
+            _raise_for_github(commit_resp)
+            if commit_resp.status_code != 200:
+                raise RepoNotAccessible()
 
         languages: dict[str, int] = {}
         lang_resp = await client.get(f"{API_BASE}/repos/{owner}/{repo}/languages")
@@ -104,10 +155,18 @@ async def fetch_public_metadata(owner: str, repo: str) -> tuple[dict, dict[str, 
         default_branch = repo_json.get("default_branch") or "main"
         readme_text = ""
         try:
-            readme_resp = await client.get(
-                f"{RAW_BASE}/{owner}/{repo}/{default_branch}/README.md",
-                follow_redirects=True,
-            )
+            if token:
+                # Contents API: works for private repos and at a given commit.
+                readme_resp = await client.get(
+                    f"{API_BASE}/repos/{owner}/{repo}/readme",
+                    params={"ref": ref} if ref else None,
+                    headers={"Accept": "application/vnd.github.raw"},
+                )
+            else:
+                readme_resp = await client.get(
+                    f"{RAW_BASE}/{owner}/{repo}/{default_branch}/README.md",
+                    follow_redirects=True,
+                )
             if readme_resp.status_code == 200:
                 readme_text = readme_resp.text[: settings.max_text_chars]
         except httpx.HTTPError:
@@ -117,37 +176,47 @@ async def fetch_public_metadata(owner: str, repo: str) -> tuple[dict, dict[str, 
 
 
 def clone_commit_data(
-    clone_url: str,
+    clone_url: str, token: str | None = None, ref: str | None = None
 ) -> tuple[list[CommitAuthor], list[CommitLogEntry], list[str]] | None:
-    """Anonymous shallow bare clone -> (authors, commit_log, manifests).
+    """Shallow bare clone -> (authors, commit_log, manifests).
+    Without a ref: the default branch head (legacy). With a ref: only history
+    up to that commit, so later pushes never change the evidence.
     Returns None on any breach of the time/size caps or git failure --- the
     caller falls back to metadata-only verification (Appendix B)."""
     tmp = tempfile.mkdtemp(prefix="vinden-clone-")
     dest = str(Path(tmp) / "repo.git")
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", **_git_auth_env(token)}
+    rev = "HEAD"
     try:
-        proc = subprocess.run(
-            [
-                "git",
-                "clone",
-                "--bare",
-                f"--depth={settings.clone_depth}",
-                "--filter=blob:none",
-                clone_url,
-                dest,
-            ],
-            capture_output=True,
-            timeout=settings.clone_timeout_s,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        )
-        if proc.returncode != 0:
-            return None
+        if ref:
+            # GitHub serves a fetch of a reachable commit by SHA.
+            steps = [
+                ["git", "init", "--bare", "--quiet", dest],
+                [
+                    "git", "--git-dir", dest, "fetch", "--quiet",
+                    f"--depth={settings.clone_depth}", "--filter=blob:none",
+                    clone_url, ref,
+                ],
+            ]
+            rev = ref
+        else:
+            steps = [[
+                "git", "clone", "--bare", f"--depth={settings.clone_depth}",
+                "--filter=blob:none", clone_url, dest,
+            ]]
+        for cmd in steps:
+            proc = subprocess.run(
+                cmd, capture_output=True, timeout=settings.clone_timeout_s, env=env
+            )
+            if proc.returncode != 0:
+                return None
 
         # Size cap: a bare blob-less clone of anything sane is tiny; breach -> bail.
         if _dir_size_mb(dest) > settings.clone_max_mb:
             return None
 
         log = subprocess.run(
-            ["git", "--git-dir", dest, "log", "--format=%an%x09%ae%x09%aI%x09%s"],
+            ["git", "--git-dir", dest, "log", "--format=%an%x09%ae%x09%aI%x09%s", rev],
             capture_output=True,
             timeout=settings.clone_timeout_s,
             text=True,
@@ -176,7 +245,7 @@ def clone_commit_data(
 
         manifests: list[str] = []
         tree = subprocess.run(
-            ["git", "--git-dir", dest, "ls-tree", "-r", "--name-only", "HEAD"],
+            ["git", "--git-dir", dest, "ls-tree", "-r", "--name-only", rev],
             capture_output=True,
             timeout=settings.clone_timeout_s,
             text=True,
@@ -203,6 +272,7 @@ def build_source(
     owner_info: OwnerInfo,
     readme_present: bool,
     clone_result: tuple[list[CommitAuthor], list[CommitLogEntry], list[str]] | None,
+    commit_sha: str | None = None,
 ) -> GithubSource:
     license_obj = repo_json.get("license") or {}
     authors, commit_log, manifests = clone_result or ([], [], [])
@@ -224,6 +294,7 @@ def build_source(
         commit_authors=authors,
         commit_log=commit_log,
         clone_ok=clone_result is not None,
+        commit_sha=commit_sha,
     )
 
 

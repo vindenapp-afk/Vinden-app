@@ -25,7 +25,10 @@ from .resume.schemas import ParseRequest, ParseResponse
 # Vinden imports (module-level for monkeypatch-ability in tests).
 from .vinden.code_sampler import fetch_code_sample
 from .vinden.github_adapter import (
+    SHA_RE,
+    CommitNotFound,
     GithubRateLimited,
+    GithubTokenRejected,
     InvalidRepoUrl,
     RepoNotAccessible,
     build_source,
@@ -208,9 +211,20 @@ async def verify_github(
         owner, repo = parse_repo_url(body.repo_url)
     except InvalidRepoUrl:
         raise HTTPException(status_code=422, detail={"reason": "invalid_repo_url"})
+    # One-time submission: read exactly the locked commit with the author's token.
+    ref = body.ref
+    if ref is not None and not SHA_RE.match(ref):
+        raise HTTPException(status_code=422, detail={"reason": "invalid_ref"})
+    token = body.access_token.get_secret_value() if body.access_token else None
 
     try:
-        repo_json, languages, owner_info, readme_text = await fetch_public_metadata(owner, repo)
+        repo_json, languages, owner_info, readme_text = await fetch_public_metadata(
+            owner, repo, token=token, ref=ref
+        )
+    except GithubTokenRejected:
+        raise HTTPException(status_code=422, detail={"reason": "github_token_rejected"})
+    except CommitNotFound:
+        raise HTTPException(status_code=422, detail={"reason": "commit_not_found"})
     except RepoNotAccessible:
         raise HTTPException(status_code=422, detail={"reason": "repo_not_accessible"})
     except GithubRateLimited:
@@ -222,15 +236,17 @@ async def verify_github(
     # Anonymous shallow clone (blocking subprocess -> thread). None => metadata-only
     # fallback with clone_ok=False (Appendix B "repo too large" row).
     clone_url = repo_json.get("clone_url") or f"https://github.com/{owner}/{repo}.git"
-    clone_result = await asyncio.to_thread(clone_commit_data, clone_url)
+    clone_result = await asyncio.to_thread(clone_commit_data, clone_url, token, ref)
 
-    source = build_source(repo_json, languages, owner_info, bool(readme_text), clone_result)
+    source = build_source(
+        repo_json, languages, owner_info, bool(readme_text), clone_result, commit_sha=ref
+    )
 
     # Actual code sample (tarball snapshot) --- lets conceptual claims like
     # "backend engineering" or "caching" be judged from the codebase itself.
     # Best-effort: failure => empty section, metadata-only analysis proceeds.
     code_section, code_files = await fetch_code_sample(
-        owner, repo, source.default_branch, body.claimed_skills
+        owner, repo, ref or source.default_branch, body.claimed_skills, token=token
     )
 
     digest = _github_digest(owner, repo, repo_json, readme_text, source)

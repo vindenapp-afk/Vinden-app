@@ -29,6 +29,8 @@
     "./github": "./src/github.ts",
     "./identity.hooks": "./src/identity.hooks.ts",
     "./identity": "./src/identity.ts",
+    "./interview.hooks": "./src/interview.hooks.ts",
+    "./interview": "./src/interview.ts",
     "./jobs.hooks": "./src/jobs.hooks.ts",
     "./jobs": "./src/jobs.ts",
     "./media.hooks": "./src/media.hooks.ts",

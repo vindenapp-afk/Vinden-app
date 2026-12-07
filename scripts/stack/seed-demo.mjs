@@ -13,7 +13,10 @@
  * Postgres container (docker exec psql). That is why this script refuses to run
  * against anything but the local stack.
  *
- *   node scripts/stack/seed-demo.mjs            (STACK_URL default http://localhost:8080)
+ *   node scripts/stack/seed-demo.mjs               (STACK_URL default http://localhost:8080)
+ *   node scripts/stack/seed-demo.mjs --extra-work  also a second submitted work
+ *                                                  (another commit), e.g. to try
+ *                                                  a second interview
  *
  * Credentials are cached in the git-ignored .local/demo/accounts.json and
  * printed (local throwaway accounts only).
@@ -37,6 +40,7 @@ const REPO = {
   url: 'https://github.com/octocat/Hello-World',
   branch: 'master',
   sha: '7fd1a60b01f91b314f59955a4e4d4e80d8edf11d',
+  firstSha: '553c2077f0edc3d5dc5d17262f6aa498e69d6f8e',
 }
 
 const host = new URL(STACK).hostname
@@ -141,9 +145,10 @@ async function uploadResume(token, name) {
 const C = await account('candidate', 'Asha', 'Demo')
 const R = await account('recruiter', 'Ravi', 'Demo')
 
-if (!cache.workId) {
+async function seedWork(key, sha, title) {
+  if (cache[key]) return
   const w = must(await call(C.token, 'POST', '/portfolios', {
-    title: 'Hello World service',
+    title,
     shortDescription: 'Demo project submitted from GitHub',
     workType: 'code',
     selfProject: true,
@@ -154,7 +159,7 @@ if (!cache.workId) {
   const workId = w.id ?? w.postId
   const stepOutputs = {
     source: {
-      exists: true, is_fork: false, archived: false, default_branch: REPO.branch, commit_sha: REPO.sha,
+      exists: true, is_fork: false, archived: false, default_branch: REPO.branch, commit_sha: sha,
       readme_present: true, manifests: [], languages: {}, commit_count_sampled: 3, clone_ok: true,
       commit_log: [{ date: '2012-03-06T15:06:50-08:00', message: 'Merge pull request #6 from Spaceghost/patch-1' }],
     },
@@ -169,7 +174,7 @@ if (!cache.workId) {
 UPDATE posts SET status = 'published' WHERE id = ${lit(workId)};
 UPDATE portfolios SET github_url = ${lit(REPO.url)} WHERE post_id = ${lit(workId)};
 INSERT INTO work_submissions (post_id, user_id, github_repo_id, repo_full_name, repo_url, branch, commit_sha)
-  VALUES (${lit(workId)}, ${lit(C.userId)}, ${lit(REPO.id)}, ${lit(REPO.fullName)}, ${lit(REPO.url)}, ${lit(REPO.branch)}, ${lit(REPO.sha)});
+  VALUES (${lit(workId)}, ${lit(C.userId)}, ${lit(REPO.id)}, ${lit(REPO.fullName)}, ${lit(REPO.url)}, ${lit(REPO.branch)}, ${lit(sha)});
 INSERT INTO work_verifications (post_id, status, source_type, source_ref, confidence, work_score, score_components,
   strong_signals, weak_signals, concerns, detected_skills, skill_scores, step_outputs, completed_at)
   VALUES (${lit(workId)}, 'completed', 'github', ${lit(REPO.url)}, 72, 58,
@@ -180,9 +185,13 @@ INSERT INTO work_verifications (post_id, status, source_type, source_ref, confid
   ${lit(JSON.stringify(stepOutputs))}::jsonb, now())
 ON CONFLICT (post_id) DO NOTHING;
 COMMIT;`)
-  cache.workId = workId
+  cache[key] = workId
   save()
 }
+
+
+await seedWork('workId', REPO.sha, 'Hello World service')
+if (process.argv.includes('--extra-work')) await seedWork('extraWorkId', REPO.firstSha, 'Hello World, first commit')
 
 if (!cache.resume) { await uploadResume(C.token, 'Asha Demo'); cache.resume = true; save() }
 
@@ -204,4 +213,5 @@ console.log(`demo ready on ${STACK}
   candidate  ${C.email}  /  ${C.password}
   recruiter  ${R.email}  /  ${R.password}
   work       ${STACK}/work/${cache.workId}   (GitHub ${REPO.fullName} @ ${REPO.sha.slice(0, 7)}, verified)
-  job        ${cache.jobId} at company ${cache.companyId}`)
+  job        ${cache.jobId} at company ${cache.companyId}${cache.extraWorkId ? `
+  2nd work   ${STACK}/work/${cache.extraWorkId}` : ''}`)

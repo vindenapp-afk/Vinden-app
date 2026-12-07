@@ -38,6 +38,7 @@ const NotificationSettingsScreen = lazy(() => import('./features/profile/Notific
 const SecuritySettingsScreen = lazy(() => import('./features/profile/SecuritySettingsScreen.jsx'))
 const GithubSettingsScreen = lazy(() => import('./features/profile/GithubSettingsScreen.jsx'))
 const SharedEvidenceScreen = lazy(() => import('./features/jobs/SharedEvidenceScreen.jsx'))
+const InterviewScreen = lazy(() => import('./features/work/InterviewScreen.jsx'))
 const DataLegalSettingsScreen = lazy(() => import('./features/profile/DataLegalSettingsScreen.jsx'))
 const CompanyScreen = lazy(() => import('./features/company/CompanyScreen.jsx'))
 const CreateCompanyIntroScreen = lazy(() => import('./features/company/CreateCompanyIntroScreen.jsx'))
@@ -108,6 +109,7 @@ export default function App() {
         <Route path="/community/:id/roles" element={<RoleManagementScreen />} />
         <Route path="/work" element={<WorkScreen />} />
         <Route path="/work/:id" element={<WorkDetailScreen />} />
+        <Route path="/work/:id/interview" element={<InterviewScreen />} />
         <Route path="/work/new" element={<PortfolioComposerScreen />} />
         <Route path="/work/analytics" element={<WorkAnalyticsScreen />} />
         <Route path="/jobs" element={<JobsScreen />} />

@@ -12,6 +12,8 @@ import { useWork, useWorkVouches, useWorkActions } from '../../services/works.ho
 import { formatWorkCount } from '../../services/works.js'
 import { useVerification, useRequestVerification } from '../../services/verification.hooks.js'
 import { verificationStateLabel, isVerificationBusy } from '../../services/verification.js'
+import { useInterview } from '../../services/interview.hooks.js'
+import { interviewStatusLabel } from '../../services/interview.js'
 
 function VouchList({ id }) {
   const { data } = useWorkVouches(id)
@@ -60,6 +62,28 @@ function VerificationPanel({ id, isOwn }) {
           {request.isPending || busy ? 'Verifying…' : 'Request verification'}
         </Button>
       )}
+    </Box>
+  )
+}
+
+/** Entry to the one-time AI interview: own work, GitHub submission, verified. */
+function InterviewEntry({ id, isOwn, submitted }) {
+  const navigate = useNavigate()
+  const { data: report } = useVerification(id, isOwn)
+  const { data: session } = useInterview(id, isOwn && submitted)
+  if (!isOwn || !submitted || report?.status !== 'completed') return null
+  return (
+    <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 14 }}>
+      <Flex align="center" justify="between" mb="1">
+        <Text size="2" weight="bold">Project interview</Text>
+        <Badge color={session?.status === 'completed' ? 'green' : 'gray'} variant="soft">{interviewStatusLabel(session?.status)}</Badge>
+      </Flex>
+      <Text size="1" color="gray" style={{ display: 'block' }}>
+        A short AI interview about this project. It feeds your assessment report.
+      </Text>
+      <Button size="2" mt="2" variant="soft" onClick={() => navigate(`/work/${id}/interview`)}>
+        {!session ? 'Start interview' : session.status === 'in_progress' ? 'Continue interview' : 'View interview'}
+      </Button>
     </Box>
   )
 }
@@ -186,6 +210,7 @@ function WorkView({ id }) {
           )}
 
           <VerificationPanel id={id} isOwn={isOwn} />
+          <InterviewEntry id={id} isOwn={isOwn} submitted={!!work.submission} />
 
           <Box>
             <Heading as="h2" size="4" mb="2">Vouches</Heading>

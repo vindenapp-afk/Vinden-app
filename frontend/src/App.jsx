@@ -37,6 +37,7 @@ const PrivacySettingsScreen = lazy(() => import('./features/profile/PrivacySetti
 const NotificationSettingsScreen = lazy(() => import('./features/profile/NotificationSettingsScreen.jsx'))
 const SecuritySettingsScreen = lazy(() => import('./features/profile/SecuritySettingsScreen.jsx'))
 const GithubSettingsScreen = lazy(() => import('./features/profile/GithubSettingsScreen.jsx'))
+const SharedEvidenceScreen = lazy(() => import('./features/jobs/SharedEvidenceScreen.jsx'))
 const DataLegalSettingsScreen = lazy(() => import('./features/profile/DataLegalSettingsScreen.jsx'))
 const CompanyScreen = lazy(() => import('./features/company/CompanyScreen.jsx'))
 const CreateCompanyIntroScreen = lazy(() => import('./features/company/CreateCompanyIntroScreen.jsx'))
@@ -126,6 +127,7 @@ export default function App() {
         <Route path="/settings/notifications" element={<NotificationSettingsScreen />} />
         <Route path="/settings/security" element={<SecuritySettingsScreen />} />
         <Route path="/settings/github" element={<GithubSettingsScreen />} />
+        <Route path="/jobs/applied/:applicationId/evidence" element={<SharedEvidenceScreen />} />
         <Route path="/settings/data-legal" element={<DataLegalSettingsScreen />} />
         <Route path="/settings/data-legal/terms" element={<LegalDocumentScreen kind="terms" />} />
         <Route path="/settings/data-legal/privacy" element={<LegalDocumentScreen kind="privacy" />} />

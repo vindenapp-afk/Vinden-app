@@ -22,6 +22,8 @@
     "./engagement.hooks": "./src/engagement.hooks.ts",
     "./engagement": "./src/engagement.ts",
     "./feed.hooks": "./src/feed.hooks.ts",
+    "./evidence.hooks": "./src/evidence.hooks.ts",
+    "./evidence": "./src/evidence.ts",
     "./feed": "./src/feed.ts",
     "./github.hooks": "./src/github.hooks.ts",
     "./github": "./src/github.ts",

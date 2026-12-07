@@ -6,6 +6,8 @@ import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useApplication, useApplicationActions } from '../../services/recruiting.hooks.js'
 import { APPLICATION_ACTIONS, statusMeta, interviewTimeLabel } from '../../services/recruiting.js'
+import { mapEvidence } from '../../services/evidence.js'
+import EvidencePackage from '../../components/EvidencePackage.jsx'
 
 function dateRange(a, b, current) {
   const f = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '')
@@ -70,6 +72,8 @@ function Body({ companyId, jobId, applicationId }) {
           </Flex>
         </Box>
       )}
+
+      <EvidencePackage evidence={mapEvidence(data.evidence)} />
 
       {p.about && (
         <Box><Heading as="h2" size="4" mb="2">About</Heading><Text size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{p.about}</Text></Box>

@@ -56,13 +56,24 @@ function JobListTab({ tab, query }) {
   return (
     <Flex direction="column" px="5">
       {list.map((job) => (
-        <JobCard
-          key={job.id}
-          job={job}
-          saved={savedIds.has(job.id)}
-          onToggleSave={() => toggleSave.mutate({ id: job.id })}
-          onOpen={() => navigate(`/jobs/${job.id}`)}
-        />
+        <Box key={job.id}>
+          <JobCard
+            job={job}
+            saved={savedIds.has(job.id)}
+            onToggleSave={() => toggleSave.mutate({ id: job.id })}
+            onOpen={() => navigate(`/jobs/${job.id}`)}
+          />
+          {tab === 'Applied' && job.applicationId && (
+            <Text
+              size="1"
+              className="tap-target"
+              style={{ color: 'var(--accent-11)', display: 'block', padding: '0 0 10px' }}
+              onClick={() => navigate(`/jobs/applied/${job.applicationId}/evidence`)}
+            >
+              Evidence you shared
+            </Text>
+          )}
+        </Box>
       ))}
       {hasNextPage && (
         <Flex justify="center" py="4">

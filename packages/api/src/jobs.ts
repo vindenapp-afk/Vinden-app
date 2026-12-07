@@ -196,6 +196,8 @@ export function mapJobCard(j: any) {
     skills: j.skills ?? [],
     isSaved: j.viewer?.isSaved ?? false,
     hasApplied: j.viewer?.hasApplied ?? false,
+    // Applied list only: the application, for "evidence you shared".
+    applicationId: j.application?.id ?? null,
     matchedSkills: j.match?.matchedSkills ?? j.viewer?.matchedKeywords ?? [],
     verifiedSkills: j.match?.matchedVerifiedSkills ?? [],
     matchScore: j.match?.score ?? null,

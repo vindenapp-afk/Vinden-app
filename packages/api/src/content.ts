@@ -30,7 +30,6 @@ export const WORK_INTENT_TYPES = [
 ]
 
 export const PORTFOLIO_LINK_FIELDS = [
-  { key: 'githubUrl', label: 'GitHub', placeholder: 'https://github.com/you/project' },
   { key: 'figmaUrl', label: 'Figma', placeholder: 'https://figma.com/file/…' },
   { key: 'youtubeUrl', label: 'YouTube', placeholder: 'https://youtube.com/watch?v=…' },
   { key: 'docsUrl', label: 'Google Doc / Slides', placeholder: 'https://docs.google.com/document/d/…' },

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Heading, Box, IconButton, Button, Badge } from '@radix-ui/themes'
-import { ArrowLeftIcon, BookmarkIcon, BookmarkFilledIcon, ChatBubbleIcon, EyeOpenIcon, CheckCircledIcon, ClockIcon, ExternalLinkIcon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, BookmarkIcon, BookmarkFilledIcon, ChatBubbleIcon, EyeOpenIcon, CheckCircledIcon, ClockIcon, ExternalLinkIcon, GitHubLogoIcon } from '@radix-ui/react-icons'
 import { Handshake } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
@@ -126,6 +126,20 @@ function WorkView({ id }) {
           {work.blocks.map((b) => (
             <Text key={b.key} size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{b.text}</Text>
           ))}
+
+          {work.submission && (
+            <Flex direction="column" gap="1">
+              <Heading as="h2" size="4">GitHub project</Heading>
+              <Flex align="center" gap="2" asChild>
+                <a href={work.submission.commitUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-11)' }}>
+                  <GitHubLogoIcon /> <Text size="2">{work.submission.repo}</Text>
+                </a>
+              </Flex>
+              <Text size="1" color="gray">
+                Submitted at commit {work.submission.shortSha} on {work.submission.branch}, {new Date(work.submission.lockedAt).toLocaleDateString()}. This snapshot is locked.
+              </Text>
+            </Flex>
+          )}
 
           {work.links.length > 0 && (
             <Flex direction="column" gap="2">

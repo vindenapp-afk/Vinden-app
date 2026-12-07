@@ -13,6 +13,8 @@ export type GithubStatus = {
   login: string | null
   connectedAt: string | null
   installUrl: string | null
+  /** One-time project submissions used / allowed. */
+  projects: { used: number; limit: number }
 }
 
 export type GithubRepo = {

@@ -37,11 +37,6 @@ type Block = {
 };
 const sources = [
   {
-    label: "GitHub",
-    detail: "Repository, code, or an open source project",
-    key: "githubUrl",
-  },
-  {
     label: "Figma",
     detail: "Design files, prototypes, and case studies",
     key: "figmaUrl",

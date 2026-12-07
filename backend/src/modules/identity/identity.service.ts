@@ -152,6 +152,10 @@ export class IdentityService {
       await tx.githubConnection.deleteMany({ where: { userId } });
       // Evidence the candidate shared with companies goes with the account.
       await tx.applicationEvidence.deleteMany({ where: { application: { applicantId: userId } } });
+      // Interview answers and transcripts, assessment reports and sandbox output.
+      await tx.aiInterviewSession.deleteMany({ where: { userId } });
+      await tx.assessmentReport.deleteMany({ where: { userId } });
+      await tx.sandboxRun.deleteMany({ where: { post: { authorId: userId } } });
       await tx.user.update({
         where: { id: userId },
         data: {

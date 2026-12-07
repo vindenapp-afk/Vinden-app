@@ -24,3 +24,5 @@ export const ACCOUNT_PURGE_JOB = 'account.purge';
 export const ACCOUNT_PURGE_RECONCILE_JOB = 'account.purge_reconcile';
 /** Daily sweep of delivered outbox rows past their retention window. */
 export const OUTBOX_RETENTION_JOB = 'outbox.retention';
+/** Blueprint 10: interview transcripts, sandbox logs and old assessment reports. */
+export const ASSESSMENT_RETENTION_JOB = 'assessment.retention';

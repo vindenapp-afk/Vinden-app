@@ -8,6 +8,7 @@ import { StorageService } from '../lib/storage/storage.service';
 import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
 import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
 import { generateId } from '../lib/db/id.helper';
+import { AssessmentReport, candidateView } from '../lib/assessment';
 
 /** Presigned download link lifetime for a finished export. */
 const EXPORT_URL_TTL_SECONDS = 86_400; // 24h
@@ -166,6 +167,51 @@ export class ExportWorker extends IdempotentEventHandler {
       }),
     ]);
 
+    // Blueprint 10: the candidate flow's data. Assessment reports go out in the
+    // candidate view (5.2: company-only detail never reaches candidate surfaces).
+    const [interviews, reports, sharedEvidence, submissions, sandboxRuns] = await Promise.all([
+      this.prisma.aiInterviewSession.findMany({
+        where: { userId },
+        select: {
+          postId: true,
+          roleFamily: true,
+          status: true,
+          consentPolicyVersion: true,
+          consentedAt: true,
+          startedAt: true,
+          completedAt: true,
+          turns: {
+            orderBy: { idx: 'asc' },
+            select: { idx: true, question: true, answer: true, askedAt: true, answeredAt: true },
+          },
+        },
+      }),
+      this.prisma.assessmentReport.findMany({
+        where: { userId },
+        select: { postId: true, createdAt: true, report: true },
+      }),
+      this.prisma.applicationEvidence.findMany({
+        where: { application: { applicantId: userId } },
+        select: { applicationId: true, createdAt: true, payload: true },
+      }),
+      this.prisma.workSubmission.findMany({
+        where: { userId },
+        select: { postId: true, repoFullName: true, branch: true, commitSha: true, lockedAt: true },
+      }),
+      this.prisma.sandboxRun.findMany({
+        where: { post: { authorId: userId } },
+        select: {
+          postId: true,
+          commitSha: true,
+          status: true,
+          buildOk: true,
+          testsPassed: true,
+          testsFailed: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
     return {
       exportedAt: new Date().toISOString(),
       profile: user,
@@ -182,6 +228,15 @@ export class ExportWorker extends IdempotentEventHandler {
       vouchesGiven,
       notificationSettings,
       githubConnection,
+      workSubmissions: submissions,
+      interviews,
+      assessmentReports: reports.map((r) => ({
+        postId: r.postId,
+        createdAt: r.createdAt,
+        ...candidateView(r.report as unknown as AssessmentReport),
+      })),
+      sharedEvidence,
+      sandboxRuns,
     };
   }
 }

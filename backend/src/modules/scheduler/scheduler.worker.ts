@@ -9,9 +9,12 @@ import {
   ACCOUNT_PURGE_JOB,
   ACCOUNT_PURGE_RECONCILE_JOB,
   OUTBOX_RETENTION_JOB,
+  ASSESSMENT_RETENTION_JOB,
 } from '../../lib/queue/job-names';
 import { PrismaService } from '../../lib/db/prisma.service';
 import { MetricsService } from '../../lib/metrics/metrics.service';
+import { HatchConfigService } from '../../lib/config/config.service';
+import { sweepAssessmentRetention } from '../../lib/assessment';
 // Import from the service files, not the module barrels: a barrel re-exports its
 // module, which provides this worker — going through it forms an import cycle
 // that leaves the service undefined at injection time.
@@ -40,12 +43,23 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
     private readonly identity: IdentityService,
     private readonly metrics: MetricsService,
     @InjectQueue(QUEUES.SCHEDULER) private readonly scheduler: Queue,
+    private readonly config: HatchConfigService,
   ) {
     super();
   }
 
   /** Register the nightly repeatable jobs (idempotent by jobId key). */
   async onModuleInit() {
+    await this.scheduler.add(
+      ASSESSMENT_RETENTION_JOB,
+      {},
+      {
+        repeat: { pattern: '30 4 * * *' }, // 04:30 daily
+        jobId: ASSESSMENT_RETENTION_JOB,
+        removeOnComplete: true,
+        removeOnFail: 100,
+      },
+    );
     // Delivered outbox rows are only a de-duplication/audit aid; without a sweep
     // the table grows by one row per domain event forever.
     await this.scheduler.add(
@@ -116,6 +130,15 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
       case OUTBOX_RETENTION_JOB:
         await this.sweepDeliveredOutbox();
         return;
+      case ASSESSMENT_RETENTION_JOB: {
+        const swept = await sweepAssessmentRetention(
+          this.prisma,
+          this.config.get('INTERVIEW_TRANSCRIPT_RETENTION_DAYS'),
+          this.config.get('ASSESSMENT_REPORT_RETENTION_DAYS'),
+        );
+        this.logger.log(`assessment retention: ${JSON.stringify(swept)}`);
+        return;
+      }
       default:
         this.logger.debug(`SchedulerWorker ignoring job: ${job.name}`);
     }

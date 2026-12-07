@@ -45,6 +45,11 @@ export const configSchema = z
     INTERVIEW_MAX_DURATION_SEC: z.coerce.number().int().min(60).max(7200).default(1800),
     // Sandbox verification PROTOTYPE (sandbox-runner, compose profile
     // `sandbox`). Off by default: see docs/security/sandbox-threat-model.md.
+    // Retention (blueprint 10; defaults to be confirmed by the owner/legal):
+    // interview answers, transcripts and sandbox output are cleared after the
+    // first; whole assessment reports are deleted after the second.
+    INTERVIEW_TRANSCRIPT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(180),
+    ASSESSMENT_REPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(730),
     SANDBOX_ENABLED: environmentBoolean.default(false),
     SANDBOX_RUNNER_URL: z.string().url().default('http://sandbox-runner:8100'),
     SANDBOX_SERVICE_TOKEN: z.string().min(1).default('dev-sandbox-token'),

@@ -11,6 +11,7 @@ import {
   buildInterviewEvidence,
   callInterviewSidecar,
   CallKind,
+  assertInterviewConsent,
   estimateStart,
   Estimate,
   InterviewEvidence,
@@ -91,6 +92,8 @@ export class InterviewService {
     const evidence = await this.loadEvidence(userId, postId);
     let session = await this.prisma.aiInterviewSession.findUnique({ where: { postId } });
     if (!session) {
+      // A new interview needs the current disclosure accepted; resuming does not.
+      assertInterviewConsent(consentPolicyVersion);
       try {
         session = await this.prisma.aiInterviewSession.create({
           data: {

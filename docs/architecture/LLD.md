@@ -11,7 +11,7 @@ Status: 11 October 2026. Component-level design of the backend and its runtime c
 | Auth state | each client's `src/state/AuthProvider` | session bootstrap, sliding-token storage, route decision, expiry/offline handling, account isolation |
 | Shared networking | `packages/api/src/client.ts` | bearer tokens, cancellation/deadlines, operation keys, upload requests, `onSessionRenewed` |
 | Shared data hooks | `packages/api/src/*.hooks.ts` | TanStack Query keys, pagination, response mapping, mutation invalidation |
-| Native UI | `design-system/src/`, `mobile/src/components/` | token-based primitives, native components, exported SVG paths |
+| Native UI | `mobile/src/ui/`, `mobile/src/components/` | restyle theme and primitives, native components, exported SVG paths |
 | Browser UI | `frontend/src/components/` | web components; generated subset of the same reference SVG paths |
 
 The fetch client takes token access by injection rather than owning storage (web: localStorage; native: SecureStore). Session scopes abort stale requests and stop a response from a former account updating current state. Fonts are bundled Inter fallbacks; licensed Graphik is not supplied, so exact design alignment cannot be inferred from font aliases or token checks.
@@ -45,7 +45,7 @@ backend/
   src/workers/                   BullMQ consumers (+ modules/profile/activity-log.worker.ts)
   prisma/                        schema.prisma (80 models), migrations/ (28 applied)
   ai-service/                    FastAPI sidecar (Python 3.12)
-frontend/ (web)   mobile/ (Expo)   packages/api (shared client + hooks)   design-system/
+frontend/ (web)   mobile/ (Expo, UI kit in src/ui)   packages/api (shared client + hooks)
 infra/{docker,edge,observability,terraform}   scripts/stack/stack.mjs
 ```
 
@@ -149,7 +149,9 @@ process(job, token):
 A worker that dies leaves only a lease that expires by itself; the redelivered job defers until then and runs. Drill result: a SIGKILLed worker's event completed on another worker after ≈ 62 s. The marker key is unchanged from the previous implementation, so markers written before the upgrade keep suppressing.
 
 ### 6.3 Retries and dead letters
-`defaultJobOptions: attempts 3, backoff exponential 2 s`; `removeOnComplete {age: 3600}`, `removeOnFail {age: 7 d, count: 5000}`; `DlqService` listens on 15 queues, captures after the last attempt and drives the failed-job alert.
+`defaultJobOptions: attempts 3, backoff exponential 2 s`; `removeOnComplete {age: 3600}`, `removeOnFail {age: 7 d, count: 5000}`; `DlqService` listens on 15 queues, captures a job once it is in the failed set (last attempt, or failed early with `UnrecoverableError`) and drives the failed-job alert. Each worker replica runs its own listener, so with N worker replicas a final failure is captured N times.
+
+**Verification queue.** Backoff type `verification` (registered by `VerificationWorker`): exponential from 2 s, stretched to the provider's `Retry-After` on a 429 (cap 60 s). Sidecar failures follow `lib/verification/sidecar-failures.ts`: `llm_auth_failed`, `llm_model_unavailable` and `llm_request_rejected` are recorded on the run and thrown as `UnrecoverableError` (1 attempt); `llm_invalid_output` gets 2 attempts; everything else 3, and the last reason is recorded. The sidecar's SDK clients make one attempt per call, so attempts do not multiply. `scripts/requeue-provider-failures.ts` (library `lib/verification/provider-recovery.ts`) requeues configuration failures after a fix: guarded `failed → processing` plus the outbox `requested` event in one transaction, dry run by default.
 
 ### 6.4 Schedules (`SchedulerWorker`)
 `counter.reconcile` 03:00 · `work-analytics.rollup` 03:30 · `outbox.retention` 04:00 · `account.purge_reconcile` hourly · delayed: scheduled posts, event lifecycle/reminders, 30-day account purge. Repeatables are registered with fixed `jobId`s, so N worker replicas register once.
@@ -215,13 +217,17 @@ State machine: `pending → ready | failed`. `presign` validates kind/type/size 
 | `queue_jobs` | gauge | queue, state | waiting > 1 000 / 10 000; failed increase |
 | `counter_drift_corrections` | gauge | — | > 100 or absent |
 | `nodejs_eventloop_lag_p99_seconds` | gauge | — | > 0.2 s |
-| `llm_usage` log line | log | operation, model, tokens, latency, finish_reason | cost model input |
+| `llm_usage` log line | log | operation, model, prompt/completion/reasoning/answer tokens, latency, finish_reason | cost model input |
+| `llm_provider_error` log line | log | reason, retryable, provider_config, provider_status, error_type, path | configuration errors: ERROR in staging/production |
+| `llm_models` log line | log | status (ok / degraded / unknown), app_env, reason | degraded: ERROR in staging/production |
 
 Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`); console exporter is opt-in.
 
-## 12. Testing strategy (what exists)
+## 12. Testing strategy (what existed)
 
-| Layer | Where | Count (11 Oct) |
+**All automated suites below were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`; the k6 load suite separately under `tests-archive-load-2026-10-25`). The table describes the repository as of 11 Oct 2026; none of these paths exist in the current tree. What remains: typecheck, lint, builds, `backend/test` (provider failure handling, `npm test`), the ai-service pytest suite, the `@hatch/api` tests, the mobile contrast check, the release-bundle guards and the secret scan (see [DEVELOPMENT](../DEVELOPMENT.md#commands-and-verification)).
+
+| Layer | Where (historical) | Count (11 Oct) |
 |---|---|---|
 | Unit (services, guards, interceptors, workers) | `backend/src/**/*.spec.ts` | 1 048 (82 suites) |
 | Integration (real Postgres/Redis via Testcontainers, incl. browser journeys) | `backend/test/integration` | 22 suites, 200 tests |

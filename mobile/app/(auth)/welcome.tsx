@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text } from '@hatch/ui'
+import { Box, Text } from '../../src/ui'
 import { useAuth } from '../../src/state/AuthProvider'
 import { AuthScreen, PillButton, ProviderButton, FieldError, AUTH } from '../../src/features/auth/authUi'
 import { PillField } from '../../src/features/auth/PillField'

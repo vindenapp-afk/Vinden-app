@@ -30,7 +30,7 @@ function PanelJobCard({ companyId, job, navigate, actions }) {
         </DropdownMenu.Root>
       </Flex>
       <Flex align="center" gap="2">
-        <Badge color={meta.color} variant="soft" radius="full">{meta.label}</Badge>
+        <Badge color={meta.color} variant="soft">{meta.label}</Badge>
         <Text size="1" color="gray">{postedLabel(job.postedAt, job.createdAt)}</Text>
       </Flex>
       <Flex align="center" justify="between">

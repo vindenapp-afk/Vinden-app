@@ -4,8 +4,7 @@ import { PrismaService } from '../../lib/db/prisma.service';
 import { generateId } from '../../lib/db/id.helper';
 import { postVisibilityPredicate } from '../../lib/content/visibility';
 import { postsAudiencePredicate } from '../../lib/privacy/audience';
-import { eventVisibilityPredicate } from '../../lib/events/visibility';
-import { mapEventCardEntity, EventCardEntity } from '../../lib/events/event-card.helper';
+import { blockedEitherWaySql } from '../../lib/privacy/blocks';
 import { SearchQueryDto } from './schemas/search.schema';
 
 const PAGE = 20;
@@ -17,7 +16,7 @@ const RECENT_CAP = 10;
 const MAX_OFFSET = PAGE * 9;
 
 /**
- * Stage 3 / WS8.2 — unified search. Content (posts/blogs/portfolios) hits the
+ * Stage 3 / WS8.2 — unified search. Content (posts/portfolios) hits the
  * FTS projection (`search_documents.tsv`) and is visibility-filtered for the
  * caller with the shared predicate; people/communities use pg_trgm similarity.
  *
@@ -35,13 +34,12 @@ export class SearchService {
     await this.recordRecent(viewerId, q);
 
     if (dto.type === 'all') {
-      const [posts, people, communities, events] = await Promise.all([
-        this.searchContent(viewerId, q, ['post', 'blog', 'portfolio'], BUCKET, 0),
+      const [posts, people, communities] = await Promise.all([
+        this.searchContent(viewerId, q, ['post', 'portfolio'], BUCKET, 0),
         this.searchPeople(viewerId, q, BUCKET, 0),
         this.searchCommunities(q, BUCKET, 0),
-        this.searchEvents(viewerId, q, BUCKET, 0),
       ]);
-      return { type: 'all', posts, people, communities, events };
+      return { type: 'all', posts, people, communities };
     }
 
     if (dto.type === 'people') {
@@ -52,10 +50,6 @@ export class SearchService {
       const results = await this.searchCommunities(q, PAGE, offset);
       return this.paged('communities', results, offset);
     }
-    if (dto.type === 'events') {
-      const results = await this.searchEvents(viewerId, q, PAGE, offset);
-      return this.paged('events', results, offset);
-    }
     if (dto.type === 'company') {
       const results = await this.searchCompanies(q, PAGE, offset);
       return this.paged('company', results, offset);
@@ -65,8 +59,7 @@ export class SearchService {
       return this.paged('job', results, offset);
     }
 
-    const entityTypes = dto.type === 'blogs' ? ['blog'] : ['post', 'portfolio'];
-    const results = await this.searchContent(viewerId, q, entityTypes, PAGE, offset);
+    const results = await this.searchContent(viewerId, q, ['post', 'portfolio'], PAGE, offset);
     return this.paged(dto.type, results, offset);
   }
 
@@ -135,47 +128,12 @@ export class SearchService {
           OR u.username::text ILIKE ${prefix}
           OR (coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) % ${q}
           OR (coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) ILIKE ${substr})
-        AND NOT EXISTS (
-          SELECT 1 FROM user_connections b WHERE b.state = 'blocked'
-            AND ((b.user_id = ${viewerId}::uuid AND b.connection_id = u.id)
-              OR (b.user_id = u.id AND b.connection_id = ${viewerId}::uuid))
-        )
+        AND NOT ${blockedEitherWaySql(Prisma.sql`${viewerId}::uuid`, Prisma.raw('u.id'))}
       ORDER BY GREATEST(
         similarity(coalesce(u.username::text, ''), ${q}),
         similarity(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, ''), ${q})
       ) DESC, u.id DESC
       LIMIT ${limit} OFFSET ${offset}`;
-  }
-
-  /**
-   * Stage 6 — events bucket. FTS over `entity_type='event'` docs, joined back to
-   * `events` for the visibility predicate + discover-time filter (`end_at > now`,
-   * not cancelled). Rows are hydrated to the shared event card DTO.
-   */
-  private async searchEvents(viewerId: string, q: string, limit: number, offset: number) {
-    const visibility = eventVisibilityPredicate(
-      viewerId,
-      Prisma.raw('e.creator_id'),
-      Prisma.raw('e.status'),
-      Prisma.raw('e.community_id'),
-      Prisma.raw('e.deleted_at'),
-    );
-    const rows = await this.prisma.$queryRaw<EventCardEntity[]>`
-      SELECT e.id AS "id", e.title AS "title", e.start_at AS "startAt", e.end_at AS "endAt",
-             e.timezone AS "timezone", e.venue AS "venue", e.price_type AS "priceType",
-             e.poster_media_id AS "posterMediaId", e.status AS "status",
-             e.attendee_count AS "attendeeCount", e.capacity AS "capacity",
-             e.community_id AS "communityId"
-      FROM search_documents sd
-      JOIN events e ON e.id = sd.entity_id
-      WHERE sd.entity_type = 'event'
-        AND sd.tsv @@ websearch_to_tsquery('english', ${q})
-        AND ${visibility}
-        AND e.status <> 'cancelled'
-        AND e.end_at > now()
-      ORDER BY ts_rank(sd.tsv, websearch_to_tsquery('english', ${q})) DESC, e.id DESC
-      LIMIT ${limit} OFFSET ${offset}`;
-    return rows.map((r) => mapEventCardEntity(r));
   }
 
   /**
@@ -274,7 +232,9 @@ export class SearchService {
 
   private paged(type: string, results: unknown[], offset: number) {
     const nextCursor =
-      results.length === PAGE && offset + PAGE <= MAX_OFFSET ? this.encodeCursor(offset + PAGE) : undefined;
+      results.length === PAGE && offset + PAGE <= MAX_OFFSET
+        ? this.encodeCursor(offset + PAGE)
+        : undefined;
     return { type, results, nextCursor };
   }
 
@@ -285,7 +245,8 @@ export class SearchService {
   private decodeCursor(raw: string | undefined): number {
     if (!raw) return 0;
     const n = Number(Buffer.from(raw, 'base64url').toString('utf8'));
-    if (!Number.isInteger(n) || n < 0 || n > MAX_OFFSET) throw new BadRequestException('Invalid cursor');
+    if (!Number.isInteger(n) || n < 0 || n > MAX_OFFSET)
+      throw new BadRequestException('Invalid cursor');
     return n;
   }
 }

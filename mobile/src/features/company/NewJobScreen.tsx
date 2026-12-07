@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, TextArea, Button, Tag, Checkbox } from '@hatch/ui'
+import { Box, Text, IconButton, TextField, TextArea, Button, Tag, Checkbox } from '../../ui'
 import { useAuth } from '../../state/AuthProvider'
 import { useCreateCompanyJob } from '../../services/company.hooks'
 import { EMPLOYMENT_TYPES, WORK_MODES } from '../../services/company'

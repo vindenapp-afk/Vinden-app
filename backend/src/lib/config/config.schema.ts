@@ -19,17 +19,25 @@ export const configSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     PORT: z.coerce.number().default(3000),
-    INTEGRATIONS_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
-    GITHUB_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
-    GITHUB_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
-    FIGMA_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
-    FIGMA_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
-    LINKEDIN_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
-    LINKEDIN_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
-    BILLING_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
-    STRIPE_SECRET_KEY: z.preprocess(blankAsUnset, z.string().min(1).optional()),
-    STRIPE_PRICE_ID: z.preprocess(blankAsUnset, z.string().startsWith('price_').optional()),
-    STRIPE_WEBHOOK_SECRET: z.preprocess(blankAsUnset, z.string().startsWith('whsec_').optional()),
+    // GitHub App used for repository authorization (user-to-server tokens).
+    // All five are set together or not at all (superRefine below); unset =
+    // GitHub connect shows "not available". Values live only in .env.
+    GITHUB_APP_CLIENT_ID: z.preprocess(blankAsUnset, z.string().min(1).optional()),
+    GITHUB_APP_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().min(1).optional()),
+    // App slug from https://github.com/apps/<slug>, used for the install link.
+    GITHUB_APP_SLUG: z.preprocess(
+      blankAsUnset,
+      z
+        .string()
+        .regex(/^[a-z0-9-]+$/)
+        .optional(),
+    ),
+    // Web origin the OAuth callback returns to: <origin>/settings/github.
+    GITHUB_APP_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
+    // 32 random bytes, base64. Encrypts stored GitHub tokens (AES-256-GCM).
+    GITHUB_TOKEN_ENC_KEY: z.preprocess(blankAsUnset, z.string().optional()),
+    // Free one-time GitHub project submissions per user (paid expansion later).
+    FREE_PROJECT_LIMIT: z.coerce.number().int().min(0).max(100).default(3),
 
     // Stage 10: one image, two ECS services. `api` serves HTTP/WS and registers
     // NO BullMQ workers; `worker` runs the workers (+ health/metrics) and no
@@ -108,11 +116,6 @@ export const configSchema = z
     // (namespace Hatch/Queues) so worker autoscaling can follow backlog.
     METRICS_EMF: environmentBoolean.default(false),
 
-    // Push (Stage 4) — 'log' driver is a no-op logger for dev/CI; 'fcm' requires the JSON key
-    PUSH_DRIVER: z.enum(['log', 'fcm']).default('log'),
-    FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
-    LINK_PREVIEW_ENABLED: environmentBoolean.default(true),
-
     // AI service (unified resume + vinden sidecar). AI_SERVICE_TOKEN must match
     // the sidecar's SERVICE_TOKEN. The dev defaults below are refused in
     // production by the superRefine — a deploy that forgets them fails at boot
@@ -138,6 +141,53 @@ export const configSchema = z
     LOAD_TEST_AUTH_BYPASS: environmentBoolean.default(false),
   })
   .superRefine((env, ctx) => {
+    const githubKeys = [
+      'GITHUB_APP_CLIENT_ID',
+      'GITHUB_APP_CLIENT_SECRET',
+      'GITHUB_APP_SLUG',
+      'GITHUB_APP_WEB_ORIGIN',
+      'GITHUB_TOKEN_ENC_KEY',
+    ] as const;
+    const githubSet = githubKeys.filter((k) => env[k] !== undefined);
+    if (githubSet.length > 0 && githubSet.length < githubKeys.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [githubKeys.find((k) => env[k] === undefined) as string],
+        message: `GitHub App config is partial: set all of ${githubKeys.join(', ')} or none`,
+      });
+    }
+    if (
+      env.GITHUB_TOKEN_ENC_KEY !== undefined &&
+      Buffer.from(env.GITHUB_TOKEN_ENC_KEY, 'base64').length !== 32
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GITHUB_TOKEN_ENC_KEY'],
+        message: 'GITHUB_TOKEN_ENC_KEY must be 32 random bytes, base64-encoded',
+      });
+    }
+    if (env.GITHUB_APP_WEB_ORIGIN !== undefined) {
+      const origin = new URL(env.GITHUB_APP_WEB_ORIGIN);
+      const local = origin.hostname === 'localhost' || origin.hostname === '127.0.0.1';
+      // The local Docker stack runs NODE_ENV=staging on http://localhost, so
+      // plain http is refused only in production (and never off localhost).
+      const production = env.NODE_ENV === 'production';
+      if (
+        origin.pathname !== '/' ||
+        origin.search ||
+        origin.hash ||
+        origin.username ||
+        (origin.protocol !== 'https:' && (production || !local))
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GITHUB_APP_WEB_ORIGIN'],
+          message:
+            'GITHUB_APP_WEB_ORIGIN must be a bare origin, https (http only for localhost outside production)',
+        });
+      }
+    }
+
     // MinIO (dev/CI) cannot use the AWS credential provider chain — static keys
     // are mandatory whenever a custom S3 endpoint is configured.
     if (env.S3_ENDPOINT && (!env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)) {
@@ -216,15 +266,8 @@ export const configSchema = z
           message: 'SMTP_URL points at localhost (MailHog) in production — set a real SMTP relay',
         });
       }
-      if (env.PUSH_DRIVER === 'fcm' && !env.FCM_SERVICE_ACCOUNT_JSON) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['FCM_SERVICE_ACCOUNT_JSON'],
-          message: 'PUSH_DRIVER=fcm requires FCM_SERVICE_ACCOUNT_JSON',
-        });
-      }
       // The production bucket is private (Block Public Access on) and readable
-      // only by CloudFront via OAC — see docs/deployment/aws.md. Without a CDN
+      // only by CloudFront via OAC. Without a CDN
       // domain, getCdnUrl() falls back to a direct S3 URL that returns 403 for
       // every image, so a missing value is total media failure, not degraded
       // delivery. Fail at boot rather than serve a feed of broken images.

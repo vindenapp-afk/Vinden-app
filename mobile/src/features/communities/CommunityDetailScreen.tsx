@@ -3,7 +3,7 @@ import { pickImage } from "../../utils/pickImage";
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Share, View } from "react-native";
 import { router } from "expo-router";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { QueryBoundary } from "../../components/QueryBoundary";
@@ -18,14 +18,7 @@ import {
   useCommunityActions,
   useCommunityAdmin,
 } from "../../services/communities.hooks";
-import { useCommunityEvents } from "../../services/events.hooks";
-import { useConnectionActions } from "../../services/connections.hooks";
-import {
-  react,
-  unreact,
-  toggleRepost,
-  toggleSave,
-} from "../../services/engagement";
+import { toggleSave } from "../../services/engagement";
 import FeedPostCard from "../home/FeedPostCard";
 import { CommunityReasonSheet } from "./CommunityReasonSheet";
 import {
@@ -41,49 +34,28 @@ import {
   SearchField,
 } from "./communityUi";
 function FeedTab({ id, query }: { id: string; query: string }) {
-  const { user } = useAuth();
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useCommunityFeed(id);
   const client = useApi();
   const qc = useQueryClient();
-  const { connect } = useConnectionActions();
   const [options, setOptions] = useState<any>(null);
   const [note, setNote] = useState("");
   const mutation = useMutation({
-    mutationFn: ({
-      postId,
-      type,
-      key,
-    }: {
-      postId: string;
-      type: string;
-      key?: string | null;
-    }) =>
-      type === "react"
-        ? key
-          ? react(client, postId, key)
-          : unreact(client, postId)
-        : type === "save"
-          ? toggleSave(client, postId)
-          : toggleRepost(client, postId),
+    mutationFn: ({ postId }: { postId: string }) => toggleSave(client, postId),
     onSuccess: () => qc.invalidateQueries({ queryKey: communityKeys.feed(id) }),
   });
   const rows = data.cards.filter(
     (c) =>
       !query ||
       c.text.toLowerCase().includes(query.toLowerCase()) ||
+      (c.title ?? "").toLowerCase().includes(query.toLowerCase()) ||
       c.name.toLowerCase().includes(query.toLowerCase()),
   );
   return (
     <View>
-      {mutation.error || connect.error ? (
+      {mutation.error ? (
         <View style={{ paddingHorizontal: 16 }}>
-          <Notice
-            error
-            message={
-              (mutation.error || connect.error)?.message || "Action failed."
-            }
-          />
+          <Notice error message={mutation.error.message || "Action failed."} />
         </View>
       ) : null}
 
@@ -91,7 +63,9 @@ function FeedTab({ id, query }: { id: string; query: string }) {
         <View style={{ padding: 16 }}>
           <Notice
             message={
-              query ? "No matching posts." : "No posts yet in this community."
+              query
+                ? "No matching work or jobs."
+                : "No work or jobs shared in this community yet."
             }
           />
         </View>
@@ -100,21 +74,11 @@ function FeedTab({ id, query }: { id: string; query: string }) {
           <FeedPostCard
             key={card.id}
             card={card}
-            currentUserId={user?.id}
-            reactionBusy={
+            saveBusy={
               mutation.isPending && mutation.variables?.postId === card.id
             }
-            connectionBusy={
-              connect.isPending && connect.variables === card.authorId
-            }
-            onReact={(key) =>
-              mutation.mutate({ postId: card.id, type: "react", key })
-            }
             onComment={() => router.push(`/posts/${card.id}/comments`)}
-            onRepost={() =>
-              mutation.mutate({ postId: card.id, type: "repost" })
-            }
-            onConnect={() => card.authorId && connect.mutate(card.authorId)}
+            onSave={() => mutation.mutate({ postId: card.id })}
             onMore={() => setOptions(card)}
           />
         ))
@@ -140,7 +104,7 @@ function FeedTab({ id, query }: { id: string; query: string }) {
                 const card = options;
                 setOptions(null);
                 if (label === "Save post")
-                  mutation.mutate({ postId: card.id, type: "save" });
+                  mutation.mutate({ postId: card.id });
                 else if (label === "Copy link")
                   Clipboard.setStringAsync(`hatch://posts/${card.id}`).then(
                     () => setNote("Link copied."),
@@ -154,63 +118,6 @@ function FeedTab({ id, query }: { id: string; query: string }) {
           ))}
         </View>
       </BottomSheet>
-    </View>
-  );
-}
-function EventsTab({ id, canHost }: { id: string; canHost: boolean }) {
-  const { data } = useCommunityEvents(id);
-  return (
-    <View style={{ padding: 16, gap: 16 }}>
-      {canHost ? (
-        <Pill
-          label="Host Event"
-          tone="soft"
-          onPress={() => router.push(`/community/${id}/event` as any)}
-        />
-      ) : null}
-      {!data.events.length ? (
-        <Notice message="No events from this community yet." />
-      ) : (
-        data.events.map((e: any) => (
-          <Pressable
-            key={e.id}
-            accessibilityRole="button"
-            onPress={() => router.push(`/events/${e.id}`)}
-            style={{
-              borderWidth: 1,
-              borderColor: C.line,
-              borderRadius: 12,
-              overflow: "hidden",
-            }}
-          >
-            <View
-              style={{
-                height: 120,
-                backgroundColor: e.poster,
-                justifyContent: "flex-end",
-                padding: 16,
-              }}
-            >
-              {e.posterUrl ? (
-                <Image
-                  source={{ uri: e.posterUrl }}
-                  style={{ position: "absolute", inset: 0 }}
-                />
-              ) : null}
-              <Text style={{ fontSize: 14, color: "#fff" }}>
-                {e.posterDateBadge} · {e.posterTimeBadge}
-              </Text>
-            </View>
-            <View style={{ padding: 16, gap: 8 }}>
-              <Label size={18}>{e.title}</Label>
-              <Text style={{ fontSize: 14, color: C.muted }}>
-                {e.venue} · {e.attendeesLabel}
-              </Text>
-              <Text style={{ fontSize: 14, color: C.blue }}>View event →</Text>
-            </View>
-          </Pressable>
-        ))
-      )}
     </View>
   );
 }
@@ -260,10 +167,6 @@ function CommunityView({ id }: { id: string }) {
       isAdmin ||
       c.myRole === "moderator" ||
       c.isApprovedPoster);
-  const canHost =
-    c.joined &&
-    c.eventsEnabled &&
-    (c.eventAccess === "everyone" || isAdmin || c.myRole === "moderator");
   return (
     <View style={{ flex: 1, backgroundColor: "#fff" }}>
       <Header title={c.name} />
@@ -307,7 +210,7 @@ function CommunityView({ id }: { id: string }) {
             <View style={{ flex: 1 }}>
               <Label size={20}>{c.name}</Label>
             </View>
-            {canPost || canHost ? (
+            {canPost ? (
               <GlyphButton
                 name="plus"
                 label="Add to community"
@@ -394,7 +297,7 @@ function CommunityView({ id }: { id: string }) {
               }}
             >
               <View style={{ flexDirection: "row", gap: 16 }}>
-                {["Feed", "Events", "About"].map((t) => (
+                {["Feed", "About"].map((t) => (
                   <Pressable
                     key={t}
                     accessibilityRole="button"
@@ -414,9 +317,7 @@ function CommunityView({ id }: { id: string }) {
                           ? tab === t
                             ? "communityFeedActive"
                             : "communityFeed"
-                          : t === "Events"
-                            ? "communityEvents"
-                            : "people"
+                          : "people"
                       }
                       size={20}
                       color={tab === t ? C.blue : C.muted}
@@ -453,10 +354,6 @@ function CommunityView({ id }: { id: string }) {
             {tab === "Feed" ? (
               <QueryBoundary>
                 <FeedTab id={id} query={query} />
-              </QueryBoundary>
-            ) : tab === "Events" ? (
-              <QueryBoundary>
-                <EventsTab id={id} canHost={canHost} />
               </QueryBoundary>
             ) : (
               <View style={{ padding: 16, gap: 24 }}>
@@ -582,22 +479,10 @@ function CommunityView({ id }: { id: string }) {
         <View style={{ padding: 16, gap: 12 }}>
           {canPost ? (
             <Pill
-              label="+ Create Post as Community"
+              label="+ Add work"
               onPress={() => {
                 setAdd(false);
-                router.push(
-                  `/posts/new?community=${id}&communityName=${encodeURIComponent(c.name)}` as any,
-                );
-              }}
-            />
-          ) : null}
-          {canHost ? (
-            <Pill
-              label="Host Event"
-              tone="soft"
-              onPress={() => {
-                setAdd(false);
-                router.push(`/community/${id}/event` as any);
+                router.push("/work/new");
               }}
             />
           ) : null}

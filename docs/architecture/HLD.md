@@ -1,6 +1,6 @@
 # Hatch — High-Level Design
 
-Status: current as of 12 October 2026. Describes the system **as built and as exercised by the dev stack** ([dev-stack runbook](../DEVELOPMENT.md#full-local-stack)). Where the design relies on something that has not been proven, it says so. Companion documents: [LLD](LLD.md) (component-level design), [PROJECT](../PROJECT.md) (product scope), [QUALITY](../QUALITY.md) (release gates), [audit](../audit/AUDIT-2026-10.md).
+Status: current as of 12 October 2026. Describes the system **as built and as exercised by the dev stack** ([dev-stack runbook](../DEVELOPMENT.md#full-local-stack)). Where the design relies on something that has not been proven, it says so. Companion documents: [LLD](LLD.md) (component-level design), [PRD](../PRD.md) (product scope), [QUALITY](../QUALITY.md) (release gates), [audit](../audit/AUDIT-2026-10.md).
 
 ## 1. Purpose and scope
 
@@ -201,6 +201,8 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 
 ## 9. Observability design
 
+The app still emits every signal below (metrics, traces, logs); what is gone is the local consumer stack (Prometheus, Alertmanager, Tempo, Grafana and the dashboards/alert rules in `infra/observability/`), removed on 25 Oct 2026 along with other dormant tooling (git tag `tooling-cleanup-2026-10-25`). Point an external OTEL collector or scraper at the app (`/metrics` on `METRICS_PORT`, `OTEL_EXPORTER_OTLP_ENDPOINT`) to consume them again.
+
 | Signal | Source | Consumer |
 |---|---|---|
 | RED metrics per route class | `http_request_duration_seconds` | Grafana "API RED", alerts on error rate / latency |
@@ -214,7 +216,7 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 
 ## 10. Deployment topology
 
-| Concern | Production (Terraform, `infra/terraform`) | Dev stack (`infra/docker`) |
+| Concern | Production (design; the Terraform is archived under the git tag `aws-infra-archive-2026-10-25`) | Dev stack (`infra/docker`) |
 |---|---|---|
 | Edge | CloudFront (custom domain, WAF) → ALB over HTTPS; the ALB answers 403 to requests without CloudFront's `X-Origin-Verify` header | nginx `edge` (DNS-based round-robin, WS upgrade) |
 | `api` / `worker` | ECS Fargate services, autoscaling, circuit-breaker | compose services, `--scale`, healthchecks, read-only rootfs, no-new-privileges |
@@ -224,8 +226,8 @@ Sessions last 7 days and slide (D3); profile privacy audiences are enforced on p
 | Storage | S3 + CloudFront OAC | MinIO, public-read bucket |
 | AI | ECS service, Cloud Map DNS | compose service |
 | Secrets | Secrets Manager | env defaults (dev-only values) |
-| Observability | Prometheus/Grafana/Tempo or managed | same containers, `--profile observability` |
-| Deploy | CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
+| Observability | Prometheus/Grafana/Tempo or managed (designed; the local stack is archived, tag `tooling-cleanup-2026-10-25`) | point an external collector at the app; local dashboards removed |
+| Deploy | (designed; the Terraform is archived) CodePipeline: CI batch → approval → `:<sha>` images, migrate → api+worker+ai, then web (`modules/cicd`) | `stack up` builds the same Dockerfile |
 | Email | SES (DKIM, custom MAIL FROM) over SMTP | MailHog |
 
 Intentional differences: single AZ, no TLS in dev, MinIO instead of S3 (so `NODE_ENV=staging`, not `production`, because production refuses a custom S3 endpoint), no WAF/CDN.

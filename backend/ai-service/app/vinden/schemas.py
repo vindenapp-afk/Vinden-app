@@ -1,7 +1,7 @@
 """Request/response models for the verification endpoints. The response
 shapes are the sidecar's contract with Nest's VerificationWorker --- raw public
 evidence only; Nest owns ownership matching and all scoring."""
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, SecretStr
 
 
 # ---- GitHub ----
@@ -12,6 +12,13 @@ class GithubVerifyRequest(BaseModel):
     # The work's user-claimed skill tags (work_skills). When present, each is
     # scored 0..100 against the evidence (per-skill scoring).
     claimed_skills: list[str] = []
+    # One-time submission: the locked commit (40-hex SHA) and the author's
+    # GitHub App user token, so private repositories can be read and the
+    # evidence is exactly that commit. Both are validated in the route (not by
+    # pydantic) so a validation error can never echo the token back. The token
+    # is used for this request only: never stored, never logged.
+    ref: str | None = None
+    access_token: SecretStr | None = None
 
 
 class OwnerInfo(BaseModel):
@@ -52,6 +59,9 @@ class GithubSource(BaseModel):
     commit_log: list[CommitLogEntry] = []
     # False -> clone breached caps; metadata-only fallback (Appendix B).
     clone_ok: bool = True
+    # The commit the evidence was read at (one-time submissions); None for the
+    # legacy anonymous path, which reads the default branch head.
+    commit_sha: str | None = None
 
 
 class Classification(BaseModel):
@@ -89,12 +99,6 @@ class GithubVerifyResponse(BaseModel):
 
 
 # ---- PDF ----
-
-
-class PdfVerifyRequest(BaseModel):
-    file_url: HttpUrl
-    content_type: str
-    claimed_skills: list[str] = []
 
 
 class PdfMeta(BaseModel):

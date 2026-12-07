@@ -17,7 +17,7 @@ export class VerificationController {
   @Post('works/:postId/verification')
   // Re-runnable action, not a creation: the row is upserted per work and the
   // response is the current verification state. Matches the action-POST
-  // convention elsewhere (events publish/rsvp, jobs, media presign).
+  // convention elsewhere (jobs, media presign).
   @HttpCode(200)
   @RateLimit('verification')
   @ApiOperation({

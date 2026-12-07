@@ -1,8 +1,8 @@
-import { forwardRef, useState } from 'react'
+import { type ComponentRef, forwardRef, useState } from 'react'
 import { Pressable, TextInput, type TextInputProps } from 'react-native'
 import { useTheme } from '@shopify/restyle'
-import { Box, Icon, type IconName } from '@hatch/ui'
-import type { Theme } from '@hatch/ui'
+import { Box, Icon, type IconName } from '../../ui'
+import type { Theme } from '../../ui'
 import { AUTH_COLORS } from './authUi'
 import { PencilSolidIcon, EyeIcon, EyeSlashIcon } from './AuthIcons'
 
@@ -21,7 +21,7 @@ export type PillFieldProps = Omit<TextInputProps, 'style'> & {
   leading?: React.ReactNode
 }
 
-export const PillField = forwardRef<TextInput, PillFieldProps>(function PillField(
+export const PillField = forwardRef<ComponentRef<typeof TextInput>, PillFieldProps>(function PillField(
   { icon, iconAccessibilityLabel, onIconPress, hasError, filled, leading, ...rest },
   ref,
 ) {

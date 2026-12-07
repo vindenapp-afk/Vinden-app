@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Box } from '@hatch/ui'
+import { Box } from '../../src/ui'
 import { useAuth } from '../../src/state/AuthProvider'
 import { AuthScreen, PillButton, FieldError, LinkRow } from '../../src/features/auth/authUi'
 import { PillField } from '../../src/features/auth/PillField'

@@ -40,25 +40,15 @@ const routes = files("mobile/app")
 const backend = files("backend/src/modules");
 const inventory = {
   description:
-    "Static source inventory; route presence is not proof of working behavior or permissions.",
+    "Static source inventory; route presence is not proof of working behavior or permissions. " +
+    "There are no automated test suites at the moment (removed 25 Oct 2026, tags tests-archive-2026-10-25 " +
+    "and tests-archive-load-2026-10-25), so this inventory no longer counts them.",
   mobileRoutes: routes,
   backendControllers: backend.filter((f) => f.endsWith(".controller.ts")),
-  backendIntegrationSuites: files("backend/test/integration").filter((f) =>
-    f.endsWith(".test.ts"),
-  ),
-  backendUnitSuites: [...files("backend/src"), ...files("backend/test")].filter(
-    (f) => f.endsWith(".spec.ts"),
-  ),
-  frontendTests: files("frontend/src").filter((f) =>
-    /\.(test|spec)\.[jt]sx?$/.test(f),
-  ),
-  aiTests: files("backend/ai-service/tests").filter((f) =>
-    /\/test_[^/]+\.py$/.test(f),
-  ),
   migrations: files("backend/prisma/migrations").filter((f) =>
     f.endsWith("/migration.sql"),
   ),
-  workflows: files("infra/codebuild"),
+  workflows: files(".github/workflows"),
 };
 fs.mkdirSync(path.join(root, ".local/inventories"), { recursive: true });
 fs.writeFileSync(

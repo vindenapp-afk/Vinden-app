@@ -40,19 +40,9 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
       case 'post.published':
       case 'post.updated':
         return this.indexPost(event.entity_type, event.entity_id);
-      case 'blog.published':
-        return this.indexPost('blog', event.entity_id);
       case 'work.published':
         return this.indexPost('portfolio', event.entity_id);
       case 'post.deleted':
-        await this.prisma.searchDocument.deleteMany({ where: { entityId: event.entity_id } });
-        return;
-      // Stage 6: events. Cancel (and moderation delete, which cancels first)
-      // drops the doc; create/update keep the FTS body current.
-      case 'event.created':
-      case 'event.updated':
-        return this.indexEvent(event.entity_id);
-      case 'event.cancelled':
         await this.prisma.searchDocument.deleteMany({ where: { entityId: event.entity_id } });
         return;
       case 'user.created':
@@ -150,7 +140,7 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
   private async indexPost(entityType: string, postId: string) {
     const post = await this.prisma.post.findFirst({
       where: { id: postId, deletedAt: null, status: 'published' },
-      include: { blog: true, portfolio: true },
+      include: { portfolio: true },
     });
     if (!post) {
       await this.prisma.searchDocument.deleteMany({ where: { entityId: postId } });
@@ -159,15 +149,9 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
 
     let title: string | null = null;
     let body: string | null = null;
-    if (post.blog) {
-      title = post.blog.title;
-      body = [post.blog.description, stripMarkdown(post.blog.contentMd)].filter(Boolean).join(' ');
-    } else if (post.portfolio) {
+    if (post.portfolio) {
       title = post.portfolio.title;
       body = post.portfolio.shortDescription;
-    } else if (post.publication && typeof post.publication === 'object' && !Array.isArray(post.publication)) {
-      title = typeof post.publication.title === 'string' ? post.publication.title : null;
-      body = [post.publication.subtitle, post.contentText].filter((value) => typeof value === 'string').join(' ');
     } else {
       body = post.contentText;
     }
@@ -177,34 +161,6 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
       body,
       authorId: post.authorId,
       visibility: post.visibility,
-    });
-  }
-
-  /**
-   * Stage 6 — index an event as an FTS doc (entity_type='event'). Body is the
-   * title-weighted prose: title + description + venue + tags. Draft/deleted
-   * events are not indexed; the `author_id` mirror is the creator so the search
-   * events bucket can reuse the visibility JOIN, and `visibility` stays null
-   * (event visibility is community-scoped, resolved from the events row).
-   */
-  private async indexEvent(eventId: string) {
-    const event = await this.prisma.event.findFirst({
-      where: { id: eventId, deletedAt: null, status: { notIn: ['draft', 'cancelled'] } },
-      include: { tags: true },
-    });
-    if (!event) {
-      // Never-published or gone → ensure no stale doc lingers.
-      await this.prisma.searchDocument.deleteMany({ where: { entityId: eventId } });
-      return;
-    }
-    const body = [event.description, event.venue, ...event.tags.map((t) => t.tag)]
-      .filter(Boolean)
-      .join(' ');
-    await this.upsert('event', eventId, {
-      title: event.title,
-      body: body || null,
-      authorId: event.creatorId,
-      visibility: null,
     });
   }
 
@@ -242,15 +198,4 @@ export class SearchIndexerWorker extends IdempotentEventHandler {
       update: { ...data },
     });
   }
-}
-
-/** Cheap Markdown → plain-text for the FTS body (not a full parser). */
-function stripMarkdown(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, ' ') // fenced code
-    .replace(/`[^`]*`/g, ' ') // inline code
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → text
-    .replace(/[#>*_~`-]+/g, ' ') // markdown punctuation
-    .replace(/\s+/g, ' ')
-    .trim();
 }

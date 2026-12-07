@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, TextArea, Button, Tag } from '@hatch/ui'
+import { Box, Text, IconButton, TextField, TextArea, Button, Tag } from '../../ui'
 import { useApplicationActions } from '../../services/recruiting.hooks'
 import { INTERVIEW_MODES } from '../../services/recruiting'
 

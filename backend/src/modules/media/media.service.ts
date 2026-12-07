@@ -21,28 +21,19 @@ export const MEDIA_CAPS: Record<MediaKind, MediaCap> = {
   cover_image: { maxBytes: 10_000_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] },
   post_media: {
     maxBytes: 50_000_000,
-    allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'],
+    allowedTypes: [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      // PDF/PPTX work attachments were retired as verification sources
+      // (8 Dec 2026); work evidence comes from GitHub or a link.
+      'video/mp4',
+    ],
   },
-  event_poster: { maxBytes: 10_000_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] },
   company_banner: { maxBytes: 10_000_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] },
   company_logo: {
     maxBytes: 5_000_000,
     allowedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'],
-  },
-  chat_image: { maxBytes: 20_000_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] },
-  chat_audio: {
-    maxBytes: 25_000_000,
-    allowedTypes: ['audio/mpeg', 'audio/aac', 'audio/wav', 'audio/ogg'],
-  },
-  chat_document: {
-    maxBytes: 50_000_000,
-    allowedTypes: [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      // PPTX — verifiable work attachment (vinden)
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    ],
   },
   resume: {
     maxBytes: 10_000_000,

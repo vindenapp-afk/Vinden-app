@@ -740,13 +740,6 @@ const OWNERSHIP_SIGNAL_COPY: Record<
       'The matched author does not account for most sampled commits',
     ],
   },
-  metadata_author: {
-    matched: ['metadata_author_matched', 'The PDF metadata author matches your profile name'],
-    unmatched: [
-      'metadata_author_not_matched',
-      'The PDF metadata author does not match your profile name',
-    ],
-  },
   byline_author: {
     matched: ['byline_matched', 'The document byline includes your name'],
     unmatched: ['byline_not_matched', 'The document byline does not include your name'],

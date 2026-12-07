@@ -14,7 +14,7 @@ export default function OnboardingRoute() {
     setBusy(true);
     try {
       const session = await finishOnboarding(data);
-      if (session?.route === "home") router.replace("/(tabs)/home");
+      if (session?.route === "home") router.replace("/(tabs)/work");
     } catch (err: any) {
       Alert.alert(
         "Could not finish onboarding",

@@ -11,7 +11,6 @@ import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { fileReport, resolveReport } from '../../lib/reports/report.helper';
 import { ContentService } from '../content';
 import { EngagementService } from '../content';
-import { EventsService } from '../events';
 import { MembershipService } from './membership.service';
 
 @Injectable()
@@ -22,7 +21,6 @@ export class ModerationService {
     private readonly membership: MembershipService,
     private readonly content: ContentService,
     private readonly engagement: EngagementService,
-    private readonly events: EventsService,
   ) {}
 
   // ---- WS7.2: report a member (flagged-users producer) -------------------
@@ -100,7 +98,7 @@ export class ModerationService {
     userId: string,
     communityId: string,
     query: {
-      entityType?: 'post' | 'comment' | 'profile' | 'event';
+      entityType?: 'post' | 'comment' | 'profile';
       status: string;
       cursor?: string;
       limit: number;
@@ -183,10 +181,6 @@ export class ModerationService {
       await this.content.moderatorDeletePost(report.entityId, userId);
     } else if (report.entityType === 'comment') {
       await this.engagement.moderatorDeleteComment(report.entityId, userId);
-    } else if (report.entityType === 'event') {
-      // Cancel semantics (attendees notified) + soft-delete event + card, and
-      // cancel the lifecycle jobs — one flow via the events barrel (WS3.5).
-      await this.events.moderatorRemoveEvent(userId, report.entityId);
     } else if (report.entityType === 'profile') {
       // Flagged user → ban the member (incl. last-admin guard + count decrement).
       await this.membership.ban(userId, communityId, report.entityId);
@@ -224,13 +218,6 @@ export class ModerationService {
         select: { id: true, username: true, firstName: true, lastName: true, avatarUrl: true },
       });
       return user ? { ...user } : null;
-    }
-    if (entityType === 'event') {
-      const event = await this.prisma.event.findFirst({
-        where: { id: entityId, deletedAt: null },
-        select: { id: true, title: true, startAt: true, creatorId: true, status: true },
-      });
-      return event ? { ...event } : null;
     }
     return null;
   }

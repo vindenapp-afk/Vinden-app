@@ -9,6 +9,31 @@
 import type { ApiClient } from './client'
 
 /**
+ * Owner-visible failure reasons that mean verification itself was unavailable
+ * (AI provider or sidecar down or misconfigured), not that the work is
+ * lacking. Mirrors TEMPORARY_FAILURE_REASONS in
+ * backend/src/lib/verification/sidecar-failures.ts.
+ */
+const TEMPORARY_FAILURE_REASONS = new Set([
+  'llm_auth_failed',
+  'llm_model_unavailable',
+  'llm_request_rejected',
+  'llm_invalid_output',
+  'llm_rate_limited',
+  'llm_timeout',
+  'llm_unavailable',
+  'github_unreachable',
+  'github_rate_limited',
+  'github_unavailable',
+  'sidecar_unavailable',
+])
+
+/** True when a failed run says nothing about the work itself. */
+export function isTemporaryVerificationFailure(report: any) {
+  return report?.status === 'failed' && TEMPORARY_FAILURE_REASONS.has(report?.failureReason)
+}
+
+/**
  * Collapse the report ({ status, verified, published, confidence, ... }) into a
  * single display label. `status` ∈ 'pending' | 'processing' | 'completed' | 'failed'.
  */
@@ -20,7 +45,9 @@ export function verificationStateLabel(report: any) {
     case 'processing':
       return 'Verifying…'
     case 'failed':
-      return 'Verification failed'
+      return isTemporaryVerificationFailure(report)
+        ? 'Verification temporarily unavailable'
+        : 'Verification failed'
     case 'completed':
       return 'Needs more evidence'
     default:

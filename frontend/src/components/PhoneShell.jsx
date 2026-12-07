@@ -1,27 +1,31 @@
-import { Box } from '@radix-ui/themes'
-import StatusBar from './StatusBar.jsx'
 import { useInRouterContext } from 'react-router-dom'
-import DesktopNav from './DesktopNav.jsx'
+import AppTopBar from './AppTopBar.jsx'
 
-// Responsive browser shell; device chrome belongs to Expo, not the web app.
-export default function PhoneShell({ children, scroll = true, footer = null }) {
-  const signedInLayout = useInRouterContext()
+/**
+ * App shell. Phone widths get a full-bleed screen with the screen's own
+ * header and the bottom tab bar (`footer`). From 768px the signed-in app gets
+ * the top bar and a centred content column, plus an optional right `rail`
+ * from 1024px.
+ *
+ * The name is historical (it used to draw a device frame); every screen uses it.
+ */
+export default function PhoneShell({ children, scroll = true, footer = null, rail = null }) {
+  const signedIn = useInRouterContext()
+  const screen = (
+    <div className="app-screen">
+      <main className={scroll ? 'app-screen-scroll' : 'app-screen-body'} style={{ display: 'flex', flexDirection: 'column' }}>
+        {children}
+      </main>
+      {footer && <footer>{footer}</footer>}
+    </div>
+  )
+  if (!signedIn) return <div className="app-viewport">{screen}</div>
   return (
-    <div className={`app-viewport${signedInLayout ? ' app-viewport-signed-in' : ''}`}>
-      {signedInLayout && <DesktopNav />}
-      <div className="app-screen">
-        {/* Mock iOS-style chrome, not real app content — hidden from assistive
-            tech so it doesn't get announced as unlabelled floating content. */}
-        <div className="device-chrome" aria-hidden="true">
-          <StatusBar />
-        </div>
-        <main className={scroll ? 'app-screen-scroll' : 'app-screen-body'} style={{ display: 'flex', flexDirection: 'column' }}>
-          {children}
-        </main>
-        {footer && <footer>{footer}</footer>}
-        <Box className="device-chrome" flexShrink="0" py="2" style={{ display: 'flex', justifyContent: 'center' }} aria-hidden="true">
-          <Box style={{ width: 134, height: 5, borderRadius: 999, background: 'var(--gray-8)' }} />
-        </Box>
+    <div className="app-viewport app-viewport-signed-in">
+      <AppTopBar />
+      <div className={`app-frame${rail ? ' has-rail' : ''}`}>
+        {screen}
+        {rail && <aside className="app-rail" aria-label="More">{rail}</aside>}
       </div>
     </div>
   )

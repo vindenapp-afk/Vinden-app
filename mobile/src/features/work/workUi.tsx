@@ -1,5 +1,5 @@
 ﻿import { Image, Pressable, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { C, Label } from "../communities/communityUi";
 import { CircleAvatar } from "../home/homeUi";
@@ -44,13 +44,13 @@ export function WorkCover({ work }: { work: any }) {
   return url ? (
     <Image
       source={{ uri: url }}
-      style={{ width: "100%", height: 220, borderRadius: 12 }}
+      style={{ width: "100%", height: 220, borderRadius: 8 }}
     />
   ) : (
     <View
       style={{
         height: 190,
-        borderRadius: 12,
+        borderRadius: 8,
         backgroundColor: work.coverColor,
         justifyContent: "center",
         padding: 24,
@@ -115,7 +115,7 @@ export function WorkChips({
         <View
           key={s + i}
           style={{
-            borderRadius: 16,
+            borderRadius: 8,
             paddingHorizontal: 12,
             paddingVertical: 4,
             backgroundColor: blue ? C.chipBlueBg : C.gray,
@@ -143,7 +143,7 @@ export function Skeleton() {
           key={i}
           style={{
             height,
-            borderRadius: 12,
+            borderRadius: 8,
             backgroundColor: C.gray,
             width: i === 1 ? "75%" : "100%",
           }}
@@ -171,7 +171,7 @@ export function Choice({
       onPress={onPress}
       style={{
         padding: 16,
-        borderRadius: 16,
+        borderRadius: 8,
         borderWidth: 1,
         borderColor: selected ? C.blue : C.line,
         backgroundColor: selected ? "#f2f6ff" : "white",

@@ -176,7 +176,7 @@ function Composer({ postId }) {
         style={{ flex: 1 }}
       />
       <IconButton
-        radius="full"
+       
         disabled={!draft.trim() || actions.addComment.isPending}
         onClick={send}
         aria-label="Send"

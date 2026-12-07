@@ -1,48 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../lib/db/prisma.service';
-import { ConnectionsService } from '../connections';
 import { ListQueryDto } from './schemas/company.schema';
 
-/**
- * Stage 8 (WS4.1) — People tab + mutual-connection previews. Reads
- * `company_members` joined to live users; connection state comes from the
- * connections barrel (no company-module coupling to `user_connections`).
- */
+/** Stage 8 (WS4.1) — the company People tab, read from `company_members`. */
 @Injectable()
 export class PeopleService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly connections: ConnectionsService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  /** Company-header preview: mutual connections among the company's members. */
-  async mutualPreview(viewerId: string, companyId: string) {
-    const members = await this.prisma.companyMember.findMany({
-      where: { companyId, user: { deletedAt: null } },
-      select: { userId: true },
-    });
-    const memberIds = members.map((m) => m.userId).filter((id) => id !== viewerId);
-    const connectedIds = await this.connections.connectedIdsAmong(viewerId, memberIds);
-    const previewIds = [...connectedIds].slice(0, 3);
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: previewIds } },
-      select: { id: true, firstName: true, lastName: true, avatarUrl: true },
-    });
-    const byId = new Map(users.map((u) => [u.id, u]));
-    return {
-      count: connectedIds.size,
-      preview: previewIds
-        .map((id) => byId.get(id))
-        .filter((u): u is NonNullable<typeof u> => !!u)
-        .map((u) => ({
-          userId: u.id,
-          name: fullName(u.firstName, u.lastName),
-          avatarUrl: u.avatarUrl,
-        })),
-    };
-  }
-
-  /** People tab: full team list + the subset the viewer is connected to (PYMK). */
+  /** People tab: the full team list. */
   async people(viewerId: string, companyId: string, dto: ListQueryDto) {
     await this.assertLive(companyId);
     const cursor = decodeCursor(dto.cursor);
@@ -75,7 +40,6 @@ export class PeopleService {
             avatarUrl: true,
             headline: true,
             location: true,
-            connectionCount: true,
           },
         },
       },
@@ -88,12 +52,6 @@ export class PeopleService {
       rows.length = dto.limit;
     }
 
-    const memberIds = rows.map((r) => r.userId).filter((id) => id !== viewerId);
-    const [connectedIds, pendingIds] = await Promise.all([
-      this.connections.connectedIdsAmong(viewerId, memberIds),
-      this.connections.pendingIdsAmong(viewerId, memberIds),
-    ]);
-
     const teamMembers = rows.map((r) => ({
       userId: r.userId,
       // The client opens profiles by username (`/profiles/:username`).
@@ -102,21 +60,12 @@ export class PeopleService {
       avatarUrl: r.user.avatarUrl,
       headline: r.user.headline,
       location: r.user.location,
-      connectionCount: r.user.connectionCount,
       title: r.title,
       role: r.role,
-      viewer: {
-        isConnected: connectedIds.has(r.userId),
-        hasPendingRequest: pendingIds.has(r.userId),
-        isSelf: r.userId === viewerId,
-      },
+      viewer: { isSelf: r.userId === viewerId },
     }));
 
-    // People-you-may-know = the README definition: members the viewer already
-    // connects to. V1 shows the full team list (Hatch-Pro gating is V2).
-    const peopleYouMayKnow = teamMembers.filter((m) => m.viewer.isConnected);
-
-    return { teamMembers, peopleYouMayKnow, nextCursor };
+    return { teamMembers, nextCursor };
   }
 
   private async assertLive(companyId: string) {

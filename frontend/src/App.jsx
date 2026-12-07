@@ -1,10 +1,9 @@
 import LegalDocumentScreen from './features/profile/LegalDocumentScreen.jsx'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import RouteFallback from './components/RouteFallback.jsx'
 import PhoneShell from './components/PhoneShell.jsx'
 import EmptyState from './components/EmptyState.jsx'
-import usePersistedState from './hooks/usePersistedState.js'
 import { useAuth } from './state/AuthProvider.jsx'
 
 // Every screen is code-split by route: each import() below becomes its own
@@ -13,7 +12,6 @@ import { useAuth } from './state/AuthProvider.jsx'
 // only two loaded eagerly by nature of being the very first thing rendered.
 const LoginScreen = lazy(() => import('./features/auth/AuthFlow.jsx'))
 const OnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow.jsx'))
-const HomeFeedScreen = lazy(() => import('./features/home/HomeFeedScreen.jsx'))
 const SearchScreen = lazy(() => import('./features/home/SearchScreen.jsx'))
 const NotificationsScreen = lazy(() => import('./features/home/NotificationsScreen.jsx'))
 const CommunitiesScreen = lazy(() => import('./features/communities/CommunitiesScreen.jsx'))
@@ -22,10 +20,6 @@ const NewCommunityScreen = lazy(() => import('./features/communities/NewCommunit
 const CommunityMembersScreen = lazy(() => import('./features/communities/CommunityMembersScreen.jsx'))
 const ModeratorPanelScreen = lazy(() => import('./features/communities/ModeratorPanelScreen.jsx'))
 const RoleManagementScreen = lazy(() => import('./features/communities/RoleManagementScreen.jsx'))
-const EventsScreen = lazy(() => import('./features/events/EventsScreen.jsx'))
-const EventsViewAllScreen = lazy(() => import('./features/events/EventsViewAllScreen.jsx'))
-const EventDetailScreen = lazy(() => import('./features/events/EventDetailScreen.jsx'))
-const HostEventScreen = lazy(() => import('./features/events/HostEventScreen.jsx'))
 const WorkScreen = lazy(() => import('./features/work/WorkScreen.jsx'))
 const WorkDetailScreen = lazy(() => import('./features/work/WorkDetailScreen.jsx'))
 const WorkAnalyticsScreen = lazy(() => import('./features/work/WorkAnalyticsScreen.jsx'))
@@ -38,18 +32,12 @@ const EditExperienceScreen = lazy(() => import('./features/profile/EditExperienc
 const EditEducationScreen = lazy(() => import('./features/profile/EditEducationScreen.jsx'))
 const EditSkillsScreen = lazy(() => import('./features/profile/EditSkillsScreen.jsx'))
 const SettingsScreen = lazy(() => import('./features/profile/SettingsScreen.jsx'))
-const SettingsSubScreen = lazy(() => import('./features/profile/SettingsSubScreen.jsx'))
-const ConnectionsScreen = lazy(() => import('./features/profile/ConnectionsScreen.jsx'))
-const SettingsProfileScreen = lazy(() => import('./features/profile/SettingsProfileScreen.jsx'))
 const AccountSettingsScreen = lazy(() => import('./features/profile/AccountSettingsScreen.jsx'))
 const PrivacySettingsScreen = lazy(() => import('./features/profile/PrivacySettingsScreen.jsx'))
 const NotificationSettingsScreen = lazy(() => import('./features/profile/NotificationSettingsScreen.jsx'))
-const IntegrationsSettingsScreen = lazy(() => import('./features/profile/IntegrationsSettingsScreen.jsx'))
-const CommunitiesFeedSettingsScreen = lazy(() => import('./features/profile/CommunitiesFeedSettingsScreen.jsx'))
 const SecuritySettingsScreen = lazy(() => import('./features/profile/SecuritySettingsScreen.jsx'))
-const CampusRepScreen = lazy(() => import('./features/profile/CampusRepScreen.jsx'))
+const GithubSettingsScreen = lazy(() => import('./features/profile/GithubSettingsScreen.jsx'))
 const DataLegalSettingsScreen = lazy(() => import('./features/profile/DataLegalSettingsScreen.jsx'))
-const BillingSettingsScreen = lazy(() => import('./features/profile/BillingSettingsScreen.jsx'))
 const CompanyScreen = lazy(() => import('./features/company/CompanyScreen.jsx'))
 const CreateCompanyIntroScreen = lazy(() => import('./features/company/CreateCompanyIntroScreen.jsx'))
 const CreateCompanyFormScreen = lazy(() => import('./features/company/CreateCompanyFormScreen.jsx'))
@@ -60,29 +48,13 @@ const ApplicantDetailScreen = lazy(() => import('./features/company/ApplicantDet
 const InterviewsScreen = lazy(() => import('./features/company/InterviewsScreen.jsx'))
 const ScheduleInterviewScreen = lazy(() => import('./features/company/ScheduleInterviewScreen.jsx'))
 const NewJobScreen = lazy(() => import('./features/company/NewJobScreen.jsx'))
-const MessagesScreen = lazy(() => import('./features/messages/MessagesScreen.jsx'))
-const ConversationScreen = lazy(() => import('./features/messages/ConversationScreen.jsx'))
-const ComingSoonScreen = lazy(() => import('./features/app/ComingSoonScreen.jsx'))
 const PortfolioComposerScreen = lazy(() => import('./features/work/PortfolioComposerScreen.jsx'))
-const BlogComposerScreen = lazy(() => import('./features/content/BlogComposerScreen.jsx'))
-const PublicationComposerScreen = lazy(() => import('./features/content/PublicationComposerScreen.jsx'))
-const PostComposerScreen = lazy(() => import('./features/home/PostComposerScreen.jsx'))
 const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
 const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
 
 export default function App() {
   // Auth + routing come from the backend (GET /auth/me via <AuthProvider>).
-  // The remaining usePersistedState below still seeds screens that have not
-  // yet been migrated off mock data — removed domain-by-domain (plan M2+).
-  const { status, route, user, finishOnboarding, sessionError, refresh, signOut } = useAuth()
-  const [profile, setProfile] = usePersistedState('profile', null)
-
-  // Keep the mock `profile` loosely in sync with the signed-in user so
-  // already-migrated header/avatar bits show the right name in the meantime.
-  useEffect(() => {
-    if (user) setProfile(user)
-    else if (status === 'anonymous') setProfile(null)
-  }, [user, status, setProfile])
+  const { status, route, finishOnboarding, sessionError, refresh, signOut } = useAuth()
 
   if (status === 'loading') {
     return <RouteFallback />
@@ -105,7 +77,6 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <OnboardingFlow
           onComplete={async (data) => {
-            setProfile((p) => ({ ...p, ...data }))
             try {
               await finishOnboarding(data)
             } catch (err) {
@@ -122,8 +93,10 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<RouteFallback />}>
       <Routes>
-        <Route path="/" element={<Navigate to="/home" replace />} />
-        <Route path="/home" element={<HomeFeedScreen profile={profile} />} />
+        {/* The works feed is the landing page. /home is kept as an alias so
+            old links and bookmarks still land somewhere useful. */}
+        <Route path="/" element={<Navigate to="/work" replace />} />
+        <Route path="/home" element={<Navigate to="/work" replace />} />
         <Route path="/search" element={<SearchScreen />} />
         <Route path="/notifications" element={<NotificationsScreen />} />
         <Route path="/community" element={<CommunitiesScreen />} />
@@ -132,10 +105,6 @@ export default function App() {
         <Route path="/community/:id/members" element={<CommunityMembersScreen />} />
         <Route path="/community/:id/moderator" element={<ModeratorPanelScreen />} />
         <Route path="/community/:id/roles" element={<RoleManagementScreen />} />
-        <Route path="/events" element={<EventsScreen />} />
-        <Route path="/events/all/:section" element={<EventsViewAllScreen />} />
-        <Route path="/events/:id" element={<EventDetailScreen />} />
-        <Route path="/host-event" element={<HostEventScreen />} />
         <Route path="/work" element={<WorkScreen />} />
         <Route path="/work/:id" element={<WorkDetailScreen />} />
         <Route path="/work/new" element={<PortfolioComposerScreen />} />
@@ -151,22 +120,16 @@ export default function App() {
         <Route path="/profile/edit/skills" element={<EditSkillsScreen />} />
         <Route path="/profile/:id" element={<ProfileScreen />} />
         <Route path="/profile" element={<ProfileScreen />} />
-        <Route path="/connections" element={<ConnectionsScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
-        <Route path="/settings/profile" element={<SettingsProfileScreen profile={profile} setProfile={setProfile} />} />
         <Route path="/settings/account" element={<AccountSettingsScreen />} />
         <Route path="/settings/privacy" element={<PrivacySettingsScreen />} />
         <Route path="/settings/notifications" element={<NotificationSettingsScreen />} />
-        <Route path="/settings/integrations" element={<IntegrationsSettingsScreen />} />
-        <Route path="/settings/communities-feed" element={<CommunitiesFeedSettingsScreen />} />
         <Route path="/settings/security" element={<SecuritySettingsScreen />} />
-        <Route path="/settings/campus-representative" element={<CampusRepScreen />} />
+        <Route path="/settings/github" element={<GithubSettingsScreen />} />
         <Route path="/settings/data-legal" element={<DataLegalSettingsScreen />} />
         <Route path="/settings/data-legal/terms" element={<LegalDocumentScreen kind="terms" />} />
         <Route path="/settings/data-legal/privacy" element={<LegalDocumentScreen kind="privacy" />} />
         <Route path="/settings/data-legal/guidelines" element={<LegalDocumentScreen kind="guidelines" />} />
-        <Route path="/settings/billing" element={<BillingSettingsScreen />} />
-        <Route path="/settings/:section" element={<SettingsSubScreen />} />
         <Route path="/company/new" element={<CreateCompanyIntroScreen />} />
         <Route path="/company/new/form" element={<CreateCompanyFormScreen />} />
         <Route path="/company/:id" element={<CompanyScreen />} />
@@ -177,16 +140,9 @@ export default function App() {
         <Route path="/company/:id/dashboard/jobs/:jobId/applicants/:applicationId" element={<ApplicantDetailScreen />} />
         <Route path="/company/:id/dashboard/jobs/:jobId/interviews" element={<InterviewsScreen />} />
         <Route path="/company/:id/dashboard/jobs/:jobId/interviews/schedule/:applicationId" element={<ScheduleInterviewScreen />} />
-        <Route path="/messages" element={<MessagesScreen />} />
-        <Route path="/messages/:id" element={<ConversationScreen />} />
-        <Route path="/posts/new" element={<PostComposerScreen />} />
-        <Route path="/posts/edit-unavailable" element={<ComingSoonScreen title="Edit Post" description="Editing a published post isn't available yet. Check back soon." withBack />} />
         <Route path="/posts/:id/comments" element={<CommentsScreen />} />
         <Route path="/posts/:id" element={<PostDetailScreen />} />
-        <Route path="/write-a-blog" element={<BlogComposerScreen />} />
-        <Route path="/add-podcast" element={<PublicationComposerScreen key="podcast" kind="podcast" />} />
-        <Route path="/launch-product" element={<PublicationComposerScreen key="product" kind="product" />} />
-        <Route path="*" element={<Navigate to="/home" replace />} />
+        <Route path="*" element={<Navigate to="/work" replace />} />
       </Routes>
       </Suspense>
     </BrowserRouter>

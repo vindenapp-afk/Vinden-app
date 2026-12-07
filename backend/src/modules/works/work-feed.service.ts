@@ -10,7 +10,7 @@ const POOL_SIZE = 500;
 const DIVERSIFY_WINDOW = 20;
 const MAX_PER_AUTHOR_IN_WINDOW = 3;
 
-type Scope = 'discover' | 'following' | 'communities';
+type Scope = 'discover' | 'communities';
 
 interface PoolRow {
   id: string;
@@ -20,7 +20,6 @@ interface PoolRow {
   vouch_count: number;
   view_count: number;
   link_clicks: number;
-  is_connection: boolean;
   shared_community: boolean;
 }
 
@@ -72,7 +71,6 @@ export class WorkFeedService {
              pf.vouch_count, pf.view_count,
              COALESCE((SELECT COUNT(*) FROM work_link_clicks lc WHERE lc.post_id = p.id), 0)::int
                AS link_clicks,
-             ${this.connectionExpr(viewerId)} AS is_connection,
              ${this.sharedCommunityExpr(viewerId)} AS shared_community
       FROM posts p
       JOIN portfolios pf ON pf.post_id = p.id
@@ -96,7 +94,6 @@ export class WorkFeedService {
           linkClicks: r.link_clicks,
           createdAt: r.created_at,
           anchor: t0,
-          isConnection: r.is_connection,
           sharedCommunity: r.shared_community,
           skillOverlap: overlap(viewerSkills, workSkills[r.id]),
         }),
@@ -175,22 +172,10 @@ export class WorkFeedService {
       p.post_type = 'work' AND p.status = 'published' AND p.deleted_at IS NULL
       AND p.author_id <> ${viewerId}::uuid
       AND ${visibility}`;
-    if (scope === 'following') {
-      return Prisma.sql`${base} AND ${this.connectionExpr(viewerId)}`;
-    }
     if (scope === 'communities') {
       return Prisma.sql`${base} AND ${this.sharedCommunityExpr(viewerId)}`;
     }
     return base;
-  }
-
-  private connectionExpr(viewerId: string): Prisma.Sql {
-    return Prisma.sql`EXISTS (
-      SELECT 1 FROM user_connections uc
-      WHERE uc.state = 'accepted'
-        AND ((uc.user_id = ${viewerId}::uuid AND uc.connection_id = p.author_id)
-          OR (uc.user_id = p.author_id AND uc.connection_id = ${viewerId}::uuid))
-    )`;
   }
 
   /** Work is posted in — or shared to — one of the viewer's active communities. */

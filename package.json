@@ -14,7 +14,6 @@
   "workspaces": [
     "frontend",
     "backend",
-    "design-system",
     "mobile",
     "packages/api"
   ],
@@ -23,5 +22,8 @@
     "stack:up": "node scripts/stack/stack.mjs up",
     "stack:smoke": "node scripts/stack/stack.mjs smoke",
     "stack:down": "node scripts/stack/stack.mjs down"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.3"
   }
 }

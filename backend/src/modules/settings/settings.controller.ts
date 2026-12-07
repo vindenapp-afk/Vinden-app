@@ -89,3 +89,19 @@ export class SettingsController {
     return this.settingsService.cancelAccountDeletion(user.userId);
   }
 }
+
+/** Block and unblock live outside the /settings prefix to keep their original paths. */
+@Controller('users')
+export class BlocksController {
+  constructor(private readonly settingsService: SettingsService) {}
+
+  @Post(':id/block')
+  async block(@CurrentUser() user: Principal, @Param('id') id: string) {
+    return this.settingsService.blockUser(user.userId, id);
+  }
+
+  @Delete(':id/block')
+  async unblock(@CurrentUser() user: Principal, @Param('id') id: string) {
+    return this.settingsService.unblockUser(user.userId, id);
+  }
+}

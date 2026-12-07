@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Heading, Box, IconButton, Button, Badge } from '@radix-ui/themes'
-import { ArrowLeftIcon, BookmarkIcon, BookmarkFilledIcon, ChatBubbleIcon, EyeOpenIcon, CheckCircledIcon, ClockIcon, ExternalLinkIcon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, BookmarkIcon, BookmarkFilledIcon, ChatBubbleIcon, EyeOpenIcon, CheckCircledIcon, ClockIcon, ExternalLinkIcon, GitHubLogoIcon } from '@radix-ui/react-icons'
 import { Handshake } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
@@ -48,7 +48,7 @@ function VerificationPanel({ id, isOwn }) {
     <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 14 }}>
       <Flex align="center" justify="between" mb="1">
         <Text size="2" weight="bold">Vinden verification</Text>
-        <Badge color={verified ? 'green' : busy ? 'amber' : 'gray'} variant="soft" radius="full">
+        <Badge color={verified ? 'green' : busy ? 'amber' : 'gray'} variant="soft">
           {verificationStateLabel(report)}
         </Badge>
       </Flex>
@@ -112,11 +112,11 @@ function WorkView({ id }) {
           <Heading size="6">{work.title}</Heading>
 
           {work.awaitingVerification ? (
-            <Badge color="amber" variant="soft" radius="full" style={{ alignSelf: 'flex-start' }}>
+            <Badge color="amber" variant="soft" style={{ alignSelf: 'flex-start' }}>
               <ClockIcon /> Awaiting verification
             </Badge>
           ) : (
-            <Badge color="green" variant="soft" radius="full" style={{ alignSelf: 'flex-start' }}>
+            <Badge color="green" variant="soft" style={{ alignSelf: 'flex-start' }}>
               <CheckCircledIcon /> Verified work
             </Badge>
           )}
@@ -126,6 +126,20 @@ function WorkView({ id }) {
           {work.blocks.map((b) => (
             <Text key={b.key} size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{b.text}</Text>
           ))}
+
+          {work.submission && (
+            <Flex direction="column" gap="1">
+              <Heading as="h2" size="4">GitHub project</Heading>
+              <Flex align="center" gap="2" asChild>
+                <a href={work.submission.commitUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-11)' }}>
+                  <GitHubLogoIcon /> <Text size="2">{work.submission.repo}</Text>
+                </a>
+              </Flex>
+              <Text size="1" color="gray">
+                Submitted at commit {work.submission.shortSha} on {work.submission.branch}, {new Date(work.submission.lockedAt).toLocaleDateString()}. This snapshot is locked.
+              </Text>
+            </Flex>
+          )}
 
           {work.links.length > 0 && (
             <Flex direction="column" gap="2">
@@ -152,7 +166,7 @@ function WorkView({ id }) {
           {activeIntents.length > 0 && (
             <Flex gap="2" wrap="wrap">
               {activeIntents.map((i) => (
-                <Badge key={i.id ?? i.label} color="blue" variant="soft" radius="full">💼 {i.label}</Badge>
+                <Badge key={i.id ?? i.label} color="blue" variant="soft">💼 {i.label}</Badge>
               ))}
             </Flex>
           )}

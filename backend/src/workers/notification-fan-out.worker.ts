@@ -9,6 +9,7 @@ import { Job } from 'bullmq';
 import { unreadCounts } from '../lib/notifications/unread-counts';
 import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
 import { RealtimeEmitter } from '../lib/realtime';
+import { verificationFailedCopy } from '../lib/verification/sidecar-failures';
 
 /**
  * Worker that processes domain events and fans them out into notifications.
@@ -33,28 +34,9 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    // Stage 4: group-invite notifications (multi-recipient / distinct payload).
-    if (event.type === 'conversation.created' || event.type === 'conversation.member_added') {
-      await this.handleGroupInvite(event);
-      return;
-    }
-
     // Stage 5: community join-request notifies every admin (multi-recipient).
     if (event.type === 'community.join_requested') {
       await this.handleJoinRequested(event);
-      return;
-    }
-
-    // Stage 6: events fan out to UNBOUNDED recipient sets (community members /
-    // attendees). Ids never ride the payload — the worker queries at consume
-    // time in batches (it already owns a Prisma handle).
-    if (
-      event.type === 'event.created' ||
-      event.type === 'event.updated' ||
-      event.type === 'event.cancelled' ||
-      event.type === 'event.reminder'
-    ) {
-      await this.handleEventFanOut(event);
       return;
     }
 
@@ -77,20 +59,15 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
         // Legacy stub
         recipientId = event.actor_id;
         break;
-      // connection + Stage 3 content social events all target payload.targetUserId
-      case 'connection.requested':
-      case 'connection.accepted':
-      case 'post.liked':
+      // content social events all target payload.targetUserId
       case 'comment.added':
       case 'comment.liked':
-      case 'post.reposted':
       case 'mention.created':
       case 'community.invite_sent': // Stage 5: community single-recipient notifications
       case 'community.invite_accepted':
       case 'community.join_approved':
       case 'community.join_declined':
       case 'community.role_changed':
-      case 'event.rsvp': // Stage 6: creator notified an attendee RSVP'd
       case 'application.submitted': // Stage 7: hiring contact notified of an apply
       case 'application.status_changed': // Stage 8: recruiter → applicant arms
       case 'interview.scheduled':
@@ -224,78 +201,11 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   }
 
   /**
-   * WS2.3 — multi-recipient event fan-out. Resolves the recipient set at consume
-   * time (never from the payload) in 500-row batches:
-   *   - event.created  → active community members minus the creator (standalone
-   *                      events notify nobody in MVP — no follower graph yet).
-   *   - event.updated  → attendees, but ONLY when changedFields is non-empty
-   *                      (cosmetic edits re-index search but notify no one).
-   *   - event.cancelled / event.reminder → attendees (state='attending').
-   */
-  private async handleEventFanOut(event: DomainEvent): Promise<void> {
-    const payload = (event.payload ?? {}) as {
-      communityId?: string | null;
-      companyId?: string | null;
-      changedFields?: string[];
-    };
-    const BATCH = 500;
-
-    const deliver = async (recipientIds: string[]) => {
-      for (const recipientId of recipientIds) {
-        if (recipientId === event.actor_id) continue;
-        await this.deliverNotification(event, recipientId);
-      }
-    };
-
-    if (event.type === 'event.created') {
-      // Community events notify active community members (Stage 6). Company
-      // events (Stage 8) notify company followers. A standalone event with
-      // neither notifies nobody (no follower graph — MVP).
-      if (payload.communityId) {
-        for (let skip = 0; ; skip += BATCH) {
-          const members = await this.prisma.communityMember.findMany({
-            where: { communityId: payload.communityId, status: 'active' },
-            select: { userId: true },
-            orderBy: { userId: 'asc' },
-            take: BATCH,
-            skip,
-          });
-          if (members.length === 0) break;
-          await deliver(members.map((m) => m.userId));
-          if (members.length < BATCH) break;
-        }
-      }
-      if (payload.companyId) {
-        await this.deliverToCompanyFollowers(event, payload.companyId, deliver, BATCH);
-      }
-      return;
-    }
-
-    // event.updated: only major changes (non-empty changedFields) notify.
-    if (event.type === 'event.updated' && (payload.changedFields ?? []).length === 0) {
-      return;
-    }
-
-    for (let skip = 0; ; skip += BATCH) {
-      const attendees = await this.prisma.eventAttendee.findMany({
-        where: { eventId: event.entity_id, state: 'attending' },
-        select: { userId: true },
-        orderBy: { userId: 'asc' },
-        take: BATCH,
-        skip,
-      });
-      if (attendees.length === 0) break;
-      await deliver(attendees.map((a) => a.userId));
-      if (attendees.length < BATCH) break;
-    }
-  }
-
-  /**
    * WS2.3 — job fan-out. `job.published` notifies the company's followers (the
    * aggregation entity is the COMPANY so "posted a new job — and N others"
    * collapses per company). `job.updated`/`job.deleted` notify the job's
    * applicants (aggregation on the job); `job.updated` only when changedFields
-   * is non-empty (the event.updated rule). Recipients resolved here, never in
+   * is non-empty. Recipients resolved here, never in
    * the payload.
    */
   private async handleJobFanOut(event: DomainEvent): Promise<void> {
@@ -387,36 +297,8 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   }
 
   /**
-   * WS7.4: "added you to a group" notifications. `conversation.created` (group)
-   * notifies every member except the creator; `conversation.member_added`
-   * notifies the single new member. Community conversations write no rows (they
-   * belong on the activity log, not the notification inbox).
-   */
-  private async handleGroupInvite(event: DomainEvent): Promise<void> {
-    const payload = (event.payload ?? {}) as {
-      conversationType?: string;
-      memberIds?: string[];
-      userId?: string;
-    };
-
-    let recipients: string[] = [];
-    if (event.type === 'conversation.created') {
-      if (payload.conversationType !== 'group') return; // direct/community: no rows
-      recipients = (payload.memberIds ?? []).filter((m) => m !== event.actor_id);
-    } else {
-      // conversation.member_added → single target
-      recipients = payload.userId ? [payload.userId] : [];
-    }
-
-    for (const recipientId of recipients) {
-      if (recipientId === event.actor_id) continue;
-      await this.deliverNotification(event, recipientId, undefined, 'added you to a group', false);
-    }
-  }
-
-  /**
-   * WS2.3: community join-request → one notification per admin. Mirrors
-   * handleGroupInvite; the admin id list rides on payload.adminIds so the
+   * WS2.3: community join-request → one notification per admin. The
+   * admin id list rides on payload.adminIds so the
    * worker never re-queries the community's admins.
    */
   private async handleJoinRequested(event: DomainEvent): Promise<void> {
@@ -440,20 +322,12 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
    */
   private displayTextFor(eventType: string, payload?: unknown): string {
     switch (eventType) {
-      case 'post.liked':
-        return 'reacted to your post';
       case 'comment.added':
         return 'commented on your post';
       case 'comment.liked':
         return 'liked your comment';
-      case 'post.reposted':
-        return 'reposted your post';
       case 'mention.created':
         return 'mentioned you';
-      case 'connection.requested':
-        return 'sent you a connection request';
-      case 'connection.accepted':
-        return 'accepted your connection request';
       // Stage 5: community notifications
       case 'community.invite_sent':
         return 'invited you to join a community';
@@ -465,17 +339,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
         return 'declined your request to join';
       case 'community.role_changed':
         return 'changed your community role';
-      // Stage 6: events
-      case 'event.created':
-        return 'posted a new event';
-      case 'event.rsvp':
-        return 'is attending your event';
-      case 'event.updated':
-        return "updated an event you're attending";
-      case 'event.cancelled':
-        return 'cancelled an event you were attending';
-      case 'event.reminder':
-        return "an event you're attending starts soon";
       // Stage 7: jobs
       case 'application.submitted':
         return 'applied to your job';
@@ -508,7 +371,9 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
           ? 'Your work is verified and now live'
           : 'Your work didn’t pass verification — update it to publish';
       case 'work.verification.failed':
-        return 'We couldn’t verify your work — update it to publish';
+        // A provider/sidecar outage is never the author's fault: say so, and
+        // that the work is safe, instead of asking them to change it.
+        return verificationFailedCopy((payload as { reason?: unknown })?.reason);
       default:
         return `New activity: ${eventType}`;
     }
@@ -534,8 +399,6 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
     // under activities (checked before the connection/user prefix rules).
     if (eventType.startsWith('community')) return 'activities';
     if (eventType.startsWith('post') || eventType.startsWith('comment')) return 'activities';
-    if (eventType.startsWith('connection') || eventType.startsWith('user')) return 'connections';
-    if (eventType.startsWith('event')) return 'events';
     if (eventType.startsWith('mention')) return 'mentions';
     return 'activities';
   }
@@ -548,17 +411,11 @@ export class NotificationFanOutWorker extends IdempotentEventHandler {
   private isCategoryEnabled(
     settings: {
       newFollowers: boolean;
-      newConnections: boolean;
       mentions: boolean;
-      events: boolean;
     },
     category: NotificationCategory,
   ): boolean {
     switch (category) {
-      case 'connections':
-        return settings.newConnections;
-      case 'events':
-        return settings.events;
       case 'mentions':
         return settings.mentions;
       case 'activities':

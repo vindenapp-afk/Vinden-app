@@ -33,7 +33,7 @@ function List({ companyId, jobId, tab, navigate }) {
             <Text size="2" weight="bold" style={{ display: 'block' }}>{iv.candidate?.name || 'Candidate'}</Text>
             <Text size="1" color="gray">{iv.roleTitle} · {interviewTimeLabel(iv.scheduledAt)}</Text>
           </Box>
-          <Badge color={iv.mode === 'in_person' ? 'gray' : 'indigo'} variant="soft" radius="full">{iv.mode}</Badge>
+          <Badge color={iv.mode === 'in_person' ? 'gray' : 'indigo'} variant="soft">{iv.mode}</Badge>
         </Flex>
       ))}
       {hasNextPage && (

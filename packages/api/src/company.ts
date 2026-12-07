@@ -83,7 +83,6 @@ export function mapCompanyHeader(c: any) {
     isVerified: c.isVerified ?? false,
     isFollowing: c.viewer?.isFollowing ?? false,
     myRole: c.viewer?.role ?? null,
-    mutualConnections: c.mutualConnections?.count ?? (typeof c.mutualConnections === 'number' ? c.mutualConnections : 0),
   }
 }
 

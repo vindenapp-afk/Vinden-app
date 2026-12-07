@@ -1,5 +1,4 @@
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../db/prisma.service';
 
 export interface VerificationSource {
   type: 'github' | 'pdf' | 'pptx' | 'gdoc' | 'gslides' | 'medium' | 'dribbble';
@@ -83,9 +82,6 @@ export function isDribbbleProfileUrl(url: string | null | undefined): boolean {
   return !DRIBBBLE_RESERVED.has(m[1].toLowerCase());
 }
 
-export const PPTX_CONTENT_TYPE =
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-
 /** docs.google.com/document|presentation/d/<id> → gdoc | gslides. */
 export function classifyDocsUrl(url: string | null): 'gdoc' | 'gslides' | null {
   if (!url) return null;
@@ -109,8 +105,12 @@ export interface SourceLinks {
  * §0-10 source selection, shared by the manual trigger (VerificationService)
  * and the auto-verify-on-publish path (VerificationWorker). Priority:
  * `githubUrl` → `mediumUrl` → `dribbbleUrl` → `docsUrl` (Google Docs/Slides)
- * → the first `file` block whose media is a PDF or PPTX → null (no verifiable
- * source).
+ * → null (no verifiable source).
+ *
+ * Uploaded PDF/PPTX files are no longer a verification source (retired 8 Dec
+ * 2026): new work is verified from GitHub or a link. Reports already produced
+ * from a file stay readable; the worker still finishes a file run that was in
+ * flight when this shipped.
  *
  * Medium and Dribbble sit above Google Docs because both carry public
  * authorship evidence (byline/@handle/timestamps, or the owning profile's shot
@@ -124,11 +124,7 @@ export interface SourceLinks {
  * to a person. A lone shot link is therefore not a source at all, and the
  * selection falls through to whatever comes next.
  */
-export async function selectVerificationSource(
-  prisma: PrismaService,
-  postId: string,
-  links: SourceLinks,
-): Promise<VerificationSource | null> {
+export function selectVerificationSource(links: SourceLinks): VerificationSource | null {
   if (links.githubUrl) return { type: 'github', ref: links.githubUrl };
 
   if (isMediumUrl(links.mediumUrl)) {
@@ -144,24 +140,6 @@ export async function selectVerificationSource(
   const docsKind = classifyDocsUrl(links.docsUrl);
   if (docsKind && links.docsUrl) return { type: docsKind, ref: links.docsUrl };
 
-  const blocks = await prisma.portfolioBlock.findMany({
-    where: { portfolioId: postId, blockType: 'file', mediaId: { not: null } },
-    orderBy: { ordinal: 'asc' },
-    select: { mediaId: true },
-  });
-  if (blocks.length === 0) return null;
-
-  const mediaIds = blocks.map((b) => b.mediaId as string);
-  const medias = await prisma.mediaAsset.findMany({
-    where: { id: { in: mediaIds } },
-    select: { id: true, contentType: true },
-  });
-  const typeById = new Map(medias.map((m) => [m.id, m.contentType]));
-  for (const b of blocks) {
-    const ct = b.mediaId ? typeById.get(b.mediaId) : undefined;
-    if (ct === 'application/pdf') return { type: 'pdf', ref: b.mediaId as string };
-    if (ct === PPTX_CONTENT_TYPE) return { type: 'pptx', ref: b.mediaId as string };
-  }
   return null;
 }
 

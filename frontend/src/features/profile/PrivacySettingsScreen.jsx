@@ -9,10 +9,9 @@ import {
   COMMUNITY_VISIBILITY,
   CONTACT_VISIBILITY,
   DEFAULT_PRIVACY,
+  userDisplayName,
 } from '../../services/settings.js'
-import { usePrivacySettings, useBlockedUsers } from '../../services/settings.hooks.js'
-import { useConnectionActions } from '../../services/connections.hooks.js'
-import { connectionName } from '../../services/connections.js'
+import { usePrivacySettings, useBlockedUsers, useBlockActions } from '../../services/settings.hooks.js'
 import { avatarColorFor } from '../../services/feed.js'
 
 const cap = (s) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -34,7 +33,7 @@ function VisSelect({ label, value, options, onChange, hint }) {
 
 function Blocked() {
   const { data: blocked } = useBlockedUsers()
-  const { unblock } = useConnectionActions()
+  const { unblock } = useBlockActions()
 
   if (blocked.length === 0) return <Text size="2" color="gray">You haven&apos;t blocked anyone.</Text>
   return (
@@ -46,7 +45,7 @@ function Blocked() {
               <PersonIcon width="16" height="16" style={{ color: 'white' }} />
             </Flex>
             <Box style={{ minWidth: 0 }}>
-              <Text size="2" weight="bold" style={{ display: 'block' }}>{connectionName(b)}</Text>
+              <Text size="2" weight="bold" style={{ display: 'block' }}>{userDisplayName(b)}</Text>
               {b.headline && <Text size="1" color="gray" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.headline}</Text>}
             </Box>
           </Flex>
@@ -80,7 +79,7 @@ function Body() {
 
       <VisSelect hint="Applies to your profile, activity and search. Each post's own audience still applies elsewhere." label="Who can see your posts" value={data.postsVisibility ?? 'everyone'} options={POSTS_VISIBILITY} onChange={(v) => set({ postsVisibility: v })} />
       <VisSelect hint="Hides community activity (joined, created) on your profile timeline." label="Who can see your communities" value={data.communityVisibility ?? 'everyone'} options={COMMUNITY_VISIBILITY} onChange={(v) => set({ communityVisibility: v })} />
-      <VisSelect label="Contact info visibility" value={data.contactVisibility ?? 'connections'} options={CONTACT_VISIBILITY} onChange={(v) => set({ contactVisibility: v })} />
+      <VisSelect label="Contact info visibility" value={data.contactVisibility ?? DEFAULT_PRIVACY.contactVisibility} options={CONTACT_VISIBILITY} onChange={(v) => set({ contactVisibility: v })} />
 
       <Separator size="4" my="1" />
 

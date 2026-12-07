@@ -1,5 +1,5 @@
 import { Image, View } from 'react-native'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, ONB } from './onbUi'
 
 /**
@@ -24,7 +24,7 @@ export default function AllSetStep({ onBack, onFinish }: { onBack?: () => void; 
         Welcome to Your New Beginning
       </Text>
       <Text style={{ fontSize: 14, lineHeight: 20, color: ONB.dark, textAlign: 'center', marginTop: 11.5, paddingHorizontal: 4 }}>
-        Start exploring communities, events, and opportunities made just for you. Your journey starts here.
+        Start exploring communities, work, and opportunities made just for you. Your journey starts here.
       </Text>
     </OnbScreen>
   )

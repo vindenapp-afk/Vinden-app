@@ -101,11 +101,13 @@ def _score_path(path: str, terms: set[str]) -> int:
 
 
 async def fetch_code_sample(
-    owner: str, repo: str, branch: str, claimed_skills: list[str]
+    owner: str, repo: str, branch: str, claimed_skills: list[str], token: str | None = None
 ) -> tuple[str, list[str]]:
-    """(code_section, files_sampled) --- ("" , []) on any failure."""
+    """(code_section, files_sampled) --- ("" , []) on any failure. `branch` may
+    be a commit SHA; with a token the snapshot comes through the API (private
+    repos too)."""
     try:
-        data = await _download_tarball(owner, repo, branch)
+        data = await _download_tarball(owner, repo, branch, token)
         if data is None:
             return "", []
         return build_code_sample(data, claimed_skills)
@@ -113,12 +115,17 @@ async def fetch_code_sample(
         return "", []
 
 
-async def _download_tarball(owner: str, repo: str, branch: str) -> bytes | None:
-    url = f"https://codeload.github.com/{quote(owner)}/{quote(repo)}/tar.gz/{quote(branch)}"
+async def _download_tarball(owner: str, repo: str, branch: str, token: str | None = None) -> bytes | None:
+    headers = {"User-Agent": "hatch-ai-service"}
+    if token:
+        # The API answers with a redirect to a short-lived codeload URL; httpx
+        # drops the Authorization header when the redirect changes host.
+        url = f"https://api.github.com/repos/{quote(owner)}/{quote(repo)}/tarball/{quote(branch)}"
+        headers["Authorization"] = f"Bearer {token}"
+    else:
+        url = f"https://codeload.github.com/{quote(owner)}/{quote(repo)}/tar.gz/{quote(branch)}"
     max_bytes = settings.code_tarball_max_mb * 1024 * 1024
-    async with httpx.AsyncClient(
-        timeout=TARBALL_TIMEOUT_S, headers={"User-Agent": "hatch-ai-service"}
-    ) as client:
+    async with httpx.AsyncClient(timeout=TARBALL_TIMEOUT_S, headers=headers) as client:
         async with client.stream("GET", url, follow_redirects=True) as resp:
             if resp.status_code != 200:
                 return None

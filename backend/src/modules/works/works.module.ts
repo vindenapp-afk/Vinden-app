@@ -15,7 +15,7 @@ import { WorkAnalyticsService } from './work-analytics.service';
  * (create/edit/blocks); the metadata endpoints (skills/intents) delegate to the
  * content barrel (authz inside the barrel method — the Stage-8 authz-then-barrel
  * pattern), so this module imports ContentModule only. It imports NO other
- * domain module (profile/feed/events/company): recruiter detection reads
+ * domain module (profile/feed/company): recruiter detection reads
  * `company_members` via raw SQL in the capture service (worker-style read-model
  * exception). Prisma, EventDispatcher, and CACHE_REDIS are global.
  *

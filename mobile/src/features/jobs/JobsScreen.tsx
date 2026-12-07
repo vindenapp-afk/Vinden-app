@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryBoundary } from "../../components/QueryBoundary";
@@ -61,7 +61,7 @@ function JobCard({ job }: { job: any }) {
           padding: 12,
           borderWidth: 1,
           borderColor: C.line,
-          borderRadius: 10,
+          borderRadius: 8,
           gap: 12,
         }}
       >
@@ -217,7 +217,7 @@ function Setup() {
     >
       <Image
         source={require("../../../assets/jobs/empty-jobs.png")}
-        style={{ width: "100%", aspectRatio: 722 / 495, borderRadius: 12 }}
+        style={{ width: "100%", aspectRatio: 722 / 495, borderRadius: 8 }}
         resizeMode="contain"
       />
       <View style={{ alignItems: "center", gap: 12 }}>

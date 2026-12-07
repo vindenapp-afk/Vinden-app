@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView } from 'react-native'
 import { router } from 'expo-router'
-import { Box, Text, IconButton, TextField, Badge, Button, Tag, Avatar, Icon } from '@hatch/ui'
+import { Box, Text, IconButton, TextField, Badge, Button, Tag, Avatar, Icon } from '../../ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import { useApplicants } from '../../services/recruiting.hooks'
 import { APPLICANT_TABS, statusMeta } from '../../services/recruiting'

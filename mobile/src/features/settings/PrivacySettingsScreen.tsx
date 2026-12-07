@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { useQueryClient } from "@tanstack/react-query";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import {
   PROFILE_VISIBILITY_FIELDS,
@@ -8,14 +7,13 @@ import {
   COMMUNITY_VISIBILITY,
   CONTACT_VISIBILITY,
   DEFAULT_PRIVACY,
+  userDisplayName,
 } from "../../services/settings";
 import {
   usePrivacySettings,
   useBlockedUsers,
-  settingsKeys,
+  useBlockActions,
 } from "../../services/settings.hooks";
-import { useConnectionActions } from "../../services/connections.hooks";
-import { connectionName } from "../../services/connections";
 import { CircleAvatar } from "../home/homeUi";
 import {
   SettingsBoundary,
@@ -44,7 +42,6 @@ function Choices({
   const names: Record<string, string> = {
     everyone: "Everyone",
     communities: "Communities only",
-    connections: radio ? "Connections" : "Connections only",
     public: "Public",
     no_one: "No one",
   };
@@ -71,7 +68,7 @@ function Choices({
               gap: 8,
               alignItems: "center",
               paddingHorizontal: radio ? 0 : 12,
-              borderRadius: 24,
+              borderRadius: 6,
               borderWidth: radio ? 0 : 1,
               borderColor: value === option ? "#b7c9ff" : S.line,
               backgroundColor: radio
@@ -109,8 +106,7 @@ function Choices({
 }
 function Blocked() {
   const { data } = useBlockedUsers();
-  const { unblock } = useConnectionActions();
-  const qc = useQueryClient();
+  const { unblock } = useBlockActions();
   return (
     <View style={{ gap: 12 }}>
       {data.length ? (
@@ -120,7 +116,7 @@ function Blocked() {
             style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
           >
             <CircleAvatar
-              name={connectionName(b)}
+              name={userDisplayName(b)}
               uri={b.avatarUrl}
               size={40}
             />
@@ -132,19 +128,14 @@ function Blocked() {
                   fontFamily: "Graphik-Medium",
                 }}
               >
-                {connectionName(b)}
+                {userDisplayName(b)}
               </Text>
               {b.headline ? <SettingsHint>{b.headline}</SettingsHint> : null}
             </View>
             <SettingsAction
               label="Unblock"
               disabled={unblock.isPending}
-              onPress={() =>
-                unblock.mutate(b.userId, {
-                  onSuccess: () =>
-                    qc.invalidateQueries({ queryKey: settingsKeys.blocked }),
-                })
-              }
+              onPress={() => unblock.mutate(b.userId)}
             />
           </View>
         ))
@@ -163,7 +154,8 @@ function Form() {
     showOnProfile: { ...DEFAULT_PRIVACY.showOnProfile, ...data.showOnProfile },
     postsVisibility: data.postsVisibility ?? "everyone",
     communityVisibility: data.communityVisibility ?? "everyone",
-    contactVisibility: data.contactVisibility ?? "connections",
+    contactVisibility:
+      data.contactVisibility ?? DEFAULT_PRIVACY.contactVisibility,
   });
   const [saved, setSaved] = useState(false);
   const changed =

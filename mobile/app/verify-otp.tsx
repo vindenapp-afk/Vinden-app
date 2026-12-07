@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Box, Text } from '@hatch/ui'
+import { Box, Text } from '../src/ui'
 import { useAuth } from '../src/state/AuthProvider'
 import { AuthScreen, PillButton, FieldError, AUTH_COLORS } from '../src/features/auth/authUi'
 import { NotepadEditIcon } from '../src/features/auth/AuthIcons'
@@ -104,7 +104,7 @@ export default function VerifyOtpScreen() {
           style={{
             marginTop: 9,
             height: 24,
-            borderRadius: 12,
+            borderRadius: 8,
             paddingHorizontal: 10,
             flexDirection: 'row',
             alignItems: 'center',

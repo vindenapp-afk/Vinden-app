@@ -26,7 +26,6 @@ import type { ApiClient } from "./client";
 
 export const WORK_SCOPES = [
   { key: "discover", label: "Discover" },
-  { key: "following", label: "Following" },
   { key: "communities", label: "My Communities" },
 ];
 export const WORK_SORTS = [
@@ -154,8 +153,21 @@ export function mapWorkDetail(w: any) {
     .filter(([, url]) => !!url)
     .map(([label, url]) => ({ label, url }));
 
+  // One-time GitHub submission: the repository and the commit locked at publish.
+  const s = w.submission;
+  const submission = s
+    ? {
+        repo: s.repoFullName as string,
+        branch: s.branch as string,
+        shortSha: String(s.commitSha).slice(0, 7),
+        commitUrl: `${s.repoUrl}/tree/${s.commitSha}`,
+        lockedAt: s.lockedAt as string,
+      }
+    : null;
+
   return {
     id: w.id,
+    submission,
     authorId: w.author?.id ?? null,
     authorUsername: w.author?.username ?? null,
     authorName: authorName(w.author),

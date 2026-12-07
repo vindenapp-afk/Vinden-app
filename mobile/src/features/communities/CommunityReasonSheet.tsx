@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { BottomSheet } from "../../components/BottomSheet";
 import { FIcon } from "../../components/FIcon";
 import { C, Field, Label, Notice, Pill } from "./communityUi";
@@ -72,7 +72,7 @@ export function CommunityReasonSheet({
             height: 40,
             borderWidth: 1,
             borderColor: C.line,
-            borderRadius: 24,
+            borderRadius: 6,
             paddingHorizontal: 16,
             flexDirection: "row",
             alignItems: "center",

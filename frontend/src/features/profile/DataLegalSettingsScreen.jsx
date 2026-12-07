@@ -108,7 +108,7 @@ export default function DataLegalSettingsScreen() {
 
           <Flex direction="column" gap="3">
             <Heading as="h2" size="4" color="red">Delete Account</Heading>
-            <Text size="2" color="gray">This permanently deletes your profile, posts, and connections after a 30-day grace period.</Text>
+            <Text size="2" color="gray">This permanently deletes your profile, work, and applications after a 30-day grace period.</Text>
             {confirmingDelete && (
               <Callout.Root color="red" size="1">
                 <Callout.Icon>

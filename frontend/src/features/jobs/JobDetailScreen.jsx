@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Heading, Box, IconButton, Button, Separator, Badge, DropdownMenu } from '@radix-ui/themes'
-import { ArrowLeftIcon, BookmarkIcon, BookmarkFilledIcon, DotsHorizontalIcon, ChatBubbleIcon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, BookmarkIcon, BookmarkFilledIcon, DotsHorizontalIcon } from '@radix-ui/react-icons'
 import { Flag } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
@@ -64,7 +64,7 @@ function JobView({ id }) {
             </Text>
             <Text size="1" color="gray">{job.postedLabel}</Text>
             {job.matchScore != null && (
-              <Badge color="green" variant="soft" radius="full" style={{ alignSelf: 'flex-start' }}>
+              <Badge color="green" variant="soft" style={{ alignSelf: 'flex-start' }}>
                 {Math.round(job.matchScore * 100)}% match
               </Badge>
             )}
@@ -119,10 +119,6 @@ function JobView({ id }) {
                     </IconButton>
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Content align="end">
-                    <DropdownMenu.Item onClick={() => navigate('/messages')}>
-                      <ChatBubbleIcon /> Message
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Separator />
                     <DropdownMenu.Item color="red" onClick={() => setReportOpen(true)}>
                       <Flag size={14} /> Report job
                     </DropdownMenu.Item>

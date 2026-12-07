@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import {
   useCreateCommunity,
   useCommunityAdmin,
@@ -66,10 +66,6 @@ export function CommunityForm({
   const [guidelines, setGuidelines] = useState<string[]>(
     initial?.guidelines?.length ? initial.guidelines : [""],
   );
-  const [events, setEvents] = useState(initial?.eventsEnabled ?? true);
-  const [eventAccess, setEventAccess] = useState(
-    initial?.eventAccess || "everyone",
-  );
   const [discussions, setDiscussions] = useState(
     initial?.discussionsEnabled ?? true,
   );
@@ -105,8 +101,6 @@ export function CommunityForm({
       setVisibility(d.visibility);
       setPosting(d.posting);
       setGuidelines(d.guidelines);
-      setEvents(d.events);
-      setEventAccess(d.eventAccess);
       setDiscussions(d.discussions);
       setDiscussionAccess(d.discussionAccess);
       setNote("Draft restored.");
@@ -128,8 +122,6 @@ export function CommunityForm({
         category: categories[0],
         visibility,
         postingAccess: posting,
-        eventsEnabled: events,
-        eventAccess,
         discussionsEnabled: discussions,
         discussionAccess,
         ...(profileMediaId ? { profileMediaId } : {}),
@@ -419,21 +411,6 @@ export function CommunityForm({
           }}
         >
           <Label size={20}>Settings</Label>
-          {check("Enable community events", events, setEvents)}
-          {events ? (
-            <>
-              <Text style={{ fontSize: 16, color: C.dark }}>
-                Who can create events?
-              </Text>
-              <Chips
-                options={POSTING_ACCESS_OPTIONS.filter(
-                  (o) => o.key !== "approved",
-                )}
-                selected={[eventAccess]}
-                onSelect={setEventAccess}
-              />
-            </>
-          ) : null}
           {check("Enable discussions", discussions, setDiscussions)}
           {discussions ? (
             <>
@@ -467,8 +444,6 @@ export function CommunityForm({
                     visibility,
                     posting,
                     guidelines,
-                    events,
-                    eventAccess,
                     discussions,
                     discussionAccess,
                   });

@@ -9,9 +9,6 @@ export const QUEUES = {
   ATS: 'ats',
   RESUME_PARSE: 'resume-parse',
   SCHEDULER: 'scheduler',
-  // Stage 4: Messaging & Real-time
-  PUSH: 'push',
-  LINK_PREVIEW: 'link-preview',
   // Stage 10: account data exports (GDPR-ish). Consumed by ExportWorker.
   EXPORTS: 'exports',
   // Vinden V1: proof-of-work verification pipeline. Consumed by VerificationWorker.

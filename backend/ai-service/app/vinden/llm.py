@@ -3,6 +3,7 @@ the resume-service keywords.py precedent. temperature=0 + JSON mode maximizes
 output stability; one flaky generation never fails the pipeline (2-attempt
 ladder with a corrective nudge, then LlmInvalidOutput -> sidecar 502)."""
 import json
+import logging
 
 from groq import Groq  # type hints only; make_client() picks the provider
 from ..llm_provider import make_client
@@ -33,7 +34,12 @@ COMPLEXITY_LEVELS = {"basic", "intermediate", "advanced"}
 
 MAX_REASONS = 6
 MAX_LIST_ITEMS = 15
-MAX_ITEM_LEN = 60
+MAX_ITEM_LEN = 60  # tags: topics, technologies, authors
+# Complexity reasons are short sentences, not tags: real answers run 100-140
+# characters, so the 60-character tag cap used to drop every one of them.
+MAX_REASON_LEN = 200
+
+log = logging.getLogger("hatch.llm.parse")
 MAX_SCORED_SKILLS = 20  # ≤10 claimed (work_skills app cap) + AI-detected extras
 
 
@@ -100,6 +106,46 @@ def _clean_str_list(raw, max_items: int = MAX_LIST_ITEMS) -> list[str]:
     return out
 
 
+def _shorten(s: str, limit: int) -> str:
+    """Cut at a word boundary and mark the cut, so nothing is silently lost."""
+    cut = s[: limit - 1]
+    space = cut.rfind(" ")
+    if space >= limit // 2:
+        cut = cut[:space]
+    return cut.rstrip(" ,;:.-") + "…"  # ellipsis
+
+
+def _clean_reasons(raw, max_items: int = MAX_REASONS) -> list[str]:
+    """Complexity reasons: whitespace collapsed, deduplicated, at most
+    MAX_REASON_LEN characters. A longer reason is shortened (marked with an
+    ellipsis) rather than dropped; non-strings and blanks are skipped."""
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    shortened = 0
+    for item in raw:
+        if not isinstance(item, str):
+            continue
+        s = " ".join(item.split())
+        if not s:
+            continue
+        if len(s) > MAX_REASON_LEN:
+            s = _shorten(s, MAX_REASON_LEN)
+            shortened += 1
+        key = s.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(s)
+        if len(out) >= max_items:
+            break
+    if shortened:
+        # Counts only: reasons quote the document.
+        log.info("llm_reasons_shortened count=%d limit=%d", shortened, MAX_REASON_LEN)
+    return out
+
+
 def _parse_classification(data: dict) -> Classification:
     category = data.get("category")
     if not isinstance(category, str) or category not in CATEGORIES:
@@ -117,7 +163,7 @@ def _parse_complexity(data: dict) -> Complexity:
         raise LlmInvalidOutput()
     return Complexity(
         level=level.lower(),
-        reasons=_clean_str_list(data.get("reasons"), MAX_REASONS),
+        reasons=_clean_reasons(data.get("reasons")),
     )
 
 

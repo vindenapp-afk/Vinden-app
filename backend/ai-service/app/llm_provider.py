@@ -91,17 +91,39 @@ class BedrockChatClient:
                 "bedrock-runtime",
                 region_name=settings.bedrock_region or settings.aws_region,
                 config=Config(
-                    read_timeout=settings.http_timeout_s * 2,
-                    retries={"max_attempts": 3, "mode": "standard"},
+                    read_timeout=settings.llm_timeout_s,
+                    # total_max_attempts counts the first call (botocore's
+                    # max_attempts would not): retries are BullMQ's.
+                    retries={"total_max_attempts": settings.llm_max_retries + 1, "mode": "standard"},
                 ),
             )
         return self._runtime
 
 
 def make_client():
-    """The provider client for the configured `llm_provider`."""
+    """The provider client for the configured `llm_provider`.
+
+    Exactly one provider per process, chosen at startup. There is no fallback:
+    a Groq or Bedrock failure surfaces as an error, never as fake output.
+    """
+    if settings.llm_provider == "fake":
+        # config.Settings already refuses this outside development/test at
+        # startup; check again here so a mutated settings object cannot slip by.
+        from .config import FAKE_ALLOWED_ENVS
+        from .fake_llm import FakeChatClient
+
+        if settings.app_env not in FAKE_ALLOWED_ENVS:
+            raise RuntimeError("LLM_PROVIDER=fake refused: APP_ENV is not development or test")
+
+        return FakeChatClient()
     if settings.llm_provider == "bedrock":
         return BedrockChatClient()
     from groq import Groq
 
-    return Groq(api_key=settings.groq_api_key)
+    # No SDK retries (BullMQ in Nest owns them, see config.llm_max_retries);
+    # failures are classified by app/provider_errors.py.
+    return Groq(
+        api_key=settings.groq_api_key,
+        max_retries=settings.llm_max_retries,
+        timeout=settings.llm_timeout_s,
+    )

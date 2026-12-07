@@ -51,8 +51,6 @@ export class ProfileService {
         aboutMe: true,
         isVerified: true,
         isHatchPro: true,
-        isCampusRep: true,
-        connectionCount: true,
         createdAt: true,
         experiences: { orderBy: [{ isCurrent: 'desc' }, { startDate: 'desc' }] },
         educations: { orderBy: [{ isCurrent: 'desc' }, { startDate: 'desc' }] },
@@ -65,20 +63,11 @@ export class ProfileService {
       throw new NotFoundException('Profile not found');
     }
 
-    // Determine connection state
-    const connectionQuery = await this.prisma.$queryRaw<any[]>`
-      SELECT state, requested_by FROM user_connections
-      WHERE (user_id = ${viewerUserId}::uuid AND connection_id = ${user.id}::uuid)
-         OR (user_id = ${user.id}::uuid AND connection_id = ${viewerUserId}::uuid)
-      LIMIT 1;
-    `;
-    const connectionState = connectionQuery.length > 0 ? connectionQuery[0].state : 'none';
     // A user who has been blocked must not be able to open the blocker's profile
     // (the blocker keeps access, e.g. to review or lift the block). The post
     // read path already refuses blocked viewers; this makes the profile agree.
-    if (connectionState === 'blocked' && connectionQuery[0].requested_by !== viewerUserId) {
-      throw new NotFoundException('Profile not found');
-    }
+    const blocks = await this.blockState(viewerUserId, user.id);
+    if (blocks.blockedByOwner) throw new NotFoundException('Profile not found');
 
     // Stage 9 — the recruiter-facing trust line: top per-skill micro-references.
     const vouchedSkills = await this.vouches.vouchSummaryForUser(
@@ -91,7 +80,7 @@ export class ProfileService {
     // after the query, so one code path serves both. No row ⇒ defaults.
     const visible = await this.applyProfileVisibility(user, viewerUserId);
 
-    return { user: visible, connectionState, vouchedSkills };
+    return { user: visible, isBlocked: blocks.blockedByViewer, vouchedSkills };
   }
 
   /**
@@ -141,7 +130,6 @@ export class ProfileService {
         location: true,
         aboutMe: true,
         avatarUrl: true,
-        connectionCount: true,
         experiences: {
           orderBy: [{ isCurrent: 'desc' }, { startDate: 'desc' }],
           take: 3,
@@ -182,7 +170,6 @@ export class ProfileService {
       location: user.location,
       about: user.aboutMe,
       avatarUrl: user.avatarUrl,
-      connectionCount: user.connectionCount,
       experiences: user.experiences,
       educations: user.educations,
       skills: user.skills.map((s) => s.skill),
@@ -220,13 +207,7 @@ export class ProfileService {
     // 404, and the owner's privacy settings decide who sees what.
     let hideCommunityActivity = false;
     if (user.id !== viewerUserId) {
-      const blocked = await this.prisma.$queryRaw<{ requested_by: string }[]>`
-        SELECT requested_by FROM user_connections
-        WHERE state = 'blocked'
-          AND ((user_id = ${viewerUserId}::uuid AND connection_id = ${user.id}::uuid)
-            OR (user_id = ${user.id}::uuid AND connection_id = ${viewerUserId}::uuid))
-        LIMIT 1`;
-      if (blocked.length > 0 && blocked[0].requested_by !== viewerUserId) {
+      if ((await this.blockState(viewerUserId, user.id)).blockedByOwner) {
         throw new NotFoundException('Profile not found');
       }
 
@@ -414,5 +395,23 @@ export class ProfileService {
       where: { userId, platform },
     });
     return { success: true };
+  }
+
+  /** Who blocked whom between the viewer and a profile owner. */
+  private async blockState(viewerId: string, ownerId: string) {
+    if (viewerId === ownerId) return { blockedByOwner: false, blockedByViewer: false };
+    const rows = await this.prisma.userBlock.findMany({
+      where: {
+        OR: [
+          { blockerId: ownerId, blockedId: viewerId },
+          { blockerId: viewerId, blockedId: ownerId },
+        ],
+      },
+      select: { blockerId: true },
+    });
+    return {
+      blockedByOwner: rows.some((r) => r.blockerId === ownerId),
+      blockedByViewer: rows.some((r) => r.blockerId === viewerId),
+    };
   }
 }

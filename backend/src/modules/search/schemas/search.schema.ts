@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 
 /**
- * Stage 3 / WS8 — unified search. `posts`/`blogs` hit the FTS projection
+ * Stage 3 / WS8 — unified search. `posts` hit the FTS projection
  * (search_documents.tsv), `people` uses pg_trgm on username/name, `communities`
  * trigram on name. Results are visibility-filtered for the caller in the service.
  */
@@ -10,7 +10,7 @@ import { createZodDto } from 'nestjs-zod';
 export const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(200),
   type: z
-    .enum(['all', 'posts', 'people', 'communities', 'blogs', 'events', 'company', 'job'])
+    .enum(['all', 'posts', 'people', 'communities', 'company', 'job'])
     .default('all'),
   cursor: z.string().optional(),
 });

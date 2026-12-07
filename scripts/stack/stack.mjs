@@ -2,15 +2,13 @@
 /**
  * Hatch dev-stack operator CLI (cross-platform; no shell required).
  *
- *   node scripts/stack/stack.mjs up [--obs] [--api N] [--worker N] [--no-build]
+ *   node scripts/stack/stack.mjs up [--api N] [--worker N] [--no-build] [--fake-llm]
  *   node scripts/stack/stack.mjs status
  *   node scripts/stack/stack.mjs scale api=3 worker=4
  *   node scripts/stack/stack.mjs smoke
- *   STACK_URL=... node scripts/stack/e2e-pass.mjs   (after `bypass on`; see file header)
  *   node scripts/stack/stack.mjs chaos <api-kill|worker-kill|redis-cache|redis-queue|postgres|minio|ai-service>
  *   node scripts/stack/stack.mjs backup
  *   node scripts/stack/stack.mjs restore-drill
- *   node scripts/stack/stack.mjs load [smoke|average|stress]
  *   node scripts/stack/stack.mjs logs [service]
  *   node scripts/stack/stack.mjs down [--volumes]
  *
@@ -26,6 +24,8 @@ import { createRequire } from 'node:module';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const COMPOSE_FILE = join(ROOT, 'infra', 'docker', 'docker-compose.yml');
+// Opt-in overlay: deterministic fake LLM in the AI sidecar (local/E2E only).
+const FAKE_LLM_FILE = join(ROOT, 'infra', 'docker', 'docker-compose.fake-llm.yml');
 const LOCAL = join(ROOT, '.local');
 const EDGE = process.env.STACK_URL || 'http://localhost:8080';
 const require = createRequire(import.meta.url);
@@ -55,13 +55,13 @@ function devEnv() {
   return env;
 }
 
-function compose(profiles, composeArgs, { env = devEnv(), stdio = 'inherit', capture = false } = {}) {
-  const base = ['compose', '-f', COMPOSE_FILE];
+function compose(profiles, composeArgs, { env = devEnv(), stdio = 'inherit', capture = false, files = [] } = {}) {
+  const base = ['compose', '-f', COMPOSE_FILE, ...files.flatMap((f) => ['-f', f])];
   for (const p of profiles) base.push('--profile', p);
   const r = spawnSync('docker', [...base, ...composeArgs], { env, stdio: capture ? ['ignore', 'pipe', 'pipe'] : stdio, encoding: 'utf8' });
   return r;
 }
-const ALL_PROFILES = ['app', 'observability', 'loadtest'];
+const ALL_PROFILES = ['app'];
 const dc = (a, o) => compose(ALL_PROFILES, a, o);
 
 function containerIds(service) {
@@ -106,18 +106,14 @@ async function getToken() {
 
 // ----------------------------------------------------------------- up/down --
 async function up() {
-  const obs = flag('obs');
   const nApi = opt('api', '2');
   const nWorker = opt('worker', '2');
   const env = devEnv();
-  if (obs) {
-    env.PROM_CONFIG = 'prometheus.stack.yml';
-    env.OTEL_EXPORTER_OTLP_ENDPOINT = 'http://tempo:4318';
-  }
-  const profiles = obs ? ['app', 'observability'] : ['app'];
+  const profiles = ['app'];
   const build = flag('no-build') ? [] : ['--build'];
-  console.log(c.d(`bringing up: api×${nApi} worker×${nWorker}${obs ? ' + observability' : ''}`));
-  const r = compose(profiles, ['up', '-d', ...build, '--wait', '--wait-timeout', '300', '--scale', `api=${nApi}`, '--scale', `worker=${nWorker}`], { env });
+  const files = flag('fake-llm') ? [FAKE_LLM_FILE] : [];
+  console.log(c.d(`bringing up: api×${nApi} worker×${nWorker}${files.length ? ' (fake LLM)' : ''}`));
+  const r = compose(profiles, ['up', '-d', ...build, '--wait', '--wait-timeout', '300', '--scale', `api=${nApi}`, '--scale', `worker=${nWorker}`], { env, files });
   if (r.status !== 0) { console.error(c.r('compose up failed')); process.exit(r.status || 1); }
   // pg_stat_statements: lets `status --db` and the audit tooling see slow queries.
   compose(profiles, ['exec', '-T', 'postgres', 'psql', '-U', 'hatch', '-d', 'hatch', '-c', 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements;'], { env, stdio: 'ignore' });
@@ -125,10 +121,9 @@ async function up() {
   app        ${EDGE}
   api docs   ${EDGE}/api/docs
   mail       http://localhost:8025
-  minio      http://localhost:9001   (minioadmin / minioadmin)${obs ? `
-  grafana    http://localhost:3001
-  prometheus http://localhost:9090` : ''}
+  minio      http://localhost:9001   (minioadmin / minioadmin)
   login      ${env.ADMIN_EMAIL || 'admin@hatch.local'} / devpass123
+  llm        ${files.length ? c.y('FAKE (deterministic, local only)') : 'real provider from backend/ai-service/.env (groq by default)'}
   next       node scripts/stack/stack.mjs smoke`);
 }
 
@@ -179,34 +174,35 @@ async function smoke() {
     const r = await http('/api/v1/ready'); must(r.status === 200, `HTTP ${r.status} ${r.text?.slice(0, 100)}`);
   });
   await check('unauthenticated request rejected', async () => {
-    const r = await http('/api/v1/feed/home'); must(r.status === 401, `HTTP ${r.status}`);
+    const r = await http('/api/v1/works/feed'); must(r.status === 401, `HTTP ${r.status}`);
   });
   await check('login', async () => { token = await getToken(); });
   await check('session (/auth/me)', async () => {
     const r = await http('/api/v1/auth/me', { token }); must(r.status === 200 && r.json?.user?.id, `HTTP ${r.status}`);
   });
   let postId;
-  await check('write path: create post', async () => {
-    const r = await http('/api/v1/posts', { method: 'POST', token, body: { postType: 'text', contentText: `stack smoke ${new Date().toISOString()}` } });
-    must(r.status === 201 && r.json?.id, `HTTP ${r.status} ${r.text?.slice(0, 100)}`);
-    postId = r.json.id;
+  await check('write path: submit a work', async () => {
+    // A work with no source link: verification ends as `unverifiable` without
+    // calling the AI sidecar, so the async check below needs no provider keys.
+    const r = await http('/api/v1/portfolios', { method: 'POST', token, body: { title: 'Stack smoke', workType: 'other', selfProject: true, status: 'published' } });
+    must(r.status === 201 && (r.json?.id || r.json?.postId), `HTTP ${r.status} ${r.text?.slice(0, 100)}`);
+    postId = r.json.id ?? r.json.postId;
   });
-  await check('read path: fetch post + home feed', async () => {
+  await check('read path: fetch work + works feed', async () => {
     const a = await http(`/api/v1/posts/${postId}`, { token });
-    const b = await http('/api/v1/feed/home', { token });
-    must(a.status === 200 && b.status === 200, `post ${a.status} feed ${b.status}`);
+    const b = await http('/api/v1/works/feed', { token });
+    must(a.status === 200 && b.status === 200, `work ${a.status} feed ${b.status}`);
   });
-  await check('async path: post.published reached a worker (outbox → queue → consumer)', async () => {
-    // Activity log is written by a worker consumer; poll the author's activity.
+  await check('async path: work.submitted reached the verification worker (outbox → queue → consumer)', async () => {
     let ok = false;
+    let last = '';
     for (let i = 0; i < 15 && !ok; i++) {
-      const me = await http('/api/v1/auth/me', { token });
-      const u = me.json?.user?.username;
-      const r = u ? await http(`/api/v1/profiles/${u}/timeline-activities`, { token }) : { status: 0 };
-      ok = r.status === 200 && JSON.stringify(r.json).includes('post');
+      const r = await http(`/api/v1/works/${postId}/verification`, { token });
+      last = `${r.status} ${r.json?.status ?? ''}`;
+      ok = r.status === 200 && ['unverifiable', 'failed', 'completed'].includes(r.json?.status);
       if (!ok) await sleep(1000);
     }
-    must(ok, 'no activity row appeared within 15 s — workers are not consuming');
+    must(ok, `no verification result within 15 s (last: ${last}) — workers are not consuming`);
   });
   await check('object storage: presign → direct PUT → complete → CDN GET', async () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -231,7 +227,7 @@ async function smoke() {
     });
   });
   await check('rate limiter active (X-RateLimit-* headers)', async () => {
-    const r = await http('/api/v1/feed/home', { token });
+    const r = await http('/api/v1/works/feed', { token });
     must(r.headers.get('x-ratelimit-limit'), 'missing X-RateLimit-Limit');
   });
   if (!process.env.STACK_URL) await check('replicas: requests are spread across api containers', async () => {
@@ -277,8 +273,8 @@ async function chaos() {
     while (!stop) {
       const token = tokenFor(seq++);
       const r = kind === 'read'
-        ? await http('/api/v1/feed/home', { token, timeout: 6000 })
-        : await http('/api/v1/posts', { method: 'POST', token, body: { postType: 'text', contentText: `chaos ${Date.now()}` }, timeout: 6000 });
+        ? await http('/api/v1/works/feed', { token, timeout: 6000 })
+        : await http('/api/v1/portfolios', { method: 'POST', token, body: { title: `chaos ${Date.now() % 1e9}`, workType: 'other', selfProject: true, status: 'draft' }, timeout: 6000 });
       const b = buckets[Math.min(total - 1, Math.floor((Date.now() - t0) / 1000))];
       if (r.status >= 200 && r.status < 300) { b.ok++; b.lat.push(r.ms); }
       else if (r.status === 503 || r.status === 429) b.degraded++;
@@ -343,7 +339,7 @@ async function restoreDrill() {
     p.on('exit', (code) => (code === 0 ? res() : rej(new Error(`pg_restore exit ${code}`))));
   });
   psql(target, 'CREATE EXTENSION IF NOT EXISTS vector');
-  const tables = ['users', 'posts', 'comments', 'messages', 'conversations', 'communities', 'events', 'jobs', 'domain_event_outbox', 'user_sessions'];
+  const tables = ['users', 'posts', 'portfolios', 'comments', 'communities', 'jobs', 'job_applications', 'domain_event_outbox', 'user_sessions'];
   let bad = 0;
   console.log('\ntable                         live   restored');
   for (const t of tables) {
@@ -360,22 +356,8 @@ async function restoreDrill() {
   process.exit(bad ? 1 : 0);
 }
 
-// ------------------------------------------------------------------- load ---
-function load() {
-  const profile = args[0] || 'smoke';
-  const env = devEnv();
-  console.log(c.d('seeding load fixture (50 users) via the published Postgres port…'));
-  const seed = spawnSync('npx', ['ts-node', 'scripts/seed-load-users.ts', '--users', '50', '--posts', '500'], { cwd: join(ROOT, 'backend'), stdio: 'inherit', shell: process.platform === 'win32', env: { ...env, DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch', DIRECT_DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch' } });
-  if (seed.status !== 0) process.exit(seed.status || 1);
-  console.log(c.y('restarting api with LOAD_TEST_AUTH_BYPASS=true (local only; refused by NODE_ENV=production)'));
-  env.LOAD_TEST_AUTH_BYPASS = 'true';
-  compose(['app', 'loadtest'], ['up', '-d', '--force-recreate', '--wait', 'api'], { env });
-  const r = compose(['app', 'loadtest'], ['run', '--rm', '-e', `PROFILE=${profile}`, 'k6', 'run', `/scripts/${profile === 'smoke' ? 'smoke' : 'load'}.js`], { env });
-  console.log(c.y('restoring api without the bypass…'));
-  delete env.LOAD_TEST_AUTH_BYPASS;
-  compose(['app'], ['up', '-d', '--force-recreate', '--wait', 'api'], { env });
-  process.exit(r.status ?? 0);
-}
+// The `load` command (k6 fixtures) was removed with the test suites on 25 Oct 2026;
+// see git tag tests-archive-load-2026-10-25.
 
 // ----------------------------------------------------------------- bypass ---
 // Local-only: lets chaos/load runs spread traffic over 50 fixture identities so
@@ -397,7 +379,7 @@ function bypass() {
 
 // ------------------------------------------------------------------- main ---
 const commands = {
-  up, down, status, scale, smoke, chaos, bypass, backup, 'restore-drill': restoreDrill, load,
+  up, down, status, scale, smoke, chaos, bypass, backup, 'restore-drill': restoreDrill,
   logs: () => process.exit(dc(['logs', '-f', '--tail', '100', ...args]).status ?? 0),
 };
 if (!commands[cmd]) {

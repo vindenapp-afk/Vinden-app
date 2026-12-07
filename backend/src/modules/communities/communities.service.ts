@@ -73,8 +73,6 @@ export class CommunitiesService {
           postingAccess: dto.postingAccess,
           profileMediaId: dto.profileMediaId ?? null,
           coverMediaId: dto.coverMediaId ?? null,
-          eventsEnabled: dto.eventsEnabled ?? true,
-          eventAccess: dto.eventAccess ?? 'everyone',
           discussionsEnabled: dto.discussionsEnabled ?? true,
           discussionAccess: dto.discussionAccess ?? 'everyone',
           isRecommended: false,
@@ -291,8 +289,6 @@ export class CommunitiesService {
       category: community.category,
       visibility: community.visibility,
       postingAccess: community.postingAccess,
-      eventsEnabled: community.eventsEnabled,
-      eventAccess: community.eventAccess,
       discussionsEnabled: community.discussionsEnabled,
       discussionAccess: community.discussionAccess,
       memberCount: community.memberCount,
@@ -408,8 +404,6 @@ export class CommunitiesService {
         ...(dto.postingAccess !== undefined ? { postingAccess: dto.postingAccess } : {}),
         ...(dto.profileMediaId !== undefined ? { profileMediaId: dto.profileMediaId } : {}),
         ...(dto.coverMediaId !== undefined ? { coverMediaId: dto.coverMediaId } : {}),
-        ...(dto.eventsEnabled !== undefined ? { eventsEnabled: dto.eventsEnabled } : {}),
-        ...(dto.eventAccess !== undefined ? { eventAccess: dto.eventAccess } : {}),
         ...(dto.discussionsEnabled !== undefined
           ? { discussionsEnabled: dto.discussionsEnabled }
           : {}),

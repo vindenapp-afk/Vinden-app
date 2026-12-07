@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@radix-ui/themes/styles.css'
 import './index.css'
 import './brand.css'
+import './design.css'
 import { Theme } from '@radix-ui/themes'
 import { QueryClientProvider } from '@tanstack/react-query'
 import App from './App.jsx'
@@ -22,7 +23,7 @@ const queryClient = createQueryClient()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Theme accentColor="indigo" grayColor="slate" radius="medium" scaling="100%" panelBackground="solid">
+    <Theme accentColor="indigo" grayColor="slate" radius="small" scaling="90%" panelBackground="solid">
       <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>

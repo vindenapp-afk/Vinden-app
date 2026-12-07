@@ -1,8 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { requestRedaction } from './common/logging/request-redaction';
 import { ConfigModule } from './lib/config/config.module';
-import { IntegrationsModule } from './modules/integrations';
-import { BillingModule } from './modules/billing';
 import { HealthModule } from './modules/health/health.module';
 import { DbModule } from './lib/db/db.module';
 import { RedisModule } from './lib/redis/redis.module';
@@ -18,18 +16,16 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
 import { RealtimeEmitterModule } from './lib/realtime';
 import { OnboardingModule } from './modules/onboarding';
 import { ProfileModule } from './modules/profile';
-import { ConnectionsModule } from './modules/connections';
 import { SettingsModule } from './modules/settings';
 import { ContentModule } from './modules/content';
-import { FeedModule } from './modules/feed';
 import { SearchModule } from './modules/search';
-import { MessagingModule } from './modules/messaging';
 import { CommunitiesModule } from './modules/communities';
-import { EventsModule } from './modules/events';
+import { SchedulerModule } from './modules/scheduler';
 import { JobsModule } from './modules/jobs';
 import { CompanyModule } from './modules/company';
 import { WorksModule } from './modules/works';
 import { VerificationModule } from './modules/verification';
+import { GithubModule } from './modules/github';
 import { LoggerModule } from 'nestjs-pino';
 import { RequestIdMiddleware, requestContext } from './common/middleware/request-id.middleware';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -75,20 +71,16 @@ import { MetricsModule } from './lib/metrics';
     RealtimeModule,
     OnboardingModule,
     ProfileModule,
-    ConnectionsModule,
     SettingsModule,
-    BillingModule,
-    IntegrationsModule,
     ContentModule,
-    FeedModule,
     SearchModule,
-    MessagingModule,
     CommunitiesModule,
-    EventsModule,
+    SchedulerModule,
     JobsModule,
     CompanyModule,
     WorksModule,
     VerificationModule,
+    GithubModule,
   ],
   providers: [
     // Guard order matters: SessionAuthGuard runs first, OnboardingGuard second

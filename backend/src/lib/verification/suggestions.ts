@@ -41,10 +41,6 @@ const SUGGESTION_COPY: [string, string][] = [
   ['no_readme', 'Add a README describing what the project does and how it works.'],
   ['no_license', 'Add a license file to the repository.'],
   [
-    'metadata_author_not_matched',
-    "Set the PDF's author metadata to your name before uploading (most editors: File → Properties).",
-  ],
-  [
     'byline_not_matched',
     'Include your name in the document byline so authorship can be matched.',
   ],

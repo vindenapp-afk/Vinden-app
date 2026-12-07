@@ -34,7 +34,7 @@ function Form() {
 
   return (
     <>
-    <SettingsHeader title="Account"><Button size="2" radius="full" disabled={!dirty || update.isPending} onClick={save}>{saved ? 'Saved!' : update.isPending ? 'Saving…' : 'Update'}</Button></SettingsHeader>
+    <SettingsHeader title="Account"><Button size="2" disabled={!dirty || update.isPending} onClick={save}>{saved ? 'Saved!' : update.isPending ? 'Saving…' : 'Update'}</Button></SettingsHeader>
     <Flex direction="column" gap="5" px="4" pt="5" className="settings-reference-fields">
       <Flex direction="column" gap="2">
         <Text size="2" weight="bold">Email Address</Text>
@@ -81,7 +81,7 @@ export default function AccountSettingsScreen() {
 
           <Flex direction="column" gap="2">
             <Text size="2" weight="bold" color="red">Delete account</Text>
-            <Text size="1" color="gray">Remove your profile, posts and connections after a 30-day grace period.</Text>
+            <Text size="1" color="gray">Remove your profile, work and applications after a 30-day grace period.</Text>
             <Button size="3" color="red" variant="soft" onClick={() => navigate('/settings/data-legal')}>
               Manage in Data &amp; Legal
             </Button>

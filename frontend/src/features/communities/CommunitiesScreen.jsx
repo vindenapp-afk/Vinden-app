@@ -8,6 +8,7 @@ import BottomNav from '../../components/BottomNav.jsx'
 import CommunityCard from '../../components/CommunityCard.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useSearchToggle } from '../../hooks/useSearchToggle.js'
+import TabBar from '../../components/TabBar.jsx'
 import {
   useMyCommunities,
   useRecommendedCommunities,
@@ -91,34 +92,7 @@ function CommunitiesView() {
             </Flex>
           ) : (
             <>
-              <Flex gap="5">
-                <Flex
-                  align="center"
-                  gap="2"
-                  pb="2"
-                  className="tap-target"
-                  onClick={() => setTab('joined')}
-                  style={{ borderBottom: tab === 'joined' ? '2px solid var(--accent-9)' : '2px solid transparent' }}
-                >
-                  <Users size={18} color={tab === 'joined' ? 'var(--accent-9)' : 'var(--gray-11)'} />
-                  <Text size="4" weight="bold" style={{ color: tab === 'joined' ? 'var(--accent-9)' : 'var(--gray-11)' }}>
-                    Joined
-                  </Text>
-                </Flex>
-                <Flex
-                  align="center"
-                  gap="2"
-                  pb="2"
-                  className="tap-target"
-                  onClick={() => setTab('discover')}
-                  style={{ borderBottom: tab === 'discover' ? '2px solid var(--accent-9)' : '2px solid transparent' }}
-                >
-                  <Compass size={18} color={tab === 'discover' ? 'var(--accent-9)' : 'var(--gray-11)'} />
-                  <Text size="4" weight="bold" style={{ color: tab === 'discover' ? 'var(--accent-9)' : 'var(--gray-11)' }}>
-                    Discover
-                  </Text>
-                </Flex>
-              </Flex>
+              <TabBar tabs={[{ id: 'joined', label: 'Joined', icon: Users }, { id: 'discover', label: 'Discover', icon: Compass }]} value={tab} onChange={setTab} style={{ borderBottom: 0 }} />
               <Flex align="center" gap="3">
                 <IconButton variant="ghost" color="gray" onClick={openSearch} aria-label="Search">
                   <MagnifyingGlassIcon width="18" height="18" />

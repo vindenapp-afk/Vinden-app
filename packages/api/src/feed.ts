@@ -1,10 +1,7 @@
 /**
- * Home feed — ported from frontend/src/services/feed.js.
- *
- *   GET /feed/home?cursor=&filter=  → { items: FeedItem[], nextCursor?, isEmpty }
- *
- * The backend response DTO is mapped here to the shape the mobile PostCard
- * expects.
+ * Feed card mapping shared by the profile and community feeds
+ * (GET /profiles/:username/posts, GET /communities/:id/feed) and post detail.
+ * Cards are works or job cards. There is no home feed.
  */
 import type { ApiClient } from './client'
 
@@ -32,9 +29,10 @@ export function authorName(a: any) {
 
 // Deterministic avatar colour from a stable id, so authors without an avatar
 // image still get a consistent colour instead of a flat grey.
+// Muted, professional tones; all keep white initials above 4.5:1 contrast.
 const AVATAR_COLORS = [
-  '#5558F0', '#0A75A6', '#D21673', '#167F3D', '#B45309',
-  '#7C3AED', '#DC2626', '#0891B2', '#4F46E5', '#DB2777',
+  '#334155', '#1E4E8C', '#0F5E59', '#5B4B8A', '#7A4B2A',
+  '#3F5F2A', '#7A2E4A', '#28536B', '#4B5563', '#1F6F5C',
 ]
 export function avatarColorFor(id = '') {
   let hash = 0
@@ -45,7 +43,7 @@ export function avatarColorFor(id = '') {
 export type FeedCard = {
   id: string
   postType: string
-  publication?: { kind: 'podcast' | 'product'; title: string; url: string; subtitle?: string; durationMinutes?: number } | null
+  status: string | null
   name: string
   role: string
   time: string
@@ -54,34 +52,26 @@ export type FeedCard = {
   text: string
   title: string | null
   summary: string | null
-  image: string | null
-  imageUris: string[]
-  likes: number
   comments: number
-  reposts: number
-  reaction: string | null
+  shares: number
+  saves: number
   authorId: string | null
   authorUsername: string | null
   isVerified: boolean
   isSaved: boolean
-  isReposted: boolean
-  connectionState: string
-  event: unknown
+  communityId: string | null
   location: unknown
+  workMeta: any
   tags: string[]
   createdAt: string
 }
 
-/** FeedItem DTO → mobile PostCard props. */
+/** FeedItem DTO → card props. */
 export function mapFeedItemToCard(item: any): FeedCard {
-  const imageUris: string[] = (item.media ?? [])
-    .map((m: any) => m.url ?? m.cdnUrl)
-    .filter((u: unknown) => typeof u === 'string' && u.length > 0)
-
   return {
     id: item.id,
     postType: item.postType,
-    publication: item.publication ?? null,
+    status: item.status ?? null,
     name: authorName(item.author),
     role: item.author?.headline ?? '',
     time: timeAgo(item.createdAt),
@@ -90,29 +80,17 @@ export function mapFeedItemToCard(item: any): FeedCard {
     text: item.contentText ?? '',
     title: item.title ?? null,
     summary: item.summary ?? null,
-    image: imageUris[0] ?? null,
-    imageUris,
-    likes: item.counts?.like ?? 0,
     comments: item.counts?.comment ?? 0,
-    reposts: item.counts?.repost ?? 0,
-    reaction: item.myReaction ?? null,
+    shares: item.counts?.share ?? 0,
+    saves: item.counts?.save ?? 0,
     authorId: item.author?.id ?? null,
     authorUsername: item.author?.username ?? null,
     isVerified: item.author?.isVerified ?? false,
     isSaved: item.isSaved ?? false,
-    isReposted: item.isReposted ?? false,
-    connectionState: item.connectionState ?? (item.signals?.fromConnection ? 'accepted' : 'none'),
-    event: item.event ?? null,
+    communityId: item.communityId ?? null,
     location: item.location ?? null,
+    workMeta: item.workMeta ?? null,
     tags: (item.tags ?? []).map((t: any) => (typeof t === 'string' ? t : t.tag)).filter(Boolean),
     createdAt: item.createdAt,
   }
-}
-
-export function fetchHomeFeed(client: ApiClient, { cursor, filter }: { cursor?: string; filter?: string } = {}) {
-  const q = new URLSearchParams()
-  if (cursor) q.set('cursor', cursor)
-  if (filter) q.set('filter', filter)
-  const qs = q.toString()
-  return client.get(`/feed/home${qs ? `?${qs}` : ''}`)
 }

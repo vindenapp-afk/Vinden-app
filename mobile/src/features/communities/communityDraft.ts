@@ -7,8 +7,6 @@ type Draft = {
   visibility: string;
   posting: string;
   guidelines: string[];
-  events: boolean;
-  eventAccess: string;
   discussions: boolean;
   discussionAccess: string;
 };

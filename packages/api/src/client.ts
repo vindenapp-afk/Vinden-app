@@ -47,8 +47,8 @@ export type ApiClient = {
  * (this app).
  *
  *   const client = createApiClient({ baseUrl, getToken })
- *   await client.get('/feed/home')
- *   await client.post('/posts', { contentText: 'hi' })
+ *   await client.get('/works/feed')
+ *   await client.post('/portfolios', { title: 'My work', workType: 'other' })
  */
 export function createApiClient({
   baseUrl,

@@ -1,5 +1,5 @@
 import Svg, { Circle, Path } from 'react-native-svg'
-import { Box, Text } from '@hatch/ui'
+import { Box, Text } from '../../ui'
 
 export const PASSWORD_RULES: { key: string; label: string; test: (p: string) => boolean }[] = [
   { key: 'length', label: 'Minimum 8 characters', test: (p) => p.length >= 8 },

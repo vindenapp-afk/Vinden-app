@@ -2,6 +2,7 @@
 file only. temperature=0 + JSON mode maximizes output stability; the validation
 ladder means one flaky generation never fails the pipeline."""
 import json
+import re
 
 from groq import Groq  # type hints only; make_client() picks the provider
 from ..llm_provider import make_client
@@ -24,7 +25,9 @@ SYSTEM_PROMPT = (
     "phone numbers, addresses), no full sentences. "
     "(B) profile: the candidate's current or most recent job title as `role` "
     "(e.g. \"Senior Backend Engineer\", title case, no company name); their "
-    "city and country as `location` (e.g. \"Bengaluru, India\"); and total "
+    "location as `location`, copied as written in the resume (e.g. "
+    "\"Bengaluru\" or \"Bengaluru, India\"): never add a city, state or "
+    "country the resume does not state; and total "
     "professional years of experience as an integer `years_experience`, "
     "counting full-time work only, excluding internships and education. "
     "Use null for any profile field the resume does not clearly state — never "
@@ -87,14 +90,44 @@ def _clean_years(value) -> int | None:
     return n if 0 <= n <= MAX_YEARS else None
 
 
-def _parse_profile(data) -> ParsedProfile:
-    """Profile extraction is best-effort — a bad field is dropped, never fatal."""
+_NON_WORD = re.compile(r"[\W_]+", re.UNICODE)
+
+
+def _words(s: str) -> str:
+    """Casefolded words separated by single spaces (punctuation dropped)."""
+    return " ".join(_NON_WORD.sub(" ", s.casefold()).split())
+
+
+def _ground_location(location: str | None, text: str) -> str | None:
+    """Keep only the part of the model's location that the resume states.
+
+    The location is split on commas into parts ("Bengaluru, India" ->
+    Bengaluru | India). The longest run of consecutive parts that appears
+    contiguously in the resume text (case and punctuation ignored) is kept,
+    so an appended country the resume never mentions next to the city is
+    dropped, and a location the resume does not contain at all becomes None.
+    """
+    if not location:
+        return None
+    parts = [p.strip() for p in location.split(",") if _words(p)]
+    haystack = f" {_words(text)} "
+    for size in range(len(parts), 0, -1):
+        for start in range(len(parts) - size + 1):
+            run = parts[start : start + size]
+            if f" {_words(' '.join(run))} " in haystack:
+                return ", ".join(run)
+    return None
+
+
+def _parse_profile(data, text: str = "") -> ParsedProfile:
+    """Profile extraction is best-effort — a bad field is dropped, never fatal.
+    `location` is source-grounded against the resume `text` (see _ground_location)."""
     raw = data.get("profile") if isinstance(data, dict) else None
     if not isinstance(raw, dict):
         return ParsedProfile()
     return ParsedProfile(
         role=_clean_str(raw.get("role"), MAX_ROLE_LEN),
-        location=_clean_str(raw.get("location"), MAX_LOCATION_LEN),
+        location=_ground_location(_clean_str(raw.get("location"), MAX_LOCATION_LEN), text),
         years_experience=_clean_years(raw.get("years_experience")),
     )
 
@@ -145,7 +178,7 @@ def extract_resume(
         except (json.JSONDecodeError, ValueError):
             data, keywords = None, []
         if len(keywords) >= MIN_KEYWORDS:
-            return keywords, _parse_profile(data)
+            return keywords, _parse_profile(data, text)
         # Retry once with a corrective nudge.
         messages.append({"role": "assistant", "content": content})
         messages.append(

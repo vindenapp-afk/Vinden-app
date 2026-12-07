@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, Checkbox15, ONB } from './onbUi'
 import { RoleIcon } from '../../components/RoleIcon'
 import { ROLE_OPTIONS, type RoleId } from '../../data/onboardingData'
@@ -37,7 +37,7 @@ export default function RoleSelectStep({ data, setData, onBack, onNext, total }:
               accessibilityLabel={role.label}
               style={{
                 height: 55,
-                borderRadius: 28,
+                borderRadius: 6,
                 borderWidth: checked ? 1.5 : 1,
                 borderColor: checked ? ONB.blue : '#ebebef',
                 backgroundColor: '#ffffff',

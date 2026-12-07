@@ -19,8 +19,8 @@ type ShareStatus = 'shared' | 'already_shared' | 'forbidden' | 'not_found';
  * Stage 9 (WS5) — community sharing via share-rows (one work post surfaced
  * everywhere; no card-post projections). Owner-only, membership-gated,
  * per-community results (non-atomic — the Stage-8 share pattern). Only
- * `everyone`-visibility works are shareable (a connections-only work leaking to
- * non-connection members would break the visibility model — C#10).
+ * `everyone`-visibility works are shareable (an only-me work leaking to
+ * community members would break the visibility model — C#10).
  */
 @Injectable()
 export class SharesService {

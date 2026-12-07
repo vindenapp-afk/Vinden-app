@@ -7,7 +7,7 @@
  *   GET    /communities/mine                        → { communities: [...] }  (role)
  *   GET    /communities/:id                         → detail | redacted private card
  *   GET    /communities/:id/members?role=&cursor=   → { members, nextCursor }
- *   GET    /communities/:id/feed?cursor=            → HomeFeedResponse (same as /feed/home)
+ *   GET    /communities/:id/feed?cursor=            → { items, nextCursor?, isEmpty } (work + job cards)
  *   POST   /communities                             → { communityId, warning? }
  *   POST   /communities/:id/join                    → { status: joined|requested|already_member }
  *   POST   /communities/:id/leave   { reason? }
@@ -160,8 +160,6 @@ export function mapDetail(d: any) {
     pendingInviteId: d.pendingInvite?.inviteId ?? null,
     createdBy: d.createdBy ?? null,
     adminIds: d.adminIds ?? [],
-    eventsEnabled: d.eventsEnabled ?? true,
-    eventAccess: d.eventAccess ?? "everyone",
     discussionsEnabled: d.discussionsEnabled ?? true,
     discussionAccess: d.discussionAccess ?? "everyone",
     createdAt: d.createdAt ?? null,

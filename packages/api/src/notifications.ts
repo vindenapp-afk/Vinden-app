@@ -3,7 +3,7 @@
  * Reconciled from frontend/src/services/notifications.js.
  *
  *   GET /notifications?category=&datePreset=&cursor=  → { items, nextCursor? }
- *   GET /notifications/unread-counts                  → { all, activities, connections, events, mentions }
+ *   GET /notifications/unread-counts                  → { all, activities, mentions }
  *   PUT /notifications/mark-read { notificationIds }
  *
  * `client` is the object from `useApi()`.
@@ -12,8 +12,6 @@ import type { ApiClient } from './client'
 
 export const NOTIF_CATEGORIES = [
   { key: 'activities', label: 'Activity' },
-  { key: 'connections', label: 'Connections' },
-  { key: 'events', label: 'Events' },
   { key: 'mentions', label: 'Mentions' },
 ]
 
@@ -75,8 +73,6 @@ export function notificationRoute(n: any) {
     case 'comment': return `/posts/${n.entityId}`
     case 'user': return `/profile/${n.entityId}`
     case 'community': return `/community/${n.entityId}`
-    case 'event': return `/events/${n.entityId}`
-    case 'connection': return '/connections'
     default: return null
   }
 }

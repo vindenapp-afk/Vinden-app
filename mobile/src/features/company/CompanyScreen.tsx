@@ -2,7 +2,7 @@ import { Header } from "../communities/communityUi";
 import { useState } from "react";
 import { ImageBackground, Pressable, ScrollView } from "react-native";
 import { router } from "expo-router";
-import { Box, Text, IconButton, Button, Badge, Icon } from "@hatch/ui";
+import { Box, Text, IconButton, Button, Badge, Icon } from "../../ui";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import {
   useCompany,
@@ -24,7 +24,6 @@ function OverviewTab({ id }: { id: string }) {
   const rails = [
     ["Highlights", data.highlights],
     ["Recent posts", data.posts],
-    ["Blogs", data.blogs],
   ].filter(([, items]: any) => (items ?? []).length > 0);
 
   if (rails.length === 0) {
@@ -239,7 +238,7 @@ function CompanyView({ id }: { id: string }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
-      <Header title={company.name} fallback="/(tabs)/home" />
+      <Header title={company.name} fallback="/(tabs)/work" />
       <ImageBackground
         source={company.banner ? { uri: company.banner } : undefined}
         style={{
@@ -251,11 +250,11 @@ function CompanyView({ id }: { id: string }) {
       <Box paddingHorizontal={4} gap={3} style={{ marginTop: -28 }}>
         <ImageBackground
           source={company.logoUrl ? { uri: company.logoUrl } : undefined}
-          imageStyle={{ borderRadius: 12 }}
+          imageStyle={{ borderRadius: 8 }}
           style={{
             width: 60,
             height: 60,
-            borderRadius: 12,
+            borderRadius: 8,
             borderWidth: 3,
             backgroundColor: company.logoUrl ? undefined : company.logoColor,
             borderColor: "white",
@@ -384,7 +383,7 @@ export default function CompanyScreen({ id }: { id: string }) {
             <Text variant="body" color="textMuted">
               {(err as any)?.message || "Company not found."}
             </Text>
-            <Button onPress={() => router.replace("/(tabs)/home")}>
+            <Button onPress={() => router.replace("/(tabs)/work")}>
               Back to Home
             </Button>
             <Button variant="soft" color="neutral" onPress={retry}>

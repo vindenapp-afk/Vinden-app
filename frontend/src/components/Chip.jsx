@@ -1,18 +1,9 @@
-import { Badge } from '@radix-ui/themes'
-
+/** Selectable filter chip (square, compact). Use inside a `.seg` row or alone. */
 export default function Chip({ label, selected, onClick }) {
+  if (!onClick) return <span className="chip" data-selected={selected || undefined}>{label}</span>
   return (
-    <Badge
-      size="2"
-      variant={selected ? 'solid' : 'soft'}
-      color={selected ? 'indigo' : 'gray'}
-      radius="full"
-      className={onClick ? 'tap-target' : undefined}
-      onClick={onClick}
-      aria-pressed={onClick ? selected : undefined}
-      style={{ padding: '6px 12px', fontSize: 13 }}
-    >
+    <button type="button" className="chip" aria-pressed={!!selected} onClick={onClick}>
       {label}
-    </Badge>
+    </button>
   )
 }

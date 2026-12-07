@@ -19,10 +19,8 @@
       "versionCode": 9
     },
     "plugins": [
-      "./plugins/with-release-signing",
       "expo-router",
       "expo-secure-store",
-      "expo-notifications",
       [
         "expo-splash-screen",
         {
@@ -32,7 +30,8 @@
         }
       ],
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ],
     "icon": "./assets/brand/vinden-sunrise.png",
     "extra": {

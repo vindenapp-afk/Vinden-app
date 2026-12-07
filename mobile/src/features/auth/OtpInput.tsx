@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { type ComponentRef, useRef, useState } from 'react'
 import { TextInput } from 'react-native'
 import { useTheme } from '@shopify/restyle'
-import { Box } from '@hatch/ui'
-import type { Theme } from '@hatch/ui'
+import { Box } from '../../ui'
+import type { Theme } from '../../ui'
 import { AUTH_COLORS } from './authUi'
 
 export const OTP_DIGITS = 6
@@ -14,7 +14,7 @@ export const OTP_DIGITS = 6
  */
 export function useOtpDigits(onComplete: (code: string) => void) {
   const [digits, setDigits] = useState<string[]>(Array(OTP_DIGITS).fill(''))
-  const refs = useRef<(TextInput | null)[]>([])
+  const refs = useRef<(ComponentRef<typeof TextInput> | null)[]>([])
 
   const setDigit = (index: number, raw: string) => {
     const v = raw.replace(/[^0-9]/g, '').slice(-1)
@@ -45,7 +45,7 @@ export function useOtpDigits(onComplete: (code: string) => void) {
 export function OtpBox({ value, hasError, inputRef, ...rest }: {
   value: string
   hasError: boolean
-  inputRef: (el: TextInput | null) => void
+  inputRef: (el: ComponentRef<typeof TextInput> | null) => void
   onChangeText: (v: string) => void
   onKeyPress: (e: any) => void
 }) {
@@ -78,7 +78,7 @@ export function OtpBox({ value, hasError, inputRef, ...rest }: {
 
 export function OtpBoxRow({ digits, refs, hasError, setDigit, onKeyPress }: {
   digits: string[]
-  refs: React.MutableRefObject<(TextInput | null)[]>
+  refs: React.MutableRefObject<(ComponentRef<typeof TextInput> | null)[]>
   hasError: boolean
   setDigit: (index: number, v: string) => void
   onKeyPress: (index: number, e: any) => void

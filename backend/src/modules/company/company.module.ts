@@ -1,9 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JobsModule } from '../jobs';
 import { ContentModule } from '../content';
-import { EventsModule } from '../events';
 import { ProfileModule } from '../profile';
-import { ConnectionsModule } from '../connections';
 import {
   ApplicationsRecruiterController,
   CompanyController,
@@ -18,13 +16,12 @@ import { InterviewsService } from './interviews.service';
 
 /**
  * Stage 8: Company & Recruiter Panel. Owns all `companies`/`company_*`/
- * `interviews` writes. Imports the jobs/content/events/profile/connections
- * barrels (+ libs). NOTHING imports CompanyModule — EventsModule reaches the
- * §15.2 role check through `lib/company-access`, keeping the graph acyclic.
+ * `interviews` writes. Imports the jobs/content/profile barrels
+ * (+ libs). NOTHING imports CompanyModule, keeping the graph acyclic.
  * Services stay internal (no exports).
  */
 @Module({
-  imports: [JobsModule, ContentModule, EventsModule, ProfileModule, ConnectionsModule],
+  imports: [JobsModule, ContentModule, ProfileModule],
   controllers: [CompanyController, ApplicationsRecruiterController, InterviewsController],
   providers: [
     CompanyService,

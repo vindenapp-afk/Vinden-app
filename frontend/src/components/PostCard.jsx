@@ -1,146 +1,137 @@
-import PublicationLink from './PublicationLink.jsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Box, IconButton, Separator } from '@radix-ui/themes'
-import { PersonIcon, PlusIcon, ChevronDownIcon } from '@radix-ui/react-icons'
+import { Text } from '@radix-ui/themes'
+import { MessageSquare, Bookmark, FolderOpen, BriefcaseBusiness } from 'lucide-react'
 import PostOptionsMenu from './PostOptionsMenu.jsx'
-import ReactionPicker from './ReactionPicker.jsx'
-import FIcon from './FIcon.jsx'
+import Avatar from './Avatar.jsx'
 
+const TYPE_LABEL = { work: { label: 'Work', icon: FolderOpen }, job: { label: 'Job', icon: BriefcaseBusiness } }
+
+/**
+ * Work or job card. Flat and dense: 40px avatar, one-line author meta, body
+ * clamped to three lines, and a compact action row (comment, save). Cards are separated by hairlines by
+ * the `.feed-card` class rather than floating on shadows.
+ */
 export default function PostCard({
   post,
   isOwn,
   onOpen,
   onOpenComments,
-  onReact,
   onDelete,
   onOpenProfile,
   onSave,
   onShare,
   onReport,
   onMute,
-  onConnect,
-  connecting,
-  onRepost,
 }) {
   const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
-  const [imageFailed, setImageFailed] = useState(false)
 
   const profileId = post.authorUsername
   const text = post.text || post.summary || ''
+  const type = TYPE_LABEL[post.postType]
+
+  const openProfile = (e) => {
+    e.stopPropagation()
+    if (!profileId) return
+    if (onOpenProfile) onOpenProfile(profileId)
+    else navigate(`/profile/${profileId}`)
+  }
 
   return (
-    <Box py="3" className="tap-target" onClick={() => onOpen?.(post.id)}>
-      <Flex align="center" justify="between" mb="2">
-        <Flex
-          align="center"
-          gap="2"
-          style={{ minWidth: 0 }}
-          onClick={(e) => {
-            e.stopPropagation()
-            if (!profileId) return
-            if (onOpenProfile) onOpenProfile(profileId)
-            else navigate(`/profile/${profileId}`)
-          }}
-        >
-          <Flex
-            align="center"
-            justify="center"
-            style={{ width: 56, height: 56, borderRadius: '50%', background: post.avatarColor, flexShrink: 0, overflow: 'hidden' }}
-          >
-            {post.avatarUrl ? <img src={post.avatarUrl} alt="" width="56" height="56" style={{ objectFit: 'cover' }} /> : <PersonIcon width="24" height="24" style={{ color: 'white' }} />}
-          </Flex>
-          <Flex direction="column" style={{ minWidth: 0 }}>
-            <Text size="3" weight="medium" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {post.name}
+    <article className="feed-card tap-target" onClick={() => onOpen?.(post.id)}>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+        <button type="button" onClick={openProfile} aria-label={`Open ${post.name}'s profile`} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', borderRadius: '50%' }}>
+          <Avatar src={post.avatarUrl} name={post.name} id={post.authorId} size={40} />
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
+            <button type="button" onClick={openProfile} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', font: 'inherit', minWidth: 0 }}>
+              <Text size="2" weight="bold" style={{ color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
+                {post.name}
+              </Text>
+            </button>
+            <Text size="1" className="muted" style={{ flexShrink: 0 }}>· {post.time}</Text>
+          </div>
+          {post.role && (
+            <Text as="div" size="1" className="muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {post.role}
             </Text>
-            {post.role && <Text size="1" color="gray" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{post.role}</Text>}
-            <Text size="1" color="gray">{post.time}</Text>
-          </Flex>
-        </Flex>
-        <Flex align="center" gap="2" flexShrink="0">
-          {!isOwn && post.authorId && onConnect && post.connectionState !== 'accepted' && (
-            <IconButton
-              size="1"
-              radius="full"
-              variant="soft"
-              disabled={connecting || post.connectionState !== 'none'}
-              onClick={(e) => {
-                e.stopPropagation()
-                onConnect(post.authorId)
-              }}
-              aria-label={post.connectionState === 'none' ? 'Connect' : 'Connection pending'}
-            >
-              <PlusIcon />
-            </IconButton>
           )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
           <PostOptionsMenu
             contextLabel={post.name ? `post by ${post.name}` : undefined}
             isOwn={isOwn}
             saved={post.isSaved}
-            onEdit={() => navigate('/posts/edit-unavailable')}
             onDelete={() => onDelete?.(post.id)}
             onSave={() => onSave?.(post.id)}
             onShare={() => onShare?.(post.id)}
             onReport={() => onReport?.(post.id)}
             onMute={() => onMute?.(post.id)}
           />
-        </Flex>
-      </Flex>
+        </div>
+      </div>
 
-      {post.title && <Text size="3" weight="bold" style={{ display: 'block', marginBottom: 4 }}>{post.title}</Text>}
-      <Text size="2" style={{ display: expanded ? 'inline' : '-webkit-box', WebkitLineClamp: expanded ? 'unset' : 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-        {text}
-      </Text>
-      {!expanded && text.length > 140 && (
-        <Flex
-          align="center"
-          gap="1"
-          mt="1"
-          asChild
-          onClick={(e) => {
-            e.stopPropagation()
-            setExpanded(true)
-          }}
-        ><button type="button" style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', font: 'inherit' }}>
-          <Text size="2" weight="medium">Read more</Text>
-          <ChevronDownIcon />
-          </button>
-        </Flex>
-      )}
-
-      <PublicationLink publication={post.publication} />
-      {post.image && (
-        <Box mt="3" style={{ borderRadius: 6, overflow: 'hidden', background: 'var(--gray-3)' }}>
-          {imageFailed ? <Text as="p" size="2" align="center">Image unavailable <button type="button" onClick={(e) => { e.stopPropagation(); setImageFailed(false) }}>Try again</button></Text>
-            : <img src={post.image} alt="Post attachment" loading="lazy" onError={() => setImageFailed(true)} style={{ display: 'block', width: '100%', height: 'auto', maxHeight: 620, objectFit: 'contain' }} />}
-        </Box>
-      )}
-
-      <Flex align="center" justify="between" mt="3">
-        <Flex align="center" gap="4">
-          <ReactionPicker reaction={post.reaction} count={post.likes} onChange={(key) => onReact?.(post.id, key)} />
-          <Flex
-            align="center"
-            gap="1"
-            className="tap-target action-hit"
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpenComments?.(post.id)
+      <div style={{ marginTop: 8 }}>
+        {type && (
+          <span className="feed-card-type" style={{ marginBottom: 4 }}>
+            <type.icon size={12} aria-hidden="true" /> {type.label}
+          </span>
+        )}
+        {post.title && (
+          <Text as="div" size="3" weight="bold" style={{ color: 'var(--ink)', marginBottom: 2, letterSpacing: '-0.01em' }}>
+            {post.title}
+          </Text>
+        )}
+        {text && (
+          <Text
+            as="p"
+            size="2"
+            style={{
+              margin: 0,
+              color: 'var(--ink-2)',
+              lineHeight: 1.5,
+              display: expanded ? 'block' : '-webkit-box',
+              WebkitLineClamp: expanded ? 'unset' : 3,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              overflowWrap: 'anywhere',
+              whiteSpace: 'pre-wrap',
             }}
           >
-            <FIcon name="comment" size={22} color="var(--gray-12)" />
-            <Text size="2" color="gray">{post.comments}</Text>
-          </Flex>
-        </Flex>
-        <Flex align="center" gap="1" asChild><button type="button" className="action-hit" aria-label={post.isReposted ? 'Undo repost' : 'Repost'} disabled={!onRepost} onClick={(e) => { e.stopPropagation(); onRepost?.(post.id) }} style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer' }}>
-          <Text size="2" color="gray">{post.reposts}</Text>
-          <FIcon name="repost" size={22} color={post.isReposted ? 'var(--accent-9)' : 'var(--gray-12)'} />
+            {text}
+          </Text>
+        )}
+        {!expanded && text.length > 220 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setExpanded(true)
+            }}
+            style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', font: 'inherit', fontSize: 13, color: 'var(--ink-3)', fontWeight: 500 }}
+          >
+            …see more
           </button>
-        </Flex>
-      </Flex>
-      <Separator size="4" mt="3" />
-    </Box>
+        )}
+      </div>
+
+      <div className="feed-card-actions" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="feed-action" onClick={() => onOpenComments?.(post.id)} aria-label={`Comments, ${post.comments}`}>
+          <MessageSquare size={15} aria-hidden="true" /> {post.comments > 0 ? post.comments : 'Comment'}
+        </button>
+        <button
+          type="button"
+          className="feed-action"
+          aria-pressed={!!post.isSaved}
+          aria-label={post.isSaved ? 'Unsave' : 'Save'}
+          disabled={!onSave}
+          onClick={() => onSave?.(post.id)}
+        >
+          <Bookmark size={15} aria-hidden="true" fill={post.isSaved ? 'currentColor' : 'none'} /> {post.isSaved ? 'Saved' : 'Save'}
+        </button>
+      </div>
+    </article>
   )
 }

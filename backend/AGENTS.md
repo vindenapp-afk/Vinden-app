@@ -22,14 +22,12 @@ npm run build          # nest build → dist/
 npm run start          # node dist/main.js
 
 # Lint & typecheck
-npm run lint           # eslint across src/ and test/
+npm run lint           # eslint across src/
 npm run lint:fix
 npm run typecheck      # tsc --noEmit
 
-# Tests (Docker must be running for integration tests — they use testcontainers)
-npm test                                                    # unit tests (*.spec.ts)
-npm run test:integration                                    # integration tests (*.test.ts)
-npm run test:integration -- test/integration/canary.test.ts # single integration test
+# Tests: node:test files in test/ (the BullMQ retry checks need the queue Redis on :6380)
+npm test
 
 # Database
 npm run prisma:migrate    # prisma migrate dev
@@ -67,13 +65,11 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Testing
 
-- **Unit tests**: `*.spec.ts` files, run with `npm test` (Jest).
-- **Integration tests**: `*.test.ts` files in `test/integration/`, run with `npm run test:integration`. Use testcontainers (Docker required) for ephemeral Postgres + Redis.
-- Test utilities: `test/factories/token.factory.ts`, `test/setup/test-containers.ts`.
+- `npm test` runs the `node:test` files in `test/` (verification worker and provider errors, GitHub connection). The older Jest suites removed on 25 Oct 2026 live under the git tag `tests-archive-2026-10-25`; `test/load` (k6) under `tests-archive-load-2026-10-25`.
 
 ### CI
 
-CI runs on AWS CodeBuild from `../infra/codebuild/ci.yml` (one batch entry per job); package-local workflows do not execute. See [testing and release workflow](../docs/DEVELOPMENT.md).
+CI runs on GitHub Actions (`../.github/workflows`); `../scripts/ci/local.sh` runs the same checks locally. Package-local workflows do not execute. See [testing and release workflow](../docs/DEVELOPMENT.md).
 
 ### Commit conventions
 
@@ -88,7 +84,7 @@ Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_D
 Infra lives at the **repo root** (`../infra/`), not in this package — it is platform-wide.
 
 - Local dev: `../infra/docker/docker-compose.yml` — Postgres, two Redis instances, MinIO (S3-compatible), Mailhog. Run `docker compose -f ../infra/docker/docker-compose.yml up -d` from `backend/` (or drop the `../` from the repo root).
-- Planned production topology: AWS ECS Fargate, external Postgres, ElastiCache, S3 + CloudFront. Terraform in `../infra/terraform/` is source, not evidence of a deployed environment. Release blockers are in `../docs/QUALITY.md`.
+- Deployment: none. The project is in development; the old AWS Terraform and runbook live only in git (tag `aws-infra-archive-2026-10-25`).
 - Docker build: `../infra/docker/Dockerfile.api` (multi-stage Node 22 Alpine); build context is `backend/`.
 
 ### Frontend

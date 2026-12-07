@@ -2,9 +2,10 @@ import { useState, type ReactNode } from 'react'
 import { Modal, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { Box, Text } from '@hatch/ui'
+import { Box, Text } from '../../ui'
 import { VindenProvider as HatchProvider } from '../../brand/VindenProvider'
 import { BRAND } from '../../brand/palette'
+import { T } from '../../brand/tokens'
 import { PillButton } from '../auth/authUi'
 
 /**
@@ -20,14 +21,14 @@ export const ONB = {
   control: 39,
   ctaHeight: 40,
   blue: BRAND.blue,
-  dark: BRAND.navy,
-  muted: '#60646c',
-  subtle: '#8b8d98',
-  border: '#e0e1e6',
-  chipBg: '#eff0f3',
-  chipBorder: '#e4e5ea',
-  chipSelectedBg: '#e9eeff',
-  chipSelectedBorder: '#9fb3f3',
+  dark: T.ink,
+  muted: T.ink2,
+  subtle: T.ink3,
+  border: T.line,
+  chipBg: T.surface,
+  chipBorder: T.line,
+  chipSelectedBg: T.accentSoft,
+  chipSelectedBorder: T.accent,
 } as const
 
 // ── icons ────────────────────────────────────────────────────────────────
@@ -105,7 +106,7 @@ export function OnbScreen({ title, onBack, onSkip, current, total = 5, contentTo
             <Pressable
               onPress={onSkip}
               accessibilityRole="button"
-              style={{ height: 27.5, borderRadius: 14, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eef1fd' }}
+              style={{ height: 27.5, borderRadius: 8, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eef1fd' }}
             >
               <Text style={{ fontSize: 13, fontFamily: 'Graphik-Medium', color: ONB.blue }}>Skip</Text>
               <DoubleChevron />
@@ -159,7 +160,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       style={{
         height: 28,
         paddingHorizontal: 8.5,
-        borderRadius: 14,
+        borderRadius: 8,
         borderWidth: 1,
         justifyContent: 'center',
         backgroundColor: selected ? ONB.chipSelectedBg : ONB.chipBg,
@@ -185,7 +186,7 @@ export function SelectPill({ value, placeholder, options, onChange }: { value?: 
         accessibilityRole="button"
         style={{
           height: ONB.control,
-          borderRadius: 999,
+          borderRadius: 6,
           borderWidth: 1,
           borderColor: ONB.border,
           paddingLeft: 16,
@@ -248,7 +249,7 @@ export function Checkbox15({ checked }: { checked: boolean }) {
 export function RadioRow({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ width: 19, height: 19, borderRadius: 10, borderWidth: 1, borderColor: selected ? ONB.blue : '#c4c6cd', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 19, height: 19, borderRadius: 8, borderWidth: 1, borderColor: selected ? ONB.blue : '#c4c6cd', alignItems: 'center', justifyContent: 'center' }}>
         {selected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ONB.blue }} /> : null}
       </View>
       <Text style={{ fontSize: 16, color: ONB.dark }}>{label}</Text>

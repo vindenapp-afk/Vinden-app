@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Flex, Text, Heading, Box, IconButton, Button, Badge, Spinner } from '@radix-ui/themes'
 import { ArrowLeftIcon, PersonIcon } from '@radix-ui/react-icons'
-import { Users, TrendingUp, Calendar, ThumbsUp, Trophy } from 'lucide-react'
+import { Users, TrendingUp, MessageSquare, Trophy } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import {
@@ -84,7 +84,7 @@ function ModeratorTab({ id, canModerate, navigate }) {
             return (
               <Box key={rep.reportId ?? rep.id} style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 12 }}>
                 <Flex align="center" gap="2" mb="1">
-                  <Badge color="red" variant="soft" radius="full">{target.type ?? 'report'}</Badge>
+                  <Badge color="red" variant="soft">{target.type ?? 'report'}</Badge>
                   <Text size="2" weight="bold">{rep.reason}</Text>
                 </Flex>
                 {target.preview && (
@@ -159,11 +159,7 @@ function AnalystTab({ id, canView }) {
         <Heading as="h2" size="3" mb="3">Engagement</Heading>
         <Flex gap="3" mb="3">
           <StatCard label="Posts" value={e.postsCreated ?? 0} />
-          <StatCard label="Reactions" value={e.reactions ?? 0} />
-        </Flex>
-        <Flex gap="3">
           <StatCard label="Comments" value={e.comments ?? 0} />
-          <StatCard label="Events" value={e.eventsCreated ?? 0} />
         </Flex>
       </Box>
 
@@ -180,7 +176,7 @@ function AnalystTab({ id, canView }) {
       {(data.topPosts ?? []).length > 0 && (
         <Box>
           <Flex align="center" gap="2" mb="3">
-            <ThumbsUp size={14} color="var(--gray-11)" />
+            <MessageSquare size={14} color="var(--gray-11)" />
             <Heading as="h2" size="3">Top Posts</Heading>
           </Flex>
           <Flex direction="column" gap="2">
@@ -190,8 +186,8 @@ function AnalystTab({ id, canView }) {
                   {p.contentText || 'Untitled post'}
                 </Text>
                 <Flex align="center" gap="1">
-                  <ThumbsUp size={12} color="var(--gray-9)" />
-                  <Text size="1" color="gray">{p.likeCount ?? 0}</Text>
+                  <MessageSquare size={12} color="var(--gray-9)" aria-label="Comments" />
+                  <Text size="1" color="gray">{p.commentCount ?? 0}</Text>
                 </Flex>
               </Flex>
             ))}
@@ -216,15 +212,6 @@ function AnalystTab({ id, canView }) {
         </Box>
       )}
 
-      {(data.eventAnalytics) && (
-        <Box>
-          <Flex align="center" gap="2" mb="3">
-            <Calendar size={14} color="var(--gray-11)" />
-            <Heading as="h2" size="3">Events</Heading>
-          </Flex>
-          <StatCard label="RSVPs" value={e.rsvps ?? 0} />
-        </Box>
-      )}
     </Flex>
   )
 }

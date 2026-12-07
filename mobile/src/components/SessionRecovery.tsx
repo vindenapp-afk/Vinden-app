@@ -1,4 +1,4 @@
-import { Box, Text, Button } from "@hatch/ui";
+import { Box, Text, Button } from "../ui";
 import { useAuth } from "../state/AuthProvider";
 
 export function SessionRecovery() {

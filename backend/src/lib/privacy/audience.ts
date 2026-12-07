@@ -4,31 +4,17 @@ import { PrismaService } from '../db/prisma.service';
 /**
  * Profile privacy audiences (Settings → Privacy & Visibility).
  *
- *   postsVisibility      everyone | communities | connections
- *   communityVisibility  everyone | communities | connections | no_one
+ *   postsVisibility      everyone | communities
+ *   communityVisibility  everyone | communities | no_one
  *
  * Meaning of each level, for a viewer V looking at an owner A:
  *   everyone     → anyone
- *   communities  → V is an accepted connection of A, OR V and A are both ACTIVE
- *                  members of at least one community
- *   connections  → V is an accepted connection of A
+ *   communities  → V and A are both ACTIVE members of at least one community
  *   no_one       → only A
  * The owner always passes. Blocks are handled by the callers' existing paths
  * (post visibility predicate, profile 404).
- *
- * Scope of enforcement today: a user's posts on their profile, the same posts in
- * search, and their activity timeline. Home/community feeds and direct reads by
- * post id are governed by each post's own `visibility` and are unchanged — see
- * docs/audit/DECISIONS-NEEDED.md #1.
  */
-export type Audience = 'everyone' | 'communities' | 'connections' | 'no_one';
-
-const connectedSql = (viewer: Prisma.Sql, owner: Prisma.Sql) => Prisma.sql`EXISTS (
-  SELECT 1 FROM user_connections uc
-  WHERE uc.state = 'accepted'
-    AND ((uc.user_id = ${viewer} AND uc.connection_id = ${owner})
-      OR (uc.user_id = ${owner} AND uc.connection_id = ${viewer}))
-)`;
+export type Audience = 'everyone' | 'communities' | 'no_one';
 
 const sharesCommunitySql = (viewer: Prisma.Sql, owner: Prisma.Sql) => Prisma.sql`EXISTS (
   SELECT 1
@@ -54,12 +40,8 @@ export function postsAudiencePredicate(viewerId: string, authorCol: Prisma.Sql):
     OR EXISTS (
       SELECT 1 FROM user_privacy_settings ps
       WHERE ps.user_id = ${authorCol}
-        AND (
-          (ps.posts_visibility::text IN ('connections', 'communities')
-            AND ${connectedSql(viewer, authorCol)})
-          OR (ps.posts_visibility::text = 'communities'
-            AND ${sharesCommunitySql(viewer, authorCol)})
-        )
+        AND ps.posts_visibility::text = 'communities'
+        AND ${sharesCommunitySql(viewer, authorCol)}
     )
   )`;
 }
@@ -76,9 +58,7 @@ export async function viewerWithinAudience(
 
   const owner = Prisma.sql`${ownerId}::uuid`;
   const viewer = Prisma.sql`${viewerId}::uuid`;
-  const rows = await prisma.$queryRaw<{ connected: boolean; shared: boolean }[]>`
-    SELECT ${connectedSql(viewer, owner)} AS connected,
-           ${level === 'communities' ? sharesCommunitySql(viewer, owner) : Prisma.sql`false`} AS shared`;
-  const r = rows[0];
-  return !!r && (r.connected || r.shared);
+  const rows = await prisma.$queryRaw<{ shared: boolean }[]>`
+    SELECT ${sharesCommunitySql(viewer, owner)} AS shared`;
+  return !!rows[0]?.shared;
 }

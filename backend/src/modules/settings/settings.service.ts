@@ -196,19 +196,43 @@ export class SettingsService {
     return toPrivacyDto(row);
   }
 
-  /**
-   * Blocks live in user_connections (state='blocked', requested_by = blocker) —
-   * there is no separate block table. The blocked party is whichever side of the
-   * pair isn't the caller.
-   */
+  /** Block another user. Idempotent: blocking twice is a success. */
+  async blockUser(userId: string, targetId: string) {
+    if (userId === targetId) throw new ConflictException('Cannot block yourself');
+    const target = await this.prisma.user.findFirst({
+      where: { id: targetId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!target) throw new NotFoundException('User not found');
+
+    const event = createDomainEvent('user.blocked', 'User', targetId, userId, {});
+    await this.prisma.$transaction(async (tx) => {
+      const created = await tx.userBlock.createMany({
+        data: [{ blockerId: userId, blockedId: targetId }],
+        skipDuplicates: true,
+      });
+      if (created.count > 0) await this.dispatcher.record(tx, event);
+    });
+    await this.dispatcher.emit(event);
+    return { success: true, state: 'blocked' };
+  }
+
+  async unblockUser(userId: string, targetId: string) {
+    const removed = await this.prisma.userBlock.deleteMany({
+      where: { blockerId: userId, blockedId: targetId },
+    });
+    if (removed.count === 0) throw new NotFoundException('Block not found');
+    return { success: true };
+  }
+
   async listBlocked(userId: string) {
-    const rows = await this.prisma.userConnection.findMany({
-      where: { state: 'blocked', requestedBy: userId },
-      select: { userId: true, connectionId: true },
-      orderBy: { updatedAt: 'desc' },
+    const rows = await this.prisma.userBlock.findMany({
+      where: { blockerId: userId },
+      select: { blockedId: true },
+      orderBy: { createdAt: 'desc' },
       take: MAX_LISTED_BLOCKS,
     });
-    const blockedIds = rows.map((r) => (r.userId === userId ? r.connectionId : r.userId));
+    const blockedIds = rows.map((r) => r.blockedId);
     if (blockedIds.length === 0) return { items: [] };
 
     const users = await this.prisma.user.findMany({

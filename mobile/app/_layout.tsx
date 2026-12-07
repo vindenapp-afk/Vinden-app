@@ -1,7 +1,7 @@
 import { Platform, View } from "react-native";
 import { useEffect } from "react";
 import { Redirect, Slot, usePathname } from "expo-router";
-import { Box, Spinner } from "@hatch/ui";
+import { Box, Spinner } from "../src/ui";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { FONT_SOURCES } from "../src/utils/fonts";
@@ -13,7 +13,6 @@ import { SocketProvider } from "../src/realtime/SocketProvider";
 import { shouldRetryQuery } from "../src/services/ApiError";
 import { AuthGate } from "../src/components/AuthGate";
 import { SessionRecovery } from "../src/components/SessionRecovery";
-import { PushRegistration } from "../src/state/PushRegistration";
 
 // Expo Router's ErrorBoundary: a render error in any screen shows a message
 // with a "Try again" button instead of the red crash screen / a blank app.
@@ -47,8 +46,7 @@ function SessionRoutes() {
       "/verify-otp",
       "/account-verified",
       "/reset-password",
-    ].includes(path) ||
-    (__DEV__ && path.startsWith("/dev/"));
+    ].includes(path);
   if (!isPublic && status === "loading")
     return (
       <Box flex={1} alignItems="center" justifyContent="center">
@@ -62,7 +60,7 @@ function SessionRoutes() {
 
 export default function RootLayout() {
   // The design uses Graphik (licensed, not in the repo). Inter is loaded under
-  // Graphik's names because @hatch/ui's text variants already reference
+  // Graphik's names because src/ui's text variants already reference
   // 'Graphik-Regular' / 'Graphik-Medium' — swap these two lines if the real
   // font files are ever supplied.
   const [fontsLoaded, fontError] = useFonts(FONT_SOURCES);
@@ -87,7 +85,6 @@ export default function RootLayout() {
             <ApiProvider>
               <SocketProvider>
                 {ready ? <AuthGate /> : null}
-                {ready ? <PushRegistration /> : null}
                 {ready ? <SessionRoutes /> : null}
               </SocketProvider>
             </ApiProvider>

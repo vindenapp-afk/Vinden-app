@@ -114,9 +114,6 @@ const DEMO = {
   ada: '01900000-0000-7000-8000-000000000a01',
   grace: '01900000-0000-7000-8000-000000000a02',
   linus: '01900000-0000-7000-8000-000000000a03',
-  postAda: '01900000-0000-7000-8000-000000000b01',
-  postGrace: '01900000-0000-7000-8000-000000000b02',
-  blogLinus: '01900000-0000-7000-8000-000000000b03',
   workAda: '01900000-0000-7000-8000-000000000b04',
 };
 
@@ -124,14 +121,11 @@ async function seedDemoContent() {
   console.log('🌱 Seeding demo content (users, posts, engagement, search)...');
   const userIds = [DEMO.ada, DEMO.grace, DEMO.linus];
 
-  // Clean slate for the demo set — FK cascades drop posts/reactions/comments.
-  // user_connections and search_documents hold raw ids (no FK), so delete them
-  // explicitly or a re-run trips the unique-pair / unique-doc constraints.
+  // Clean slate for the demo set — FK cascades drop posts and comments.
+  // search_documents hold raw ids (no FK), so delete them explicitly or a
+  // re-run trips the unique-doc constraint.
   await prisma.searchDocument.deleteMany({
     where: { entityId: { in: Object.values(DEMO) } },
-  });
-  await prisma.userConnection.deleteMany({
-    where: { OR: [{ userId: { in: userIds } }, { connectionId: { in: userIds } }] },
   });
   // Companies created by the demo users survive their own seeders' teardown
   // until later in this file, but `companies.created_by` has no cascade — so a
@@ -173,68 +167,7 @@ async function seedDemoContent() {
     ],
   });
 
-  // Reciprocal accepted connections: Ada<->Grace, Ada<->Linus.
-  await prisma.userConnection.createMany({
-    data: [
-      {
-        id: generateId(),
-        userId: DEMO.ada,
-        connectionId: DEMO.grace,
-        state: 'accepted',
-        requestedBy: DEMO.ada,
-      },
-      {
-        id: generateId(),
-        userId: DEMO.ada,
-        connectionId: DEMO.linus,
-        state: 'accepted',
-        requestedBy: DEMO.linus,
-      },
-    ],
-  });
-
-  // A text post (Ada), a text post (Grace), a blog (Linus), a portfolio (Ada).
-  await prisma.post.create({
-    data: {
-      id: DEMO.postAda,
-      authorId: DEMO.ada,
-      postType: 'text',
-      contentText:
-        'Kicking off Hatch — a network for builders. Who else is shipping this week? #AI #Startups',
-      visibility: 'everyone',
-      status: 'published',
-      likeCount: 1,
-      commentCount: 1,
-      tags: { create: [{ tag: 'AI' }, { tag: 'Startups' }] },
-    },
-  });
-  await prisma.post.create({
-    data: {
-      id: DEMO.postGrace,
-      authorId: DEMO.grace,
-      postType: 'text',
-      contentText:
-        'Just landed a tricky fix in the scheduler. Determinism beats cleverness every time.',
-      visibility: 'connections',
-      status: 'published',
-    },
-  });
-  await prisma.post.create({
-    data: {
-      id: DEMO.blogLinus,
-      authorId: DEMO.linus,
-      postType: 'article',
-      visibility: 'everyone',
-      status: 'published',
-      blog: {
-        create: {
-          title: 'On Maintainer Burnout',
-          description: 'Sustainable open source is a people problem, not a code problem.',
-          contentMd: '# On Maintainer Burnout\n\nSustainable **open source** is a people problem.',
-        },
-      },
-    },
-  });
+  // A portfolio work (Ada).
   await prisma.post.create({
     data: {
       id: DEMO.workAda,
@@ -265,38 +198,20 @@ async function seedDemoContent() {
     },
   });
 
-  // Engagement on Ada's post: Grace reacts + comments.
-  await prisma.reaction.create({
-    data: { id: generateId(), postId: DEMO.postAda, userId: DEMO.grace, reactionType: 'celebrate' },
-  });
+  // Engagement on Ada's work: Grace comments.
   await prisma.comment.create({
     data: {
       id: generateId(),
-      postId: DEMO.postAda,
+      postId: DEMO.workAda,
       authorId: DEMO.grace,
       contentText: 'Love this. Count me in!',
     },
   });
+  await prisma.post.update({ where: { id: DEMO.workAda }, data: { commentCount: 1 } });
 
   // Search projection rows so local search has hits without waiting on the worker.
   await prisma.searchDocument.createMany({
     data: [
-      searchDoc(
-        'post',
-        DEMO.postAda,
-        null,
-        'Kicking off Hatch — a network for builders #AI #Startups',
-        DEMO.ada,
-        'everyone',
-      ),
-      searchDoc(
-        'blog',
-        DEMO.blogLinus,
-        'On Maintainer Burnout',
-        'Sustainable open source is a people problem',
-        DEMO.linus,
-        'everyone',
-      ),
       searchDoc(
         'portfolio',
         DEMO.workAda,
@@ -342,185 +257,6 @@ function searchDoc(
   visibility: string | null,
 ) {
   return { id: generateId(), entityType, entityId, title, body, authorId, visibility };
-}
-
-// Stage 4: demo messaging graph over the seeded users (Ada/Grace/Linus).
-const CONV = {
-  dm: '01900000-0000-7000-8000-0000000c0001',
-  group: '01900000-0000-7000-8000-0000000c0002',
-  community: '01900000-0000-7000-8000-0000000c0003',
-};
-const CHAT_MEDIA = '01900000-0000-7000-8000-00000000d001';
-
-async function seedMessaging() {
-  console.log('🌱 Seeding demo messaging (DM, group, community)...');
-
-  // Idempotent: wipe the fixed conversations (cascades participants + messages).
-  await prisma.conversation.deleteMany({ where: { id: { in: Object.values(CONV) } } });
-
-  // A ready chat_image owned by Ada, for the DM image message.
-  await prisma.mediaAsset.upsert({
-    where: { id: CHAT_MEDIA },
-    create: {
-      id: CHAT_MEDIA,
-      ownerUserId: DEMO.ada,
-      kind: 'chat_image',
-      storageKey: `chat_image/${DEMO.ada}/${CHAT_MEDIA}.jpg`,
-      cdnUrl: `https://cdn.hatch.demo/chat_image/${CHAT_MEDIA}.jpg`,
-      contentType: 'image/jpeg',
-      byteSize: 123456,
-      status: 'ready',
-      width: 800,
-      height: 600,
-    },
-    update: { status: 'ready' },
-  });
-
-  // ---- 1:1 DM: Ada <-> Grace (reply + read pointers) ----
-  const dmDirectKey = [DEMO.ada, DEMO.grace].sort().join(':');
-  await prisma.conversation.create({
-    data: { id: CONV.dm, type: 'direct', directKey: dmDirectKey, createdBy: DEMO.ada },
-  });
-  const dm1 = generateId();
-  const dm2 = generateId();
-  const dm3 = generateId();
-  await prisma.message.createMany({
-    data: [
-      {
-        id: dm1,
-        conversationId: CONV.dm,
-        senderId: DEMO.ada,
-        contentType: 'text',
-        contentBody: 'Hey Grace! Are you coming to the hackathon?',
-      },
-      {
-        id: dm2,
-        conversationId: CONV.dm,
-        senderId: DEMO.grace,
-        contentType: 'text',
-        contentBody: 'Absolutely — count me in.',
-        replyToMessageId: dm1,
-      },
-      {
-        id: dm3,
-        conversationId: CONV.dm,
-        senderId: DEMO.ada,
-        contentType: 'image',
-        contentBody: 'Here is the venue map',
-        attachmentMediaId: CHAT_MEDIA,
-      },
-    ],
-  });
-  await prisma.conversation.update({
-    where: { id: CONV.dm },
-    data: { lastMessageId: dm3, lastMessageAt: new Date() },
-  });
-  await prisma.conversationParticipant.createMany({
-    data: [
-      {
-        conversationId: CONV.dm,
-        userId: DEMO.ada,
-        lastReadMessageId: dm3,
-        lastDeliveredMessageId: dm3,
-      },
-      {
-        conversationId: CONV.dm,
-        userId: DEMO.grace,
-        lastReadMessageId: dm1,
-        lastDeliveredMessageId: dm3,
-      },
-    ],
-  });
-
-  // ---- Group: Ada (admin) + Grace (pinned) + Linus; incl. an everyone-delete tombstone ----
-  await prisma.conversation.create({
-    data: { id: CONV.group, type: 'group', title: 'Hackathon Team', createdBy: DEMO.ada },
-  });
-  const g1 = generateId();
-  const g2 = generateId();
-  const g3 = generateId();
-  await prisma.message.createMany({
-    data: [
-      {
-        id: g1,
-        conversationId: CONV.group,
-        senderId: DEMO.ada,
-        contentType: 'text',
-        contentBody: 'Welcome to the team channel!',
-      },
-      {
-        id: g2,
-        conversationId: CONV.group,
-        senderId: DEMO.linus,
-        contentType: 'text',
-        contentBody: 'Repo is up, link incoming.',
-      },
-      // deleted-for-everyone tombstone
-      {
-        id: g3,
-        conversationId: CONV.group,
-        senderId: DEMO.grace,
-        contentType: 'text',
-        contentBody: null,
-        deletedAt: new Date(),
-        deletedScope: 'everyone',
-      },
-    ],
-  });
-  await prisma.conversation.update({
-    where: { id: CONV.group },
-    data: { lastMessageId: g2, lastMessageAt: new Date() },
-  });
-  await prisma.conversationParticipant.createMany({
-    data: [
-      { conversationId: CONV.group, userId: DEMO.ada, role: 'admin' },
-      { conversationId: CONV.group, userId: DEMO.grace, isPinned: true },
-      { conversationId: CONV.group, userId: DEMO.linus },
-    ],
-  });
-
-  // ---- Community chat: on a seeded community, with a link-preview message ----
-  const community = await prisma.community.findFirst({ where: { name: 'Student Founders' } });
-  if (community) {
-    // Ada must be an active member for the community chat to be reachable.
-    await prisma.communityMember.upsert({
-      where: { communityId_userId: { communityId: community.id, userId: DEMO.ada } },
-      create: { communityId: community.id, userId: DEMO.ada, role: 'admin', status: 'active' },
-      update: { status: 'active' },
-    });
-    await prisma.conversation.create({
-      data: {
-        id: CONV.community,
-        type: 'community',
-        communityId: community.id,
-        title: community.name,
-        createdBy: DEMO.ada,
-      },
-    });
-    const c1 = generateId();
-    await prisma.message.create({
-      data: {
-        id: c1,
-        conversationId: CONV.community,
-        senderId: DEMO.ada,
-        contentType: 'text',
-        contentBody: 'Great read on early-stage fundraising: https://example.com/fundraising',
-        linkPreview: {
-          url: 'https://example.com/fundraising',
-          title: 'Fundraising 101',
-          description: 'A practical guide to raising your first round.',
-          siteName: 'Example',
-        },
-      },
-    });
-    await prisma.conversation.update({
-      where: { id: CONV.community },
-      data: { lastMessageId: c1, lastMessageAt: new Date() },
-    });
-    await prisma.conversationParticipant.create({
-      data: { conversationId: CONV.community, userId: DEMO.ada },
-    });
-  }
 }
 
 /**
@@ -638,311 +374,6 @@ async function seedStage5Communities() {
         status: 'pending',
       },
     });
-  }
-}
-
-// Fixed UUIDs so the demo event set is idempotent (re-running replaces it).
-const EV = {
-  workshop: '01900000-0000-7000-8000-0000000e0001',
-  ama: '01900000-0000-7000-8000-0000000e0002',
-  past: '01900000-0000-7000-8000-0000000e0003',
-  full: '01900000-0000-7000-8000-0000000e0004',
-  cancelled: '01900000-0000-7000-8000-0000000e0005',
-  draft: '01900000-0000-7000-8000-0000000e0006',
-  sfMega: '01900000-0000-7000-8000-0000000e0007',
-  ycMega: '01900000-0000-7000-8000-0000000e0008',
-};
-const EV_CARD = {
-  workshop: '01900000-0000-7000-8000-0000000f0001',
-  ama: '01900000-0000-7000-8000-0000000f0002',
-  past: '01900000-0000-7000-8000-0000000f0003',
-  full: '01900000-0000-7000-8000-0000000f0004',
-  cancelled: '01900000-0000-7000-8000-0000000f0005',
-  sfMega: '01900000-0000-7000-8000-0000000f0007',
-  ycMega: '01900000-0000-7000-8000-0000000f0008',
-};
-
-/**
- * Stage 6 demo: standalone events across every lifecycle state plus community
- * events (public + private visibility demo), attendees/saves, and one pending
- * event report in Student Founders for the moderator-panel demo. Idempotent.
- */
-async function seedStage6Events() {
-  console.log('🌱 Seeding Stage 6 demo events...');
-  const hrs = (n: number) => n * 60 * 60 * 1000;
-  const days = (n: number) => n * 24 * hrs(1);
-  const now = Date.now();
-
-  const studentFounders = await prisma.community.findFirst({
-    where: { name: 'Student Founders' },
-    select: { id: true },
-  });
-  const ycBatch = await prisma.community.findFirst({
-    where: { name: 'YC W26 Batch' },
-    select: { id: true },
-  });
-
-  // Clean slate — event cascade drops speakers/guidelines/tags/attendees/saves;
-  // search docs + card posts hold no FK back to events, so drop them explicitly.
-  await prisma.searchDocument.deleteMany({ where: { entityId: { in: Object.values(EV) } } });
-  await prisma.event.deleteMany({ where: { id: { in: Object.values(EV) } } });
-  await prisma.post.deleteMany({ where: { id: { in: Object.values(EV_CARD) } } });
-
-  const createCard = async (postId: string, authorId: string, communityId: string | null) => {
-    await prisma.post.create({
-      data: {
-        id: postId,
-        authorId,
-        postType: 'event',
-        visibility: 'everyone',
-        communityId,
-        status: 'published',
-      },
-    });
-  };
-
-  // 1) Upcoming workshop — capacity 50, speakers, guidelines, tags, poster.
-  await createCard(EV_CARD.workshop, DEMO.ada, null);
-  await prisma.event.create({
-    data: {
-      id: EV.workshop,
-      creatorId: DEMO.ada,
-      postId: EV_CARD.workshop,
-      title: 'Intro to Systems Design',
-      description: 'A hands-on workshop covering scalable backend patterns.',
-      startAt: new Date(now + days(7)),
-      endAt: new Date(now + days(7) + hrs(2)),
-      timezone: 'Asia/Kolkata',
-      venue: 'Bangalore Tech Park, Hall A',
-      category: 'technology',
-      eventType: 'workshop',
-      capacity: 50,
-      attendeeCount: 1,
-      status: 'upcoming',
-      speakers: {
-        create: [
-          {
-            ordinal: 0,
-            name: 'Ada Lovelace',
-            company: 'Hatch',
-            designation: 'Principal Engineer',
-            intro: 'Systems design veteran',
-          },
-        ],
-      },
-      guidelines: { create: [{ ordinal: 0, text: 'Bring a laptop' }] },
-      tags: { create: [{ tag: 'systems' }, { tag: 'backend' }] },
-    },
-  });
-
-  // 2) Live AMA — unlimited capacity, currently running.
-  await createCard(EV_CARD.ama, DEMO.grace, null);
-  await prisma.event.create({
-    data: {
-      id: EV.ama,
-      creatorId: DEMO.grace,
-      postId: EV_CARD.ama,
-      title: 'AMA: Building in Public',
-      startAt: new Date(now - hrs(0.5)),
-      endAt: new Date(now + hrs(0.5)),
-      timezone: 'Asia/Kolkata',
-      meetingUrl: 'https://meet.hatch.app/ama-grace',
-      category: 'business',
-      eventType: 'ama',
-      attendeeCount: 1,
-      status: 'live',
-    },
-  });
-
-  // 3) Past event.
-  await createCard(EV_CARD.past, DEMO.linus, null);
-  await prisma.event.create({
-    data: {
-      id: EV.past,
-      creatorId: DEMO.linus,
-      postId: EV_CARD.past,
-      title: 'Retro: Q2 Launch',
-      startAt: new Date(now - days(2)),
-      endAt: new Date(now - days(2) + hrs(2)),
-      timezone: 'Asia/Kolkata',
-      venue: 'Online',
-      category: 'career',
-      eventType: 'career',
-      status: 'past',
-    },
-  });
-
-  // 4) Full event — capacity 2, 2 attendees (RSVP-disabled demo).
-  await createCard(EV_CARD.full, DEMO.ada, null);
-  await prisma.event.create({
-    data: {
-      id: EV.full,
-      creatorId: DEMO.ada,
-      postId: EV_CARD.full,
-      title: 'Founder Dinner (Small Group)',
-      startAt: new Date(now + days(3)),
-      endAt: new Date(now + days(3) + hrs(3)),
-      timezone: 'Asia/Kolkata',
-      venue: 'Private Venue',
-      category: 'networking',
-      eventType: 'other',
-      capacity: 2,
-      attendeeCount: 2,
-      status: 'upcoming',
-    },
-  });
-
-  // 5) Cancelled event (card stays, renders "Cancelled").
-  await createCard(EV_CARD.cancelled, DEMO.grace, null);
-  await prisma.event.create({
-    data: {
-      id: EV.cancelled,
-      creatorId: DEMO.grace,
-      postId: EV_CARD.cancelled,
-      title: 'Design Jam (Cancelled)',
-      startAt: new Date(now + days(5)),
-      endAt: new Date(now + days(5) + hrs(2)),
-      timezone: 'Asia/Kolkata',
-      venue: 'Studio 3',
-      category: 'design',
-      eventType: 'workshop',
-      status: 'cancelled',
-      cancelledAt: new Date(),
-    },
-  });
-
-  // 6) Draft — no card, visible only to the creator.
-  await prisma.event.create({
-    data: {
-      id: EV.draft,
-      creatorId: DEMO.ada,
-      title: 'Unpublished Idea',
-      startAt: new Date(now + days(10)),
-      endAt: new Date(now + days(10) + hrs(2)),
-      timezone: 'Asia/Kolkata',
-      meetingUrl: 'https://meet.hatch.app/draft',
-      category: 'education',
-      eventType: 'cohort',
-      status: 'draft',
-    },
-  });
-
-  // 7) Community mega-events (public + private visibility demo).
-  if (studentFounders) {
-    await createCard(EV_CARD.sfMega, DEMO.ada, studentFounders.id);
-    await prisma.event.create({
-      data: {
-        id: EV.sfMega,
-        creatorId: DEMO.ada,
-        communityId: studentFounders.id,
-        postId: EV_CARD.sfMega,
-        title: 'Student Founders Summit',
-        description: 'The flagship annual gathering.',
-        startAt: new Date(now + days(14)),
-        endAt: new Date(now + days(14) + hrs(6)),
-        timezone: 'Asia/Kolkata',
-        venue: 'Convention Center',
-        category: 'business',
-        eventType: 'mega_event',
-        attendeeCount: 1,
-        status: 'upcoming',
-      },
-    });
-  }
-  if (ycBatch) {
-    await createCard(EV_CARD.ycMega, DEMO.ada, ycBatch.id);
-    await prisma.event.create({
-      data: {
-        id: EV.ycMega,
-        creatorId: DEMO.ada,
-        communityId: ycBatch.id,
-        postId: EV_CARD.ycMega,
-        title: 'W26 Demo Day',
-        startAt: new Date(now + days(20)),
-        endAt: new Date(now + days(20) + hrs(4)),
-        timezone: 'Asia/Kolkata',
-        venue: 'YC HQ',
-        category: 'business',
-        eventType: 'mega_event',
-        status: 'upcoming',
-      },
-    });
-  }
-
-  // Attendees + saves spread across seeded users.
-  await prisma.eventAttendee.createMany({
-    data: [
-      { eventId: EV.workshop, userId: DEMO.grace, state: 'attending' },
-      { eventId: EV.ama, userId: DEMO.linus, state: 'attending' },
-      { eventId: EV.full, userId: DEMO.grace, state: 'attending' },
-      { eventId: EV.full, userId: DEMO.linus, state: 'attending' },
-      ...(studentFounders
-        ? [{ eventId: EV.sfMega, userId: DEMO.grace, state: 'attending' as const }]
-        : []),
-    ],
-    skipDuplicates: true,
-  });
-  await prisma.eventSave.createMany({
-    data: [
-      { eventId: EV.workshop, userId: DEMO.linus },
-      ...(studentFounders ? [{ eventId: EV.sfMega, userId: DEMO.linus }] : []),
-    ],
-    skipDuplicates: true,
-  });
-
-  // Index the published, non-draft events into search.
-  await prisma.searchDocument.createMany({
-    data: [
-      {
-        id: generateId(),
-        entityType: 'event',
-        entityId: EV.workshop,
-        title: 'Intro to Systems Design',
-        body: 'scalable backend patterns systems backend',
-        authorId: DEMO.ada,
-      },
-      {
-        id: generateId(),
-        entityType: 'event',
-        entityId: EV.ama,
-        title: 'AMA: Building in Public',
-        body: 'building in public',
-        authorId: DEMO.grace,
-      },
-      ...(studentFounders
-        ? [
-            {
-              id: generateId(),
-              entityType: 'event',
-              entityId: EV.sfMega,
-              title: 'Student Founders Summit',
-              body: 'flagship annual gathering',
-              authorId: DEMO.ada,
-            },
-          ]
-        : []),
-    ],
-    skipDuplicates: true,
-  });
-
-  // One pending event report in Student Founders (moderator-panel demo).
-  if (studentFounders) {
-    const existing = await prisma.report.findFirst({
-      where: { entityType: 'event', entityId: EV.sfMega, reporterId: DEMO.grace },
-    });
-    if (!existing) {
-      await prisma.report.create({
-        data: {
-          id: generateId(),
-          reporterId: DEMO.grace,
-          entityType: 'event',
-          entityId: EV.sfMega,
-          communityId: studentFounders.id,
-          reason: 'spam',
-          status: 'pending',
-        },
-      });
-    }
   }
 }
 
@@ -1310,9 +741,6 @@ const MEDIA8 = {
 const JOB8 = {
   paused: '01900000-0000-7000-8000-0000000008f1',
 };
-const EVT8 = {
-  companyEvent: '01900000-0000-7000-8000-0000000008e1',
-};
 const POST8 = {
   shareFeed: '01900000-0000-7000-8000-0000000008b1',
 };
@@ -1332,7 +760,6 @@ async function seedStage8Company() {
   await prisma.companyBenefit.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.companyCultureMedia.deleteMany({ where: { companyId: { in: companyIds } } });
   await prisma.post.deleteMany({ where: { id: { in: Object.values(POST8) } } });
-  await prisma.event.deleteMany({ where: { id: { in: Object.values(EVT8) } } });
   await prisma.job.deleteMany({ where: { id: { in: Object.values(JOB8) } } });
   await prisma.company.deleteMany({ where: { id: { in: [CO8.nimbus] } } });
   await prisma.report.deleteMany({
@@ -1543,25 +970,6 @@ async function seedStage8Company() {
       jobId: JOB.backend,
       companyId: CO.demoLabs,
       status: 'published',
-    },
-  });
-
-  // Company event under Demo Labs (overview rail + follower-notification fixture).
-  await prisma.event.create({
-    data: {
-      id: EVT8.companyEvent,
-      creatorId: DEMO.ada,
-      companyId: CO.demoLabs,
-      title: 'Demo Labs Hiring Meetup',
-      description: 'Meet the team and learn about open roles.',
-      startAt: inDays(7),
-      endAt: inDays(7 + 0.1),
-      timezone: 'Asia/Kolkata',
-      venue: 'Bengaluru HQ',
-      category: 'career',
-      eventType: 'career',
-      priceType: 'free',
-      status: 'upcoming',
     },
   });
 
@@ -2277,7 +1685,7 @@ async function seedJobsCatalog() {
       hiringContactId: DEMO.grace,
       postedDaysAgo: 13,
       description:
-        'Answer questions that change what we build: which cohorts stick, which alerts clinicians ignore, and whether last quarter\'s model actually helped. Heavy on causal reasoning and experiment design, lighter on dashboard maintenance than you might fear.',
+        "Answer questions that change what we build: which cohorts stick, which alerts clinicians ignore, and whether last quarter's model actually helped. Heavy on causal reasoning and experiment design, lighter on dashboard maintenance than you might fear.",
       skills: ['python', 'sql', 'statistics', 'experimentation', 'pandas'],
       locations: ['Remote'],
     },
@@ -2409,7 +1817,13 @@ async function seedJobsCatalog() {
       postedDaysAgo: 6,
       description:
         'Own the employee lifecycle for a 40-person studio: onboarding that does not lose people in week one, a compensation framework we can defend, and the policy work nobody volunteers for. You will report to the founder and have room to disagree with them.',
-      skills: ['people operations', 'recruiting', 'compensation', 'employee relations', 'hr policy'],
+      skills: [
+        'people operations',
+        'recruiting',
+        'compensation',
+        'employee relations',
+        'hr policy',
+      ],
       locations: ['Bengaluru'],
     },
     {
@@ -2603,9 +2017,7 @@ async function main() {
   console.log('🌱 Seeding...');
   await seedCommunities();
   await seedDemoContent();
-  await seedMessaging();
   await seedStage5Communities();
-  await seedStage6Events();
   await seedStage7Jobs();
   // After the Stage-7 fixtures: it resets Ada/Grace/Linus activity + preferences,
   // and the catalog refreshes Grace's last_active_at on top of that.

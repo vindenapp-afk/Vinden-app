@@ -25,8 +25,8 @@ body {
 .auth-reference-header h1 { font-size: 20px; line-height: 30px; font-weight: 600; margin: 2px 0 0; }
 .auth-reference-header p { font-size: 14px; line-height: 20px; color: #60646c; margin: 5px 0 0; overflow-wrap: anywhere; }
 .auth-reference-fields { display: flex; flex-direction: column; gap: 20px; }
-.auth-reference-fields label { display: flex; flex-direction: column; gap: 9px; font-size: 16px; line-height: 24px; font-weight: 400; }
-.auth-reference input { width: 100%; min-width: 0; height: 40px; border: 1px solid #d9d9e0; border-radius: 999px; padding: 0 15px; background: #fff; color: #1c2024; font: inherit; }
+.auth-reference-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; font-weight: 500; }
+.auth-reference input { width: 100%; min-width: 0; height: 40px; border: 1px solid #d9d9e0; border-radius: 6px; padding: 0 15px; background: #fff; color: #1c2024; font: inherit; }
 .auth-reference input::placeholder { color: #8b8d98; }
 .auth-reference input:focus-visible { outline: 2px solid #3e63dd; outline-offset: 2px; }
 .auth-reference button { font: inherit; cursor: pointer; }
@@ -34,11 +34,11 @@ body {
 .auth-password { position: relative; }
 .auth-password input { padding-right: 48px; }
 .auth-password button { position: absolute; right: 8px; top: 0; width: 36px; height: 40px; border: 0; background: transparent; color: #80838d; display: grid; place-items: center; }
-.auth-continue { height: 40px; border: 0; border-radius: 999px; background: #3e63dd; color: white; font-weight: 500 !important; }
+.auth-continue { height: 40px; border: 0; border-radius: 6px; background: #3e63dd; color: white; font-weight: 500 !important; }
 .auth-continue:disabled { background: #f0f0f3; color: #b4b6c2; }
 .auth-link { border: 0; background: transparent; color: #80838d; font-size: 14px !important; line-height: 24px; padding: 0; }
 .auth-link strong { color: #3e63dd; font-weight: 500; }
-.auth-provider { height: 40px; border: 1px solid #d9d9e0; border-radius: 4px; background: #fff; color: #60646c; }
+.auth-provider { height: 40px; border: 1px solid #d9d9e0; border-radius: 6px; background: #fff; color: #60646c; }
 .auth-or { text-align: center; margin: 4px 0; }
 .auth-error { color: #e5484d; font-size: 14px; margin: 0; }
 .auth-code { letter-spacing: 8px; text-align: center; }
@@ -47,7 +47,7 @@ body {
 .settings-reference-header h1 { font-size: 20px; font-weight: 500; line-height: 28px; text-align: center; margin: 0; }
 .settings-reference-header > button { border: 0; background: transparent; color: #1c2024; padding: 8px; cursor: pointer; display: grid; place-items: center; }
 .settings-reference-header > div { justify-self: end; }
-.settings-reference-fields .rt-TextFieldRoot, .settings-reference-fields .rt-SelectTrigger { border-radius: 999px; background: white; min-height: 40px; }
+.settings-reference-fields .rt-TextFieldRoot, .settings-reference-fields .rt-SelectTrigger { border-radius: 6px; background: white; min-height: 40px; }
 .settings-reference-fields .rt-Text { font-size: 16px; }
 .settings-reference-fields .rt-r-size-1 { font-size: 12px; }
 
@@ -88,7 +88,6 @@ body {
   .app-screen > footer { width: 100%; max-width: 800px; margin-inline: auto; }
   .app-screen-scroll > .auth-reference { max-width: 460px; }
 }
-.device-chrome { display: none !important; }
 
 .app-screen-body {
   flex: 1;

@@ -11,8 +11,6 @@ import { withTransaction } from '../../lib/db/transaction.helper';
 import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../lib/domain/events/event-factory';
 import { generateId } from '../../lib/db/id.helper';
-import { MessagingService } from '../messaging';
-import { MessageFlowService } from '../messaging';
 import { MembershipService } from './membership.service';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above
@@ -32,8 +30,6 @@ export class InvitesService {
     private readonly prisma: PrismaService,
     private readonly dispatcher: EventDispatcher,
     private readonly membership: MembershipService,
-    private readonly messaging: MessagingService,
-    private readonly flow: MessageFlowService,
   ) {}
 
   // ---- Send --------------------------------------------------------------
@@ -47,7 +43,7 @@ export class InvitesService {
       await this.membership.assertCommunityRole(communityId, inviterId, 'member');
     }
 
-    const results: { userId: string; status: InviteResultStatus; dmDelivered: boolean }[] = [];
+    const results: { userId: string; status: InviteResultStatus }[] = [];
     for (const inviteeId of [...new Set(inviteeIds)]) {
       results.push(await this.inviteOne(inviterId, community, inviteeId));
     }
@@ -58,9 +54,9 @@ export class InvitesService {
     inviterId: string,
     community: { id: string; name: string },
     inviteeId: string,
-  ): Promise<{ userId: string; status: InviteResultStatus; dmDelivered: boolean }> {
+  ): Promise<{ userId: string; status: InviteResultStatus }> {
     const communityId = community.id;
-    if (inviteeId === inviterId) return { userId: inviteeId, status: 'self', dmDelivered: false };
+    if (inviteeId === inviterId) return { userId: inviteeId, status: 'self' };
 
     const invitee = await this.prisma.user.findFirst({
       where: { id: inviteeId, deletedAt: null },
@@ -71,15 +67,15 @@ export class InvitesService {
       invitee.accountStatus === 'pending_deletion' ||
       invitee.accountStatus === 'suspended'
     ) {
-      return { userId: inviteeId, status: 'not_messageable', dmDelivered: false };
+      return { userId: inviteeId, status: 'not_messageable' };
     }
 
     const membership = await this.membership.getMembership(communityId, inviteeId);
     if (membership?.status === 'active') {
-      return { userId: inviteeId, status: 'already_member', dmDelivered: false };
+      return { userId: inviteeId, status: 'already_member' };
     }
     if (membership?.status === 'banned') {
-      return { userId: inviteeId, status: 'banned', dmDelivered: false };
+      return { userId: inviteeId, status: 'banned' };
     }
 
     // Create the invite row (partial unique catches a concurrent duplicate).
@@ -90,7 +86,7 @@ export class InvitesService {
       });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        return { userId: inviteeId, status: 'already_invited', dmDelivered: false };
+        return { userId: inviteeId, status: 'already_invited' };
       }
       throw err;
     }
@@ -104,34 +100,7 @@ export class InvitesService {
       }),
     );
 
-    const dmDelivered = await this.sendInviteDm(inviterId, inviteeId, community, inviteId);
-    return { userId: inviteeId, status: 'invited', dmDelivered };
-  }
-
-  /**
-   * Best-effort invite DM via Hatch messaging (dev-plan Stage 5 dependency).
-   * A blocked pair / unmessageable target fails the DM but never the invite
-   * (the invite row + notification stand). The deterministic nonce makes an
-   * endpoint retry unable to double-send.
-   */
-  private async sendInviteDm(
-    inviterId: string,
-    inviteeId: string,
-    community: { id: string; name: string },
-    inviteId: string,
-  ): Promise<boolean> {
-    try {
-      const { conversation } = await this.messaging.startDirect(inviterId, inviteeId);
-      await this.flow.sendMessage(inviterId, conversation.id, {
-        contentType: 'text',
-        contentBody: `Join me in "${community.name}" on Hatch — hatch://communities/${community.id}?invite=${inviteId}`,
-        clientGeneratedNonce: `cinvite:${inviteId}`,
-      } as any);
-      return true;
-    } catch (err) {
-      this.logger.debug(`Invite DM to ${inviteeId} skipped: ${(err as Error).message}`);
-      return false;
-    }
+    return { userId: inviteeId, status: 'invited' };
   }
 
   // ---- Respond -----------------------------------------------------------

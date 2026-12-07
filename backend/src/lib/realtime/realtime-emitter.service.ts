@@ -5,7 +5,7 @@ import { CACHE_REDIS } from '../redis/redis.provider';
 
 /**
  * The single injectable that owns all outbound WS emits (WS3.2). Exported
- * through the realtime barrel so MessagingModule and the workers emit through
+ * through the realtime barrel so feature modules and the workers emit through
  * it and never touch the raw Socket.IO `Server`.
  *
  * The gateway registers its `Server` here in `afterInit`; because the Socket.IO
@@ -50,21 +50,6 @@ export class RealtimeEmitter implements OnModuleDestroy {
     }
   }
 
-  /** Ephemeral fan-out to an open conversation (typing). Optionally exclude the sender. */
-  emitToConversation(
-    conversationId: string,
-    event: string,
-    payload: unknown,
-    exceptUserId?: string,
-  ) {
-    if (!this.server) return;
-    let channel = this.server.to(`conversation:${conversationId}`);
-    if (exceptUserId) {
-      channel = channel.except(`user:${exceptUserId}`);
-    }
-    channel.emit(event, payload);
-  }
-
   /**
    * Disconnect a user's live sockets on every API node (Redis adapter). With a
    * `sessionId` only sockets that authenticated with that session are dropped
@@ -83,12 +68,6 @@ export class RealtimeEmitter implements OnModuleDestroy {
       dropped++;
     }
     return dropped;
-  }
-
-  /** Remove a user's sockets from a conversation room (membership ended). */
-  evictFromConversation(userId: string, conversationId: string) {
-    if (!this.server) return;
-    this.server.in(`user:${userId}`).socketsLeave(`conversation:${conversationId}`);
   }
 
   /** presence:{userId} EXISTS — a user is online if any socket on any node holds presence. */

@@ -10,13 +10,13 @@ Use Node 22, npm workspaces and Docker Desktop/Engine. Python is required only w
 |---|---|
 | `backend/src/modules/` | Controllers, Zod DTOs, domain services |
 | `backend/src/lib/`, `common/`, `workers/` | Infrastructure, guards/interceptors, asynchronous effects |
-| `backend/prisma/`, `backend/test/` | Authoritative data model/migrations, isolated integration/load fixtures |
+| `backend/prisma/` | Authoritative data model/migrations |
 | `backend/ai-service/` | Private FastAPI app, extraction/adapters/provider mocks |
 | `frontend/src/features/`, `components/`, `state/` | Browser screens, UI and client lifecycle |
 | `mobile/app/`, `mobile/src/` | Expo routes and native implementations |
 | `packages/api/src/` | Shared fetch clients, hooks and response mapping |
-| `design-system/` | Native UI source, tokens, specs and verification tools |
-| `infra/`, `scripts/` | Runtime source, CI/CD (`infra/codebuild/`, `infra/terraform/modules/cicd`), QA/reliability tooling |
+| `mobile/src/ui/` | Mobile UI kit: restyle theme, tokens and atoms (formerly `design-system/`) |
+| `infra/`, `scripts/` | Local dev stack (`infra/docker`, `infra/edge`), CI scripts (`scripts/ci`), QA tooling (`scripts/qa`). The AWS Terraform/deploy scripts and the observability stack are removed (git tags `aws-infra-archive-2026-10-25`, `tooling-cleanup-2026-10-25`) |
 
 ## Environment setup
 
@@ -30,7 +30,7 @@ Copy examples to local `.env` files only if absent; do not replace existing cred
 | `SMTP_URL`, `MAIL_FROM` | OTP/reset email; default local MailHog |
 | `S3_BUCKET`, `S3_REGION`, local `S3_ENDPOINT`/keys, optional `CLOUDFRONT_DOMAIN` | Direct upload and image delivery; production task-role credentials can replace static keys |
 | `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | Private sidecar address/token; token must match its `SERVICE_TOKEN` |
-| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser **and realtime** allowlist, API/worker selection and private metrics listener. Exact origins, comma-separated. The compose stack (`NODE_ENV=staging`) defaults it to `http://localhost:${EDGE_PORT}` and refuses any other `Origin`, including on Socket.IO. Expo Go's React Native WebSocket sends its server URL as `Origin`, so add your phone-facing origin, e.g. `CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088`. Production requires it (see `docs/deployment/aws.md`). |
+| `CORS_ORIGINS`, `PROCESS_ROLE`, `METRICS_PORT` | Browser **and realtime** allowlist, API/worker selection and private metrics listener. Exact origins, comma-separated. The compose stack (`NODE_ENV=staging`) defaults it to `http://localhost:${EDGE_PORT}` and refuses any other `Origin`, including on Socket.IO. Expo Go's React Native WebSocket sends its server URL as `Origin`, so add your phone-facing origin, e.g. `CORS_ORIGINS=http://localhost:8088,http://192.168.x.y:8088`. |
 | `PUSH_DRIVER`, optional FCM/OTEL/Sentry settings | Configured push and observability; log driver is not real push delivery |
 | Browser `VITE_API_URL` and optional Google settings | API base override; normally use the Vite proxy to local API |
 | Mobile `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_WS_URL`, optional Google settings | Device-accessible API/socket hosts; public variables must never hold provider secrets |
@@ -128,7 +128,15 @@ One command brings up the production topology at small scale: edge → 2× `api`
 npm ci                                    # once (CLI uses socket.io-client for the realtime check)
 node scripts/stack/stack.mjs up --obs     # build + start everything, wait for health
 node scripts/stack/stack.mjs smoke        # 13 end-to-end checks through the edge
+node scripts/stack/stack.mjs up --fake-llm   # same, with the deterministic fake LLM in ai-service
+STACK_URL=http://localhost:8080 node scripts/stack/e2e.mjs   # multi-user product E2E
 ```
+
+**Fake LLM (local/E2E only).** `--fake-llm` adds `infra/docker/docker-compose.fake-llm.yml`, which sets `LLM_PROVIDER=fake` and `APP_ENV=development` on the sidecar. Answers come from rules over the input text (`backend/ai-service/app/fake_llm.py`) in the real response shape; PDF/PPTX extraction, Nest scoring, the publish gate and notifications stay real, so the E2E can prove a verified work goes public and a weak one does not. The sidecar refuses to start with `LLM_PROVIDER=fake` unless `APP_ENV` is `development` or `test` (`APP_ENV` defaults to `production`), never falls back to it from Groq or Bedrock, and labels it everywhere as model `fake-deterministic-v1` (`/health`, responses, stored reports, a WARNING log line per call without document text). A plain `up` returns to the real provider.
+
+**AI sidecar environment and models.** `APP_ENV` is `development`, `test`, `staging` or `production`; unset means `production`. The compose stack sets `APP_ENV=development` and the pytest suite runs as `test`; both may use the repository model defaults. `staging` and `production` refuse to start unless `GROQ_MODEL`, `GROQ_MODEL_FAST` and `GROQ_MODEL_ANALYSIS` are set explicitly: which models a deployment uses is a deployment decision, not a code default. At startup a background check asks Groq's model list whether the configured models exist for the key, and `/health` reports it under `model_check`: `ok`; `degraded` (top-level `status` too) with a reason when a model is missing or the key is rejected, logged as ERROR in staging/production and WARNING locally; `unknown` when the list cannot be fetched (network, 429, 5xx), which is retried after a minute and is not treated as invalid; `skipped` for the fake and Bedrock providers. `/health` always answers 200. `LOG_LEVEL` (default `INFO`) sets the level of the sidecar's `hatch.*` loggers, which write to stdout; each LLM call logs one `llm_usage` line with prompt, completion, reasoning and answer tokens (reasoning is part of completion; `None` when the provider does not report it). Logs never contain document text, prompts, keys or model reasoning text.
+
+**AI provider failures and recovery.** The sidecar classifies every Groq / Bedrock error (`backend/ai-service/app/provider_errors.py`) and answers with a stable `reason`: `llm_auth_failed` (401/403) and `llm_model_unavailable` (404, retired model) are provider configuration errors; `llm_request_rejected` (other 4xx) is permanent too; `llm_rate_limited` (429, `Retry-After` passed on), `llm_timeout` and `llm_unavailable` (connection failure, 5xx) are transient; `llm_invalid_output` (502) is an unusable model answer. Each failure logs one `llm_provider_error` line (reason, provider status, exception type; never the provider message). The provider SDKs make one attempt per call (`LLM_MAX_RETRIES=0`, `LLM_TIMEOUT_S=20`) because BullMQ owns retries. The verification worker (`backend/src/lib/verification/sidecar-failures.ts`) records configuration errors and rejected requests on the first attempt and fails the job with `UnrecoverableError` (still captured in the DLQ), retries invalid output once, and retries transient failures up to 3 attempts with exponential backoff from 2 s, waiting at least the provider's `Retry-After` (capped at 60 s). The run ends `failed` with that reason and the work stays unpublished. The author is told verification is temporarily unavailable and that the work is saved and private, never to update the work; web and mobile show "Verification temporarily unavailable". Once the key or the model ids are fixed, requeue the affected works from `backend/`: `npx ts-node --transpile-only scripts/requeue-provider-failures.ts` lists them (dry run, the default), `--apply` requeues them. It only touches runs that are `failed` with `llm_auth_failed` / `llm_model_unavailable` on live works, refuses to apply unless the sidecar `/health` reports `model_check` `ok` (or `skipped`; `--force` overrides), flips each run `failed → processing` and records `work.verification.requested` in one guarded transaction, so a second run requeues nothing. Options: `--reason`, `--since <iso>`, `--post <id,id>`, `--limit <n>`. Publication stays with the worker's publish gate. Résumé parsing uses the same taxonomy: configuration errors are not retried and the résumé shows `service_unavailable`.
 `npm run stack -- <command>` is the same CLI. Open <http://localhost:8080>; log in `admin@hatch.local` / `devpass123` (dev-only credentials; the hash is the committed one in `backend/.env.development`).
 
 Requirements: Docker Desktop (Windows/macOS) or Docker Engine (Linux), Node 22. First build takes several minutes (API image `npm ci`, web build); later starts reuse layers.
@@ -149,7 +157,7 @@ Presigned upload URLs are signed for one host that **both** the api container an
 | `postgres` | PostgreSQL 16 + pgvector, `pg_stat_statements` | 5433 | healthcheck, slow-query log > 500 ms |
 | `redis-cache` / `redis-queue` | LRU cache / AOF + noeviction queue | 6379 / 6380 | |
 | `minio` + `createbuckets` | S3-compatible storage, `hatch-uploads`, `hatch-backups` | 9000 / 9001 | |
-| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`) |
+| `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`backend/ai-service/.env`); `/health` shows `llm_provider`, `app_env` and `model_check` |
 | `mailhog` | SMTP catcher | 8025 | OTP emails |
 | `prometheus`, `alertmanager`, `tempo`, `grafana`, exporters | `--obs` | 9090, 9093, 3200, **3001** | api/worker replicas discovered via DNS; postgres/redis exporters |
 
@@ -184,7 +192,7 @@ Includes a real presigned upload through the public MinIO address and a WebSocke
 | Stop cache Redis | 100 % | limiter fails open; caches miss | immediate |
 | Stop queue Redis | 100 % | writes ~3 s (enqueue deadline), events held in SQL outbox, `/ready` 503 | outbox drains on return |
 | Stop MinIO | 100 % | feed/post path unaffected; upload completion 503 | immediate |
-| Stop AI sidecar | 100 % | verification ends `failed/sidecar_unavailable` | immediate |
+| Stop AI sidecar | 100 % | verification ends `failed/sidecar_unavailable` after 3 attempts | immediate |
 | **Stop PostgreSQL** | 40–76 % (503 at ~40/s, **0 hard failures**) | fail-fast 503 within the pooler wait bound; sessions preserved | **1–2 s** after DB is back |
 
 Two real defects were found by these drills and fixed here: (1) PgBouncer's default 120 s `query_wait_timeout` turned a database outage into hung requests (no 503s for ~12 s) → bounded waits; (2) the compose k6 service pointed at the edge root, so the load test measured the SPA fallback and reported a perfect result → `BASE_URL` fixed and the k6 check now requires `application/json`.
@@ -212,30 +220,19 @@ Single AZ; no TLS; MinIO instead of S3/CloudFront (so `NODE_ENV=staging` — `pr
 
 Run commands from the directory shown; use separate commands so one failure is not hidden by a later successful command in PowerShell.
 
+**Automated tests are removed for now.** The unit, integration, end-to-end and AI test suites (and the Jest, Vitest and Playwright configs) were removed on 25 Oct 2026 while the app's workflow is being redesigned; they are in git under the tag `tests-archive-2026-10-25`. Restore them with `git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts frontend/src frontend/e2e frontend/vitest.config.js frontend/playwright.config.js backend/ai-service/tests` (restore only the files you need; the application code in those folders has moved on) and put the `test` scripts back in `backend/package.json` and `frontend/package.json`. The checks that remain are typecheck, lint, builds, the backend `node --test` suite (`backend/test`: provider failure handling), the ai-service pytest suite (`backend/ai-service/tests`), the `@hatch/api` route contract and mapper tests, the mobile contrast check, the release-bundle guards and the secret scan.
+
 | Directory | Commands / intent |
 |---|---|
-| `backend/` | `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` |
-| `backend/` | `npm run test:integration` — Testcontainers, actual migrations and isolated SQL/cache/queue services |
-| `frontend/` | `npm run lint`, `npm test`, `npm run build`, `npm run e2e` |
+| `backend/` | `npm run typecheck`, `npm run lint`, `npm run build`, `npm test` (verification failure handling and the requeue command; the BullMQ retry cases need the queue Redis on 6380 and are skipped without it) |
+| `frontend/` | `npm run lint`, `npm run build` |
 | `mobile/` | `npm run typecheck`; `npx expo export --platform web --platform android --output-dir ../.local/exports` |
-| `design-system/` | `npm run verify`, `npm run lint`, `npm run test:visual` when golden fixtures exist |
-| `backend/ai-service/` | Install `requirements.txt` plus test dependencies used in root CI; run `python -m pytest tests` with provider mocks |
+| `mobile/` | `npm run check:contrast` — WCAG AA pairs for the base and branded light/dark themes |
+| `packages/api/` | `npm run typecheck`, `npm test` (route contract + mappers) |
 | Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
 | Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
-| Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation; `node --test scripts/aws/tf.test.mjs` — Terraform wrapper tests (no AWS access). Both run in the CI `tooling` job |
+| Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation. It runs in the CI `tooling` job |
 | Root | `node scripts/stack/stack.mjs smoke|chaos|restore-drill|load` — end-to-end, fault and recovery checks on the compose stack |
-
-Focused examples use installed workspace executables:
-
-```sh
-# in backend
-node ../node_modules/jest/bin/jest.js --runInBand src/modules/profile/profile.service.spec.ts
-node ../node_modules/jest/bin/jest.js --config jest.integration.config.ts --runInBand test/integration/profile.test.ts
-# in frontend
-node ../node_modules/vitest/vitest.mjs run --maxWorkers=2
-```
-
-Rebuild `.local/reliability/web` (`expo export --platform web --output-dir ../.local/reliability/web` from `mobile/`) before the browser-journey integration suite; a stale export fails with "Unmatched Route". Run independent Docker integration suites sequentially in this workspace; shared Testcontainers cleanup can interfere across processes. Do not run timing measurements alongside CPU-heavy builds. Browser QA scripts under `scripts/qa/` often use mocked API fixtures; read each script's report scope before citing it as live integration evidence. Their `.local/` output is transient and may be overwritten.
 
 ## Coding and design workflow
 
@@ -243,9 +240,8 @@ Rebuild `.local/reliability/web` (`expo export --platform web --output-dir ../.l
 - Use DTO schemas for validation and service-level authorization. Cross-module imports go through public barrels. Do not bypass global guards to hide an auth bug.
 - Keep session/query/socket state isolated across logout/login; ensure mutations invalidate related profile/feed/community/notification views.
 - For effects that must survive retries, use transactions, operation/outbox records and effect-specific receipts. A Redis claim alone is not proof of a completed external effect.
-- Before modifying native UI components, read [the registry](../design-system/INDEX.md), relevant [atom/component specs](../design-system/specs/), and [token dictionary](../design-system/tokens/tokens.md). Specs are machine-readable build inputs; retain their frontmatter and paths.
-- Edit `design-system/tokens/tokens.json`, regenerate primitives, use semantic tokens in component source, compose existing atoms, and cover loading/empty/error/overflow states. New components need a spec before implementation. Use accessible controls and at least 44-point touch targets.
-- `npm run verify` rebuilds tokens/registry, typechecks, lints token use, validates spec/code contracts and checks contrast. Inspect generated diffs. `INDEX.md` contains generator-owned sections.
+- Native UI lives in `mobile/src/ui` (theme, tokens, atoms) with brand overrides in `mobile/src/brand/brandTheme.ts`. `mobile/src/ui/theme/tokens.ts` is the hand-maintained source of colours, spacing and text variants; use semantic theme keys in components, compose existing atoms, and cover loading/empty/error/overflow states. Use accessible controls and at least 44-point touch targets.
+- After changing a colour, run `npm run check:contrast -w mobile`. The former design-system specs, registry and token generator were removed on 7 Nov 2026 (git history before `d7bf223`).
 - Component acceptance also requires frontmatter/anatomy/token/state coverage, a matching export, registry/gallery inclusion, Dynamic Type/reduced-motion support, and visual comparisons. The historical UI target was at most 2% pixel deviation with golden fixtures; a ready harness without captured fixtures does not meet that target.
 - Reference screen assets/inventory support comparisons; no pixel-accuracy claim is valid without actual comparisons. Graphik is licensed and absent; current Inter fallback is deliberate.
 - Git: `main` is the integration branch; work on a short-lived branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request so CI runs. Conventional-commit messages (`feat:`, `fix:`, `docs:`, `chore:`). Do not push to `main` directly once branch protection is on; releases are tags `vX.Y.Z` (which trigger the gated CD). Consult `backend/AGENTS.md` for agent-specific rules.
@@ -264,21 +260,15 @@ Rebuild `.local/reliability/web` (`expo export --platform web --output-dir ../.l
 | Socket data stale | Account-bound connection, reconnect history, server persistence and invalidated query keys |
 | Build spawning denied / resource timeout | Check execution permissions and reduce concurrent workers; a test not executed is not a pass |
 
-Do not paste secrets into logs. The API uses redacted Pino logging and request IDs. Optional local monitoring:
-
-```sh
-docker compose -f infra/docker/docker-compose.yml --profile observability up -d
-```
-
-Grafana 3001, Prometheus 9090, Alertmanager 9093, Tempo 3200/OTLP 4318. The default combined API/worker process exposes metrics on 9464; the separate worker scrape target may be down unless a worker process is actually running. Inspect `infra/observability/` for the concrete scrape and alert configuration.
+Do not paste secrets into logs. The API uses redacted Pino logging and request IDs. The local Prometheus/Grafana/Tempo observability stack (`--profile observability`, `infra/observability/`) was removed on 25 Oct 2026 along with the other dormant tooling (git tag `tooling-cleanup-2026-10-25`); the API still exposes `/metrics` (port 9464) if a scraper is pointed at it by hand.
 
 ## Build, release and recovery workflow
 
-CI/CD runs on AWS (CodeBuild + CodePipeline, Terraform module `infra/terraform/modules/cicd`), not GitHub Actions. [`infra/codebuild/ci.yml`](../infra/codebuild/ci.yml) is one batch build with an entry per job (backend image/unit/integration, AI tests, browser lint/tests/build, mobile typecheck and exports, design-system gates, Terraform fmt/validate/tfsec, secret scan, and a full-stack job that boots the compose stack, runs smoke, kills replicas under load, load-smokes and restore-drills). It runs on every pull request and on pushes to `main`/`development`, and reports one combined status to GitHub. The release pipeline re-runs it on the commit being released, waits for approval, then runs [`deploy-api.sh`](../scripts/aws/deploy-api.sh) and [`deploy-web.sh`](../scripts/aws/deploy-web.sh); see the [AWS runbook](deployment/aws.md#cicd-on-aws).
+CI is local only: `bash scripts/ci/local.sh` runs one check per changed area (backend typecheck, lint and tests, frontend lint and build, mobile typecheck, web and Android exports and the release-bundle guard and contrast check, `@hatch/api` typecheck and tests, docs and scripts, secret scan), picking the areas changed against `origin/development`. `--install-hook` installs it as a `pre-push` git hook so it runs automatically before every push. GitHub Actions (`ci.yml`, `image.yml`) was removed on 25 Oct 2026 — the account's $0 usage budget blocked every job before it could start (archived under git tag `github-actions-archive-2026-10-25`). There are no test suites at the moment (see above) and no deployment pipeline: the project is in development only.
 
 The API Dockerfile builds with `backend/` context and its lockfile. Build locally with `docker build -f infra/docker/Dockerfile.api -t hatch-api:local backend`. Expo export checks bundles; it does not create an installed Android app or establish real-device readiness.
 
-Before any approved release: build/test the final candidate, record immutable digests/migration version, verify production config without exposing secrets, review Terraform plan, and execute the [release checklist](QUALITY.md#release-checklist). Public client hosting/build distribution requires its own selected provider and production configuration.
+Before any approved release: build/test the final candidate, record immutable digests/migration version, verify production config without exposing secrets, review the infrastructure plan, and execute the [release checklist](QUALITY.md#release-checklist). Public client hosting/build distribution requires its own selected provider and production configuration.
 
 Operational diagnostics should first inspect readiness, API errors, queue depth/age, pending outbox and dead letters without changing data. Restore drills use a fresh isolated database/bucket and compare records/object bytes plus user journeys. Rollback must use a previously verified compatible artifact and account for additive migrations. RTO/RPO, provider backup retention, on-call routing and queue-loss reconciliation are not yet accepted production guarantees. `backend/scripts/` contains debugging, DLQ/reliability and load tools; inspect each tool before executing it against shared services.
 
@@ -291,12 +281,13 @@ These are investigation steps, not authorization to mutate production. Record th
 | API down / high 5xx | `/api/v1/ready`, process/service events, dependencies and sanitized logs | Compare with last known good artifact; rollback only after approval and compatibility review |
 | API latency | Per-route RED traces, DB pool/query time, CPU, external calls | Identify the bottleneck before scaling; record p95/p99 and data/request mix |
 | Queue backlog / worker down | Worker process role, Redis connectivity/memory, oldest job and pending outbox age | Restore connectivity/consumer first; approved scaling must preserve receipt/cutover assumptions |
+| AI provider key / model broken | Sidecar `/health` `model_check`, `llm_provider_error` log lines, runs `failed` with `llm_auth_failed` / `llm_model_unavailable` | Fix the key or the `GROQ_MODEL*` ids, wait for `model_check` `ok`, then `npx ts-node --transpile-only scripts/requeue-provider-failures.ts` (dry run) and `--apply` |
 | Dead letters | From `backend/`, `npx ts-node scripts/replay-dlq.ts --list`; inspect error cause and source state | Replay only scoped events whose effects can safely retry; never blindly purge or replay everything |
 | Socket storm / missing history | Active connection count, account isolation, reconnect rate and persisted message history | Recover history from SQL; confirm client backoff and server limits before changing capacity |
 | Counter drift | Current source rows versus derived counters, receipt and reconciliation evidence | Investigate missing/duplicate effects; source reconciliation and receipt rollout require a reviewed plan |
 | Redis memory / queue loss | Distinguish LRU cache from noeviction queue; persistence, volume and backlog | Cache loss is harmless. For queue loss run `npx ts-node scripts/replay-outbox.ts --since <loss time − 5 min>` (dry run), then `--apply`: it re-delivers outbox rows and consumers are replay-safe |
 | Media failure | Presign/complete status, ownership/readiness, signature host, bucket/CORS and object bytes | Fix the identified configuration/lifecycle issue; preserve objects while diagnosing |
 
-Alert thresholds are implemented in `infra/observability/alerts.yml`; provider SLOs and whole-app performance targets have not been operationally accepted. A repository-relative runbook annotation must be turned into a reachable documentation URL when configuring real alert delivery.
+Alert thresholds (now archived with the rest of the observability stack, git tag `tooling-cleanup-2026-10-25`) lived in `infra/observability/alerts.yml`; provider SLOs and whole-app performance targets have not been operationally accepted. A repository-relative runbook annotation must be turned into a reachable documentation URL when configuring real alert delivery.
 
 Production deployment, credential changes, destructive operations, billing/DNS/infrastructure changes and commit/push require explicit authorization. This document describes the workflow; it does not supply that authorization.

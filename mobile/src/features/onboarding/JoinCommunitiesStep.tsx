@@ -1,6 +1,6 @@
 import { Image, Pressable, View, useWindowDimensions } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, CheckGlyph, ONB } from './onbUi'
 import { ONBOARDING_COMMUNITIES, type OnboardingCommunity } from '../../data/onboardingData'
 import type { StepProps } from './types'
@@ -42,7 +42,7 @@ function CommunityCard({ c, joined, onToggle }: { c: OnboardingCommunity; joined
   const { width } = useWindowDimensions()
   const inner = width - 32 - 3
   return (
-    <View style={{ borderRadius: 16, borderWidth: 1.5, borderColor: c.color + '4d', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+    <View style={{ borderRadius: 8, borderWidth: 1.5, borderColor: c.color + '4d', backgroundColor: '#ffffff', overflow: 'hidden' }}>
       <Image source={c.photo} style={{ width: inner, height: (inner * 198) / 521 }} resizeMode="stretch" />
       <View style={{ paddingHorizontal: 16, paddingBottom: 16.5 }}>
         <Text style={{ fontSize: 19.5, lineHeight: 28, fontFamily: 'Graphik-Semibold', color: ONB.dark, marginTop: 5 }}>{c.name}</Text>
@@ -61,7 +61,7 @@ function CommunityCard({ c, joined, onToggle }: { c: OnboardingCommunity; joined
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10.5 }}>
           {c.tags.map((t) => (
-            <View key={t} style={{ height: 20, paddingHorizontal: 10, borderRadius: 10, backgroundColor: ONB.chipBg, borderWidth: 1, borderColor: ONB.chipBorder, justifyContent: 'center' }}>
+            <View key={t} style={{ height: 20, paddingHorizontal: 10, borderRadius: 8, backgroundColor: ONB.chipBg, borderWidth: 1, borderColor: ONB.chipBorder, justifyContent: 'center' }}>
               <Text style={{ fontSize: 12, color: ONB.subtle }}>{t}</Text>
             </View>
           ))}
@@ -79,7 +79,7 @@ function CommunityCard({ c, joined, onToggle }: { c: OnboardingCommunity; joined
           style={{
             marginTop: 25.5,
             height: 39.5,
-            borderRadius: 999,
+            borderRadius: 6,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',

@@ -24,7 +24,7 @@ function List() {
           style={{
             borderWidth: 1,
             borderColor: C.line,
-            borderRadius: 20,
+            borderRadius: 6,
             overflow: "hidden",
           }}
         >

@@ -16,16 +16,11 @@ export type DomainEventType =
   | 'experience.added'
   | 'user.topics_set'
   | 'community.joined'
-  // Stage 2: Connections
-  | 'connection.requested'
-  | 'connection.accepted'
-  | 'connection.removed'
   | 'user.blocked'
   // Stage 3: Content lifecycle
   | 'post.published'
   | 'post.updated'
   | 'post.deleted'
-  | 'blog.published'
   // Vinden V1 — a work is SUBMITTED (author pressed Publish) and now sits in
   // `pending_verification`. Routed to VERIFICATION only: nothing world-facing
   // may react to a work that is not live yet.
@@ -34,16 +29,11 @@ export type DomainEventType =
   // once the report clears the threshold and the post flips to `published`
   // (activity log distinguishes work vs post; search/match index off this).
   | 'work.published'
-  // Stage 3: Engagement. `post.liked` fires ONLY on a genuinely new reaction
-  // (payload.isNewReaction); changing a reaction type does not re-increment.
-  | 'post.liked'
-  | 'post.unliked'
+  // Engagement (works and job shares carry no likes or reposts).
   | 'comment.added' // canonical comment-created event (drives count + notify + activity)
   | 'comment.liked'
   | 'comment.unliked'
   | 'comment.deleted'
-  | 'post.reposted'
-  | 'post.unreposted'
   | 'post.saved'
   | 'post.unsaved'
   | 'post.shared'
@@ -51,17 +41,6 @@ export type DomainEventType =
   | 'mention.created'
   // Stage 3: Search
   | 'search.reindex'
-  // Stage 4: Messaging & Real-time
-  // `message.sent` payload: { conversationId, conversationType, senderId,
-  //   recipientIds: string[], preview: string } — the push worker never
-  //   re-queries participants.
-  // `conversation.created` payload: { conversationType, communityId?, memberIds }.
-  // `conversation.member_added`/`_removed` payload: { conversationId, userId (target), title? }.
-  | 'message.sent'
-  | 'message.deleted'
-  | 'conversation.created'
-  | 'conversation.member_added'
-  | 'conversation.member_removed'
   // Stage 5: Communities (full module)
   // `community.joined` (Stage 2) stays the canonical member-join event — every
   //   join path (onboarding, self-join, invite-accept, request-approve) emits it.
@@ -89,22 +68,6 @@ export type DomainEventType =
   // Reports the community itself; filed unscoped (community_id null) so it does
   // not surface in the reported community's own moderator panel.
   | 'community.reported'
-  // Stage 6: Events
-  // All event.* carry payload.eventId (== entity_id), payload.eventTitle, and
-  //   payload.communityId (null for standalone) so workers never re-query for
-  //   display text or analytics scoping.
-  // event.rsvp carries payload.targetUserId (creator — single-recipient arm).
-  // event.updated carries payload.changedFields: string[] (major-change notify).
-  // event.created / event.updated / event.cancelled / event.reminder fan out to
-  //   UNBOUNDED recipient sets (community members / attendees) — the worker
-  //   queries recipients at consume time in batches; ids never ride the payload.
-  | 'event.created'
-  | 'event.updated' // major change only (start/end/venue/meeting_url)
-  | 'event.cancelled'
-  | 'event.rsvp'
-  | 'event.withdrawn'
-  | 'event.reminder' // emitted by the SCHEDULER worker at start_at − 24h
-  | 'event.reported'
   // Stage 7: Jobs & ATS
   // application.submitted payload: { applicationId, jobId (== entity_id),
   //   roleTitle, companyId, companyName, applicantId,

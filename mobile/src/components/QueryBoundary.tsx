@@ -1,6 +1,6 @@
 import { Component, Suspense, type ReactNode } from 'react'
 import { QueryErrorResetBoundary } from '@tanstack/react-query'
-import { Box, Text, Button, Spinner } from '@hatch/ui'
+import { Box, Text, Button, Spinner } from '../ui'
 import { ApiError } from '../services/ApiError'
 
 type ErrorBoundaryProps = {

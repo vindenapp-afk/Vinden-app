@@ -1,7 +1,7 @@
 import { Alert, Pressable, ScrollView } from 'react-native'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Box, Text, IconButton, Button, Badge, Tag } from '@hatch/ui'
+import { Box, Text, IconButton, Button, Badge, Tag } from '../../ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import { useJobPanel, useJobPanelActions } from '../../services/recruiting.hooks'
 import { PANEL_TABS, PANEL_WINDOWS, jobStatusMeta, postedLabel } from '../../services/recruiting'

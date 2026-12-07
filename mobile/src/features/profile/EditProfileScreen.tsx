@@ -290,7 +290,7 @@ function Editor({ username }: { username: string }) {
                 key={e.id}
                 style={{
                   padding: 12,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   borderWidth: 1,
                   borderColor: C.line,
                   gap: 8,
@@ -356,7 +356,7 @@ function Editor({ username }: { username: string }) {
                 key={e.id}
                 style={{
                   padding: 12,
-                  borderRadius: 12,
+                  borderRadius: 8,
                   borderWidth: 1,
                   borderColor: C.line,
                   gap: 8,

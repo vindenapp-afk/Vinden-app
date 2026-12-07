@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import { Text } from '@hatch/ui'
+import { Text } from '../../ui'
 import { OnbScreen, Chip, ChipWrap, SearchGlyph, ONB } from './onbUi'
 import { PillField } from '../auth/PillField'
 import { INTERESTS } from '../../data/onboardingData'

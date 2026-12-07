@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@shopify/restyle'
-import { Box, Text } from '@hatch/ui'
+import { Box, Text } from '../../ui'
 import { VindenProvider as HatchProvider } from '../../brand/VindenProvider'
 import { BRAND } from '../../brand/palette'
-import type { Theme } from '@hatch/ui'
+import { T } from '../../brand/tokens'
+import type { Theme } from '../../ui'
 
 /**
  * Shared layout for the auth screens, measured against the Figma export
@@ -22,8 +23,8 @@ export const AUTH = {
 } as const
 
 export const AUTH_COLORS = {
-  subtitle: '#60646c',
-  subtle: '#80838d',
+  subtitle: T.ink2,
+  subtle: T.ink3,
   link: BRAND.blue,
   errorText: '#e5484d',
   errorBorder: '#f1a5a8',
@@ -61,7 +62,7 @@ export function AuthScreen({ title, subtitle, large, compactSubtitle, children, 
           }}
         >
           <Box alignItems="center">
-            <Image source={require('../../../assets/brand/vinden-sunrise.png')} accessibilityLabel="Vinden Sunrise" style={{ width: AUTH.logo, height: AUTH.logo, borderRadius: 16 }} />
+            <Image source={require('../../../assets/brand/vinden-sunrise.png')} accessibilityLabel="Vinden Sunrise" style={{ width: AUTH.logo, height: AUTH.logo, borderRadius: 8 }} />
             <Text
               style={{
                 fontSize: large ? 24 : 20,
@@ -120,7 +121,7 @@ export function PillButton({
       onPress={onPress}
       style={{
         height,
-        borderRadius: 999,
+        borderRadius: 6,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: disabled ? theme.colors.surfaceHover : tone === 'success' ? AUTH_COLORS.successBg : theme.colors.accent,

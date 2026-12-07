@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { FIcon } from "../../components/FIcon";
 import {
@@ -143,7 +143,7 @@ function CommunitiesView() {
               style={{
                 borderWidth: 1,
                 borderColor: c.coverColor + "55",
-                borderRadius: 24,
+                borderRadius: 6,
                 overflow: "hidden",
               }}
             >
@@ -206,7 +206,7 @@ function CommunitiesView() {
                     }
                     style={{
                       height: 40,
-                      borderRadius: 20,
+                      borderRadius: 6,
                       backgroundColor: c.coverColor,
                       alignItems: "center",
                       justifyContent: "center",

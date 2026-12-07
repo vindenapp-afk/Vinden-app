@@ -130,7 +130,7 @@ export function useCommunity(id: string) {
   });
 }
 
-/** Community-scoped feed — same DTO/mapper as the home feed. Suspense, infinite. */
+/** Community-scoped feed of work and job cards. Suspense, infinite. */
 export function useCommunityFeed(id: string) {
   const client = useApi();
   return useSuspenseInfiniteQuery({

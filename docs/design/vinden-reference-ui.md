@@ -15,11 +15,11 @@ The user supplied `hatch all` and `Vinden Brand Pitch.pdf` on 17 October 2026. T
 
 Native uses the Sunrise artwork exported directly from page 8 of the pitch into a 1024×1024 PNG. Web uses a scalable SVG rendition of the page 11 Horizon mark, paired with a lowercase heavy wordmark. The SVG is bundled and also used for the favicon; no external image service or font fetch is needed. The pitch's wordmark font was not supplied as an editable font, so the bundled Inter Bold is used for live wordmark text.
 
-App-owned native branding lives in `mobile/src/brand`. It wraps the existing design-system theme without changing shared primitives, package identifiers, URL schemes, API payloads, stored tokens, or service keys such as `hatch` and `isHatchPro`. Status colours remain distinct from the brand palette. Visible product copy now says Vinden.
+App-owned native branding lives in `mobile/src/brand`. It wraps the UI kit theme in `mobile/src/ui` without changing its primitives, package identifiers, URL schemes, API payloads, stored tokens, or service keys such as `hatch` and `isHatchPro`. Status colours remain distinct from the brand palette. Visible product copy now says Vinden.
 
 ## Reference coverage
 
-[The inventory](vinden-reference-inventory.json) records all 408 distinct PNG exports, dimensions, SHA-256 hashes, and their relevant implementation directories. The source folder contains 454 PNG files, including duplicates, as well as icons, photos and design tokens. Assets are used selectively in the bundled app rather than shipping the complete design export.
+The reference inventory (408 distinct PNG exports with dimensions, SHA-256 hashes and implementation directories) was removed from the repo on 24 Oct 2026; it is in git history (`docs/design/vinden-reference-inventory.json`). The source folder contains 454 PNG files, including duplicates, as well as icons, photos and design tokens. Assets are used selectively in the bundled app rather than shipping the complete design export.
 
 | Reference group | Distinct PNGs | Existing implementation and this update |
 | --- | ---: | --- |
@@ -35,13 +35,9 @@ App-owned native branding lives in `mobile/src/brand`. It wraps the existing des
 
 Desktop screens now have persistent navigation for Home, Community, Events, Work, Jobs, Messages, Notifications, Search, Profile and Settings, plus real create-post/add-work links. Below 1024px the five-tab reference navigation remains. Auth gains the pitch's dawn story on desktop while keeping the compact phone form.
 
-![Vinden web authentication with the Horizon identity](vinden-auth-desktop.png)
-
-![The My Work library at phone width](vinden-work-library.png)
-
 ## Functional boundaries
 
-The inventory maps reference areas to code; it does **not** certify pixel parity for every exported modal, state or role. Podcast/product publishing now has client composers and additive backend persistence. Web billing and profile integrations have real server adapters and honest unconfigured states; their provider activation is deferred. Apple sign-in, campus representative services, and published legal documents still require services or approved content. They are not enabled with simulated success. Advanced settings has no specified design in the source export. Existing email-code and EAS verification limitations are documented in the [staging report](../deployment/staging-client-validation-2026-10-16.md).
+The inventory maps reference areas to code; it does **not** certify pixel parity for every exported modal, state or role. Podcast/product publishing now has client composers and additive backend persistence. Web billing and profile integrations have real server adapters and honest unconfigured states; their provider activation is deferred. Apple sign-in, campus representative services, and published legal documents still require services or approved content. They are not enabled with simulated success. Advanced settings has no specified design in the source export. Existing email-code and EAS verification limitations were documented in the staging client-validation report (removed 24 Oct 2026; in git history as `docs/deployment/staging-client-validation-2026-10-16.md`).
 
 ## Validation
 
@@ -53,11 +49,9 @@ The follow-up scope explicitly authorizes backend/schema changes: additive publi
 
 ## Follow-up validation (2026-10-17)
 
-The existing Play package was `com.hatch.android.app`, per the owner (superseded 2026-10-18: Android now uses `com.vindenapp.app` as a new listing; see the [Android runbook](../deployment/android.md)). Expo login,
-project creation/linking and preview endpoint configuration succeeded; see the
-[Android runbook](../deployment/android.md). Play signing verification is deferred
+The existing Play package was `com.hatch.android.app`, per the owner (superseded 2026-10-18: Android now uses `com.vindenapp.app` as a new listing; the Android release runbook was removed when deployment work stopped, see git history). Play signing verification is deferred
 by the owner. Billing activation/prices and legal publication are also deferred.
-OAuth provider configuration is handed off in the [Claude prompt](../deployment/claude-integrations-handoff.md).
+OAuth provider configuration is covered in [google-oauth](../google-oauth.md). The one-off Claude handoff prompt was removed 24 Oct 2026 (git history: `docs/deployment/claude-integrations-handoff.md`).
 
 Backend publication/billing/integration unit tests: 16 passed. Web regression
 suite: 158 passed; production web build and backend/mobile typechecks passed.

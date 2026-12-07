@@ -20,8 +20,6 @@ export const createCommunitySchema = z.object({
   postingAccess: postingAccess.default('everyone'),
   profileMediaId: z.string().uuid().optional(),
   coverMediaId: z.string().uuid().optional(),
-  eventsEnabled: z.boolean().optional(),
-  eventAccess: featureAccess.optional(),
   discussionsEnabled: z.boolean().optional(),
   discussionAccess: featureAccess.optional(),
   tags: z.array(tagField).max(10).optional(),
@@ -43,8 +41,6 @@ export const updateCommunitySchema = z
     postingAccess: postingAccess.optional(),
     profileMediaId: z.string().uuid().nullable().optional(),
     coverMediaId: z.string().uuid().nullable().optional(),
-    eventsEnabled: z.boolean().optional(),
-    eventAccess: featureAccess.optional(),
     discussionsEnabled: z.boolean().optional(),
     discussionAccess: featureAccess.optional(),
   })

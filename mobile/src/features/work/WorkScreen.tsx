@@ -1,12 +1,12 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
-import { Text } from "@hatch/ui";
+import { Text } from "../../ui";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../state/AuthProvider";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";
 import { FIcon } from "../../components/FIcon";
+import { AppHeader } from "../../components/AppHeader";
 import { useWorkFeed, useWorkLibrary } from "../../services/works.hooks";
 import { WORK_SORTS, formatWorkCount } from "../../services/works";
 import {
@@ -60,7 +60,7 @@ function Card({ work }: { work: any }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: 24 }}>
         <View
           style={{
-            borderRadius: 20,
+            borderRadius: 6,
             borderWidth: 1,
             borderColor: C.line,
             paddingHorizontal: 12,
@@ -177,8 +177,7 @@ function Library({ tab, search, username, onExplore }: any) {
   );
 }
 export default function WorkScreen() {
-  const { user } = useAuth(),
-    i = useSafeAreaInsets();
+  const { user } = useAuth();
   const [tab, setTab] = useState("discover"),
     [scope, setScope] = useState("discover"),
     [sort, setSort] = useState("recommended"),
@@ -186,7 +185,8 @@ export default function WorkScreen() {
     [showSearch, setShowSearch] = useState(false),
     [search, setSearch] = useState("");
   return (
-    <View style={{ flex: 1, backgroundColor: "white", paddingTop: i.top }}>
+    <View style={{ flex: 1, backgroundColor: "white" }}>
+      <AppHeader />
       <View
         style={{
           height: 49,
@@ -268,7 +268,6 @@ export default function WorkScreen() {
             >
               {[
                 { key: "discover", label: "All" },
-                { key: "following", label: "Following" },
                 { key: "communities", label: "My Communities" },
               ].map((s) => (
                 <Pressable
@@ -279,7 +278,7 @@ export default function WorkScreen() {
                   style={{
                     paddingHorizontal: 10,
                     paddingVertical: 4,
-                    borderRadius: 20,
+                    borderRadius: 6,
                     backgroundColor: scope === s.key ? "#eef4ff" : C.gray,
                     borderWidth: 1,
                     borderColor: scope === s.key ? "#b4caff" : C.line,

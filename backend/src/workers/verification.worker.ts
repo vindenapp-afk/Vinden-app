@@ -5,7 +5,6 @@ import { Job } from 'bullmq';
 import { QUEUES } from '../lib/queue/queues';
 import { DomainEvent } from '../lib/domain/events/event-envelope';
 import { PrismaService } from '../lib/db/prisma.service';
-import { StorageService } from '../lib/storage/storage.service';
 import { HatchConfigService } from '../lib/config/config.service';
 import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../lib/domain/events/event-factory';
@@ -16,7 +15,6 @@ import {
   GdriveVerifyPayload,
   GithubVerifyPayload,
   MediumVerifyPayload,
-  PdfVerifyPayload,
   scoreDribbble,
   scoreGithub,
   scoreMedium,
@@ -30,8 +28,19 @@ import {
   SkillScoreEntry,
 } from '../lib/verification/skills';
 import { selectVerificationSource, startVerificationRun } from '../lib/verification/source';
+import { GITHUB_RECONNECT_REASON, isVerificationFinal } from '../lib/verification/submission-lock';
+import { GithubService } from '../lib/github';
+import { DomainException } from '../common/exceptions/domain.exception';
 import { VERIFIED_THRESHOLD } from '../lib/verification/constants';
 import { MAX_WORK_SKILLS } from '../lib/work/work.constants';
+import {
+  classifySidecarFailure,
+  exhaustedReason,
+  SidecarFailure,
+  SidecarPermanentError,
+  SidecarRetryableError,
+  verificationBackoff,
+} from '../lib/verification/sidecar-failures';
 
 // Github path now also downloads a code-sample tarball + sends larger prompts.
 const SIDECAR_TIMEOUT_MS = 120_000;
@@ -42,8 +51,11 @@ const SIDECAR_TIMEOUT_MS = 120_000;
 // (e.g. "MIT License" scoring 30) never land on the card.
 const VERIFIED_SKILL_MIN_SCORE = 61;
 
-// Sidecar 422 reasons are terminal (no retry). Everything else throws → BullMQ
-// retries (3 attempts, exponential backoff) → onFailed marks `failed`.
+// Sidecar 422 reasons are terminal (no retry). Other failures follow the
+// provider error taxonomy in lib/verification/sidecar-failures.ts: provider
+// configuration errors and rejected requests fail at once (UnrecoverableError),
+// invalid model output gets one retry, transient ones ride BullMQ retries
+// (3 attempts, exponential backoff or Retry-After) → onFailed marks `failed`.
 const UNVERIFIABLE_REASONS = new Set([
   'invalid_repo_url',
   'repo_not_accessible',
@@ -65,6 +77,8 @@ const UNVERIFIABLE_REASONS = new Set([
   'invalid_dribbble_profile_url',
   'dribbble_profile_not_accessible',
   'dribbble_no_extractable_text',
+  // One-time GitHub submission: the locked commit is gone (force-pushed away).
+  'commit_not_found',
 ]);
 
 /**
@@ -83,7 +97,12 @@ const UNVERIFIABLE_REASONS = new Set([
  * failed, unverifiable, no source at all — leaves it unpublished so the author
  * can fix the work and re-submit.
  */
-@Processor(QUEUES.VERIFICATION, { concurrency: 2 })
+@Processor(QUEUES.VERIFICATION, {
+  concurrency: 2,
+  // The queue's backoff type is 'verification' (queue.module): exponential,
+  // stretched to the provider's Retry-After on a 429.
+  settings: { backoffStrategy: verificationBackoff },
+})
 export class VerificationWorker extends IdempotentEventHandler {
   private readonly logger = new Logger(VerificationWorker.name);
 
@@ -93,14 +112,35 @@ export class VerificationWorker extends IdempotentEventHandler {
 
   constructor(
     private prisma: PrismaService,
-    private storage: StorageService,
     private config: HatchConfigService,
     private dispatcher: EventDispatcher,
+    private github: GithubService,
   ) {
     super();
   }
 
-  async handle(event: DomainEvent): Promise<void> {
+  /**
+   * The author's GitHub token for a submission run. Null when the run was
+   * closed instead (access gone: the author must reconnect). GitHub being
+   * unreachable is retried like any other transient failure.
+   */
+  private async githubToken(postId: string, authorId: string): Promise<string | null> {
+    try {
+      return await this.github.getAccessToken(authorId);
+    } catch (e) {
+      if (e instanceof DomainException && e.code === 'github_unavailable') {
+        throw new SidecarRetryableError('github_unavailable');
+      }
+      const reason =
+        e instanceof DomainException && e.code === 'github_not_configured'
+          ? 'github_not_configured'
+          : GITHUB_RECONNECT_REASON;
+      await this.markTerminal(postId, 'failed', reason, authorId);
+      return null;
+    }
+  }
+
+  async handle(event: DomainEvent, job?: Job<DomainEvent>): Promise<void> {
     if (event.type === 'work.submitted') return this.autoRequest(event);
     if (event.type !== 'work.verification.requested') return;
     const { postId } = (event.payload ?? {}) as { postId?: string };
@@ -145,10 +185,28 @@ export class VerificationWorker extends IdempotentEventHandler {
 
     let res: Response;
     if (row.sourceType === 'github') {
-      res = await this.callSidecar('/v1/verify/github', {
-        repo_url: row.sourceRef,
-        claimed_skills: claimedSkills,
+      // One-time submission: read the locked commit with the author's token
+      // (private repositories too). Legacy works without a submission keep the
+      // anonymous public read of the default branch.
+      const submission = await this.prisma.workSubmission.findUnique({
+        where: { postId },
+        select: { repoUrl: true, commitSha: true },
       });
+      if (submission) {
+        const token = await this.githubToken(postId, post.authorId);
+        if (token === null) return;
+        res = await this.callSidecar('/v1/verify/github', {
+          repo_url: submission.repoUrl,
+          ref: submission.commitSha,
+          access_token: token,
+          claimed_skills: claimedSkills,
+        });
+      } else {
+        res = await this.callSidecar('/v1/verify/github', {
+          repo_url: row.sourceRef,
+          claimed_skills: claimedSkills,
+        });
+      }
     } else if (row.sourceType === 'medium') {
       res = await this.callSidecar('/v1/verify/medium', {
         url: row.sourceRef,
@@ -173,40 +231,35 @@ export class VerificationWorker extends IdempotentEventHandler {
         claimed_skills: claimedSkills,
       });
     } else {
-      // pdf | pptx — media-backed sources share the presign + document flow.
-      const media = await this.prisma.mediaAsset.findUnique({
-        where: { id: row.sourceRef },
-        select: { storageKey: true, contentType: true },
-      });
-      if (!media) {
-        await this.markTerminal(postId, 'unverifiable', 'media_missing', post.authorId);
-        return;
-      }
-      const fileUrl = await this.storage.generatePresignedGetUrl(media.storageKey, 300);
-      res = await this.callSidecar(
-        row.sourceType === 'pptx' ? '/v1/verify/pptx' : '/v1/verify/pdf',
-        {
-          file_url: fileUrl,
-          content_type: media.contentType,
-          claimed_skills: claimedSkills,
-        },
-      );
+      // pdf | pptx: uploaded files are no longer a verification source.
+      await this.markTerminal(postId, 'unverifiable', 'unsupported_source', post.authorId);
+      return;
     }
 
     if (res.status === 422) {
       const body = await this.safeJson(res);
       const reason = this.reasonOf(body, 'unverifiable_source');
+      if (reason === 'github_token_rejected') {
+        // GitHub refused the author's token: drop it and ask them to reconnect.
+        await this.github.markRevoked(post.authorId);
+        await this.markTerminal(postId, 'failed', GITHUB_RECONNECT_REASON, post.authorId);
+        return;
+      }
       const status = UNVERIFIABLE_REASONS.has(reason) ? 'unverifiable' : 'failed';
       await this.markTerminal(postId, status, reason, post.authorId);
       return;
     }
     if (!res.ok) {
-      // 429 (GitHub rate limit) / 5xx (Groq etc.) ⇒ throw so BullMQ retries.
-      throw new Error(`vinden-service returned ${res.status}`);
+      const failure = classifySidecarFailure(
+        res.status,
+        await this.safeJson(res),
+        res.headers.get('retry-after'),
+      );
+      return this.onSidecarFailure(postId, post.authorId, failure, res.status, job);
     }
 
     const payload = await this.safeJson(res);
-    if (!payload) throw new Error('vinden-service returned unparseable JSON');
+    if (!payload) throw new SidecarRetryableError('sidecar_unavailable', null, 'unparseable JSON');
 
     let score: VerificationScore;
     let detectedSkills: string[];
@@ -265,8 +318,8 @@ export class VerificationWorker extends IdempotentEventHandler {
       detectedSkills = canonicalizeSkills(db.detected_topics ?? []);
       skillScores = canonicalizeSkillScores(db.skill_scores);
       payload.ownership = ownership;
-    } else if (row.sourceType === 'gdoc' || row.sourceType === 'gslides') {
-      // Drive owner metadata (platform API key) is the primary ownership arm;
+    } else {
+      // gdoc | gslides. Drive owner metadata (platform API key) is the primary ownership arm;
       // the exported content itself scores through the shared PDF scorer.
       const gd = payload as GdriveVerifyPayload;
       const evidence: OwnershipEvidence = {
@@ -279,19 +332,6 @@ export class VerificationWorker extends IdempotentEventHandler {
       score = scorePdf(gd, ownership);
       detectedSkills = canonicalizeSkills(gd.detected_topics ?? []);
       skillScores = canonicalizeSkillScores(gd.skill_scores);
-      payload.ownership = ownership;
-    } else {
-      // pdf | pptx — identical wire shape and scoring.
-      const pdf = payload as PdfVerifyPayload;
-      const evidence: OwnershipEvidence = {
-        kind: 'pdf',
-        metaAuthor: pdf.meta?.author ?? null,
-        extractedAuthors: pdf.extracted_authors ?? [],
-      };
-      const ownership = matchOwnership(user, evidence);
-      score = scorePdf(pdf, ownership);
-      detectedSkills = canonicalizeSkills(pdf.detected_topics ?? []);
-      skillScores = canonicalizeSkillScores(pdf.skill_scores);
       payload.ownership = ownership;
     }
 
@@ -379,6 +419,33 @@ export class VerificationWorker extends IdempotentEventHandler {
   }
 
   /**
+   * Act on a classified sidecar failure. Permanent ones are recorded on the
+   * run now and fail the job without retries (UnrecoverableError, so BullMQ
+   * neither retries nor waits for attempts to run out); the work stays
+   * unpublished. Retryable ones throw for BullMQ; onFailed records them if
+   * the retries run out.
+   */
+  private async onSidecarFailure(
+    postId: string,
+    authorId: string,
+    failure: SidecarFailure,
+    status: number,
+    job?: Job<DomainEvent>,
+  ): Promise<never> {
+    const attempt = (job?.attemptsMade ?? 0) + 1;
+    const lastAttempt = failure.decision === 'invalid_output' && attempt >= 2; // one retry
+    if (failure.decision === 'provider_config' || failure.decision === 'permanent' || lastAttempt) {
+      this.logger.warn(
+        `Verification for ${postId} failed permanently: ${failure.reason} (HTTP ${status}, attempt ${attempt}); not retried`,
+      );
+      await this.markTerminal(postId, 'failed', failure.reason, authorId);
+      throw new SidecarPermanentError(failure.reason);
+    }
+    const retryAfterMs = failure.decision === 'transient' ? failure.retryAfterMs : null;
+    throw new SidecarRetryableError(failure.reason, retryAfterMs, `HTTP ${status}`);
+  }
+
+  /**
    * Promote a work that just passed verification: `pending_verification` →
    * `published`, then emit `work.published` (activity log, search index, match
    * index). `created_at` is reset to the go-live moment so the feed's recency
@@ -439,8 +506,20 @@ export class VerificationWorker extends IdempotentEventHandler {
       select: { status: true },
     });
     if (existing?.status === 'processing') return; // a run is already in flight
+    // One-time verification: a submitted project with a result is never re-run
+    // (an edit re-submitting the work lands here).
+    if (isVerificationFinal(existing?.status)) {
+      const submitted = await this.prisma.workSubmission.findUnique({
+        where: { postId },
+        select: { postId: true },
+      });
+      if (submitted) {
+        this.logger.debug(`Work ${postId} already verified at its submitted commit; skipping`);
+        return;
+      }
+    }
 
-    const source = await selectVerificationSource(this.prisma, postId, {
+    const source = selectVerificationSource({
       githubUrl: post.portfolio.githubUrl,
       docsUrl: post.portfolio.docsUrl,
       mediumUrl: post.portfolio.mediumUrl,
@@ -526,8 +605,10 @@ export class VerificationWorker extends IdempotentEventHandler {
    * clobbered).
    */
   @OnWorkerEvent('failed')
-  async onFailed(job: Job<DomainEvent>): Promise<void> {
+  async onFailed(job: Job<DomainEvent>, err?: Error): Promise<void> {
     if (job.name !== 'work.verification.requested') return;
+    // Permanent failures were already recorded with their reason in handle().
+    if (err instanceof SidecarPermanentError) return;
     const maxAttempts = job.opts.attempts ?? 1;
     if (job.attemptsMade < maxAttempts) return; // more retries pending
     const { postId, authorId } = (job.data.payload ?? {}) as {
@@ -535,7 +616,9 @@ export class VerificationWorker extends IdempotentEventHandler {
       authorId?: string;
     };
     if (!postId) return;
-    await this.markTerminal(postId, 'failed', 'sidecar_unavailable', authorId ?? null);
+    // The last attempt's reason (llm_unavailable, llm_rate_limited, ...);
+    // 'sidecar_unavailable' when the sidecar itself could not be reached.
+    await this.markTerminal(postId, 'failed', exhaustedReason(err), authorId ?? null);
   }
 
   private async callSidecar(path: string, body: unknown): Promise<Response> {
@@ -551,7 +634,7 @@ export class VerificationWorker extends IdempotentEventHandler {
       });
     } catch (err) {
       // Network error / timeout ⇒ throw so BullMQ retries.
-      throw new Error(`vinden-service unreachable: ${(err as Error).message}`);
+      throw new SidecarRetryableError('sidecar_unavailable', null, (err as Error).name);
     }
   }
 

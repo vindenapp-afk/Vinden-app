@@ -23,6 +23,8 @@
     "./engagement": "./src/engagement.ts",
     "./feed.hooks": "./src/feed.hooks.ts",
     "./feed": "./src/feed.ts",
+    "./github.hooks": "./src/github.hooks.ts",
+    "./github": "./src/github.ts",
     "./identity.hooks": "./src/identity.hooks.ts",
     "./identity": "./src/identity.ts",
     "./jobs.hooks": "./src/jobs.hooks.ts",

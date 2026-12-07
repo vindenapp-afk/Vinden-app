@@ -30,6 +30,9 @@ import {
   SkillScoreEntry,
 } from '../lib/verification/skills';
 import { selectVerificationSource, startVerificationRun } from '../lib/verification/source';
+import { GITHUB_RECONNECT_REASON, isVerificationFinal } from '../lib/verification/submission-lock';
+import { GithubService } from '../modules/github';
+import { DomainException } from '../common/exceptions/domain.exception';
 import { VERIFIED_THRESHOLD } from '../lib/verification/constants';
 import { MAX_WORK_SKILLS } from '../lib/work/work.constants';
 import {
@@ -76,6 +79,8 @@ const UNVERIFIABLE_REASONS = new Set([
   'invalid_dribbble_profile_url',
   'dribbble_profile_not_accessible',
   'dribbble_no_extractable_text',
+  // One-time GitHub submission: the locked commit is gone (force-pushed away).
+  'commit_not_found',
 ]);
 
 /**
@@ -112,8 +117,30 @@ export class VerificationWorker extends IdempotentEventHandler {
     private storage: StorageService,
     private config: HatchConfigService,
     private dispatcher: EventDispatcher,
+    private github: GithubService,
   ) {
     super();
+  }
+
+  /**
+   * The author's GitHub token for a submission run. Null when the run was
+   * closed instead (access gone: the author must reconnect). GitHub being
+   * unreachable is retried like any other transient failure.
+   */
+  private async githubToken(postId: string, authorId: string): Promise<string | null> {
+    try {
+      return await this.github.getAccessToken(authorId);
+    } catch (e) {
+      if (e instanceof DomainException && e.code === 'github_unavailable') {
+        throw new SidecarRetryableError('github_unavailable');
+      }
+      const reason =
+        e instanceof DomainException && e.code === 'github_not_configured'
+          ? 'github_not_configured'
+          : GITHUB_RECONNECT_REASON;
+      await this.markTerminal(postId, 'failed', reason, authorId);
+      return null;
+    }
   }
 
   async handle(event: DomainEvent, job?: Job<DomainEvent>): Promise<void> {
@@ -161,10 +188,28 @@ export class VerificationWorker extends IdempotentEventHandler {
 
     let res: Response;
     if (row.sourceType === 'github') {
-      res = await this.callSidecar('/v1/verify/github', {
-        repo_url: row.sourceRef,
-        claimed_skills: claimedSkills,
+      // One-time submission: read the locked commit with the author's token
+      // (private repositories too). Legacy works without a submission keep the
+      // anonymous public read of the default branch.
+      const submission = await this.prisma.workSubmission.findUnique({
+        where: { postId },
+        select: { repoUrl: true, commitSha: true },
       });
+      if (submission) {
+        const token = await this.githubToken(postId, post.authorId);
+        if (token === null) return;
+        res = await this.callSidecar('/v1/verify/github', {
+          repo_url: submission.repoUrl,
+          ref: submission.commitSha,
+          access_token: token,
+          claimed_skills: claimedSkills,
+        });
+      } else {
+        res = await this.callSidecar('/v1/verify/github', {
+          repo_url: row.sourceRef,
+          claimed_skills: claimedSkills,
+        });
+      }
     } else if (row.sourceType === 'medium') {
       res = await this.callSidecar('/v1/verify/medium', {
         url: row.sourceRef,
@@ -213,6 +258,12 @@ export class VerificationWorker extends IdempotentEventHandler {
     if (res.status === 422) {
       const body = await this.safeJson(res);
       const reason = this.reasonOf(body, 'unverifiable_source');
+      if (reason === 'github_token_rejected') {
+        // GitHub refused the author's token: drop it and ask them to reconnect.
+        await this.github.markRevoked(post.authorId);
+        await this.markTerminal(postId, 'failed', GITHUB_RECONNECT_REASON, post.authorId);
+        return;
+      }
       const status = UNVERIFIABLE_REASONS.has(reason) ? 'unverifiable' : 'failed';
       await this.markTerminal(postId, status, reason, post.authorId);
       return;
@@ -487,6 +538,18 @@ export class VerificationWorker extends IdempotentEventHandler {
       select: { status: true },
     });
     if (existing?.status === 'processing') return; // a run is already in flight
+    // One-time verification: a submitted project with a result is never re-run
+    // (an edit re-submitting the work lands here).
+    if (isVerificationFinal(existing?.status)) {
+      const submitted = await this.prisma.workSubmission.findUnique({
+        where: { postId },
+        select: { postId: true },
+      });
+      if (submitted) {
+        this.logger.debug(`Work ${postId} already verified at its submitted commit; skipping`);
+        return;
+      }
+    }
 
     const source = selectVerificationSource({
       githubUrl: post.portfolio.githubUrl,

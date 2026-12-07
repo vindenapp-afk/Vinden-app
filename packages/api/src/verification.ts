@@ -24,6 +24,7 @@ const TEMPORARY_FAILURE_REASONS = new Set([
   'llm_unavailable',
   'github_unreachable',
   'github_rate_limited',
+  'github_unavailable',
   'sidecar_unavailable',
 ])
 

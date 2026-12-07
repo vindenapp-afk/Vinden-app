@@ -14,6 +14,7 @@ import {
   startVerificationRun,
   VerificationSource,
 } from '../../lib/verification/source';
+import { isVerificationFinal } from '../../lib/verification/submission-lock';
 import { loadVisibleWorkOr404 } from '../works';
 
 export type { VerificationSource };
@@ -72,6 +73,17 @@ export class VerificationService {
       throw new DomainException(
         'verification_in_progress',
         'A verification is already running for this work',
+        409,
+      );
+    }
+    const submission = await this.prisma.workSubmission.findUnique({
+      where: { postId },
+      select: { commitSha: true },
+    });
+    if (submission && isVerificationFinal(existing?.status)) {
+      throw new DomainException(
+        'project_already_verified',
+        `This project was verified once at commit ${submission.commitSha.slice(0, 7)}. Create a new work to verify a newer commit.`,
         409,
       );
     }

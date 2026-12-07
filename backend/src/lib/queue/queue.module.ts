@@ -16,6 +16,7 @@ import { ExportWorker } from '../../workers/export.worker';
 import { VerificationWorker } from '../../workers/verification.worker';
 import { QueueMetricsService } from './queue-metrics.service';
 import { workerProviders } from './process-role';
+import { GithubModule } from '../../modules/github';
 import {
   VERIFICATION_BACKOFF_BASE_MS,
   VERIFICATION_BACKOFF_TYPE,
@@ -106,6 +107,8 @@ function redisConnectionOptions(url: string) {
         },
       },
     ),
+    // VerificationWorker reads the author's GitHub token for submission runs.
+    GithubModule,
   ],
   providers: [
     // Always present in both roles: the event PRODUCER + queue metrics poller.

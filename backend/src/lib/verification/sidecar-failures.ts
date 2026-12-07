@@ -36,6 +36,7 @@ export const TEMPORARY_FAILURE_REASONS: ReadonlySet<string> = new Set([
   'llm_unavailable',
   'github_unreachable',
   'github_rate_limited',
+  'github_unavailable', // the author's GitHub token could not be refreshed (GitHub down)
   'sidecar_unavailable',
 ]);
 
@@ -151,6 +152,9 @@ export function exhaustedReason(err: unknown): string {
 export function verificationFailedCopy(reason: unknown): string {
   if (isProviderConfigReason(reason)) {
     return 'Verification is temporarily unavailable. Your work is saved and stays private, and we will verify it once the service is back. No action needed.';
+  }
+  if (reason === 'github_reconnect_required') {
+    return 'Vinden lost access to your GitHub repository. Reconnect GitHub in Settings, then verify the work again.';
   }
   if (typeof reason === 'string' && TEMPORARY_FAILURE_REASONS.has(reason)) {
     return 'Verification is temporarily unavailable. Your work is saved and stays private. Please try verifying again later.';

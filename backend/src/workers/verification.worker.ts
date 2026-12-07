@@ -189,7 +189,8 @@ export class VerificationWorker extends IdempotentEventHandler {
         claimed_skills: claimedSkills,
       });
     } else {
-      // pdf | pptx — media-backed sources share the presign + document flow.
+      // pdf | pptx — retired as a source (selectVerificationSource); kept so a
+      // file run already in flight when that shipped still completes.
       const media = await this.prisma.mediaAsset.findUnique({
         where: { id: row.sourceRef },
         select: { storageKey: true, contentType: true },
@@ -487,7 +488,7 @@ export class VerificationWorker extends IdempotentEventHandler {
     });
     if (existing?.status === 'processing') return; // a run is already in flight
 
-    const source = await selectVerificationSource(this.prisma, postId, {
+    const source = selectVerificationSource({
       githubUrl: post.portfolio.githubUrl,
       docsUrl: post.portfolio.docsUrl,
       mediumUrl: post.portfolio.mediumUrl,

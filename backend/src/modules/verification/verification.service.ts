@@ -35,8 +35,7 @@ export class VerificationService {
   /**
    * POST /works/:id/verification — owner-only. Source selection per §0-10:
    * `portfolio.githubUrl` wins, then `mediumUrl`, then `dribbbleUrl` (only
-   * when paired with a profile link), then `docsUrl`, then the
-   * first `file` block whose media is a PDF/PPTX; else terminal `unverifiable`
+   * when paired with a profile link), then `docsUrl`; else terminal `unverifiable`
    * + 422. Re-verify allowed from any terminal status; 409 while processing
    * (§0-12).
    */
@@ -88,7 +87,7 @@ export class VerificationService {
       await this.upsertTerminal(postId, 'unverifiable', 'no_verifiable_source');
       throw new DomainException(
         'no_verifiable_source',
-        'Add a GitHub repo, a Medium article, a Dribbble shot (with your profile link), a Google Docs/Slides link, or attach a PDF/PPTX to verify this work',
+        'Add a GitHub project, a Medium article, a Dribbble shot (with your profile link) or a Google Docs/Slides link to verify this work',
         422,
       );
     }
@@ -148,7 +147,7 @@ export class VerificationService {
     const verified = row.status === 'completed' && (row.confidence ?? 0) >= VERIFIED_THRESHOLD;
 
     // Stale: the work's CURRENT source differs from the one snapshotted at
-    // verify time (githubUrl/docsUrl edited, PDF/PPTX replaced — Appendix B).
+    // verify time (githubUrl/docsUrl edited — Appendix B).
     const portfolio = await this.prisma.portfolio.findUnique({
       where: { postId },
       select: {
@@ -166,7 +165,12 @@ export class VerificationService {
       dribbbleUrl: portfolio?.dribbbleUrl ?? null,
       dribbbleProfileUrl: portfolio?.dribbbleProfileUrl ?? null,
     });
-    const stale = row.sourceRef !== null && currentSource?.ref !== row.sourceRef;
+    // A report from a retired file source (PDF/PPTX) is not stale merely
+    // because files are no longer selected; it is stale once a new source exists.
+    const retiredFile = row.sourceType === 'pdf' || row.sourceType === 'pptx';
+    const stale =
+      row.sourceRef !== null &&
+      (currentSource ? currentSource.ref !== row.sourceRef : !retiredFile);
 
     const base = {
       postId: row.postId,
@@ -250,8 +254,8 @@ export class VerificationService {
   }
 
   /** §0-10 source selection (shared lib helper — the auto-verify worker uses it too). */
-  async selectSource(postId: string, links: SourceLinks): Promise<VerificationSource | null> {
-    return selectVerificationSource(this.prisma, postId, links);
+  async selectSource(_postId: string, links: SourceLinks): Promise<VerificationSource | null> {
+    return selectVerificationSource(links);
   }
 
   private async upsertTerminal(

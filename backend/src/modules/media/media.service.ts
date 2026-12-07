@@ -25,10 +25,9 @@ export const MEDIA_CAPS: Record<MediaKind, MediaCap> = {
       'image/jpeg',
       'image/png',
       'image/webp',
+      // PDF/PPTX work attachments were retired as verification sources
+      // (8 Dec 2026); work evidence comes from GitHub or a link.
       'video/mp4',
-      // Verifiable work attachments (PDF and PPTX sources for verification).
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     ],
   },
   company_banner: { maxBytes: 10_000_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'] },

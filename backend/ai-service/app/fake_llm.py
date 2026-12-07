@@ -134,6 +134,51 @@ def _resume(user: str) -> dict:
     }
 
 
+_FIRST_PERSON = re.compile(r"\b(I|we)\s+(built|wrote|designed|chose|decided|added|implemented|fixed|debugged|used)\b", re.I)
+
+
+def _interview_question(user: str) -> dict:
+    data = json.loads(user)
+    ev = data.get("evidence", {})
+    topic = (ev.get("technologies") or ev.get("languages") or ev.get("claimed_skills") or ["this project"])[0]
+    repo = ev.get("repo") or ev.get("title") or "the project"
+    return {
+        "question": f"In {repo}, why did you use {topic}, and what would you change if it had to scale?",
+        "focus": "technical_understanding",
+    }
+
+
+def _interview_turn(user: str) -> dict:
+    """Scores follow the answer: specifics from the evidence -> understanding,
+    first-person decisions -> ownership, length and sentences -> communication."""
+    data = json.loads(user)
+    answer = str(data.get("answer", ""))
+    ev = data.get("evidence", {})
+    terms = [t for t in (ev.get("technologies", []) + ev.get("languages", []) + ev.get("claimed_skills", [])) if t]
+    hits = [t for t in terms if t.lower() in answer.lower()]
+    words = len(answer.split())
+    sentences = max(1, len(re.findall(r"[.!?]+", answer)))
+    understanding = min(100, 20 + 25 * len(hits) + min(30, words // 4))
+    ownership = min(100, 15 + 35 * len(_FIRST_PERSON.findall(answer)))
+    communication = min(100, 20 + min(50, words // 3) + min(30, 10 * sentences))
+    turn_no = len(data.get("history", [])) + 2
+    nxt = None
+    if data.get("want_next"):
+        focus = ["ownership", "problem_solving", "technical_understanding"][turn_no % 3]
+        nxt = {"question": f"Question {turn_no}: walk me through a bug or trade-off you handled in this project.", "focus": focus}
+    return {
+        "evaluation": {
+            "technical_understanding": understanding,
+            "ownership": ownership,
+            "communication": communication,
+            "strengths": [f"mentions {h}" for h in hits][:3],
+            "gaps": [] if hits else ["no project specifics"],
+            "summary": f"{words} words, {len(hits)} project terms",
+        },
+        "next_question": nxt,
+    }
+
+
 # System-prompt fingerprint -> (operation name, answer builder). The prompts are
 # owned by vinden/llm.py and resume/keywords.py; matching on a stable opening
 # phrase keeps this file free of import cycles.
@@ -143,6 +188,8 @@ _OPERATIONS = [
     ("You are a software-complexity analyst", "analyze_github", _analyze_github),
     ("You are a skill-evidence scorer", "score_skills", _score_skills),
     ("You are a resume parsing engine", "resume_keywords", _resume),
+    ("You are a technical interviewer", "interview_question", _interview_question),
+    ("You are a technical interview evaluator", "interview_turn", _interview_turn),
 ]
 
 

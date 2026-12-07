@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     bedrock_model_fast: str = "meta.llama3-8b-instruct-v1:0"  # verification classify
     bedrock_model_analysis: str = "meta.llama3-70b-instruct-v1:0"  # verification analysis
     bedrock_embed_model: str = "amazon.titan-embed-text-v2:0"
+    # AI interview speech adapters, tried in order (app/interview/providers.py).
+    # Only fake providers exist until real STT/TTS keys are chosen.
+    interview_stt_providers: list[str] = ["fake-stt"]
+    interview_tts_providers: list[str] = ["fake-tts"]
 
     groq_api_key: str = ""
     service_token: str = "dev-ai-service-token"

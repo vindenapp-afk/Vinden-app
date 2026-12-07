@@ -75,6 +75,14 @@ from .embed.pinecone_client import (
 )
 from .embed.schemas import EmbedRequest, EmbedResponse
 from .vinden.pdf_adapter import NoExtractableText as VindenNoExtractableText, UnsupportedFormat as VindenUnsupportedFormat, extract_pdf
+from .interview import engine as interview_engine
+from .interview.providers import ProviderUnavailable as SpeechProviderUnavailable
+from .interview.schemas import (
+    InterviewStartRequest,
+    InterviewStartResponse,
+    InterviewTurnRequest,
+    InterviewTurnResponse,
+)
 from .vinden.schemas import (
     Classification,
     DribbbleVerifyRequest,
@@ -394,6 +402,41 @@ async def verify_medium(
         skill_scores=skill_scores,
         models=ModelsUsed(fast=settings.groq_model_fast, analysis=settings.groq_model_analysis),
     )
+
+
+# ---- AI interview (blueprint section 4) ----
+
+
+@app.post("/v1/interview/start", response_model=InterviewStartResponse)
+async def interview_start(
+    body: InterviewStartRequest,
+    x_service_token: str | None = Header(default=None),
+) -> InterviewStartResponse:
+    """First question, grounded in the verified project. Usage is reported in
+    provider units; Nest prices it against the interview budget."""
+    _check_token(x_service_token)
+    try:
+        return await asyncio.to_thread(interview_engine.start, body.evidence, body.role_family)
+    except VindenLlmInvalidOutput:
+        raise HTTPException(status_code=502, detail={"reason": "llm_invalid_output"})
+    except SpeechProviderUnavailable:
+        raise HTTPException(status_code=503, detail={"reason": "speech_unavailable"})
+
+
+@app.post("/v1/interview/turn", response_model=InterviewTurnResponse)
+async def interview_turn(
+    body: InterviewTurnRequest,
+    x_service_token: str | None = Header(default=None),
+) -> InterviewTurnResponse:
+    """Transcribe (text mode: passthrough), evaluate the answer and, when asked,
+    produce the next question, in one LLM call."""
+    _check_token(x_service_token)
+    try:
+        return await asyncio.to_thread(interview_engine.turn, body)
+    except VindenLlmInvalidOutput:
+        raise HTTPException(status_code=502, detail={"reason": "llm_invalid_output"})
+    except SpeechProviderUnavailable:
+        raise HTTPException(status_code=503, detail={"reason": "speech_unavailable"})
 
 
 @app.post("/v1/verify/dribbble", response_model=DribbbleVerifyResponse)

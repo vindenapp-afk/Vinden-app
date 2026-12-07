@@ -128,7 +128,7 @@ export class ExportWorker extends IdempotentEventHandler {
         select: {
           id: true,
           postType: true,
-          content: true,
+          contentText: true,
           visibility: true,
           communityId: true,
           createdAt: true,
@@ -137,16 +137,16 @@ export class ExportWorker extends IdempotentEventHandler {
       }),
       this.prisma.comment.findMany({
         where: { authorId: userId, deletedAt: null },
-        select: { id: true, postId: true, content: true, createdAt: true },
+        select: { id: true, postId: true, contentText: true, createdAt: true },
         orderBy: { createdAt: 'asc' },
       }),
       this.prisma.communityMember.findMany({
         where: { userId },
-        select: { communityId: true, role: true, status: true, createdAt: true },
+        select: { communityId: true, role: true, status: true, joinedAt: true },
       }),
       this.prisma.jobApplication.findMany({
         where: { applicantId: userId },
-        select: { id: true, jobId: true, status: true, createdAt: true },
+        select: { id: true, jobId: true, status: true, appliedAt: true },
       }),
       this.prisma.workVouch.findMany({
         where: { voucherId: userId },

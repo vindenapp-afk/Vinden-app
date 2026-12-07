@@ -153,21 +153,22 @@ def test_logs_name_the_fake_and_never_the_document(fake, caplog):
     assert SECRET_LINE not in log and "Wren Tester" not in log
 
 
-# ---- the real PDF route, real extraction, simulated model -----------------
+# ---- a document route, real PDF extraction, simulated model ---------------
 
 @respx.mock
-def test_verify_pdf_route_end_to_end_with_real_extraction(fake):
+def test_verify_document_route_end_to_end_with_real_extraction(fake):
     from app.main import app
 
     pdf = make_pdf(STRONG_TEXT, author="Wren Tester")
     meta, text = extract_pdf(pdf, "application/pdf")  # the real pypdf path
     assert meta.author == "Wren Tester" and "Methodology" in text
 
-    respx.get("http://files.local/work.pdf").mock(return_value=httpx.Response(200, content=pdf))
+    doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+    respx.get(f"{doc}/export?format=pdf").mock(return_value=httpx.Response(200, content=pdf))
     res = TestClient(app).post(
-        "/v1/verify/pdf",
+        "/v1/verify/gdrive",
         headers={"X-Service-Token": settings.service_token},
-        json={"file_url": "http://files.local/work.pdf", "content_type": "application/pdf", "claimed_skills": ["PostgreSQL"]},
+        json={"url": f"{doc}/edit", "claimed_skills": ["PostgreSQL"]},
     )
     assert res.status_code == 200, res.text
     body = res.json()

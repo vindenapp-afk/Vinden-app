@@ -29,7 +29,12 @@ type Answer = { status: number; body?: unknown; headers?: Record<string, string>
 
 function world(answers: Answer[]) {
   const postId = randomUUID();
-  const row: Record<string, unknown> = { postId, status: 'processing', sourceType: 'pdf', sourceRef: 'media-1' };
+  const row: Record<string, unknown> = {
+    postId,
+    status: 'processing',
+    sourceType: 'gdoc',
+    sourceRef: 'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit',
+  };
   const events: Array<{ type: string; payload: any }> = [];
   const calls: number[] = [];
   const prisma = {
@@ -49,12 +54,10 @@ function world(answers: Answer[]) {
       }),
     },
     workSkill: { findMany: async () => [] },
-    mediaAsset: { findUnique: async () => ({ storageKey: 'k', contentType: 'application/pdf' }) },
   };
-  const storage = { generatePresignedGetUrl: async () => 'http://files.test/w.pdf' };
   const config = { get: (k: string) => ({ AI_SERVICE_URL: 'http://sidecar.test', AI_SERVICE_TOKEN: 't' })[k] };
   const dispatcher = { emit: async (e: any) => void events.push(e) };
-  const worker = new VerificationWorker(prisma as any, storage as any, config as any, dispatcher as any);
+  const worker = new VerificationWorker(prisma as any, config as any, dispatcher as any, {} as any);
   const kv = new Map<string, string>();
   (worker as any).redis = {
     exists: async (k: string) => (kv.has(k) ? 1 : 0),

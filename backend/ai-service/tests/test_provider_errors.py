@@ -141,7 +141,10 @@ def test_timeout_budget_fits_the_nest_sidecar_timeout():
 
 # ---- routes: the real SDK, Groq mocked at HTTP --------------------------------
 
-PDF_URL = "http://files.local/work.pdf"
+# The Google Docs route runs the same document pipeline the retired PDF route
+# did; without a Google API key it reads only the (mocked) PDF export.
+DOC_URL = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/edit"
+PDF_URL = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/export?format=pdf"
 
 
 @pytest.fixture
@@ -155,9 +158,9 @@ def verify_pdf():
     from app.main import app
 
     return TestClient(app, raise_server_exceptions=False).post(
-        "/v1/verify/pdf",
+        "/v1/verify/gdrive",
         headers={"X-Service-Token": settings.service_token},
-        json={"file_url": PDF_URL, "content_type": "application/pdf", "claimed_skills": ["PostgreSQL"]},
+        json={"url": DOC_URL, "claimed_skills": ["PostgreSQL"]},
     )
 
 

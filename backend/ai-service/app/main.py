@@ -75,7 +75,6 @@ from .embed.pinecone_client import (
 )
 from .embed.schemas import EmbedRequest, EmbedResponse
 from .vinden.pdf_adapter import NoExtractableText as VindenNoExtractableText, UnsupportedFormat as VindenUnsupportedFormat, extract_pdf
-from .vinden.pptx_adapter import extract_pptx
 from .vinden.schemas import (
     Classification,
     DribbbleVerifyRequest,
@@ -88,7 +87,6 @@ from .vinden.schemas import (
     MediumVerifyResponse,
     ModelsUsed,
     PdfTextSignals,
-    PdfVerifyRequest,
     PdfVerifyResponse,
 )
 
@@ -273,7 +271,7 @@ async def verify_github(
     )
 
 
-# ---- Vinden document routes (PDF / PPTX / Google Docs+Slides) ----
+# ---- Vinden document routes (Google Docs+Slides) ----
 
 
 async def _analyze_document(text: str, claimed_skills: list[str]) -> tuple[Classification, dict, list]:
@@ -302,70 +300,6 @@ def _text_signals(text: str, analysis: dict) -> PdfTextSignals:
         has_references=analysis["has_references"],
         has_methodology=analysis["has_methodology"],
         has_conclusion=analysis["has_conclusion"],
-    )
-
-
-@app.post("/v1/verify/pdf", response_model=PdfVerifyResponse)
-async def verify_pdf(
-    body: PdfVerifyRequest,
-    x_service_token: str | None = Header(default=None),
-) -> PdfVerifyResponse:
-    _check_token(x_service_token)
-
-    data = await _download(str(body.file_url))
-
-    try:
-        meta, text = extract_pdf(data, body.content_type)
-    except VindenUnsupportedFormat:
-        raise HTTPException(status_code=422, detail={"reason": "unsupported_format"})
-    except VindenNoExtractableText:
-        raise HTTPException(status_code=422, detail={"reason": "no_extractable_text"})
-
-    text = text[: settings.max_text_chars]
-    classification, analysis, skill_scores = await _analyze_document(text, body.claimed_skills)
-
-    return PdfVerifyResponse(
-        meta=meta,
-        text_signals=_text_signals(text, analysis),
-        extracted_authors=analysis["authors"],
-        classification=classification,
-        complexity=analysis["complexity"],
-        detected_topics=analysis["topics"],
-        skill_scores=skill_scores,
-        models=ModelsUsed(fast=settings.groq_model_fast, analysis=settings.groq_model_analysis),
-    )
-
-
-@app.post("/v1/verify/pptx", response_model=PdfVerifyResponse)
-async def verify_pptx(
-    body: PdfVerifyRequest,
-    x_service_token: str | None = Header(default=None),
-) -> PdfVerifyResponse:
-    """PPTX uploads --- same wire shape as PDF (page_count = slide count), so
-    Nest's PDF ownership matching + scoring apply unchanged."""
-    _check_token(x_service_token)
-
-    data = await _download(str(body.file_url))
-
-    try:
-        meta, text = extract_pptx(data, body.content_type)
-    except VindenUnsupportedFormat:
-        raise HTTPException(status_code=422, detail={"reason": "unsupported_format"})
-    except VindenNoExtractableText:
-        raise HTTPException(status_code=422, detail={"reason": "no_extractable_text"})
-
-    text = text[: settings.max_text_chars]
-    classification, analysis, skill_scores = await _analyze_document(text, body.claimed_skills)
-
-    return PdfVerifyResponse(
-        meta=meta,
-        text_signals=_text_signals(text, analysis),
-        extracted_authors=analysis["authors"],
-        classification=classification,
-        complexity=analysis["complexity"],
-        detected_topics=analysis["topics"],
-        skill_scores=skill_scores,
-        models=ModelsUsed(fast=settings.groq_model_fast, analysis=settings.groq_model_analysis),
     )
 
 

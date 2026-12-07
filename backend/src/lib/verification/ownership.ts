@@ -24,12 +24,6 @@ export interface GithubOwnershipEvidence {
   commitCountSampled: number;
 }
 
-export interface PdfOwnershipEvidence {
-  kind: 'pdf';
-  metaAuthor: string | null;
-  extractedAuthors: string[];
-}
-
 export interface GdriveOwnershipEvidence {
   kind: 'gdrive';
   /** Drive API file owner (platform API key, public files) — null when no key. */
@@ -83,7 +77,6 @@ export interface DribbbleOwnershipEvidence {
 
 export type OwnershipEvidence =
   | GithubOwnershipEvidence
-  | PdfOwnershipEvidence
   | GdriveOwnershipEvidence
   | MediumOwnershipEvidence
   | DribbbleOwnershipEvidence;
@@ -102,11 +95,6 @@ export const GITHUB_OWNERSHIP_WEIGHTS = {
   emailMatch: 0.35, // Hatch email == commit author email OR owner public email
   nameMatch: 0.15, // fuzzy vs commit author names / owner display name
   majorityCommitter: 0.1, // matched author ≥50% of sampled commits
-} as const;
-
-export const PDF_OWNERSHIP_WEIGHTS = {
-  metadataAuthor: 0.3, // PDF metadata author fuzzy-matches profile name
-  bylineAuthor: 0.3, // LLM-extracted byline contains profile name
 } as const;
 
 export const GDRIVE_OWNERSHIP_WEIGHTS = {
@@ -201,8 +189,6 @@ export function matchOwnership(
       return matchMedium(user, evidence);
     case 'dribbble':
       return matchDribbble(user, evidence);
-    default:
-      return matchPdf(user, evidence);
   }
 }
 
@@ -248,31 +234,6 @@ function matchGithub(user: HatchUserIdentity, ev: GithubOwnershipEvidence): Owne
     matched.push('majority_committer');
   } else {
     unmatched.push('majority_committer');
-  }
-
-  return { score: Math.min(OWNERSHIP_CAP, round2(score)), matched, unmatched };
-}
-
-function matchPdf(user: HatchUserIdentity, ev: PdfOwnershipEvidence): OwnershipResult {
-  const matched: string[] = [];
-  const unmatched: string[] = [];
-  let score = 0;
-
-  if (tokenSetRatio(user.name, ev.metaAuthor) >= NAME_MATCH_THRESHOLD) {
-    score += PDF_OWNERSHIP_WEIGHTS.metadataAuthor;
-    matched.push('metadata_author');
-  } else {
-    unmatched.push('metadata_author');
-  }
-
-  const byline = ev.extractedAuthors.some(
-    (a) => tokenSetRatio(user.name, a) >= NAME_MATCH_THRESHOLD,
-  );
-  if (byline) {
-    score += PDF_OWNERSHIP_WEIGHTS.bylineAuthor;
-    matched.push('byline_author');
-  } else {
-    unmatched.push('byline_author');
   }
 
   return { score: Math.min(OWNERSHIP_CAP, round2(score)), matched, unmatched };

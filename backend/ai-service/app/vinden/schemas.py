@@ -1,7 +1,7 @@
 """Request/response models for the verification endpoints. The response
 shapes are the sidecar's contract with Nest's VerificationWorker --- raw public
 evidence only; Nest owns ownership matching and all scoring."""
-from pydantic import BaseModel, HttpUrl, SecretStr
+from pydantic import BaseModel, SecretStr
 
 
 # ---- GitHub ----
@@ -99,12 +99,6 @@ class GithubVerifyResponse(BaseModel):
 
 
 # ---- PDF ----
-
-
-class PdfVerifyRequest(BaseModel):
-    file_url: HttpUrl
-    content_type: str
-    claimed_skills: list[str] = []
 
 
 class PdfMeta(BaseModel):

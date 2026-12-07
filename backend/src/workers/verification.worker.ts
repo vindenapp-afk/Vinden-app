@@ -5,7 +5,6 @@ import { Job } from 'bullmq';
 import { QUEUES } from '../lib/queue/queues';
 import { DomainEvent } from '../lib/domain/events/event-envelope';
 import { PrismaService } from '../lib/db/prisma.service';
-import { StorageService } from '../lib/storage/storage.service';
 import { HatchConfigService } from '../lib/config/config.service';
 import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
 import { createDomainEvent } from '../lib/domain/events/event-factory';
@@ -16,7 +15,6 @@ import {
   GdriveVerifyPayload,
   GithubVerifyPayload,
   MediumVerifyPayload,
-  PdfVerifyPayload,
   scoreDribbble,
   scoreGithub,
   scoreMedium,
@@ -31,7 +29,7 @@ import {
 } from '../lib/verification/skills';
 import { selectVerificationSource, startVerificationRun } from '../lib/verification/source';
 import { GITHUB_RECONNECT_REASON, isVerificationFinal } from '../lib/verification/submission-lock';
-import { GithubService } from '../modules/github';
+import { GithubService } from '../lib/github';
 import { DomainException } from '../common/exceptions/domain.exception';
 import { VERIFIED_THRESHOLD } from '../lib/verification/constants';
 import { MAX_WORK_SKILLS } from '../lib/work/work.constants';
@@ -114,7 +112,6 @@ export class VerificationWorker extends IdempotentEventHandler {
 
   constructor(
     private prisma: PrismaService,
-    private storage: StorageService,
     private config: HatchConfigService,
     private dispatcher: EventDispatcher,
     private github: GithubService,
@@ -234,25 +231,9 @@ export class VerificationWorker extends IdempotentEventHandler {
         claimed_skills: claimedSkills,
       });
     } else {
-      // pdf | pptx — retired as a source (selectVerificationSource); kept so a
-      // file run already in flight when that shipped still completes.
-      const media = await this.prisma.mediaAsset.findUnique({
-        where: { id: row.sourceRef },
-        select: { storageKey: true, contentType: true },
-      });
-      if (!media) {
-        await this.markTerminal(postId, 'unverifiable', 'media_missing', post.authorId);
-        return;
-      }
-      const fileUrl = await this.storage.generatePresignedGetUrl(media.storageKey, 300);
-      res = await this.callSidecar(
-        row.sourceType === 'pptx' ? '/v1/verify/pptx' : '/v1/verify/pdf',
-        {
-          file_url: fileUrl,
-          content_type: media.contentType,
-          claimed_skills: claimedSkills,
-        },
-      );
+      // pdf | pptx: uploaded files are no longer a verification source.
+      await this.markTerminal(postId, 'unverifiable', 'unsupported_source', post.authorId);
+      return;
     }
 
     if (res.status === 422) {
@@ -337,8 +318,8 @@ export class VerificationWorker extends IdempotentEventHandler {
       detectedSkills = canonicalizeSkills(db.detected_topics ?? []);
       skillScores = canonicalizeSkillScores(db.skill_scores);
       payload.ownership = ownership;
-    } else if (row.sourceType === 'gdoc' || row.sourceType === 'gslides') {
-      // Drive owner metadata (platform API key) is the primary ownership arm;
+    } else {
+      // gdoc | gslides. Drive owner metadata (platform API key) is the primary ownership arm;
       // the exported content itself scores through the shared PDF scorer.
       const gd = payload as GdriveVerifyPayload;
       const evidence: OwnershipEvidence = {
@@ -351,19 +332,6 @@ export class VerificationWorker extends IdempotentEventHandler {
       score = scorePdf(gd, ownership);
       detectedSkills = canonicalizeSkills(gd.detected_topics ?? []);
       skillScores = canonicalizeSkillScores(gd.skill_scores);
-      payload.ownership = ownership;
-    } else {
-      // pdf | pptx — identical wire shape and scoring.
-      const pdf = payload as PdfVerifyPayload;
-      const evidence: OwnershipEvidence = {
-        kind: 'pdf',
-        metaAuthor: pdf.meta?.author ?? null,
-        extractedAuthors: pdf.extracted_authors ?? [],
-      };
-      const ownership = matchOwnership(user, evidence);
-      score = scorePdf(pdf, ownership);
-      detectedSkills = canonicalizeSkills(pdf.detected_topics ?? []);
-      skillScores = canonicalizeSkillScores(pdf.skill_scores);
       payload.ownership = ownership;
     }
 

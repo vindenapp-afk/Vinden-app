@@ -25,6 +25,7 @@ import { JobsModule } from './modules/jobs';
 import { CompanyModule } from './modules/company';
 import { WorksModule } from './modules/works';
 import { VerificationModule } from './modules/verification';
+import { GithubModule } from './modules/github';
 import { LoggerModule } from 'nestjs-pino';
 import { RequestIdMiddleware, requestContext } from './common/middleware/request-id.middleware';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -79,6 +80,7 @@ import { MetricsModule } from './lib/metrics';
     CompanyModule,
     WorksModule,
     VerificationModule,
+    GithubModule,
   ],
   providers: [
     // Guard order matters: SessionAuthGuard runs first, OnboardingGuard second

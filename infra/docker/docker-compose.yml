@@ -247,6 +247,10 @@ services:
     profiles: ['app']
     <<: [*app-image, *app-hardening]
     command: ['node', 'dist/main.js']
+    # GitHub App values (optional, git-ignored): see backend/.env.example.
+    env_file:
+      - path: ../../backend/.env.github
+        required: false
     environment:
       <<: *app-env
       PROCESS_ROLE: api
@@ -278,6 +282,10 @@ services:
     profiles: ['app']
     <<: [*app-image, *app-hardening]
     command: ['node', 'dist/main.js']
+    # GitHub App values (optional, git-ignored): see backend/.env.example.
+    env_file:
+      - path: ../../backend/.env.github
+        required: false
     environment:
       <<: *app-env
       PROCESS_ROLE: worker

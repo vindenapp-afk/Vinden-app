@@ -22,6 +22,8 @@ const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   engagement: { limit: 240, windowMs: 60_000 }, // views + link-clicks
   // Vinden V1: verification triggers are LLM-cost-bounded (§0-12) — 5/day.
   verification: { limit: 5, windowMs: 86_400_000 },
+  // GitHub connect/complete: each start writes a state key and calls GitHub.
+  github: { limit: 20, windowMs: 3_600_000 },
 };
 
 @Injectable()

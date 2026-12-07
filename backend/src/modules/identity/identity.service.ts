@@ -149,6 +149,7 @@ export class IdentityService {
         where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
       });
       await tx.workVouch.deleteMany({ where: { voucherId: userId } });
+      await tx.githubConnection.deleteMany({ where: { userId } });
       await tx.user.update({
         where: { id: userId },
         data: {

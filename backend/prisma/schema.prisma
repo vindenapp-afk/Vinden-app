@@ -475,6 +475,7 @@ model User {
   reports                  Report[]
   blocksGiven              UserBlock[]               @relation("BlockBlocker")
   blocksReceived           UserBlock[]               @relation("BlockBlocked")
+  githubConnection         GithubConnection?
   // Stage 7: Jobs & ATS
   createdCompanies         Company[]                 @relation("CompanyCreator")
   hiringContactJobs        Job[]                     @relation("JobHiringContact")
@@ -1626,4 +1627,33 @@ model LinkedProfile {
   @@id([userId, provider])
   @@unique([provider, externalId])
   @@map("linked_profiles")
+}
+
+enum GithubConnectionStatus {
+  active
+  revoked // GitHub rejected the tokens (user revoked or uninstalled); reconnect needed
+
+  @@map("github_connection_status")
+}
+
+// GitHub App user authorization (repository access for work submissions).
+// Tokens are AES-256-GCM ciphertext (lib/github/token-crypto.ts), bound to
+// the user id; never returned by the API, exported or logged. One GitHub
+// account backs at most one Vinden account (ownership proof).
+model GithubConnection {
+  userId                String                 @id @map("user_id") @db.Uuid
+  githubUserId          String                 @unique @map("github_user_id") @db.VarChar(32)
+  login                 String                 @db.VarChar(100)
+  status                GithubConnectionStatus @default(active)
+  accessTokenEnc        String?                @map("access_token_enc")
+  accessTokenExpiresAt  DateTime?              @map("access_token_expires_at") @db.Timestamptz()
+  refreshTokenEnc       String?                @map("refresh_token_enc")
+  refreshTokenExpiresAt DateTime?              @map("refresh_token_expires_at") @db.Timestamptz()
+  connectedAt           DateTime               @default(now()) @map("connected_at") @db.Timestamptz()
+  revokedAt             DateTime?              @map("revoked_at") @db.Timestamptz()
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("github_connections")
 }

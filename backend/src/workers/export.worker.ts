@@ -98,6 +98,7 @@ export class ExportWorker extends IdempotentEventHandler {
       jobApplications,
       vouchesGiven,
       notificationSettings,
+      githubConnection,
     ] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
@@ -152,6 +153,17 @@ export class ExportWorker extends IdempotentEventHandler {
         select: { postId: true, skill: true, note: true, createdAt: true },
       }),
       this.prisma.userNotificationSettings.findUnique({ where: { userId } }),
+      // Identity and state only: stored tokens are never exported.
+      this.prisma.githubConnection.findUnique({
+        where: { userId },
+        select: {
+          login: true,
+          githubUserId: true,
+          status: true,
+          connectedAt: true,
+          revokedAt: true,
+        },
+      }),
     ]);
 
     return {
@@ -169,6 +181,7 @@ export class ExportWorker extends IdempotentEventHandler {
       jobApplications,
       vouchesGiven,
       notificationSettings,
+      githubConnection,
     };
   }
 }

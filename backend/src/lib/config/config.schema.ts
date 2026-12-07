@@ -20,8 +20,23 @@ export const configSchema = z
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     PORT: z.coerce.number().default(3000),
     INTEGRATIONS_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
-    GITHUB_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
-    GITHUB_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
+    // GitHub App used for repository authorization (user-to-server tokens).
+    // All five are set together or not at all (superRefine below); unset =
+    // GitHub connect shows "not available". Values live only in .env.
+    GITHUB_APP_CLIENT_ID: z.preprocess(blankAsUnset, z.string().min(1).optional()),
+    GITHUB_APP_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().min(1).optional()),
+    // App slug from https://github.com/apps/<slug>, used for the install link.
+    GITHUB_APP_SLUG: z.preprocess(
+      blankAsUnset,
+      z
+        .string()
+        .regex(/^[a-z0-9-]+$/)
+        .optional(),
+    ),
+    // Web origin the OAuth callback returns to: <origin>/settings/github.
+    GITHUB_APP_WEB_ORIGIN: z.preprocess(blankAsUnset, z.string().url().optional()),
+    // 32 random bytes, base64. Encrypts stored GitHub tokens (AES-256-GCM).
+    GITHUB_TOKEN_ENC_KEY: z.preprocess(blankAsUnset, z.string().optional()),
     FIGMA_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
     FIGMA_OAUTH_CLIENT_SECRET: z.preprocess(blankAsUnset, z.string().optional()),
     LINKEDIN_OAUTH_CLIENT_ID: z.preprocess(blankAsUnset, z.string().optional()),
@@ -133,6 +148,51 @@ export const configSchema = z
     LOAD_TEST_AUTH_BYPASS: environmentBoolean.default(false),
   })
   .superRefine((env, ctx) => {
+    const githubKeys = [
+      'GITHUB_APP_CLIENT_ID',
+      'GITHUB_APP_CLIENT_SECRET',
+      'GITHUB_APP_SLUG',
+      'GITHUB_APP_WEB_ORIGIN',
+      'GITHUB_TOKEN_ENC_KEY',
+    ] as const;
+    const githubSet = githubKeys.filter((k) => env[k] !== undefined);
+    if (githubSet.length > 0 && githubSet.length < githubKeys.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [githubKeys.find((k) => env[k] === undefined) as string],
+        message: `GitHub App config is partial: set all of ${githubKeys.join(', ')} or none`,
+      });
+    }
+    if (
+      env.GITHUB_TOKEN_ENC_KEY !== undefined &&
+      Buffer.from(env.GITHUB_TOKEN_ENC_KEY, 'base64').length !== 32
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GITHUB_TOKEN_ENC_KEY'],
+        message: 'GITHUB_TOKEN_ENC_KEY must be 32 random bytes, base64-encoded',
+      });
+    }
+    if (env.GITHUB_APP_WEB_ORIGIN !== undefined) {
+      const origin = new URL(env.GITHUB_APP_WEB_ORIGIN);
+      const local = origin.hostname === 'localhost' || origin.hostname === '127.0.0.1';
+      const deployed = env.NODE_ENV === 'staging' || env.NODE_ENV === 'production';
+      if (
+        origin.pathname !== '/' ||
+        origin.search ||
+        origin.hash ||
+        origin.username ||
+        (origin.protocol !== 'https:' && (deployed || !local))
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GITHUB_APP_WEB_ORIGIN'],
+          message:
+            'GITHUB_APP_WEB_ORIGIN must be a bare origin, https (http only for localhost in development)',
+        });
+      }
+    }
+
     // MinIO (dev/CI) cannot use the AWS credential provider chain — static keys
     // are mandatory whenever a custom S3 endpoint is configured.
     if (env.S3_ENDPOINT && (!env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)) {

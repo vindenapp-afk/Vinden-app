@@ -15,4 +15,6 @@ export const QUEUES = {
   VERIFICATION: 'verification',
   // Job matching: keeps job + seeker embeddings current. Consumed by MatchIndexWorker.
   MATCH_INDEX: 'match-index',
+  // Sandbox verification prototype (SANDBOX_ENABLED). Consumed by SandboxWorker.
+  SANDBOX: 'sandbox',
 } as const;

@@ -130,6 +130,7 @@ export class DispatcherWorker extends WorkerHost {
     ['work.verification.failed', [QUEUES.NOTIFICATIONS]],
     // Blueprint 5: the assessment report built when the interview ends.
     ['work.assessment.ready', [QUEUES.NOTIFICATIONS]],
+    ['work.sandbox.requested', [QUEUES.SANDBOX]],
 
     // Test event (kept for integration testing)
     ['sample.test_event', [QUEUES.NOTIFICATIONS]],

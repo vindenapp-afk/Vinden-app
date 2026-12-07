@@ -139,8 +139,23 @@ export class AssessmentService {
     };
   }
 
-  /** Sandbox verification result for the work (filled in by the sandbox milestone). */
-  protected async sandboxResult(_postId: string): Promise<SandboxInput | null> {
-    return null;
+  /** Latest finished sandbox run at the submitted commit, if the prototype ran. */
+  protected async sandboxResult(postId: string): Promise<SandboxInput | null> {
+    const submission = await this.prisma.workSubmission.findUnique({
+      where: { postId },
+      select: { commitSha: true },
+    });
+    if (!submission) return null;
+    const run = await this.prisma.sandboxRun.findFirst({
+      where: { postId, commitSha: submission.commitSha, status: 'completed' },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!run) return null;
+    return {
+      buildOk: run.buildOk ?? false,
+      testsPassed: run.testsPassed ?? 0,
+      testsFailed: run.testsFailed ?? 0,
+      logExcerpt: run.logExcerpt ?? '',
+    };
   }
 }

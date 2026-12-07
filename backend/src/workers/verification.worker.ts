@@ -400,6 +400,22 @@ export class VerificationWorker extends IdempotentEventHandler {
 
     const verified = score.confidence >= VERIFIED_THRESHOLD;
 
+    // Sandbox prototype: execute the submitted commit's own build and tests.
+    if (this.config.get('SANDBOX_ENABLED') && row.sourceType === 'github') {
+      const submitted = await this.prisma.workSubmission.findUnique({
+        where: { postId },
+        select: { postId: true },
+      });
+      if (submitted) {
+        await this.dispatcher.emit(
+          createDomainEvent('work.sandbox.requested', 'post', postId, null, {
+            postId,
+            authorId: post.authorId,
+          }),
+        );
+      }
+    }
+
     await this.dispatcher.emit(
       createDomainEvent('work.verification.completed', 'post', postId, null, {
         targetUserId: post.authorId,

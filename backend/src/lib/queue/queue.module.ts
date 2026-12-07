@@ -14,6 +14,7 @@ import { AtsScoringWorker } from '../../workers/ats-scoring.worker';
 import { ResumeParseWorker } from '../../workers/resume-parse.worker';
 import { ExportWorker } from '../../workers/export.worker';
 import { VerificationWorker } from '../../workers/verification.worker';
+import { SandboxWorker } from '../../workers/sandbox.worker';
 import { QueueMetricsService } from './queue-metrics.service';
 import { workerProviders } from './process-role';
 import { GithubCoreModule } from '../github/github.module';
@@ -106,6 +107,12 @@ function redisConnectionOptions(url: string) {
           backoff: { type: VERIFICATION_BACKOFF_TYPE, delay: VERIFICATION_BACKOFF_BASE_MS },
         },
       },
+      {
+        // Sandbox prototype: a busy or unreachable runner is retried; a
+        // finished run (even a failing build) is a result, never retried.
+        name: QUEUES.SANDBOX,
+        defaultJobOptions: { attempts: 3, backoff: { type: 'exponential', delay: 30_000 } },
+      },
     ),
     // VerificationWorker reads the author's GitHub token for submission runs.
     GithubCoreModule,
@@ -129,6 +136,7 @@ function redisConnectionOptions(url: string) {
       ResumeParseWorker,
       ExportWorker,
       VerificationWorker,
+      SandboxWorker,
     ]),
   ],
   exports: [EventDispatcher, EventOutbox, DelayedJobHelper, BullModule],

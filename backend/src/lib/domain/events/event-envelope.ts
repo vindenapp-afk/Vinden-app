@@ -155,6 +155,8 @@ export type DomainEventType =
   | 'work.verification.failed'
   // Blueprint 5: the work's assessment report is ready (actor-less; owner notified).
   | 'work.assessment.ready'
+  // Sandbox prototype: run the submitted commit's own build and tests.
+  | 'work.sandbox.requested'
   // Legacy stub (kept: referenced by existing notification worker + tests)
   | 'post.created';
 

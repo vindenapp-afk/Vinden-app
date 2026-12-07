@@ -882,6 +882,7 @@ model Post {
   workSubmission   WorkSubmission?
   aiInterview      AiInterviewSession?
   assessmentReport AssessmentReport?
+  sandboxRuns      SandboxRun[]
 
   @@index([visibility, createdAt(sort: Desc)])
   @@index([authorId, createdAt(sort: Desc)])
@@ -1843,4 +1844,28 @@ model AssessmentReport {
 
   @@index([userId])
   @@map("assessment_reports")
+}
+
+// Sandbox verification PROTOTYPE (blueprint 3, flag SANDBOX_ENABLED, off by
+// default): the project's own build and tests at the submitted commit,
+// executed by the sandbox-runner. Feeds the functional-correctness dimension.
+model SandboxRun {
+  id          String   @id @db.Uuid
+  postId      String   @map("post_id") @db.Uuid
+  commitSha   String   @map("commit_sha") @db.Char(40)
+  status      String   @db.VarChar(20) // completed | unsupported | error
+  reason      String?  @db.VarChar(60)
+  stack       String?  @db.VarChar(20)
+  buildOk     Boolean? @map("build_ok")
+  testsPassed Int?     @map("tests_passed")
+  testsFailed Int?     @map("tests_failed")
+  timedOut    Boolean? @map("timed_out")
+  logExcerpt  String?  @map("log_excerpt")
+  durations   Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("sandbox_runs")
 }

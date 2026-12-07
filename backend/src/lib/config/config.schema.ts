@@ -43,6 +43,11 @@ export const configSchema = z
     INTERVIEW_BUDGET_PAISE: z.coerce.number().int().min(1).max(100_000).default(1200),
     INTERVIEW_MAX_QUESTIONS: z.coerce.number().int().min(1).max(20).default(6),
     INTERVIEW_MAX_DURATION_SEC: z.coerce.number().int().min(60).max(7200).default(1800),
+    // Sandbox verification PROTOTYPE (sandbox-runner, compose profile
+    // `sandbox`). Off by default: see docs/security/sandbox-threat-model.md.
+    SANDBOX_ENABLED: environmentBoolean.default(false),
+    SANDBOX_RUNNER_URL: z.string().url().default('http://sandbox-runner:8100'),
+    SANDBOX_SERVICE_TOKEN: z.string().min(1).default('dev-sandbox-token'),
 
     // Stage 10: one image, two ECS services. `api` serves HTTP/WS and registers
     // NO BullMQ workers; `worker` runs the workers (+ health/metrics) and no
@@ -234,6 +239,14 @@ export const configSchema = z
 
     if (env.NODE_ENV === 'production') {
       // Refuse to boot rather than serve traffic with authentication disabled.
+      if (env.SANDBOX_ENABLED) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SANDBOX_ENABLED'],
+          message:
+            'SANDBOX_ENABLED is a local prototype: the runner holds the Docker socket and runc shares the host kernel (docs/security/sandbox-threat-model.md)',
+        });
+      }
       if (env.LOAD_TEST_AUTH_BYPASS) {
         ctx.addIssue({
           code: 'custom',

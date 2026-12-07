@@ -1,6 +1,7 @@
 import { Flex, Text, Heading, Box, Badge } from '@radix-ui/themes'
 import { GitHubLogoIcon } from '@radix-ui/react-icons'
 import Chip from './Chip.jsx'
+import AssessmentReport from './AssessmentReport.jsx'
 
 /**
  * The evidence package frozen when the candidate applied: verified works with
@@ -37,6 +38,7 @@ export default function EvidencePackage({ evidence, title = 'Verified evidence' 
             )}
             {w.strong.length > 0 && <Text size="1" color="green" style={{ display: 'block', marginTop: 6 }}>+ {w.strong.join(' · ')}</Text>}
             {w.weak.length > 0 && <Text size="1" color="gray" style={{ display: 'block', marginTop: 2 }}>− {w.weak.join(' · ')}</Text>}
+            {w.assessment && <Box mt="3"><AssessmentReport report={w.assessment} detailed /></Box>}
           </Box>
         ))}
       </Flex>

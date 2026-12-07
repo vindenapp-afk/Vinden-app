@@ -14,6 +14,8 @@ import { useVerification, useRequestVerification } from '../../services/verifica
 import { verificationStateLabel, isVerificationBusy } from '../../services/verification.js'
 import { useInterview } from '../../services/interview.hooks.js'
 import { interviewStatusLabel } from '../../services/interview.js'
+import { useAssessment } from '../../services/assessment.hooks.js'
+import AssessmentReport from '../../components/AssessmentReport.jsx'
 
 function VouchList({ id }) {
   const { data } = useWorkVouches(id)
@@ -66,6 +68,13 @@ function VerificationPanel({ id, isOwn }) {
   )
 }
 
+function OwnAssessment({ id }) {
+  const { data: report, isPending } = useAssessment(id)
+  if (isPending) return null
+  if (!report) return <Text size="1" color="gray" style={{ display: 'block', marginTop: 8 }}>Your assessment report is being prepared.</Text>
+  return <Box mt="3"><AssessmentReport report={report} /></Box>
+}
+
 /** Entry to the one-time AI interview: own work, GitHub submission, verified. */
 function InterviewEntry({ id, isOwn, submitted }) {
   const navigate = useNavigate()
@@ -84,6 +93,7 @@ function InterviewEntry({ id, isOwn, submitted }) {
       <Button size="2" mt="2" variant="soft" onClick={() => navigate(`/work/${id}/interview`)}>
         {!session ? 'Start interview' : session.status === 'in_progress' ? 'Continue interview' : 'View interview'}
       </Button>
+      {session && session.status !== 'in_progress' && <OwnAssessment id={id} />}
     </Box>
   )
 }

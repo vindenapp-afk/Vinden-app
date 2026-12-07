@@ -20,6 +20,8 @@ export type EvidenceWorkVM = {
   workScore: number | null
   strong: string[]
   weak: string[]
+  /** Full (company) assessment report frozen with the package, or null. */
+  assessment: any | null
 }
 
 const messages = (list: unknown) =>
@@ -43,6 +45,7 @@ export function mapEvidence(e: any): { sharedAt: string | null; sha256: string |
       workScore: w.verification?.workScore ?? null,
       strong: messages(w.verification?.strongSignals),
       weak: messages(w.verification?.weakSignals),
+      assessment: w.assessment ?? null,
     })),
   }
 }

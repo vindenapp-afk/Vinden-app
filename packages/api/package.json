@@ -12,6 +12,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./ApiError": "./src/ApiError.ts",
+    "./assessment.hooks": "./src/assessment.hooks.ts",
+    "./assessment": "./src/assessment.ts",
     "./client": "./src/client.ts",
     "./communities.hooks": "./src/communities.hooks.ts",
     "./communities": "./src/communities.ts",

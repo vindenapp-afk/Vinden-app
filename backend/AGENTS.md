@@ -26,7 +26,8 @@ npm run lint           # eslint across src/
 npm run lint:fix
 npm run typecheck      # tsc --noEmit
 
-# Tests: none for now. The unit and integration suites were removed on 25 Oct 2026 (git tag tests-archive-2026-10-25).
+# Tests: node:test files in test/ (the BullMQ retry checks need the queue Redis on :6380)
+npm test
 
 # Database
 npm run prisma:migrate    # prisma migrate dev
@@ -64,7 +65,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Testing
 
-- There are no automated test suites at the moment: they were removed on 25 Oct 2026 while the app's workflow is redesigned, and live in git under the tag `tests-archive-2026-10-25` (`git checkout tests-archive-2026-10-25 -- backend/src backend/test backend/jest.config.ts backend/jest.integration.config.ts`; bring back the `test` scripts in `package.json`). `test/load` (k6 scripts) was removed too (git tag `tests-archive-load-2026-10-25`).
+- `npm test` runs the `node:test` files in `test/` (verification worker and provider errors, GitHub connection). The older Jest suites removed on 25 Oct 2026 live under the git tag `tests-archive-2026-10-25`; `test/load` (k6) under `tests-archive-load-2026-10-25`.
 
 ### CI
 

@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { generateId } from '../../lib/db/id.helper';
-import { postVisibilityPredicate } from '../../lib/content/visibility';
-import { postsAudiencePredicate } from '../../lib/privacy/audience';
-import { blockedEitherWaySql } from '../../lib/privacy/blocks';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { generateId } from '../../infra/db/id.helper';
+import { postVisibilityPredicate } from '../../domain/content/visibility';
+import { postsAudiencePredicate } from '../../domain/privacy/audience';
+import { blockedEitherWaySql } from '../../domain/privacy/blocks';
 import { SearchQueryDto } from './schemas/search.schema';
 
 const PAGE = 20;

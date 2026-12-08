@@ -5,10 +5,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { User } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { AuthTokenService, googleAudiences, verifyGoogleIdToken } from '../../lib/auth';
-import { generateId } from '../../lib/db/id.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { HatchConfigService } from '../../infra/config/config.service';
+import { AuthTokenService, googleAudiences, verifyGoogleIdToken } from '../../infra/auth';
+import { generateId } from '../../infra/db/id.helper';
 import { IdentityService } from './identity.service';
 
 const SIGN_IN_STATUSES = new Set(['active', 'pending_onboarding']);
@@ -16,7 +16,7 @@ const SIGN_IN_STATUSES = new Set(['active', 'pending_onboarding']);
 /**
  * Google Sign-In. Web (Google Identity Services) and mobile obtain a Google
  * **ID token** and post it here; we verify it against Google's JWKS (Web
- * Crypto, no SDK — see lib/auth/google-verify.util) for any of the configured
+ * Crypto, no SDK — see infra/auth/google-verify.util) for any of the configured
  * client ids, and mint the SAME local JWT every other login issues.
  *
  * The Google account is recorded in `identities` (provider google, the

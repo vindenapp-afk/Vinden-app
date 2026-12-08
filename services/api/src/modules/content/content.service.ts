@@ -5,14 +5,14 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, PostType } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { StorageService } from '../../lib/storage/storage.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
-import { parseMentions } from '../../lib/content/mention.util';
-import { postVisibilityPredicate } from '../../lib/content/visibility';
-import { buildWorkMeta, loadWorkMetaParts } from '../../lib/work-card/work-card.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { StorageService } from '../../infra/storage/storage.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
+import { parseMentions } from '../../domain/content/mention.util';
+import { postVisibilityPredicate } from '../../domain/content/visibility';
+import { buildWorkMeta, loadWorkMetaParts } from '../../domain/work-card/work-card.helper';
 
 /** Published works may be edited only within this window of creation (arch §10.3). */
 export const EDIT_WINDOW_MS = 4 * 60 * 60 * 1000;

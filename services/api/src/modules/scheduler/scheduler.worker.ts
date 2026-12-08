@@ -2,7 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, OnModuleInit } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
-import { QUEUES } from '../../lib/queue/queues';
+import { QUEUES } from '../../infra/queue/queues';
 import {
   COUNTER_RECONCILE_JOB,
   WORK_ANALYTICS_ROLLUP_JOB,
@@ -10,11 +10,11 @@ import {
   ACCOUNT_PURGE_RECONCILE_JOB,
   OUTBOX_RETENTION_JOB,
   ASSESSMENT_RETENTION_JOB,
-} from '../../lib/queue/job-names';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { MetricsService } from '../../lib/metrics/metrics.service';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { sweepAssessmentRetention } from '../../lib/assessment';
+} from '../../infra/queue/job-names';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { MetricsService } from '../../infra/metrics/metrics.service';
+import { HatchConfigService } from '../../infra/config/config.service';
+import { sweepAssessmentRetention } from '../../domain/assessment';
 // Import from the service files, not the module barrels: a barrel re-exports its
 // module, which provides this worker — going through it forms an import cycle
 // that leaves the service undefined at injection time.

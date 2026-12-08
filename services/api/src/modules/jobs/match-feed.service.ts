@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { HatchConfigService } from '../../lib/config/config.service';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { HatchConfigService } from '../../infra/config/config.service';
 import { Family } from './matching/skill-families';
 import { MatchBreakdown, scoreJob, WeightedSkill } from './matching/match-scoring';
 import { toVectorLiteral } from './match-index.service';

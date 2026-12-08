@@ -5,8 +5,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { assertAdmin, assertRecruiter } from '../../lib/company-access';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { assertAdmin, assertRecruiter } from '../../domain/company-access';
 import { AddMemberDto, ListQueryDto, UpdateMemberDto } from './schemas/company.schema';
 
 /**

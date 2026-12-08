@@ -42,14 +42,15 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 - **`src/modules/`** — Domain modules (one directory per bounded context). Each module has its own controller, service, schemas, and index barrel export. Implemented so far: identity, onboarding, profile, connections, settings, media, notifications, realtime, health, canary.
 - **`src/common/`** — Cross-cutting concerns: guards (`auth.guard.ts` — local-JWT session verification, `onboarding.guard.ts`), interceptors (rate-limit, idempotency), filters (http-exception), decorators (`@Public()`, `@CurrentUser()`, `@SkipOnboarding()`, `@RateLimit()`), middleware (request-id with AsyncLocalStorage).
-- **`src/lib/`** — Shared infrastructure libraries: `config/` (Zod-validated env), `db/` (Prisma service, transaction helper, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `storage/` (S3 presigned upload + CDN URL), `clerk/` (legacy name — `ClerkService` now does local-JWT + loadtest verification only, no Clerk SDK), `domain/` (event envelope + factory).
+- **`src/infra/`** — Technical plumbing: `config/` (Zod-validated env), `db/` (Prisma service, transaction helper, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `events/` (domain event envelope + factory), `storage/` (S3 presigned upload + CDN URL), `auth/`, `mail/`, `metrics/`, `realtime/`, `http/`.
+- **`src/domain/`** — Business rules shared by modules and workers, no HTTP: `verification/`, `assessment/`, `github/`, `evidence/`, `content/`, `community/`, `work/`, `privacy/` and more. Neither `infra/` nor `domain/` imports a feature module.
 - **`src/workers/`** — BullMQ consumer workers (e.g., media post-processing).
 
 ### Key patterns
 
-- **Auth**: local HS256 JWTs with SQL-backed sessions, email/password OTP signup/reset, and optional Google exchange. Legacy Clerk names do not imply Clerk SDK use. Global auth/onboarding guards protect routes; public/onboarding exceptions use the actual decorators. See [current authentication](../../docs/architecture/LLD.md#3-authentication-and-sessions-libauth-modulesidentity).
+- **Auth**: local HS256 JWTs with SQL-backed sessions, email/password OTP signup/reset, and optional Google exchange. Legacy Clerk names do not imply Clerk SDK use. Global auth/onboarding guards protect routes; public/onboarding exceptions use the actual decorators. See [current authentication](../../docs/architecture/LLD.md#3-authentication-and-sessions-infraauth-modulesidentity).
 - **Validation**: Zod schemas via `nestjs-zod`. One Zod schema per request/response — no class-validator DTOs.
-- **IDs**: UUIDv7 generated app-side via `uuidv7` package (`src/lib/db/id.helper.ts`).
+- **IDs**: UUIDv7 generated app-side via `uuidv7` package (`src/infra/db/id.helper.ts`).
 - **Event bus**: Domain events go through BullMQ with a dispatcher pattern (fan-out to consumer queues). Side effects (notifications, search indexing, activity log) happen async via events, never in the request path.
 - **Two Redis instances**: Cache Redis (LRU, port 6379) for rate-limiting/idempotency/presence/pubsub. Queue Redis (noeviction, port 6380) for BullMQ. This split is mandatory — BullMQ requires noeviction.
 - **Module boundaries**: Cross-module imports must go through the module's `index.ts` barrel — enforced by an ESLint rule.
@@ -77,7 +78,7 @@ Conventional commits enforced via commitlint + husky. Format: `type(scope): mess
 
 ### Environment
 
-Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`, `REDIS_QUEUE_URL`, `S3_*`, `JWT_SECRET`, `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH`. See `src/lib/config/config.schema.ts` for the full validated schema.
+Copy `.env.example` to `.env` for local dev. Key vars: `DATABASE_URL`, `DIRECT_DATABASE_URL`, `REDIS_CACHE_URL`, `REDIS_QUEUE_URL`, `S3_*`, `JWT_SECRET`, `ADMIN_EMAIL`/`ADMIN_PASSWORD_HASH`. See `src/infra/config/config.schema.ts` for the full validated schema.
 
 ### Infrastructure
 

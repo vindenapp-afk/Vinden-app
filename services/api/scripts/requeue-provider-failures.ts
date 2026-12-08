@@ -15,14 +15,14 @@
  * model_check ok (or skipped, for providers without a model list) first:
  * requeueing into a configuration that is still broken would only fail again.
  * The running API/worker outbox relay delivers the requeued runs within
- * seconds. Safety rules: src/lib/verification/provider-recovery.ts.
+ * seconds. Safety rules: src/domain/verification/provider-recovery.ts.
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import {
   requeueProviderConfigFailures,
   RecoveryDb,
-} from '../src/lib/verification/provider-recovery';
+} from '../src/domain/verification/provider-recovery';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);

@@ -10,7 +10,7 @@ import {
   assertInterviewConsent,
   INTERVIEW_CONSENT_VERSION,
   sweepAssessmentRetention,
-} from '../src/lib/assessment';
+} from '../src/domain/assessment';
 
 test('a new interview needs the current disclosure version', () => {
   assert.equal(assertInterviewConsent(INTERVIEW_CONSENT_VERSION), INTERVIEW_CONSENT_VERSION);

@@ -6,11 +6,11 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { withTransaction } from '../../lib/db/transaction.helper';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { withTransaction } from '../../infra/db/transaction.helper';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
 import { MembershipService } from './membership.service';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above

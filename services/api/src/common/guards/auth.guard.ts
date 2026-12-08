@@ -9,9 +9,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ALLOW_PENDING_DELETION_KEY } from '../decorators/allow-pending-deletion.decorator';
-import { SessionTokenService } from '../../lib/auth/session-token.service';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { isInfrastructureError } from '../../lib/db/infrastructure-error';
+import { SessionTokenService } from '../../infra/auth/session-token.service';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { isInfrastructureError } from '../../infra/db/infrastructure-error';
 import { Request, Response } from 'express';
 
 export interface Principal {
@@ -55,7 +55,7 @@ export class SessionAuthGuard implements CanActivate {
 
     const token = authHeader.substring(7);
     try {
-      // 1. Verify the session token (local JWT — see lib/auth/session-token.service.ts).
+      // 1. Verify the session token (local JWT — see infra/auth/session-token.service.ts).
       const {
         sub: authSubject,
         email,

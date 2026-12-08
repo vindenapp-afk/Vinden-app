@@ -6,13 +6,13 @@
  *   options: --until <iso>  --limit <n>   (default limit 10 000)
  *
  * Dry run is the default. The running API/worker relays re-deliver the reset
- * rows within seconds; consumers are replay-safe (see src/lib/queue/outbox-replay.ts).
+ * rows within seconds; consumers are replay-safe (see src/infra/queue/outbox-replay.ts).
  * Choose `--since` as the failover/loss time minus a few minutes: a wider window
  * only costs relay time, a too-narrow one leaves lost work behind.
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
-import { replayDeliveredOutbox } from '../src/lib/queue/outbox-replay';
+import { replayDeliveredOutbox } from '../src/infra/queue/outbox-replay';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);

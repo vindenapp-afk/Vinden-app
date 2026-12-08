@@ -9,7 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import { Request, Response } from 'express';
-import { SlidingWindowRateLimiter } from '../../lib/redis/rate-limiter';
+import { SlidingWindowRateLimiter } from '../../infra/redis/rate-limiter';
 import { DomainException } from '../exceptions/domain.exception';
 import { createHash } from 'node:crypto';
 

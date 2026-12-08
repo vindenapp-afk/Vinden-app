@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RateLimit } from '../../common/decorators/rate-limit.decorator';
 import { Principal } from '../../common/guards/auth.guard';
-import { GithubService } from '../../lib/github';
+import { GithubService } from '../../domain/github';
 import { CompleteGithubDto } from './schemas/github.schema';
 
 /**

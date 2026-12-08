@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
-import { generateId } from '../src/lib/db/id.helper';
+import { generateId } from '../src/infra/db/id.helper';
 
 async function seedCommunities() {
   console.log('🌱 Seeding Communities...');
@@ -397,7 +397,7 @@ const LOGO_MEDIA = '01900000-0000-7000-8000-0000000007d1';
 
 async function seedStage7Jobs() {
   console.log('🌱 Seeding Stage 7 jobs & ATS...');
-  const { scoreApplication } = await import('../src/lib/ats/scoring');
+  const { scoreApplication } = await import('../src/domain/ats/scoring');
 
   const days = (n: number) => new Date(Date.now() - n * 86400_000);
 

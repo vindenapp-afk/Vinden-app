@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { MetricsService } from '../../lib/metrics/metrics.service';
+import { MetricsService } from '../../infra/metrics/metrics.service';
 
 /**
  * Stage 10 (WS2.1) — RED metrics per route class. Labels use

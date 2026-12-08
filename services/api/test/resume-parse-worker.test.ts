@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { UnrecoverableError } from 'bullmq';
 import { ResumeParseWorker } from '../src/workers/resume-parse.worker';
-import { createDomainEvent } from '../src/lib/domain/events/event-factory';
+import { createDomainEvent } from '../src/infra/events/event-factory';
 
 function world(answer: { status: number; body: unknown }) {
   const row: Record<string, unknown> = { userId: 'u1', resumeMediaId: 'm1', status: 'processing' };

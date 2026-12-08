@@ -9,7 +9,7 @@ import {
   candidateWhere,
   RecoveryDb,
   requeueProviderConfigFailures,
-} from '../src/lib/verification/provider-recovery';
+} from '../src/domain/verification/provider-recovery';
 
 type Row = {
   postId: string;

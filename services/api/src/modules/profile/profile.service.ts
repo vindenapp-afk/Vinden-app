@@ -4,11 +4,11 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { viewerWithinAudience } from '../../lib/privacy/audience';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { viewerWithinAudience } from '../../domain/privacy/audience';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
 import { VouchesService } from '../works';
 import { FeedService } from '../feed';
 import {

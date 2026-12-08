@@ -5,16 +5,16 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { PostStatus, Prisma, WorkIntentStatus, WorkIntentType } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
-import { postVisibilityPredicate } from '../../lib/content/visibility';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
+import { postVisibilityPredicate } from '../../domain/content/visibility';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { ContentService, EDIT_WINDOW_MS } from './content.service';
 import { CreatePortfolioDto, UpdatePortfolioDto } from './schemas/portfolio.schema';
 import { GithubService, ResolvedSubmission } from '../github';
-import { HatchConfigService } from '../../lib/config/config.service';
+import { HatchConfigService } from '../../infra/config/config.service';
 
 /** Stage 9 — intent replace-set item accepted by the barrel + create/update flow. */
 export interface WorkIntentInput {

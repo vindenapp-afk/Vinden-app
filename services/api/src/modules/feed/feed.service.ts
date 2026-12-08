@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
+import { PrismaService } from '../../infra/db/prisma.service';
 import { ContentService } from '../content';
-import { ownVisibleStatusPredicate, postVisibilityPredicate } from '../../lib/content/visibility';
-import { postsAudiencePredicate } from '../../lib/privacy/audience';
-import { buildWorkMeta, loadWorkMetaParts } from '../../lib/work-card/work-card.helper';
+import { ownVisibleStatusPredicate, postVisibilityPredicate } from '../../domain/content/visibility';
+import { postsAudiencePredicate } from '../../domain/privacy/audience';
+import { buildWorkMeta, loadWorkMetaParts } from '../../domain/work-card/work-card.helper';
 import { HomeFeedQueryDto } from './schemas/feed.schema';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

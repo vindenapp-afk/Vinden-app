@@ -7,12 +7,12 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Prisma, CommunityMemberRole } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { withTransaction } from '../../lib/db/transaction.helper';
-import { acquireCommunityRolesLock, ROLE_CAPS } from '../../lib/db/community-lock.helper';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { withTransaction } from '../../infra/db/transaction.helper';
+import { acquireCommunityRolesLock, ROLE_CAPS } from '../../infra/db/community-lock.helper';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above
 // realistic sizes, so responses are unchanged in practice; they stop one

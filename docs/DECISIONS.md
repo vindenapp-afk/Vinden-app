@@ -96,7 +96,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Context:** `postsVisibility` / `communityVisibility` were stored and returned but enforced nowhere: a saved restriction the API ignored.
 
-**Decision:** `lib/privacy/audience.ts`. `postsVisibility` (`everyone` | `communities` | `connections`) gates a user's posts on their profile, the same posts in search and their activity timeline; `communities` means an accepted connection **or** a shared *active* community. `communityVisibility` (adds `no_one`) hides `community.*` activity. Restricted viewers get an empty page, not an error; the owner always sees everything; a blocked viewer gets 404.
+**Decision:** `domain/privacy/audience.ts`. `postsVisibility` (`everyone` | `communities` | `connections`) gates a user's posts on their profile, the same posts in search and their activity timeline; `communities` means an accepted connection **or** a shared *active* community. `communityVisibility` (adds `no_one`) hides `community.*` activity. Restricted viewers get an empty page, not an error; the owner always sees everything; a blocked viewer gets 404.
 
 **Reasoning/alternatives:** applying the rule inside the shared post-visibility predicate would also cover feeds, direct reads and engagement, but changes delivery and ranking everywhere; it is a one-line follow-up if wanted. `contactVisibility` has no surface (email/phone are never returned to other users).
 

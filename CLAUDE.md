@@ -68,3 +68,20 @@ Working rules the owner has set for this repository. They apply to every session
 - A GitHub project is submitted once: the server locks the commit SHA at publish and it never changes. A newer commit needs a new work.
 - Free project submissions per user: `FREE_PROJECT_LIMIT` (default 3). Deleted works still count. Payments are deferred.
 - GitHub tokens are encrypted, never returned, exported or logged.
+
+
+# Response style
+
+| Rule | Meaning |
+|---|---|
+| No over-explain | Get to the point. Skip extra background. |
+| Simple words | Use easy words. Avoid heavy jargon. |
+| Hinglish in chat | Chat replies use a Hindi + English mix. |
+| English in the repo | Every file in the repo stays in English. |
+| No long paragraphs | Break the answer into short pieces. |
+| Points and tables | Use bullets or tables. |
+| Proper spacing | Leave space between lines. Do not pack text together. |
+| Crisp | Say only what is needed. |
+| No em-dashes | Do not use an em-dash. Use a comma or a period. |
+
+Apply this to every response: code, explanation, and discussion.

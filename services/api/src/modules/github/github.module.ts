@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { GithubCoreModule } from '../../lib/github';
+import { GithubCoreModule } from '../../domain/github';
 import { GithubController } from './github.controller';
 
 @Module({

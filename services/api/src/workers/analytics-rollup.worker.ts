@@ -2,10 +2,10 @@ import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Job } from 'bullmq';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { PrismaService } from '../lib/db/prisma.service';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
+import { PrismaService } from '../infra/db/prisma.service';
+import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
 
 /**
  * Stage 5 / WS8 — daily community analytics rollup. Projects the event stream

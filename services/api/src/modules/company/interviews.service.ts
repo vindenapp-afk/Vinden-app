@@ -6,12 +6,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { withTransaction } from '../../lib/db/transaction.helper';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
-import { assertRecruiter } from '../../lib/company-access';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { withTransaction } from '../../infra/db/transaction.helper';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
+import { assertRecruiter } from '../../domain/company-access';
 import { MembersService } from './members.service';
 import {
   InterviewListDto,

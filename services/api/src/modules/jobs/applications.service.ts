@@ -6,11 +6,11 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
-import { writeEvidenceSnapshot } from '../../lib/evidence';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
+import { writeEvidenceSnapshot } from '../../domain/evidence';
 import { CARD_COLS, CardRow, DiscoveryService } from './discovery.service';
 import { ApplyDto, ListJobsDto } from './schemas/job.schema';
 

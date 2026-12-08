@@ -43,7 +43,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/workers/**/*.ts', 'src/lib/**/*.ts', 'src/common/**/*.ts'],
+    files: ['src/workers/**/*.ts', 'src/infra/**/*.ts', 'src/domain/**/*.ts', 'src/common/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: {
       'no-restricted-imports': [

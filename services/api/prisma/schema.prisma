@@ -1177,7 +1177,7 @@ model CompanyCultureMedia {
 }
 
 // §15.2 — the contextual-authorization table. Writes CompanyModule-only;
-// read via src/lib/company-access.
+// read via src/domain/company-access.
 model CompanyMember {
   companyId String            @map("company_id") @db.Uuid
   userId    String            @map("user_id") @db.Uuid
@@ -1645,7 +1645,7 @@ enum GithubConnectionStatus {
 }
 
 // GitHub App user authorization (repository access for work submissions).
-// Tokens are AES-256-GCM ciphertext (lib/github/token-crypto.ts), bound to
+// Tokens are AES-256-GCM ciphertext (domain/github/token-crypto.ts), bound to
 // the user id; never returned by the API, exported or logged. One GitHub
 // account backs at most one Vinden account (ownership proof).
 model GithubConnection {

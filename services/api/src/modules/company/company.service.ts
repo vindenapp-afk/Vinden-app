@@ -5,14 +5,14 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { MediaKind, Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { StorageService } from '../../lib/storage/storage.service';
-import { withTransaction } from '../../lib/db/transaction.helper';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
-import { fileReport } from '../../lib/reports/report.helper';
-import { getCompanyRole, assertAdmin } from '../../lib/company-access';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { StorageService } from '../../infra/storage/storage.service';
+import { withTransaction } from '../../infra/db/transaction.helper';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
+import { fileReport } from '../../domain/reports/report.helper';
+import { getCompanyRole, assertAdmin } from '../../domain/company-access';
 import { PeopleService } from './people.service';
 import { CreateCompanyDto, ReportCompanyDto, UpdateCompanyDto } from './schemas/company.schema';
 

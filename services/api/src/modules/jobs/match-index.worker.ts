@@ -1,8 +1,8 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { QUEUES } from '../../lib/queue/queues';
-import { DomainEvent } from '../../lib/domain/events/event-envelope';
-import { IdempotentEventHandler } from '../../lib/queue/idempotent-handler';
+import { QUEUES } from '../../infra/queue/queues';
+import { DomainEvent } from '../../infra/events/event-envelope';
+import { IdempotentEventHandler } from '../../infra/queue/idempotent-handler';
 import { MatchIndexService } from './match-index.service';
 
 /**

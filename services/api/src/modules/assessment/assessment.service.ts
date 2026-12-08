@@ -1,16 +1,16 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { generateId } from '../../lib/db/id.helper';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { generateId } from '../../infra/db/id.helper';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
 import {
   AssessmentReport,
   buildAssessmentReport,
   candidateView,
   InterviewTurnInput,
   SandboxInput,
-} from '../../lib/assessment';
+} from '../../domain/assessment';
 
 type Signal = { code?: string; message?: string };
 const signals = (v: unknown): Signal[] => (Array.isArray(v) ? (v as Signal[]) : []);

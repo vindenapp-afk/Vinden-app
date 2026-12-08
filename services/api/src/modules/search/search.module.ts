@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { SearchController } from './search.controller';
 import { SearchService } from './search.service';
 import { SearchIndexerWorker } from '../../workers/search-indexer.worker';
-import { workerProviders } from '../../lib/queue/process-role';
+import { workerProviders } from '../../infra/queue/process-role';
 
 @Module({
   controllers: [SearchController],

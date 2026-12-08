@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { loadVisibleWorkOr404, isAuthorOrContributor } from './work-access.helper';
 import { CreateVouchDto, ListVouchesDto } from './schemas/vouch.schema';

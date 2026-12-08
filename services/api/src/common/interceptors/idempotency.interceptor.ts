@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { Observable, of, from, throwError } from 'rxjs';
 import { concatMap, catchError } from 'rxjs/operators';
 import { Request, Response } from 'express';
-import { IdempotencyStore } from '../../lib/redis/idempotency.store';
+import { IdempotencyStore } from '../../infra/redis/idempotency.store';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';

@@ -5,14 +5,14 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { postVisibilityPredicate } from '../../lib/content/visibility';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
+import { postVisibilityPredicate } from '../../domain/content/visibility';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { ContentService } from './content.service';
-import { fileReport } from '../../lib/reports/report.helper';
+import { fileReport } from '../../domain/reports/report.helper';
 import { CreateCommentDto, ReportPostDto, ListCommentsDto } from './schemas/post.schema';
 
 /** Max reply nesting: 3 levels → depths 0,1,2 (arch §10.1). */

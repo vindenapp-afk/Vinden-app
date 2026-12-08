@@ -5,7 +5,7 @@
  *
  * Prints a `pbkdf2$…` string — paste it into `.env` as ADMIN_PASSWORD_HASH.
  */
-import { hashPassword } from '../src/lib/auth/password.util';
+import { hashPassword } from '../src/infra/auth/password.util';
 
 const plain = process.argv[2];
 if (!plain) {

@@ -1,8 +1,8 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { AuthTokenService, verifyPassword } from '../../lib/auth';
-import { generateId } from '../../lib/db/id.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { HatchConfigService } from '../../infra/config/config.service';
+import { AuthTokenService, verifyPassword } from '../../infra/auth';
+import { generateId } from '../../infra/db/id.helper';
 import { IdentityService } from './identity.service';
 
 /**

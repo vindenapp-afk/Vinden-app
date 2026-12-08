@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { postVisibilityPredicate } from '../../lib/content/visibility';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { postVisibilityPredicate } from '../../domain/content/visibility';
 import { scoreWork } from './work-feed/scoring';
-import { buildWorkMeta, loadWorkMetaParts, WorkMeta } from '../../lib/work-card/work-card.helper';
+import { buildWorkMeta, loadWorkMetaParts, WorkMeta } from '../../domain/work-card/work-card.helper';
 import { WorkFeedQueryDto } from './schemas/work-feed.schema';
 
 const POOL_SIZE = 500;

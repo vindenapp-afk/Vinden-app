@@ -1,10 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
+import { PrismaService } from '../../infra/db/prisma.service';
 import {
   ownVisibleStatusPredicate,
   postVisibilityPredicate,
-} from '../../lib/content/visibility';
+} from '../../domain/content/visibility';
 
 /**
  * Stage 9 — loads a work post that is live, non-deleted, and VISIBLE to the

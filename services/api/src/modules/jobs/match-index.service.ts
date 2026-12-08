@@ -1,9 +1,9 @@
 import { createHash } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { VERIFIED_THRESHOLD } from '../../lib/verification/constants';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { HatchConfigService } from '../../infra/config/config.service';
+import { VERIFIED_THRESHOLD } from '../../domain/verification/constants';
 import {
   buildSkillProfile,
   jobProfileText,

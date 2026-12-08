@@ -28,48 +28,48 @@ flowchart LR
 
 ## Modules
 
-| Module | Routes | Providers | Depends on (barrel) | Deep imports | lib/ used | Queues produced / consumed |
+| Module | Routes | Providers | Depends on (barrel) | Deep imports | infra/ and domain/ used | Queues produced / consumed |
 |---|---:|---:|---|---|---|---|
-| assessment | 4 | 2 | — | — | **assessment**, config, db, domain, queue, redis | — / — |
-| canary | 1 | 0 | — | — | db, domain, queue | — / — |
-| communities | 32 | 5 | content, feed | — | db, domain, queue, **reports**, storage | — / — |
-| company | 29 | 6 | content, jobs, profile | — | **community**, **company-access**, db, domain, queue, **reports**, storage | — / — |
-| content | 18 | 3 | github | — | config, **content**, db, domain, queue, **reports**, storage, **verification**, **work**, **work-card** | — / — |
-| feed | 0 | 1 | content | — | **content**, db, **privacy**, **work-card** | — / — |
-| github | 5 | 0 | — | — | **github** | — / — |
-| health | 2 | 0 | — | — | db, redis | — / — |
-| identity | 11 | 4 | — | — | auth, config, db, domain, mail, queue, **realtime** | — / — |
-| jobs | 13 | 8 | — | — | config, db, domain, **evidence**, queue, **reports**, storage, **verification** | — / MATCH_INDEX |
-| media | 2 | 1 | — | — | db, domain, queue, storage | — / — |
-| notifications | 3 | 1 | — | — | db, notifications | — / — |
-| onboarding | 5 | 1 | communities | — | db, domain, queue | — / — |
-| profile | 12 | 1 | feed, works | — | db, domain, **privacy**, queue | — / ACTIVITY_LOG |
-| realtime | 0 | 1 | — | — | auth, config, db, http, metrics, **realtime**, redis | — / — |
-| scheduler | 0 | 0 | content, identity, works | — | **assessment**, config, db, metrics, queue | SCHEDULER / SCHEDULER |
-| search | 3 | 1 | — | — | **content**, db, **privacy**, queue | — / — |
-| settings | 16 | 1 | — | — | db, domain, queue, **realtime**, redis | — / — |
-| verification | 2 | 1 | works | — | db, domain, queue, **verification** | — / — |
-| works | 15 | 6 | content | — | **community**, **content**, db, domain, queue, redis, **work**, **work-card** | — / — |
+| assessment | 4 | 2 | — | — | **domain/assessment**, infra/config, infra/db, infra/events, infra/queue, infra/redis | — / — |
+| canary | 1 | 0 | — | — | infra/db, infra/events, infra/queue | — / — |
+| communities | 32 | 5 | content, feed | — | **domain/reports**, infra/db, infra/events, infra/queue, infra/storage | — / — |
+| company | 29 | 6 | content, jobs, profile | — | **domain/community**, **domain/company-access**, **domain/reports**, infra/db, infra/events, infra/queue, infra/storage | — / — |
+| content | 18 | 3 | github | — | **domain/content**, **domain/reports**, **domain/verification**, **domain/work**, **domain/work-card**, infra/config, infra/db, infra/events, infra/queue, infra/storage | — / — |
+| feed | 0 | 1 | content | — | **domain/content**, **domain/privacy**, **domain/work-card**, infra/db | — / — |
+| github | 5 | 0 | — | — | **domain/github** | — / — |
+| health | 2 | 0 | — | — | infra/db, infra/redis | — / — |
+| identity | 11 | 4 | — | — | infra/auth, infra/config, infra/db, infra/events, infra/mail, infra/queue, infra/realtime | — / — |
+| jobs | 13 | 8 | — | — | **domain/evidence**, **domain/reports**, **domain/verification**, infra/config, infra/db, infra/events, infra/queue, infra/storage | — / MATCH_INDEX |
+| media | 2 | 1 | — | — | infra/db, infra/events, infra/queue, infra/storage | — / — |
+| notifications | 3 | 1 | — | — | **domain/notifications**, infra/db | — / — |
+| onboarding | 5 | 1 | communities | — | infra/db, infra/events, infra/queue | — / — |
+| profile | 12 | 1 | feed, works | — | **domain/privacy**, infra/db, infra/events, infra/queue | — / ACTIVITY_LOG |
+| realtime | 0 | 1 | — | — | infra/auth, infra/config, infra/db, infra/http, infra/metrics, infra/realtime, infra/redis | — / — |
+| scheduler | 0 | 0 | content, identity, works | — | **domain/assessment**, infra/config, infra/db, infra/metrics, infra/queue | SCHEDULER / SCHEDULER |
+| search | 3 | 1 | — | — | **domain/content**, **domain/privacy**, infra/db, infra/queue | — / — |
+| settings | 16 | 1 | — | — | infra/db, infra/events, infra/queue, infra/realtime, infra/redis | — / — |
+| verification | 2 | 1 | works | — | **domain/verification**, infra/db, infra/events, infra/queue | — / — |
+| works | 15 | 6 | content | — | **domain/community**, **domain/content**, **domain/work**, **domain/work-card**, infra/db, infra/events, infra/queue, infra/redis | — / — |
 
-Bold lib/ entries are domain logic living in `lib/` (see below).
+Bold entries are shared business rules in `src/domain/` (see below).
 
-## Domain logic in lib/
+## Shared business rules (src/domain)
 
-| lib/ folder | Used by |
+| domain/ folder | Used by |
 |---|---|
-| assessment | modules/assessment, modules/scheduler, workers |
-| ats | workers |
-| community | modules/company, modules/works |
-| company-access | modules/company |
-| content | modules/content, modules/feed, modules/search, modules/works |
-| evidence | modules/jobs |
-| github | lib/queue, modules/github, workers |
-| privacy | lib/content, modules/feed, modules/profile, modules/search |
-| realtime | app.module.ts, modules/identity, modules/realtime, modules/settings, workers |
-| reports | modules/communities, modules/company, modules/content, modules/jobs |
-| verification | lib/assessment, lib/evidence, lib/queue, lib/work-card, modules/content, modules/jobs, modules/verification, workers |
-| work | modules/content, modules/works, workers |
-| work-card | modules/content, modules/feed, modules/works |
+| domain/assessment | modules/assessment, modules/scheduler, workers |
+| domain/ats | workers |
+| domain/community | modules/company, modules/works |
+| domain/company-access | modules/company |
+| domain/content | modules/content, modules/feed, modules/search, modules/works |
+| domain/evidence | modules/jobs |
+| domain/github | infra/queue, modules/github, workers |
+| domain/notifications | modules/notifications, workers |
+| domain/privacy | domain/content, modules/feed, modules/profile, modules/search |
+| domain/reports | modules/communities, modules/company, modules/content, modules/jobs |
+| domain/verification | domain/assessment, domain/evidence, domain/work-card, infra/queue, modules/content, modules/jobs, modules/verification, workers |
+| domain/work | modules/content, modules/works, workers |
+| domain/work-card | modules/content, modules/feed, modules/works |
 
 ## Import cycles between modules
 

@@ -6,11 +6,11 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { AuthTokenService, hashPassword, verifyPassword } from '../../lib/auth';
-import { MailerService } from '../../lib/mail';
-import { generateId } from '../../lib/db/id.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { HatchConfigService } from '../../infra/config/config.service';
+import { AuthTokenService, hashPassword, verifyPassword } from '../../infra/auth';
+import { MailerService } from '../../infra/mail';
+import { generateId } from '../../infra/db/id.helper';
 import { IdentityService } from './identity.service';
 
 const OTP_TTL_MS = 10 * 60_000;

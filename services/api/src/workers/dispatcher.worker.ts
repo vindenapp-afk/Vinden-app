@@ -1,8 +1,8 @@
 import { Processor, WorkerHost, InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { Logger } from '@nestjs/common';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events';
 
 @Processor(QUEUES.DOMAIN_EVENTS)
 export class DispatcherWorker extends WorkerHost {

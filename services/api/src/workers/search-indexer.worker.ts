@@ -1,11 +1,11 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { PrismaService } from '../lib/db/prisma.service';
-import { generateId } from '../lib/db/id.helper';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
+import { PrismaService } from '../infra/db/prisma.service';
+import { generateId } from '../infra/db/id.helper';
+import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
 
 /**
  * Stage 3 / WS8.1 — keeps the `search_documents` FTS projection current. The

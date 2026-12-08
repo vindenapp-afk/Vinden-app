@@ -3,7 +3,7 @@ import { RealtimeGateway } from './realtime.gateway';
 
 /**
  * Hosts the WS gateway: authenticated sockets, presence, and the notification
- * badge push. RealtimeEmitter lives in lib/realtime (RealtimeEmitterModule).
+ * badge push. RealtimeEmitter lives in infra/realtime (RealtimeEmitterModule).
  */
 @Module({
   providers: [RealtimeGateway],

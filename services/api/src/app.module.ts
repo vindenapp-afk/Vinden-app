@@ -1,19 +1,19 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { requestRedaction } from './common/logging/request-redaction';
-import { ConfigModule } from './lib/config/config.module';
+import { ConfigModule } from './infra/config/config.module';
 import { HealthModule } from './modules/health/health.module';
-import { DbModule } from './lib/db/db.module';
-import { RedisModule } from './lib/redis/redis.module';
-import { QueueModule } from './lib/queue/queue.module';
-import { StorageModule } from './lib/storage/storage.module';
-import { AuthModule } from './lib/auth';
-import { MailModule } from './lib/mail';
+import { DbModule } from './infra/db/db.module';
+import { RedisModule } from './infra/redis/redis.module';
+import { QueueModule } from './infra/queue/queue.module';
+import { StorageModule } from './infra/storage/storage.module';
+import { AuthModule } from './infra/auth';
+import { MailModule } from './infra/mail';
 import { CanaryModule } from './modules/canary/canary.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
-import { RealtimeEmitterModule } from './lib/realtime';
+import { RealtimeEmitterModule } from './infra/realtime';
 import { OnboardingModule } from './modules/onboarding';
 import { ProfileModule } from './modules/profile';
 import { SettingsModule } from './modules/settings';
@@ -35,7 +35,7 @@ import { OnboardingGuard } from './common/guards/onboarding.guard';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
 import { RateLimitInterceptor } from './common/interceptors/rate-limit.interceptor';
 import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
-import { MetricsModule } from './lib/metrics';
+import { MetricsModule } from './infra/metrics';
 
 @Module({
   imports: [

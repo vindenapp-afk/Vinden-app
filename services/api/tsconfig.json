@@ -23,7 +23,8 @@
     "paths": {
       "@modules/*": ["./src/modules/*"],
       "@common/*": ["./src/common/*"],
-      "@lib/*": ["./src/lib/*"],
+      "@infra/*": ["./src/infra/*"],
+      "@domain/*": ["./src/domain/*"],
       "@workers/*": ["./src/workers/*"],
     },
   },

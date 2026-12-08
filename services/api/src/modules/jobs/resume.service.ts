@@ -1,8 +1,8 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { StorageService } from '../../lib/storage/storage.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { StorageService } from '../../infra/storage/storage.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
 import { PutResumeDto } from './schemas/job.schema';
 
 /**

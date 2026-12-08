@@ -6,8 +6,8 @@ import {
   HealthIndicatorResult,
 } from '@nestjs/terminus';
 import { Public } from '../../common/decorators/public.decorator';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { CACHE_REDIS, QUEUE_REDIS } from '../../lib/redis/redis.provider';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { CACHE_REDIS, QUEUE_REDIS } from '../../infra/redis/redis.provider';
 import Redis from 'ioredis';
 
 /** A readiness probe must answer fast even when the dependency is hanging. */

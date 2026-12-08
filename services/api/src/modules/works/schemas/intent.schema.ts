@@ -6,7 +6,7 @@ import {
   WORK_INTENT_STATUSES,
   WORK_INTENT_TYPES,
   WORK_SKILL_MAX_LEN,
-} from '../../../lib/work/work.constants';
+} from '../../../domain/work/work.constants';
 
 /**
  * Post-window work-metadata endpoints (edit-window-EXEMPT — §0). Skills/intents

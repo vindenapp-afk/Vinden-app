@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { DomainException } from '../src/common/exceptions/domain.exception';
-import { configSchema } from '../src/lib/config/config.schema';
+import { configSchema } from '../src/infra/config/config.schema';
 import {
   decryptToken,
   encryptToken,
@@ -18,8 +18,8 @@ import {
   GithubUnavailableError,
   MAX_REPOS,
   TokenDecryptError,
-} from '../src/lib/github';
-import { GithubService } from '../src/lib/github';
+} from '../src/domain/github';
+import { GithubService } from '../src/domain/github';
 
 const KEY_B64 = randomBytes(32).toString('base64');
 const KEY = Buffer.from(KEY_B64, 'base64');

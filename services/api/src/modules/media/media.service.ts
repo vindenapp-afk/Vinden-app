@@ -4,11 +4,11 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { StorageService } from '../../lib/storage/storage.service';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { generateId } from '../../lib/db/id.helper';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
+import { StorageService } from '../../infra/storage/storage.service';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { generateId } from '../../infra/db/id.helper';
+import { createDomainEvent } from '../../infra/events/event-factory';
 import { MediaKind, MediaStatus } from '@prisma/client';
 
 export interface MediaCap {

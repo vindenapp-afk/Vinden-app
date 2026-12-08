@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { unreadCounts } from '../../lib/notifications/unread-counts';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { unreadCounts } from '../../domain/notifications/unread-counts';
 import { NotificationCategory } from '@prisma/client';
 
 @Injectable()

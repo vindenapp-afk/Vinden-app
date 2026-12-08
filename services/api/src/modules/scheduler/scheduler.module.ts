@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
-import { QUEUES } from '../../lib/queue/queues';
+import { QUEUES } from '../../infra/queue/queues';
 import { ContentModule } from '../content';
 import { WorksModule } from '../works';
 import { IdentityModule } from '../identity';
 import { SchedulerWorker } from './scheduler.worker';
-import { workerProviders } from '../../lib/queue/process-role';
+import { workerProviders } from '../../infra/queue/process-role';
 
 /**
  * Owns the SCHEDULER queue. BullMQ binds one worker per queue, so the single

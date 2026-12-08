@@ -2,10 +2,10 @@ import { Job } from 'bullmq';
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { PrismaService } from '../lib/db/prisma.service';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
+import { PrismaService } from '../infra/db/prisma.service';
+import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
 
 /**
  * Stage 3 / WS7.1 — maintains denormalized engagement counters off the event

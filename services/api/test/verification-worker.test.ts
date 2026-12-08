@@ -16,14 +16,14 @@ import { randomUUID } from 'node:crypto';
 import { Job, Queue, UnrecoverableError, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { VerificationWorker } from '../src/workers/verification.worker';
-import { DlqService } from '../src/lib/queue/dlq.service';
-import { createDomainEvent } from '../src/lib/domain/events/event-factory';
+import { DlqService } from '../src/infra/queue/dlq.service';
+import { createDomainEvent } from '../src/infra/events/event-factory';
 import {
   SidecarPermanentError,
   verificationBackoff,
   verificationFailedCopy,
   VERIFICATION_BACKOFF_TYPE,
-} from '../src/lib/verification/sidecar-failures';
+} from '../src/domain/verification/sidecar-failures';
 
 type Answer = { status: number; body?: unknown; headers?: Record<string, string> } | 'network';
 

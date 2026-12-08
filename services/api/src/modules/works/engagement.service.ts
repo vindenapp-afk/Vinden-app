@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import Redis from 'ioredis';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { CACHE_REDIS } from '../../lib/redis/redis.provider';
-import { generateId } from '../../lib/db/id.helper';
-import { WORK_VIEW_DEDUPE_SECONDS } from '../../lib/work/work.constants';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { CACHE_REDIS } from '../../infra/redis/redis.provider';
+import { generateId } from '../../infra/db/id.helper';
+import { WORK_VIEW_DEDUPE_SECONDS } from '../../domain/work/work.constants';
 import { loadVisibleWorkOr404, isAuthorOrContributor } from './work-access.helper';
 import { RecordViewDto, RecordLinkClickDto } from './schemas/engagement.schema';
 

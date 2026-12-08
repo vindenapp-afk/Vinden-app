@@ -1,20 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { WorkVerification } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { VERIFIED_THRESHOLD } from '../../lib/verification/constants';
-import { computeSkillEvidence, SkillScoreEntry } from '../../lib/verification/skills';
-import { buildImprovementSuggestions } from '../../lib/verification/suggestions';
-import { Signal } from '../../lib/verification/scoring';
+import { VERIFIED_THRESHOLD } from '../../domain/verification/constants';
+import { computeSkillEvidence, SkillScoreEntry } from '../../domain/verification/skills';
+import { buildImprovementSuggestions } from '../../domain/verification/suggestions';
+import { Signal } from '../../domain/verification/scoring';
 import {
   selectVerificationSource,
   SourceLinks,
   startVerificationRun,
   VerificationSource,
-} from '../../lib/verification/source';
-import { isVerificationFinal } from '../../lib/verification/submission-lock';
+} from '../../domain/verification/source';
+import { isVerificationFinal } from '../../domain/verification/submission-lock';
 import { loadVisibleWorkOr404 } from '../works';
 
 export type { VerificationSource };

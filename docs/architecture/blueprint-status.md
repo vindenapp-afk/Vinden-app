@@ -9,15 +9,15 @@ Legend: **done** = built and checked on the local stack · **prototype** = built
 | Step | Status | Where |
 |---|---|---|
 | Account, login | done (existing) | `services/api/src/modules/identity` |
-| Connect GitHub, authorize repositories | done | GitHub App user tokens, PKCE, AES-256-GCM storage: `services/api/src/lib/github`, web `features/profile/GithubSettingsScreen.jsx`, mobile `features/settings/GithubSettingsScreen.tsx` (connect itself on web only) |
+| Connect GitHub, authorize repositories | done | GitHub App user tokens, PKCE, AES-256-GCM storage: `services/api/src/domain/github`, web `features/profile/GithubSettingsScreen.jsx`, mobile `features/settings/GithubSettingsScreen.tsx` (connect itself on web only) |
 | Pick a project, one-time submission | done | `work_submissions`, `services/api/src/modules/content/portfolio.service.ts` |
 | Free allowance, payment after it | done / deferred | `FREE_PROJECT_LIMIT` (default 3, deleted works count); payment deferred by the blueprint |
 | Commit SHA locked | done | resolved server-side from the default branch head at publish |
 | One-time verification at the SHA | done (static) | sidecar reads that commit with the author's token; re-verify refused once a result exists: `services/api/src/workers/verification.worker.ts`, `services/ai/app/vinden/github_adapter.py` |
 | Sandbox (dynamic) verification | prototype, off | `services/sandbox-runner/`, `services/api/src/workers/sandbox.worker.ts`; see [sandbox threat model](../security/sandbox-threat-model.md) |
 | AI voice interview, Rs 12 cap, resume | done (text mode, fake speech providers) | `services/api/src/modules/assessment/interview.service.ts`, `services/ai/app/interview/`; real STT/TTS providers and prices open |
-| Role-specific assessment report | done | `services/api/src/lib/assessment/assessment-report.ts` |
-| Portfolio, apply, complete package to company | done | immutable `application_evidence` snapshot at apply, access log: `services/api/src/lib/evidence` |
+| Role-specific assessment report | done | `services/api/src/domain/assessment/assessment-report.ts` |
+| Portfolio, apply, complete package to company | done | immutable `application_evidence` snapshot at apply, access log: `services/api/src/domain/evidence` |
 
 ## Decisions by section
 
@@ -41,7 +41,7 @@ Legend: **done** = built and checked on the local stack · **prototype** = built
 
 ## Open owner decisions
 
-1. Real STT, TTS and LLM providers for the interview, and their prices (placeholders in `services/api/src/lib/assessment/interview-budget.ts`).
+1. Real STT, TTS and LLM providers for the interview, and their prices (placeholders in `services/api/src/domain/assessment/interview-budget.ts`).
 2. Retention windows (`INTERVIEW_TRANSCRIPT_RETENTION_DAYS`, `ASSESSMENT_REPORT_RETENTION_DAYS`) and whether the company's evidence copy survives the candidate's account deletion (today: deleted).
 3. Sandbox production isolation (gVisor/microVM, an isolated execution service, egress allowlist).
 4. Native mobile GitHub OAuth (a `hatch://` callback and a second redirect URI).

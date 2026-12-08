@@ -1,6 +1,6 @@
 /**
  * Pure, deterministic job↔seeker scoring. No I/O — the same shape as
- * `lib/ats/scoring.ts`, and unit-testable without a database.
+ * `domain/ats/scoring.ts`, and unit-testable without a database.
  *
  * The seeker's skill profile is assembled from four sources at different trust
  * levels, because "I typed this into my profile" and "Vinden read this out of
@@ -17,7 +17,7 @@
  * out-weigh a genuinely verified one.
  */
 
-import { VERIFIED_THRESHOLD } from '../../../lib/verification/constants';
+import { VERIFIED_THRESHOLD } from '../../../domain/verification/constants';
 import { canonicalSkill } from './skill-aliases';
 import { Family, familyDistribution, familyFit, jobFamilies } from './skill-families';
 

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
-import { QUEUES } from '../../lib/queue/queues';
+import { QUEUES } from '../../infra/queue/queues';
 import { ContentController } from './content.controller';
 import { EditorController } from './editor.controller';
 import { EngagementController } from './engagement.controller';
@@ -8,7 +8,7 @@ import { ContentService } from './content.service';
 import { PortfolioService } from './portfolio.service';
 import { EngagementService } from './engagement.service';
 import { PostCountersWorker } from '../../workers/post-counters.worker';
-import { workerProviders } from '../../lib/queue/process-role';
+import { workerProviders } from '../../infra/queue/process-role';
 import { GithubModule } from '../github';
 
 @Module({

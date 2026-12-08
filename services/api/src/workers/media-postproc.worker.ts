@@ -1,8 +1,8 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
 
 /**
  * Worker that processes media after successful upload (e.g., dimension extraction,

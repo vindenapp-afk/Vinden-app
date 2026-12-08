@@ -1,8 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { RealtimeEmitter } from '../../lib/realtime';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { RealtimeEmitter } from '../../infra/realtime';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above
 // realistic sizes, so responses are unchanged in practice; they stop one

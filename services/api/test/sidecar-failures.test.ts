@@ -15,7 +15,7 @@ import {
   SidecarRetryableError,
   verificationBackoff,
   verificationFailedCopy,
-} from '../src/lib/verification/sidecar-failures';
+} from '../src/domain/verification/sidecar-failures';
 
 const body = (reason: string, extra: Record<string, unknown> = {}) => ({ reason, ...extra });
 

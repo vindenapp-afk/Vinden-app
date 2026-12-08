@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { WORK_LINK_TYPES, WORK_VIEW_SOURCES } from '../../../lib/work/work.constants';
+import { WORK_LINK_TYPES, WORK_VIEW_SOURCES } from '../../../domain/work/work.constants';
 
 /** POST /works/:postId/view — client fires once on card-leave with dwell included (§0). */
 export const recordViewSchema = z.object({

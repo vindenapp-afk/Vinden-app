@@ -4,7 +4,7 @@ import { ProfileService } from './profile.service';
 import { ActivityLogWorker } from './activity-log.worker';
 import { WorksModule } from '../works';
 import { FeedModule } from '../feed';
-import { workerProviders } from '../../lib/queue/process-role';
+import { workerProviders } from '../../infra/queue/process-role';
 
 @Module({
   // Stage 9: the profile detail embeds per-skill micro-references via the works

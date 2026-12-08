@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
+import { PrismaService } from '../../infra/db/prisma.service';
 import { CARD_COLS, CardRow, DiscoveryService } from './discovery.service';
 
 export interface ApplicantListParams {

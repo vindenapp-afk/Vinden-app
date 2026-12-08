@@ -11,7 +11,7 @@ import {
   DIMENSIONS,
   InterviewTurnInput,
   ROLE_WEIGHTS,
-} from '../src/lib/assessment';
+} from '../src/domain/assessment';
 
 const verification = {
   confidence: 72,

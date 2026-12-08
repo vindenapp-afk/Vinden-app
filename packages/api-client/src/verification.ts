@@ -12,7 +12,7 @@ import type { ApiClient } from './client'
  * Owner-visible failure reasons that mean verification itself was unavailable
  * (AI provider or sidecar down or misconfigured), not that the work is
  * lacking. Mirrors TEMPORARY_FAILURE_REASONS in
- * services/api/src/lib/verification/sidecar-failures.ts.
+ * services/api/src/domain/verification/sidecar-failures.ts.
  */
 const TEMPORARY_FAILURE_REASONS = new Set([
   'llm_auth_failed',

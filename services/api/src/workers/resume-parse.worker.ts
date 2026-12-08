@@ -1,15 +1,15 @@
 import { Processor, OnWorkerEvent } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { PrismaService } from '../lib/db/prisma.service';
-import { StorageService } from '../lib/storage/storage.service';
-import { HatchConfigService } from '../lib/config/config.service';
-import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../lib/domain/events/event-factory';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
-import { classifySidecarFailure, SidecarPermanentError } from '../lib/verification/sidecar-failures';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
+import { PrismaService } from '../infra/db/prisma.service';
+import { StorageService } from '../infra/storage/storage.service';
+import { HatchConfigService } from '../infra/config/config.service';
+import { EventDispatcher } from '../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../infra/events/event-factory';
+import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
+import { classifySidecarFailure, SidecarPermanentError } from '../domain/verification/sidecar-failures';
 
 // Download (small presigned file) + at most two LLM calls (one corrective
 // re-ask) of the sidecar's 20 s per-call timeout (ai-service llm_timeout_s).
@@ -100,7 +100,7 @@ export class ResumeParseWorker extends IdempotentEventHandler {
     if (!res.ok) {
       // Provider configuration errors (key rejected, model missing) and
       // rejected requests cannot succeed on retry: record and stop (the same
-      // taxonomy as verification, lib/verification/sidecar-failures.ts).
+      // taxonomy as verification, domain/verification/sidecar-failures.ts).
       const failure = classifySidecarFailure(res.status, await this.safeJson(res), res.headers.get('retry-after'));
       if (failure.decision === 'provider_config' || failure.decision === 'permanent') {
         // The stored reason is shown to the user verbatim (mobile), so it

@@ -12,7 +12,7 @@ import {
   planTurn,
   priceOf,
   total,
-} from '../src/lib/assessment';
+} from '../src/domain/assessment';
 
 test('prices round up per call and unknown providers use the fallback rate', () => {
   assert.equal(priceOf('stt', 'fake-stt', 10), 6);

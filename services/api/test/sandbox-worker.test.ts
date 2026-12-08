@@ -5,9 +5,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { configSchema } from '../src/lib/config/config.schema';
+import { configSchema } from '../src/infra/config/config.schema';
 import { SandboxWorker } from '../src/workers/sandbox.worker';
-import { createDomainEvent } from '../src/lib/domain/events/event-factory';
+import { createDomainEvent } from '../src/infra/events/event-factory';
 
 const BASE = {
   DATABASE_URL: 'postgresql://x',

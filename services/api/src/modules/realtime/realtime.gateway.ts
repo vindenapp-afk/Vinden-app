@@ -11,14 +11,14 @@ import { Server, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { Logger, Inject, OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
-import { SessionTokenService } from '../../lib/auth/session-token.service';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { isInfrastructureError } from '../../lib/db/infrastructure-error';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { CACHE_REDIS } from '../../lib/redis/redis.provider';
-import { MetricsService } from '../../lib/metrics/metrics.service';
-import { socketIoCorsOptions } from '../../lib/http/cors';
-import { RealtimeEmitter } from '../../lib/realtime';
+import { SessionTokenService } from '../../infra/auth/session-token.service';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { isInfrastructureError } from '../../infra/db/infrastructure-error';
+import { HatchConfigService } from '../../infra/config/config.service';
+import { CACHE_REDIS } from '../../infra/redis/redis.provider';
+import { MetricsService } from '../../infra/metrics/metrics.service';
+import { socketIoCorsOptions } from '../../infra/http/cors';
+import { RealtimeEmitter } from '../../infra/realtime';
 
 /**
  * Strongly-typed data we attach to every authenticated socket. Keyed by the
@@ -47,7 +47,7 @@ const PRESENCE_TTL_SECONDS = 60;
  * A Socket.IO Redis adapter on the cache Redis makes every `server.to(room)`
  * emit reach sockets on *all* API nodes, not just the local process.
  *
- * Origins follow the same CORS_ORIGINS policy as HTTP (lib/http/cors.ts): a
+ * Origins follow the same CORS_ORIGINS policy as HTTP (infra/http/cors.ts): a
  * non-allowlisted Origin is refused at the handshake on both the polling and
  * websocket transports. The mobile app's React Native WebSocket sends the API's
  * own origin, so that origin must be allowlisted; requests with no Origin at

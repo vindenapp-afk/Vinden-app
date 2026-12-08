@@ -10,7 +10,7 @@ import {
   payloadSha256,
   toEvidencePayload,
   writeEvidenceSnapshot,
-} from '../src/lib/evidence';
+} from '../src/domain/evidence';
 
 const row = (over: Partial<EvidenceWorkRow> = {}, confidence = 72): EvidenceWorkRow => ({
   postId: 'p1',

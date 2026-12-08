@@ -1,15 +1,15 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { PrismaService } from '../lib/db/prisma.service';
-import { generateId } from '../lib/db/id.helper';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
+import { PrismaService } from '../infra/db/prisma.service';
+import { generateId } from '../infra/db/id.helper';
 import { NotificationCategory } from '@prisma/client';
 import { Job } from 'bullmq';
-import { unreadCounts } from '../lib/notifications/unread-counts';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
-import { RealtimeEmitter } from '../lib/realtime';
-import { verificationFailedCopy } from '../lib/verification/sidecar-failures';
+import { unreadCounts } from '../domain/notifications/unread-counts';
+import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
+import { RealtimeEmitter } from '../infra/realtime';
+import { verificationFailedCopy } from '../domain/verification/sidecar-failures';
 
 /**
  * Worker that processes domain events and fans them out into notifications.

@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { StorageService } from '../../lib/storage/storage.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { fileReport } from '../../lib/reports/report.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { StorageService } from '../../infra/storage/storage.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { fileReport } from '../../domain/reports/report.helper';
 import { expandSkillVariants } from './matching/skill-aliases';
 import { MatchFeedService } from './match-feed.service';
 import { ListJobsDto, ReportJobDto, PREF_TO_COMPANY_SIZE } from './schemas/job.schema';

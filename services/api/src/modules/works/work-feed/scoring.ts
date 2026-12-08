@@ -1,6 +1,6 @@
 /**
  * Stage 9 (WS7.1) — pure, deterministic work-feed scorer. Mirrors the ATS
- * scorer precedent (`src/lib/ats/scoring.ts`): isolated weights, golden-fixture
+ * scorer precedent (`src/domain/ats/scoring.ts`): isolated weights, golden-fixture
  * unit tests, no I/O. The `recommended` sort ranks a bounded 500-row pool in TS
  * with this function; a SQL score would be untestable-in-unit and duplicate the
  * formula.

@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { UserPrivacySettings } from '@prisma/client';
 import Redis from 'ioredis';
-import { PrismaService } from '../../lib/db/prisma.service';
+import { PrismaService } from '../../infra/db/prisma.service';
 import {
   UpdateNotificationSettingsDto,
   UpdateInterestsDto,
@@ -9,12 +9,12 @@ import {
   UpdatePrivacyDto,
   DEFAULT_PRIVACY,
 } from './schemas/settings.schema';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { DelayedJobHelper } from '../../lib/queue/delayed-job.helper';
-import { ACCOUNT_PURGE_JOB } from '../../lib/queue/job-names';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { CACHE_REDIS } from '../../lib/redis/redis.provider';
-import { RealtimeEmitter } from '../../lib/realtime';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { DelayedJobHelper } from '../../infra/queue/delayed-job.helper';
+import { ACCOUNT_PURGE_JOB } from '../../infra/queue/job-names';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { CACHE_REDIS } from '../../infra/redis/redis.provider';
+import { RealtimeEmitter } from '../../infra/realtime';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above
 // realistic sizes, so responses are unchanged in practice; they stop one

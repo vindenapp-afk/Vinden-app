@@ -3,10 +3,10 @@ import { Prisma } from '@prisma/client';
 import Redis from 'ioredis';
 import { randomBytes } from 'node:crypto';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { HatchConfigService } from '../../lib/config/config.service';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { generateId } from '../../lib/db/id.helper';
-import { CACHE_REDIS } from '../../lib/redis/redis.provider';
+import { HatchConfigService } from '../../infra/config/config.service';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { generateId } from '../../infra/db/id.helper';
+import { CACHE_REDIS } from '../../infra/redis/redis.provider';
 import {
   buildInterviewEvidence,
   callInterviewSidecar,
@@ -19,7 +19,7 @@ import {
   planTurn,
   priceOf,
   total,
-} from '../../lib/assessment';
+} from '../../domain/assessment';
 
 export const ROLE_FAMILIES = [
   'backend',

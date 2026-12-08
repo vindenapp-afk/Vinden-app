@@ -4,11 +4,11 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { withTransaction } from '../../lib/db/transaction.helper';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { fileReport, resolveReport } from '../../lib/reports/report.helper';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { withTransaction } from '../../infra/db/transaction.helper';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { fileReport, resolveReport } from '../../domain/reports/report.helper';
 import { ContentService } from '../content';
 import { EngagementService } from '../content';
 import { MembershipService } from './membership.service';

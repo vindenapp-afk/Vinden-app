@@ -5,12 +5,12 @@ import {
   MAX_WORK_SKILLS,
   WORK_INTENT_TYPES,
   WORK_SKILL_MAX_LEN,
-} from '../../../lib/work/work.constants';
+} from '../../../domain/work/work.constants';
 import {
   isDribbbleProfileUrl,
   isDribbbleShotUrl,
   isMediumUrl,
-} from '../../../lib/verification/source';
+} from '../../../domain/verification/source';
 
 // Stage 9 — authored work metadata (ships in the create/update form). Skills are
 // free-text (lowercased, ≤60, ≤10/work); intents are ≤7, one per type.

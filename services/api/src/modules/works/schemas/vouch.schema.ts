@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { WORK_SKILL_MAX_LEN } from '../../../lib/work/work.constants';
+import { WORK_SKILL_MAX_LEN } from '../../../domain/work/work.constants';
 
 /** POST /works/:postId/vouches — validate a specific skill a work demonstrates. */
 export const createVouchSchema = z.object({

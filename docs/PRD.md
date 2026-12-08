@@ -315,11 +315,13 @@ Vinden-app/
 │   ├── src/modules/    # identity, profile, content, communities, events, works,
 │   │                   # jobs, company, messaging, notifications, settings, ...
 │   ├── src/workers/    # BullMQ consumers (notifications, search, verification, ...)
-│   ├── src/lib/        # config, db, queue, privacy, storage
-│   └── services/ai/     # FastAPI sidecar
+│   ├── src/infra/      # config, db, redis, queue, events, storage, auth
+│   └── src/domain/     # shared business rules (verification, assessment, ...)
+├── services/ai/        # FastAPI sidecar
+├── services/sandbox-runner/  # sandbox prototype (off by default)
 ├── apps/web/           # React web app (features/<area>, components, services)
-├── apps/mobile/             # Expo app (src/features, src/ui, src/brand)
-├── packages/api-client/       # @hatch/api shared client and hooks
+├── apps/mobile/        # Expo app (src/features, src/ui, src/brand)
+├── packages/api-client/  # @hatch/api shared client and hooks
 ├── infra/              # terraform, codebuild, docker, observability
 ├── scripts/            # stack, aws, ci tooling
 └── docs/               # PRD, DECISIONS, DEVELOPMENT, QUALITY, architecture, api, deployment

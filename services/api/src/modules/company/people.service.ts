@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
+import { PrismaService } from '../../infra/db/prisma.service';
 import { ListQueryDto } from './schemas/company.schema';
 
 /** Stage 8 (WS4.1) — the company People tab, read from `company_members`. */

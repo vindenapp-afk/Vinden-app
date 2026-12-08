@@ -1,14 +1,14 @@
 import { Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { createDomainEvent } from '../lib/domain/events/event-factory';
-import { PrismaService } from '../lib/db/prisma.service';
-import { StorageService } from '../lib/storage/storage.service';
-import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
-import { generateId } from '../lib/db/id.helper';
-import { AssessmentReport, candidateView } from '../lib/assessment';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
+import { createDomainEvent } from '../infra/events/event-factory';
+import { PrismaService } from '../infra/db/prisma.service';
+import { StorageService } from '../infra/storage/storage.service';
+import { EventDispatcher } from '../infra/queue/event-dispatcher.service';
+import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
+import { generateId } from '../infra/db/id.helper';
+import { AssessmentReport, candidateView } from '../domain/assessment';
 
 /** Presigned download link lifetime for a finished export. */
 const EXPORT_URL_TTL_SECONDS = 86_400; // 24h

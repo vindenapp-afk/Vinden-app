@@ -9,13 +9,13 @@ import { RecruiterJobsService } from './recruiter.service';
 import { MatchFeedService } from './match-feed.service';
 import { MatchIndexService } from './match-index.service';
 import { MatchIndexWorker } from './match-index.worker';
-import { workerProviders } from '../../lib/queue/process-role';
+import { workerProviders } from '../../infra/queue/process-role';
 
 /**
  * Stage 7: Jobs & ATS. Owns the `companies` stub (temporarily — Stage 8's
  * Company module takes it over), `jobs*`, `job_saves`, `job_hides`,
  * `job_applications`, `job_preferences`, `candidate_resumes`. Imports no other
- * domain module (§1 boundary rules) — reports go through `lib/reports`, media
+ * domain module (§1 boundary rules) — reports go through `domain/reports`, media
  * validation is inlined, and applicant profile data is read only by the workers.
  * `JobsService` is exported for Stage 8's `POST /companies/:id/jobs` (barrel).
  */

@@ -5,13 +5,13 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CommunityMemberRole } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { withTransaction } from '../../lib/db/transaction.helper';
-import { ROLE_CAPS } from '../../lib/db/community-lock.helper';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
-import { generateId } from '../../lib/db/id.helper';
-import { StorageService } from '../../lib/storage/storage.service';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { withTransaction } from '../../infra/db/transaction.helper';
+import { ROLE_CAPS } from '../../infra/db/community-lock.helper';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
+import { generateId } from '../../infra/db/id.helper';
+import { StorageService } from '../../infra/storage/storage.service';
 import { MembershipService } from './membership.service';
 import { CreateCommunityInput, UpdateCommunityInput } from './schemas/community.schema';
 

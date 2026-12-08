@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { StorageService } from '../../lib/storage/storage.service';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { StorageService } from '../../infra/storage/storage.service';
 import { ContentService } from '../content';
 import { RecruiterJobsService } from '../jobs';
 import { ListQueryDto } from './schemas/company.schema';

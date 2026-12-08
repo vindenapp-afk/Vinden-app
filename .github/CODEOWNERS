@@ -4,7 +4,7 @@
 *                                  @hatch-app/backend
 /services/api/                     @hatch-app/backend
 /services/api/src/modules/identity/     @hatch-app/backend
-/services/api/src/lib/auth/        @hatch-app/backend
+/services/api/src/infra/auth/        @hatch-app/backend
 /apps/web/                         @hatch-app/frontend
 /infra/                            @hatch-app/infra
 /.github/                          @hatch-app/infra

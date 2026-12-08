@@ -2,14 +2,14 @@ import { Processor, OnWorkerEvent } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Job } from 'bullmq';
-import { QUEUES } from '../lib/queue/queues';
-import { DomainEvent } from '../lib/domain/events/event-envelope';
-import { PrismaService } from '../lib/db/prisma.service';
-import { HatchConfigService } from '../lib/config/config.service';
-import { EventDispatcher } from '../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../lib/domain/events/event-factory';
-import { IdempotentEventHandler } from '../lib/queue/idempotent-handler';
-import { matchOwnership, OwnershipEvidence } from '../lib/verification/ownership';
+import { QUEUES } from '../infra/queue/queues';
+import { DomainEvent } from '../infra/events/event-envelope';
+import { PrismaService } from '../infra/db/prisma.service';
+import { HatchConfigService } from '../infra/config/config.service';
+import { EventDispatcher } from '../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../infra/events/event-factory';
+import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
+import { matchOwnership, OwnershipEvidence } from '../domain/verification/ownership';
 import {
   DribbbleVerifyPayload,
   GdriveVerifyPayload,
@@ -20,19 +20,19 @@ import {
   scoreMedium,
   scorePdf,
   VerificationScore,
-} from '../lib/verification/scoring';
+} from '../domain/verification/scoring';
 import {
   canonicalizeSkills,
   canonicalizeSkillScores,
   normalizeSkill,
   SkillScoreEntry,
-} from '../lib/verification/skills';
-import { selectVerificationSource, startVerificationRun } from '../lib/verification/source';
-import { GITHUB_RECONNECT_REASON, isVerificationFinal } from '../lib/verification/submission-lock';
-import { GithubService } from '../lib/github';
+} from '../domain/verification/skills';
+import { selectVerificationSource, startVerificationRun } from '../domain/verification/source';
+import { GITHUB_RECONNECT_REASON, isVerificationFinal } from '../domain/verification/submission-lock';
+import { GithubService } from '../domain/github';
 import { DomainException } from '../common/exceptions/domain.exception';
-import { VERIFIED_THRESHOLD } from '../lib/verification/constants';
-import { MAX_WORK_SKILLS } from '../lib/work/work.constants';
+import { VERIFIED_THRESHOLD } from '../domain/verification/constants';
+import { MAX_WORK_SKILLS } from '../domain/work/work.constants';
 import {
   classifySidecarFailure,
   exhaustedReason,
@@ -40,7 +40,7 @@ import {
   SidecarPermanentError,
   SidecarRetryableError,
   verificationBackoff,
-} from '../lib/verification/sidecar-failures';
+} from '../domain/verification/sidecar-failures';
 
 // Github path now also downloads a code-sample tarball + sends larger prompts.
 const SIDECAR_TIMEOUT_MS = 120_000;
@@ -52,7 +52,7 @@ const SIDECAR_TIMEOUT_MS = 120_000;
 const VERIFIED_SKILL_MIN_SCORE = 61;
 
 // Sidecar 422 reasons are terminal (no retry). Other failures follow the
-// provider error taxonomy in lib/verification/sidecar-failures.ts: provider
+// provider error taxonomy in domain/verification/sidecar-failures.ts: provider
 // configuration errors and rejected requests fail at once (UnrecoverableError),
 // invalid model output gets one retry, transient ones ride BullMQ retries
 // (3 attempts, exponential backoff or Retry-After) → onFailed marks `failed`.

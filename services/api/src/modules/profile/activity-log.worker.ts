@@ -2,11 +2,11 @@ import { Prisma } from '@prisma/client';
 import { Injectable, Logger } from '@nestjs/common';
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { QUEUES } from '../../lib/queue/queues';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { DomainEvent } from '../../lib/domain/events/event-envelope';
-import { IdempotentEventHandler } from '../../lib/queue/idempotent-handler';
-import { generateId } from '../../lib/db/id.helper';
+import { QUEUES } from '../../infra/queue/queues';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { DomainEvent } from '../../infra/events/event-envelope';
+import { IdempotentEventHandler } from '../../infra/queue/idempotent-handler';
+import { generateId } from '../../infra/db/id.helper';
 
 @Injectable()
 @Processor(QUEUES.ACTIVITY_LOG)

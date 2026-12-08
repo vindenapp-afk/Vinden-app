@@ -1,10 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { EventDispatcher } from '../../lib/queue/event-dispatcher.service';
-import { createDomainEvent } from '../../lib/domain/events/event-factory';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
+import { createDomainEvent } from '../../infra/events/event-factory';
 import { DomainException } from '../../common/exceptions/domain.exception';
-import { assertCanPostInCommunity, getActiveCommunityRole } from '../../lib/community/membership';
+import { assertCanPostInCommunity, getActiveCommunityRole } from '../../domain/community/membership';
 import { ShareWorkDto } from './schemas/share.schema';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above

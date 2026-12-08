@@ -4,12 +4,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { PrismaService } from '../../lib/db/prisma.service';
-import { StorageService } from '../../lib/storage/storage.service';
-import { withTransaction } from '../../lib/db/transaction.helper';
-import { generateId } from '../../lib/db/id.helper';
-import { assertRecruiter } from '../../lib/company-access';
-import { assertCanPostInCommunity } from '../../lib/community/membership';
+import { PrismaService } from '../../infra/db/prisma.service';
+import { StorageService } from '../../infra/storage/storage.service';
+import { withTransaction } from '../../infra/db/transaction.helper';
+import { generateId } from '../../infra/db/id.helper';
+import { assertRecruiter } from '../../domain/company-access';
+import { assertCanPostInCommunity } from '../../domain/community/membership';
 import { JobsService, RecruiterJobsService } from '../jobs';
 import { ContentService } from '../content';
 import { ProfileService } from '../profile';

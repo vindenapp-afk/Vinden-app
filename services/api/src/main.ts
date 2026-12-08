@@ -10,8 +10,8 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { Logger } from 'nestjs-pino';
 import * as Sentry from '@sentry/node';
 import { createServer } from 'http';
-import { MetricsService } from './lib/metrics/metrics.service';
-import { describeCorsPolicy, httpCorsOptions, resolveCorsPolicy } from './lib/http/cors';
+import { MetricsService } from './infra/metrics/metrics.service';
+import { describeCorsPolicy, httpCorsOptions, resolveCorsPolicy } from './infra/http/cors';
 
 async function bootstrap() {
   if (process.env.SENTRY_DSN) {
@@ -41,7 +41,7 @@ async function bootstrap() {
 
   // CORS: explicit CORS_ORIGINS allowlist; staging/production fail closed when
   // it is missing, wildcard or invalid; open only in development/test with no
-  // list. The realtime gateway applies the same policy (lib/http/cors.ts).
+  // list. The realtime gateway applies the same policy (infra/http/cors.ts).
   const corsPolicy = resolveCorsPolicy(process.env);
   const corsOptions = httpCorsOptions(corsPolicy);
   if (corsOptions) app.enableCors(corsOptions);

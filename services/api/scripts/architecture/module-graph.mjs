@@ -12,7 +12,7 @@
  *   - source-level dependencies on other modules, split into barrel imports
  *     (`../content`) and deep imports into another module's files
  *     (`../realtime/realtime-emitter.service`), which bypass its public surface
- *   - lib/ folders it uses (cross-cutting infra vs domain logic living in lib/)
+ *   - infra/ and domain/ folders it uses (technical plumbing vs shared business rules)
  *   - Prisma models it reads/writes (`this.prisma.<model>`, `tx.<model>`, ...)
  *   - BullMQ queues it produces to (@InjectQueue) and consumes (@Processor)
  *   - routes (HTTP decorators) and providers
@@ -20,7 +20,7 @@
  * Only structural facts: no line or test counts, which change with every
  * commit and would make parallel branches conflict on the generated file.
  *
- * It also lists lib/ folders that hold domain logic and which modules use them,
+ * It also lists the domain/ folders (shared business rules) and which modules use them,
  * and any import cycles between modules. Uses the TypeScript compiler API, so it
  * sees real import declarations, not text that merely looks like one.
  */
@@ -32,15 +32,12 @@ import ts from 'typescript';
 const BACKEND = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SRC = join(BACKEND, 'src');
 const MODULES = join(SRC, 'modules');
-const LIB = join(SRC, 'lib');
+// Shared folders outside the feature modules: technical plumbing and shared business rules.
+const SHARED_ROOTS = ['infra', 'domain'];
 const OUT = resolve(BACKEND, '..', '..', 'docs', 'architecture', 'generated', 'module-map.md');
 
-// lib/ folders that are cross-cutting infrastructure; everything else in lib/
-// is domain logic that belongs to a feature module.
-export const INFRA_LIB = new Set([
-  'auth', 'config', 'db', 'events', 'http', 'link-preview', 'mail', 'metrics',
-  'push', 'queue', 'redis', 'storage', 'domain', 'notifications', 'clerk',
-]);
+// A shared folder is named `<root>/<folder>`; infra/* is plumbing, domain/* is business rules.
+const isInfra = (name) => name.startsWith('infra/');
 
 const posix = (p) => p.split(sep).join('/');
 
@@ -57,8 +54,8 @@ function ownerOf(file) {
   const rel = posix(relative(SRC, file));
   let m = /^modules\/([^/]+)\//.exec(rel);
   if (m) return { kind: 'module', name: m[1] };
-  m = /^lib\/([^/]+)\//.exec(rel);
-  if (m) return { kind: 'lib', name: m[1] };
+  m = /^(infra|domain)\/([^/]+)\//.exec(rel);
+  if (m) return { kind: 'lib', name: `${m[1]}/${m[2]}` };
   m = /^([^/]+)\//.exec(rel);
   return { kind: 'other', name: m ? m[1] : rel };
 }
@@ -113,7 +110,7 @@ function analyse() {
             }
           }
           if (to.kind === 'lib') {
-            const who = owner.kind === 'module' ? `modules/${owner.name}` : owner.kind === 'lib' ? `lib/${owner.name}` : owner.name;
+            const who = owner.kind === 'module' ? `modules/${owner.name}` : owner.kind === 'lib' ? owner.name : owner.name;
             if (!(owner.kind === 'lib' && owner.name === to.name)) {
               (libUse[to.name] ??= new Set()).add(who);
               if (owner.kind === 'module') modules[owner.name].lib.add(to.name);
@@ -201,26 +198,28 @@ function render({ modules, libUse, cycles, modelOwners }) {
   }
   L.push('```', '');
   L.push('## Modules', '');
-  L.push('| Module | Routes | Providers | Depends on (barrel) | Deep imports | lib/ used | Queues produced / consumed |');
+  L.push('| Module | Routes | Providers | Depends on (barrel) | Deep imports | infra/ and domain/ used | Queues produced / consumed |');
   L.push('|---|---:|---:|---|---|---|---|');
   for (const m of list) {
     const deep = [...m.deepDeps.keys()].sort().map((k) => `\`${k}\``).join('<br>') || '—';
-    const lib = [...m.lib].sort().map((l) => (INFRA_LIB.has(l) ? l : `**${l}**`)).join(', ') || '—';
+    const lib = [...m.lib].sort().map((l) => (isInfra(l) ? l : `**${l}**`)).join(', ') || '—';
     const q = `${[...m.produces].sort().join(', ') || '—'} / ${[...m.consumes].sort().join(', ') || '—'}`;
     L.push(`| ${m.name} | ${m.routes} | ${m.providers.size} | ${[...m.barrelDeps].sort().join(', ') || '—'} | ${deep} | ${lib} | ${q} |`);
   }
-  L.push('', 'Bold lib/ entries are domain logic living in `lib/` (see below).', '');
-  L.push('## Domain logic in lib/', '');
-  L.push('| lib/ folder | Used by |', '|---|---|');
-  for (const name of Object.keys(libUse).filter((n) => !INFRA_LIB.has(n)).sort()) {
+  L.push('', 'Bold entries are shared business rules in `src/domain/` (see below).', '');
+  L.push('## Shared business rules (src/domain)', '');
+  L.push('| domain/ folder | Used by |', '|---|---|');
+  for (const name of Object.keys(libUse).filter((n) => !isInfra(n)).sort()) {
     L.push(`| ${name} | ${[...libUse[name]].sort().join(', ')} |`);
   }
   // Folders with no source files are ignored: `git mv` leaves empty directories
   // behind locally that a fresh checkout (CI) does not have.
-  const unused = readdirSync(LIB).filter(
-    (d) => statSync(join(LIB, d)).isDirectory() && walk(join(LIB, d)).length > 0 && !libUse[d],
-  );
-  if (unused.length) L.push('', `lib/ folders imported by nothing in src/: ${unused.sort().map((u) => `\`${u}\``).join(', ')}`);
+  const unused = SHARED_ROOTS.flatMap((root) =>
+    readdirSync(join(SRC, root))
+      .filter((d) => statSync(join(SRC, root, d)).isDirectory() && walk(join(SRC, root, d)).length > 0)
+      .map((d) => `${root}/${d}`),
+  ).filter((d) => !libUse[d]);
+  if (unused.length) L.push('', `infra/ and domain/ folders imported by nothing in src/: ${unused.sort().map((u) => `\`${u}\``).join(', ')}`);
   L.push('', '## Import cycles between modules', '');
   L.push(cycles.length ? cycles.map((c) => `- ${c}`).join('\n') : 'None.');
   L.push('', '## Prisma models used by more than one module', '');

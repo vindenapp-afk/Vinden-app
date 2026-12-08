@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Heading, Box, IconButton, Button, Separator, Badge, DropdownMenu } from '@radix-ui/themes'
+import { Flex, Text, Heading, Box, IconButton, Button, Separator, Badge, DropdownMenu, AlertDialog } from '@radix-ui/themes'
 import { ArrowLeftIcon, BookmarkIcon, BookmarkFilledIcon, DotsHorizontalIcon } from '@radix-ui/react-icons'
 import { Flag } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
@@ -9,8 +9,50 @@ import ReasonSheet from '../../components/ReasonSheet.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useJob, useJobActions } from '../../services/jobs.hooks.js'
 import { isResumeRequired } from '../../services/jobs.js'
+import { useApplyPreview } from '../../services/evidence.hooks.js'
 
 const REPORT_REASONS = ['Spam or scam', 'Misleading listing', 'Discriminatory', 'Duplicate', 'Other']
+
+/** Before applying: exactly what the company will receive (dry run). */
+function ApplyPreview({ open }) {
+  const { data, isPending, isError, refetch } = useApplyPreview(open)
+  if (isPending) return <Text size="2" color="gray" role="status">Checking what will be shared…</Text>
+  if (isError) {
+    return (
+      <Flex gap="2" align="center">
+        <Text size="2" color="red" role="alert">Could not load the preview.</Text>
+        <Button size="1" variant="soft" onClick={() => refetch()}>Try again</Button>
+      </Flex>
+    )
+  }
+  const works = data.evidence?.works ?? []
+  return (
+    <Flex direction="column" gap="2">
+      <Text size="2">The company will receive:</Text>
+      <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <li><Text size="2">{data.hasResume ? 'Your résumé' : 'Your résumé (none on file yet: add one in job preferences first)'}</Text></li>
+        <li><Text size="2">Your profile (name, headline, experience)</Text></li>
+        {works.length === 0 ? (
+          <li><Text size="2" color="gray">No verified works yet, so no work evidence.</Text></li>
+        ) : (
+          works.map((w) => (
+            <li key={w.postId}>
+              <Text size="2">
+                <b>{w.title}</b>
+                {w.repo ? ` (${w.repo}${w.shortSha ? ` @ ${w.shortSha}` : ''})` : ''}
+                {w.confidence != null ? `: verification ${w.confidence}/100` : ''}
+                {w.assessment ? ', with the full assessment report including short excerpts of your interview answers' : ''}
+              </Text>
+            </li>
+          ))
+        )}
+      </ul>
+      <Text size="1" color="gray">
+        This package is frozen when you apply: later changes to your works do not update it. You can review it any time under Applied jobs.
+      </Text>
+    </Flex>
+  )
+}
 
 function JobView({ id }) {
   const navigate = useNavigate()
@@ -18,8 +60,10 @@ function JobView({ id }) {
   const { toggleSave, apply, report } = useJobActions(id)
   const [reportOpen, setReportOpen] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const doApply = () => {
+    setPreviewOpen(false)
     apply.mutate(undefined, {
       onError: (err) =>
         setNotice(
@@ -150,13 +194,29 @@ function JobView({ id }) {
                 Applied
               </Badge>
             ) : (
-              <Button size="3" style={{ flex: 1, background: 'var(--gray-12)' }} disabled={apply.isPending} onClick={doApply}>
+              <Button size="3" style={{ flex: 1, background: 'var(--gray-12)' }} disabled={apply.isPending} onClick={() => setPreviewOpen(true)}>
                 {apply.isPending ? 'Applying…' : 'Apply'}
               </Button>
             )}
           </Flex>
         </Flex>
       </Flex>
+
+      <AlertDialog.Root open={previewOpen} onOpenChange={setPreviewOpen}>
+        <AlertDialog.Content maxWidth="460px">
+          <AlertDialog.Title>Apply to {job.title}?</AlertDialog.Title>
+          <AlertDialog.Description size="2" mb="3">Check what you are sharing before you apply.</AlertDialog.Description>
+          <ApplyPreview open={previewOpen} />
+          <Flex gap="3" mt="4" justify="end">
+            <AlertDialog.Cancel>
+              <Button variant="soft" color="gray">Cancel</Button>
+            </AlertDialog.Cancel>
+            <AlertDialog.Action>
+              <Button onClick={doApply}>Apply and share</Button>
+            </AlertDialog.Action>
+          </Flex>
+        </AlertDialog.Content>
+      </AlertDialog.Root>
 
       <ReasonSheet
         open={reportOpen}

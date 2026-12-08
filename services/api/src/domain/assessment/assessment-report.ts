@@ -341,7 +341,9 @@ export function buildAssessmentReport(input: {
 /**
  * The candidate's development view (blueprint 5.2): scores, strengths,
  * improvement areas and general feedback. No evidence details, interview
- * excerpts, disagreement notes or role weights.
+ * excerpts, disagreement notes or role weights. A dimension's limitation is
+ * shown even when it was assessed, so the candidate sees the same caveat a
+ * company does.
  */
 export function candidateView(r: AssessmentReport) {
   return {
@@ -352,7 +354,7 @@ export function candidateView(r: AssessmentReport) {
       label: d.label,
       assessed: d.assessed,
       score: d.score,
-      limitation: d.assessed ? null : d.limitation,
+      limitation: d.limitation ?? null,
     })),
     strengths: r.strengths,
     improvements: r.improvements,

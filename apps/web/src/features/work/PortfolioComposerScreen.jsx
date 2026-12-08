@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Flex, Text, Box, IconButton, TextField, TextArea, Button, Heading, Select, Callout, DropdownMenu } from '@radix-ui/themes'
+import { Flex, Text, Box, IconButton, TextField, TextArea, Button, Heading, Select, Callout, DropdownMenu, AlertDialog } from '@radix-ui/themes'
 import { Cross2Icon, ExclamationTriangleIcon, ImageIcon, PlusIcon, ChevronUpIcon, ChevronDownIcon, TrashIcon, GitHubLogoIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
@@ -179,6 +179,7 @@ function GithubProjectPicker({ repoId, setRepoId }) {
       {chosen && (
         <Text size="1" color="gray">
           When you publish, the latest commit on {chosen.defaultBranch} is locked and verified once. It cannot be changed later; a newer commit needs a new work.
+          {' '}Drafts are not available for GitHub projects, because publishing is what locks the commit.
         </Text>
       )}
     </Flex>
@@ -217,6 +218,11 @@ export default function PortfolioComposerScreen() {
   const [cover, setCover] = useState(null)
   const [repoId, setRepoId] = useState('')
   const [error, setError] = useState(null)
+  const [confirmGithub, setConfirmGithub] = useState(false)
+  const githubStatus = useGithubStatus()
+  const githubRepos = useGithubRepos(!!githubStatus.data?.connected)
+  const chosenRepo = githubRepos.data?.items?.find((r) => r.id === repoId)
+  const quota = githubStatus.data?.projects
 
   const uploadImage = async (file) => upload.mutateAsync({ file, kind: 'post_media' })
   const canSubmit = title.trim().length > 0 && !create.isPending && !upload.isPending
@@ -293,11 +299,30 @@ export default function PortfolioComposerScreen() {
             >
               Draft
             </Button>
-            <Button size="2" disabled={!canSubmit} onClick={() => submit('published')}>
+            <Button size="2" disabled={!canSubmit} onClick={() => (repoId && canSubmit ? setConfirmGithub(true) : submit('published'))}>
               {create.isPending ? 'Publishing…' : 'Publish'}
             </Button>
           </Flex>
         </Flex>
+
+        <AlertDialog.Root open={confirmGithub} onOpenChange={setConfirmGithub}>
+          <AlertDialog.Content maxWidth="420px">
+            <AlertDialog.Title>Submit this GitHub project?</AlertDialog.Title>
+            <AlertDialog.Description size="2">
+              {chosenRepo ? <><b>{chosenRepo.fullName}</b> will be locked at the latest commit on {chosenRepo.defaultBranch} and verified once.</> : 'The repository will be locked at its latest commit and verified once.'}
+              {' '}The result is final for that commit.
+              {quota && <> This uses 1 of your {quota.limit} free project submissions ({Math.max(0, quota.limit - quota.used - 1)} left after this). Deleting the work later does not give it back.</>}
+            </AlertDialog.Description>
+            <Flex gap="3" mt="4" justify="end">
+              <AlertDialog.Cancel>
+                <Button variant="soft" color="gray">Cancel</Button>
+              </AlertDialog.Cancel>
+              <AlertDialog.Action>
+                <Button onClick={() => submit('published')}>Submit and publish</Button>
+              </AlertDialog.Action>
+            </Flex>
+          </AlertDialog.Content>
+        </AlertDialog.Root>
 
         <Flex direction="column" px="4" pt="4" pb="6" gap="5" style={{ flex: 1, overflowY: 'auto' }}>
           {error && (

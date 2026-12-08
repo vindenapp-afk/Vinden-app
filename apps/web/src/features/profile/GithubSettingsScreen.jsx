@@ -198,6 +198,12 @@ export default function GithubSettingsScreen() {
             </Flex>
           )}
 
+          {s?.projects && (
+            <Text size="2" color={s.projects.used >= s.projects.limit ? 'red' : 'gray'}>
+              Free project submissions: {s.projects.used} of {s.projects.limit} used. Each GitHub project you publish uses one, and deleting a work does not give it back.
+            </Text>
+          )}
+
           {s?.connected && (
             <>
               <Separator size="4" />

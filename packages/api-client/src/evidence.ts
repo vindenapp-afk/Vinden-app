@@ -7,6 +7,8 @@ import type { ApiClient } from './client'
 
 export const getSharedEvidence = (client: ApiClient, applicationId: string) =>
   client.get(`/jobs/applied/${applicationId}/evidence`)
+/** What applying now would share (dry run): the same package plus `hasResume`. */
+export const getApplyPreview = (client: ApiClient) => client.get('/jobs/apply-preview')
 
 export type EvidenceWorkVM = {
   postId: string
@@ -20,6 +22,10 @@ export type EvidenceWorkVM = {
   workScore: number | null
   strong: string[]
   weak: string[]
+  /** Red flags the verifier raised (e.g. fork, archived repo, bursty history). */
+  concerns: string[]
+  /** When the verification finished (ISO), or null. */
+  verifiedAt: string | null
   /** Full (company) assessment report frozen with the package, or null. */
   assessment: any | null
 }
@@ -45,6 +51,8 @@ export function mapEvidence(e: any): { sharedAt: string | null; sha256: string |
       workScore: w.verification?.workScore ?? null,
       strong: messages(w.verification?.strongSignals),
       weak: messages(w.verification?.weakSignals),
+      concerns: messages(w.verification?.concerns),
+      verifiedAt: w.verification?.completedAt ?? null,
       assessment: w.assessment ?? null,
     })),
   }

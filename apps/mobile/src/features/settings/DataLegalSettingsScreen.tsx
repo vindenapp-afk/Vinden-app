@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import { BottomSheet } from "../../components/BottomSheet";
-import { useAccountLifecycle } from "../../services/settings.hooks";
+import { useAccountExport, useAccountLifecycle } from "../../services/settings.hooks";
 import {
   ACCOUNT_DELETION_URL,
   PRIVACY_POLICY_URL,
@@ -19,6 +19,8 @@ export default function DataLegalSettingsScreen() {
     void Linking.openURL(url).catch(() => Alert.alert('Could not open link', 'Please try again later.'));
   };
   const { exportData, requestDeletion, cancelDeletion } = useAccountLifecycle();
+  const exportStatus = useAccountExport();
+  const ready = exportStatus.data?.status === "ready" ? exportStatus.data : null;
   const [exportRequested, setExportRequested] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [deleted, setDeleted] = useState(false);
@@ -44,6 +46,15 @@ export default function DataLegalSettingsScreen() {
         />
       </SettingsSection>
       <SettingsSection title="Download my data">
+        {ready && (
+          <SettingsAction
+            label="Download your export"
+            onPress={() => {
+              openLink(ready.url);
+              setTimeout(() => void exportStatus.refetch(), 1000);
+            }}
+          />
+        )}
         <SettingsAction
           label={
             exportData.isPending
@@ -62,7 +73,9 @@ export default function DataLegalSettingsScreen() {
         <SettingsHint>
           {exportRequested
             ? "You will receive a notification when your export is ready."
-            : "Request a copy of your Vinden account data."}
+            : ready
+              ? `Your export is ready until ${new Date(ready.expiresAt).toLocaleString()}.`
+              : "Request a copy of your Vinden account data."}
         </SettingsHint>
       </SettingsSection>
       <SettingsSection title="Delete account">

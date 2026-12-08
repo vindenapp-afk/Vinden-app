@@ -18,5 +18,5 @@ export const ROLE_FAMILY_LABELS: Record<string, string> = {
 
 /** Display text for a dimension score (null = not assessed, never zero). */
 export function dimensionScoreLabel(d: { assessed?: boolean; score?: number | null }) {
-  return d.assessed && d.score != null ? String(d.score) : 'Not assessed'
+  return d.assessed && d.score != null ? `${d.score}/100` : 'Not assessed'
 }

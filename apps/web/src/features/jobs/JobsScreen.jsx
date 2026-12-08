@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, IconButton, TextField, Button, Box } from '@radix-ui/themes'
 import { MagnifyingGlassIcon, Pencil1Icon, Cross1Icon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
@@ -64,13 +64,10 @@ function JobListTab({ tab, query }) {
             onOpen={() => navigate(`/jobs/${job.id}`)}
           />
           {tab === 'Applied' && job.applicationId && (
-            <Text
-              size="1"
-              className="tap-target"
-              style={{ color: 'var(--accent-11)', display: 'block', padding: '0 0 10px' }}
-              onClick={() => navigate(`/jobs/applied/${job.applicationId}/evidence`)}
-            >
-              Evidence you shared
+            <Text size="1" asChild style={{ display: 'block', padding: '0 0 10px' }}>
+              <Link to={`/jobs/applied/${job.applicationId}/evidence`} style={{ color: 'var(--accent-11)' }}>
+                Evidence you shared
+              </Link>
             </Text>
           )}
         </Box>

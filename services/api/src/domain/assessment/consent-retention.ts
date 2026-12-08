@@ -7,7 +7,7 @@ import { DomainException } from '../../common/exceptions/domain.exception';
  * session. Bump the version whenever the disclosure text changes (the web and
  * mobile copy live in @hatch/api/interview).
  */
-export const INTERVIEW_CONSENT_VERSION = 'interview-2026-12';
+export const INTERVIEW_CONSENT_VERSION = 'interview-2026-12-09';
 
 export function assertInterviewConsent(version: string | null | undefined): string {
   if (version !== INTERVIEW_CONSENT_VERSION) {

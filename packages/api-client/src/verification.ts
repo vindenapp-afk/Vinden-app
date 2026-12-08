@@ -35,7 +35,8 @@ export function isTemporaryVerificationFailure(report: any) {
 
 /**
  * Collapse the report ({ status, verified, published, confidence, ... }) into a
- * single display label. `status` ∈ 'pending' | 'processing' | 'completed' | 'failed'.
+ * single display label. `status` ∈ 'pending' | 'processing' | 'completed' |
+ * 'unverifiable' | 'failed'.
  */
 export function verificationStateLabel(report: any) {
   if (!report) return 'Not verified'
@@ -50,6 +51,8 @@ export function verificationStateLabel(report: any) {
         : 'Verification failed'
     case 'completed':
       return 'Needs more evidence'
+    case 'unverifiable':
+      return 'Could not be verified'
     default:
       return 'Not verified'
   }

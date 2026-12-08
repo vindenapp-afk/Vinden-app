@@ -1,5 +1,6 @@
-import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Heading, IconButton, Button, Box, Badge } from '@radix-ui/themes'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Flex, Text, Heading, IconButton, Button, Box, Badge, AlertDialog } from '@radix-ui/themes'
 import { ArrowLeftIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
@@ -18,8 +19,11 @@ function Body({ companyId, jobId, applicationId }) {
   const navigate = useNavigate()
   const { data } = useApplication(applicationId)
   const { setStatus } = useApplicationActions(applicationId, { companyId, jobId })
+  const [confirming, setConfirming] = useState(null)
   const p = data.profile ?? {}
   const sm = statusMeta(data.status)
+  // Final decisions are confirmed first: the candidate is notified at once.
+  const choose = (act) => (act.to === 'rejected' || act.to === 'offered' ? setConfirming(act) : setStatus.mutate(act.to))
 
   return (
     <Flex direction="column" px="5" gap="5" pb="6">
@@ -46,12 +50,32 @@ function Body({ companyId, jobId, applicationId }) {
             variant="soft"
             color={act.color}
             disabled={setStatus.isPending || data.status === act.to}
-            onClick={() => setStatus.mutate(act.to)}
+            onClick={() => choose(act)}
           >
             {act.label}
           </Button>
         ))}
       </Flex>
+      {setStatus.error && <Text size="2" color="red" role="alert">Could not change the status: {setStatus.error.message}</Text>}
+
+      <AlertDialog.Root open={!!confirming} onOpenChange={(o) => !o && setConfirming(null)}>
+        <AlertDialog.Content maxWidth="400px">
+          <AlertDialog.Title>{confirming?.label}?</AlertDialog.Title>
+          <AlertDialog.Description size="2">
+            {p.name || 'The candidate'} is notified right away{confirming?.to === 'rejected' ? ' and the application closes' : ''}.
+          </AlertDialog.Description>
+          <Flex gap="3" mt="4" justify="end">
+            <AlertDialog.Cancel>
+              <Button variant="soft" color="gray">Cancel</Button>
+            </AlertDialog.Cancel>
+            <AlertDialog.Action>
+              <Button color={confirming?.to === 'rejected' ? 'red' : undefined} onClick={() => { setStatus.mutate(confirming.to); setConfirming(null) }}>
+                {confirming?.label}
+              </Button>
+            </AlertDialog.Action>
+          </Flex>
+        </AlertDialog.Content>
+      </AlertDialog.Root>
 
       <Button size="3" onClick={() => navigate(`/company/${companyId}/dashboard/jobs/${jobId}/interviews/schedule/${applicationId}`)}>
         Schedule interview
@@ -74,6 +98,11 @@ function Body({ companyId, jobId, applicationId }) {
       )}
 
       <EvidencePackage evidence={mapEvidence(data.evidence)} />
+
+      <Box>
+        <Heading as="h2" size="4" mb="1">Profile</Heading>
+        <Text size="1" color="gray">From the candidate&apos;s live profile: self-reported and not verified, unlike the evidence above.</Text>
+      </Box>
 
       {p.about && (
         <Box><Heading as="h2" size="4" mb="2">About</Heading><Text size="2" color="gray" style={{ whiteSpace: 'pre-wrap' }}>{p.about}</Text></Box>
@@ -119,8 +148,8 @@ function Body({ companyId, jobId, applicationId }) {
           <Heading as="h2" size="4" mb="2">Work</Heading>
           <Flex direction="column" gap="2">
             {p.portfolios.map((w) => (
-              <Text key={w.postId} size="2" className="tap-target" style={{ color: 'var(--accent-11)' }} onClick={() => navigate(`/work/${w.postId}`)}>
-                {w.title || 'Untitled work'}
+              <Text key={w.postId} size="2" asChild>
+                <Link to={`/work/${w.postId}`} style={{ color: 'var(--accent-11)' }}>{w.title || 'Untitled work'}</Link>
               </Text>
             ))}
           </Flex>

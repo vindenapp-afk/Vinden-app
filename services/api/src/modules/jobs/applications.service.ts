@@ -10,7 +10,7 @@ import { PrismaService } from '../../infra/db/prisma.service';
 import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../infra/events/event-factory';
 import { generateId } from '../../infra/db/id.helper';
-import { writeEvidenceSnapshot } from '../../domain/evidence';
+import { loadEvidenceRows, toEvidencePayload, writeEvidenceSnapshot } from '../../domain/evidence';
 import { CARD_COLS, CardRow, DiscoveryService } from './discovery.service';
 import { ApplyDto, ListJobsDto } from './schemas/job.schema';
 
@@ -106,6 +106,22 @@ export class ApplicationsService {
   }
 
   /** What the candidate shared with the company when applying (their own snapshot). */
+  /**
+   * Dry run of apply: exactly the evidence package an application made now
+   * would freeze and send (same builder as writeEvidenceSnapshot), plus whether
+   * a résumé is on file. Nothing is written.
+   */
+  async applyPreview(viewerId: string) {
+    const [rows, resume] = await Promise.all([
+      loadEvidenceRows(this.prisma as unknown as Prisma.TransactionClient, viewerId),
+      this.prisma.candidateResume.findUnique({
+        where: { userId: viewerId },
+        select: { userId: true },
+      }),
+    ]);
+    return { ...toEvidencePayload(rows, new Date()), hasResume: !!resume };
+  }
+
   async sharedEvidence(viewerId: string, applicationId: string) {
     const row = await this.prisma.applicationEvidence.findFirst({
       where: { applicationId, application: { applicantId: viewerId } },

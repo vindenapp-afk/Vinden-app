@@ -41,25 +41,60 @@ function VouchList({ id }) {
   )
 }
 
-function VerificationPanel({ id, isOwn }) {
+function SignalList({ title, items, color }) {
+  if (!items?.length) return null
+  return (
+    <Box mt="2">
+      <Text size="1" weight="bold" color={color} style={{ display: 'block' }}>{title}</Text>
+      <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+        {items.map((s, i) => (
+          <li key={s.code ?? s ?? i}><Text size="1" color="gray">{s.message ?? s}</Text></li>
+        ))}
+      </ul>
+    </Box>
+  )
+}
+
+/**
+ * Owner-only verification state. A GitHub submission is verified once at its
+ * locked commit: after a finished run there is nothing to request again, so
+ * the button only shows when a run can start (never run, or a failed run).
+ */
+function VerificationPanel({ id, isOwn, submitted }) {
   const { data: report } = useVerification(id, isOwn)
   const request = useRequestVerification(id)
   if (!isOwn) return null
 
   const busy = isVerificationBusy(report)
   const verified = !!report?.verified
+  const final = submitted && (report?.status === 'completed' || report?.status === 'unverifiable')
+  const canRequest = !verified && !busy && !final
   return (
     <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 14 }}>
       <Flex align="center" justify="between" mb="1">
-        <Text size="2" weight="bold">Vinden verification</Text>
+        <Text size="2" weight="bold">Work verification</Text>
         <Badge color={verified ? 'green' : busy ? 'amber' : 'gray'} variant="soft">
           {verificationStateLabel(report)}
         </Badge>
       </Flex>
       {report?.confidence != null && (
-        <Text size="1" color="gray" style={{ display: 'block' }}>Confidence {report.confidence} · score {report.workScore ?? '—'}</Text>
+        <Text size="1" color="gray" style={{ display: 'block' }}>
+          How sure we are this is your work: {report.confidence}/100 · Work score: {report.workScore ?? '—'}/100
+        </Text>
       )}
-      {!verified && (
+      {report?.generatedAt && (
+        <Text size="1" color="gray" style={{ display: 'block' }}>Checked on {new Date(report.generatedAt).toLocaleDateString()}</Text>
+      )}
+      <SignalList title="What counted against it" items={report?.concerns} color="red" />
+      <SignalList title="Weak spots" items={report?.weakSignals} color="amber" />
+      <SignalList title="How to improve" items={report?.improvementSuggestions} />
+      {final && !verified && (
+        <Text size="1" color="gray" style={{ display: 'block', marginTop: 8 }}>
+          This result is final for the submitted commit. To be checked again, publish a newer commit as a new work.
+        </Text>
+      )}
+      {request.error && <Text size="1" color="red" role="alert" style={{ display: 'block', marginTop: 8 }}>{request.error.message}</Text>}
+      {(canRequest || busy) && (
         <Button size="2" mt="2" variant="soft" disabled={busy || request.isPending} onClick={() => request.mutate()}>
           {request.isPending || busy ? 'Verifying…' : 'Request verification'}
         </Button>
@@ -69,32 +104,71 @@ function VerificationPanel({ id, isOwn }) {
 }
 
 function OwnAssessment({ id }) {
-  const { data: report, isPending } = useAssessment(id)
-  if (isPending) return null
-  if (!report) return <Text size="1" color="gray" style={{ display: 'block', marginTop: 8 }}>Your assessment report is being prepared.</Text>
+  const { data: report, isPending, isError, refetch } = useAssessment(id, true, true)
+  if (isPending) return <Text size="1" color="gray" role="status" style={{ display: 'block', marginTop: 8 }}>Loading your report…</Text>
+  if (isError) {
+    return (
+      <Flex gap="2" align="center" mt="2">
+        <Text size="1" color="red" role="alert">Could not load your report.</Text>
+        <Button size="1" variant="soft" onClick={() => refetch()}>Try again</Button>
+      </Flex>
+    )
+  }
+  if (!report) return <Text size="1" color="gray" role="status" style={{ display: 'block', marginTop: 8 }}>Your assessment report is being prepared. This updates by itself.</Text>
   return <Box mt="3"><AssessmentReport report={report} /></Box>
 }
 
-/** Entry to the one-time AI interview: own work, GitHub submission, verified. */
+/**
+ * Entry to the one-time AI interview on an own GitHub submission. Before the
+ * verification finishes it says when the interview unlocks.
+ */
 function InterviewEntry({ id, isOwn, submitted }) {
   const navigate = useNavigate()
   const { data: report } = useVerification(id, isOwn)
-  const { data: session } = useInterview(id, isOwn && submitted)
-  if (!isOwn || !submitted || report?.status !== 'completed') return null
+  const unlocked = report?.status === 'completed'
+  const { data: session } = useInterview(id, isOwn && submitted && unlocked)
+  if (!isOwn || !submitted) return null
   return (
-    <Box style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 14 }}>
+    <Box id="assessment" style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-4)', padding: 14 }}>
       <Flex align="center" justify="between" mb="1">
-        <Text size="2" weight="bold">Project interview</Text>
-        <Badge color={session?.status === 'completed' ? 'green' : 'gray'} variant="soft">{interviewStatusLabel(session?.status)}</Badge>
+        <Text size="2" weight="bold">AI project interview</Text>
+        {unlocked && <Badge color={session?.status === 'completed' ? 'green' : 'gray'} variant="soft">{interviewStatusLabel(session?.status)}</Badge>}
       </Flex>
       <Text size="1" color="gray" style={{ display: 'block' }}>
-        A short AI interview about this project. It feeds your assessment report.
+        A short AI interview about this project. It feeds your assessment report, which companies see when you apply.
       </Text>
-      <Button size="2" mt="2" variant="soft" onClick={() => navigate(`/work/${id}/interview`)}>
-        {!session ? 'Start interview' : session.status === 'in_progress' ? 'Continue interview' : 'View interview'}
-      </Button>
+      {!unlocked ? (
+        <Text size="1" color="gray" style={{ display: 'block', marginTop: 8 }}>
+          {report?.status === 'unverifiable' || report?.status === 'failed'
+            ? 'Not available: the interview needs a finished verification.'
+            : 'Unlocks when verification finishes.'}
+        </Text>
+      ) : (
+        <Button size="2" mt="2" variant="soft" onClick={() => navigate(`/work/${id}/interview`)}>
+          {!session ? 'Start interview' : session.status === 'in_progress' ? 'Continue interview' : 'View interview'}
+        </Button>
+      )}
       {session && session.status !== 'in_progress' && <OwnAssessment id={id} />}
     </Box>
+  )
+}
+
+/** Status badge for everyone: draft, awaiting verification, or verified. */
+function WorkStatusBadge({ id, work }) {
+  const { data: report } = useVerification(id, work.status === 'published')
+  if (work.status === 'draft') return <Badge color="gray" variant="soft" style={{ alignSelf: 'flex-start' }}>Draft</Badge>
+  if (work.awaitingVerification) {
+    return (
+      <Badge color="amber" variant="soft" style={{ alignSelf: 'flex-start' }}>
+        <ClockIcon /> Awaiting verification
+      </Badge>
+    )
+  }
+  if (!report?.verified) return null
+  return (
+    <Badge color="green" variant="soft" style={{ alignSelf: 'flex-start' }}>
+      <CheckCircledIcon /> Verified work
+    </Badge>
   )
 }
 
@@ -131,11 +205,16 @@ function WorkView({ id }) {
         <Flex direction="column" px="5" pt="4" gap="4">
           <Flex align="center" gap="2">
             <Box
-              style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0, overflow: 'hidden' }}
-              className={work.authorUsername ? 'tap-target' : undefined}
-              onClick={() => work.authorUsername && navigate(`/profile/${work.authorUsername}`)}
+              asChild={!!work.authorUsername}
+              style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0, overflow: 'hidden', padding: 0, border: 0 }}
             >
-              {work.authorAvatarUrl && <img src={work.authorAvatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+              {work.authorUsername ? (
+                <button type="button" className="tap-target" aria-label={`Open ${work.authorName}'s profile`} onClick={() => navigate(`/profile/${work.authorUsername}`)}>
+                  {work.authorAvatarUrl && <img src={work.authorAvatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                </button>
+              ) : (
+                work.authorAvatarUrl && <img src={work.authorAvatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              )}
             </Box>
             <Box style={{ minWidth: 0 }}>
               <Text size="2" weight="bold" style={{ display: 'block' }}>{work.authorName}</Text>
@@ -145,15 +224,7 @@ function WorkView({ id }) {
 
           <Heading size="6">{work.title}</Heading>
 
-          {work.awaitingVerification ? (
-            <Badge color="amber" variant="soft" style={{ alignSelf: 'flex-start' }}>
-              <ClockIcon /> Awaiting verification
-            </Badge>
-          ) : (
-            <Badge color="green" variant="soft" style={{ alignSelf: 'flex-start' }}>
-              <CheckCircledIcon /> Verified work
-            </Badge>
-          )}
+          <WorkStatusBadge id={id} work={work} />
 
           {work.summary && <Text size="2" color="gray">{work.summary}</Text>}
 
@@ -207,8 +278,10 @@ function WorkView({ id }) {
 
           <Flex align="center" gap="4">
             <Flex align="center" gap="1"><Handshake size={16} color="var(--gray-10)" /><Text size="2" color="gray">{formatWorkCount(work.vouchCount)} vouches</Text></Flex>
-            <Flex align="center" gap="1" className="tap-target" onClick={() => navigate(`/posts/${id}/comments`)}>
-              <ChatBubbleIcon width="16" height="16" style={{ color: 'var(--gray-10)' }} /><Text size="2" color="gray">{formatWorkCount(work.commentCount)}</Text>
+            <Flex align="center" gap="1" className="tap-target" asChild>
+              <button type="button" aria-label={`${formatWorkCount(work.commentCount)} comments`} onClick={() => navigate(`/posts/${id}/comments`)} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
+                <ChatBubbleIcon width="16" height="16" style={{ color: 'var(--gray-10)' }} /><Text size="2" color="gray">{formatWorkCount(work.commentCount)}</Text>
+              </button>
             </Flex>
             <Flex align="center" gap="1"><EyeOpenIcon width="16" height="16" style={{ color: 'var(--gray-10)' }} /><Text size="2" color="gray">{formatWorkCount(work.viewCount)}</Text></Flex>
           </Flex>
@@ -219,7 +292,7 @@ function WorkView({ id }) {
             </Button>
           )}
 
-          <VerificationPanel id={id} isOwn={isOwn} />
+          <VerificationPanel id={id} isOwn={isOwn} submitted={!!work.submission} />
           <InterviewEntry id={id} isOwn={isOwn} submitted={!!work.submission} />
 
           <Box>

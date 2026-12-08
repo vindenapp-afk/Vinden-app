@@ -70,6 +70,10 @@ export function mapNotification(n: any) {
 /** entityType/entityId → an in-app route (best effort). */
 export function notificationRoute(n: any) {
   if (n.notifType === 'account.export_ready') return '/settings/data-legal'
+  // Work events (verification, assessment, vouches) open the work page, where
+  // the verification panel, interview and report live.
+  if (typeof n.notifType === 'string' && n.notifType.startsWith('work.') && n.entityType === 'post')
+    return `/work/${n.entityId}`
   switch (n.entityType) {
     case 'post': return `/posts/${n.entityId}`
     case 'comment': return `/posts/${n.entityId}`

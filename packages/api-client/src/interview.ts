@@ -16,12 +16,23 @@ export const ROLE_FAMILIES = [
 ]
 
 /** Version of the interview disclosure shown before starting. */
-export const INTERVIEW_CONSENT_VERSION = 'interview-2026-12'
+export const INTERVIEW_CONSENT_VERSION = 'interview-2026-12-09'
 
+/** One sentence the consent checkbox confirms. */
 export const INTERVIEW_DISCLOSURE =
-  'Your answers are processed by AI providers to evaluate your understanding of this project. ' +
-  'Transcripts and the resulting report are stored with your work and shared with companies you apply to. ' +
-  'You can delete them by deleting your account.'
+  'I understand how my answers are used, shared and kept, as described above.'
+
+/**
+ * What the candidate agrees to (version INTERVIEW_CONSENT_VERSION). Changing
+ * this text needs a new version here and in the API.
+ */
+export const INTERVIEW_DISCLOSURE_POINTS = [
+  'Your answers are sent to AI providers, which score how well you understand this project: design, trade-offs, debugging and ownership.',
+  'The interview has a fixed number of questions and a time limit. If time or the budget runs out, it ends early and the report says so.',
+  'The report (scores, strengths, areas to improve) is stored with your work. When you apply to a job, the company gets the full report, including short excerpts of your answers.',
+  'Answer text is cleared after 180 days; reports are deleted after 2 years. Copies a company received when you applied stay with that application until you delete your account.',
+  'Each project gets one interview. Deleting your account deletes your answers and reports.',
+]
 
 export const startInterview = (client: ApiClient, postId: string, roleFamily: string) =>
   client.post(`/works/${postId}/interview`, { roleFamily, consentPolicyVersion: INTERVIEW_CONSENT_VERSION })

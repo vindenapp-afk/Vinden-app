@@ -30,12 +30,13 @@ export default function AssessmentReport({ report, detailed = false }) {
       <Flex align="center" justify="between" mb="1">
         <Heading as="h3" size="3">Assessment · {ROLE_FAMILY_LABELS[report.roleFamily] ?? report.roleFamily}</Heading>
         {detailed && report.roleFit?.score != null && (
-          <Badge color="green" variant="soft">Role fit {report.roleFit.score}</Badge>
+          <Badge color="gray" variant="soft">Self-selected track fit {report.roleFit.score}/100</Badge>
         )}
       </Flex>
-      {detailed && report.roleFit && (
+      {detailed && (
         <Text size="1" color="gray" style={{ display: 'block' }}>
-          Role fit covers {Math.round(report.roleFit.coverage * 100)}% of the role weights (assessed dimensions only). AI assessment supports, never replaces, the hiring decision.
+          AI assessment supports, never replaces, the hiring decision. Scores are 0 to 100 per dimension.
+          {report.roleFit && <> The track ({ROLE_FAMILY_LABELS[report.roleFamily] ?? report.roleFamily}) was chosen by the candidate, not matched to your job; its fit covers {Math.round(report.roleFit.coverage * 100)}% of that track&apos;s weights (assessed dimensions only).</>}
         </Text>
       )}
       {(report.dimensions ?? []).map((d) => <Dimension key={d.key} d={d} detailed={detailed} />)}

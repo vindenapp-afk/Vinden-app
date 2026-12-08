@@ -81,6 +81,12 @@ export class JobsController {
     return this.applications.appliedList(user.userId, query);
   }
 
+  /** What applying would share right now (dry run, nothing written). */
+  @Get('apply-preview')
+  applyPreview(@CurrentUser() user: Principal) {
+    return this.applications.applyPreview(user.userId);
+  }
+
   @Get('applied/:applicationId/evidence')
   sharedEvidence(@CurrentUser() user: Principal, @Param('applicationId') applicationId: string) {
     return this.applications.sharedEvidence(user.userId, applicationId);

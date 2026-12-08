@@ -60,6 +60,7 @@ export function mapNotification(n: any) {
     title: text,
     time: timeAgo(n.createdAt),
     read: n.isRead ?? false,
+    notifType: n.notifType,
     entityType: n.entityType,
     entityId: n.entityId,
     aggregateCount: n.aggregateCount ?? 1,
@@ -68,6 +69,7 @@ export function mapNotification(n: any) {
 
 /** entityType/entityId → an in-app route (best effort). */
 export function notificationRoute(n: any) {
+  if (n.notifType === 'account.export_ready') return '/settings/data-legal'
   switch (n.entityType) {
     case 'post': return `/posts/${n.entityId}`
     case 'comment': return `/posts/${n.entityId}`

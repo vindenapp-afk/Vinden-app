@@ -511,15 +511,16 @@ export class DiscoveryService {
       where: { jobId_userId: { jobId, userId: viewerId } },
     });
     if (existing) {
-      await this.prisma.jobSave.delete({ where: { jobId_userId: { jobId, userId: viewerId } } });
+      // deleteMany: a racing unsave already removed it → still "not saved", no 500.
+      await this.prisma.jobSave.deleteMany({ where: { jobId, userId: viewerId } });
       return { saved: false };
     }
-    try {
-      await this.prisma.jobSave.create({ data: { jobId, userId: viewerId } });
-    } catch (err) {
-      if (!this.isUnique(err)) throw err; // double-tap race → already saved
-    }
-    await this.dispatcher.emit(createDomainEvent('job.saved', 'job', jobId, viewerId, { jobId }));
+    const added = await this.prisma.jobSave.createMany({
+      data: [{ jobId, userId: viewerId }],
+      skipDuplicates: true, // double-tap race → already saved, no second event
+    });
+    if (added.count > 0)
+      await this.dispatcher.emit(createDomainEvent('job.saved', 'job', jobId, viewerId, { jobId }));
     return { saved: true };
   }
 

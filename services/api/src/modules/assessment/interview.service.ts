@@ -115,8 +115,13 @@ export class InterviewService {
     }
     // A session whose opening question failed earlier retries it here.
     const opened = await this.prisma.aiInterviewTurn.count({ where: { sessionId: session.id } });
-    if (opened === 0 && session.status === 'in_progress')
-      await this.openSession(session.id, evidence, roleFamily);
+    if (opened === 0 && session.status === 'in_progress') {
+      // Same lock as answers: two concurrent starts must not both open (and
+      // bill) the session. The loser just shows the current state.
+      await this.withSessionLock(session.id, () =>
+        this.openSession(session.id, evidence, roleFamily),
+      );
+    }
     return this.view(userId, postId);
   }
 
@@ -174,26 +179,35 @@ export class InterviewService {
     if (turn.status === 'evaluated' || session.status !== 'in_progress')
       return this.view(userId, postId);
 
-    const lockKey = `ai-interview:${session.id}`;
-    const lock = randomBytes(8).toString('hex');
-    if ((await this.redis.set(lockKey, lock, 'PX', LOCK_MS, 'NX')) !== 'OK') {
-      throw new DomainException(
-        'turn_in_progress',
-        'Your previous answer is still being processed.',
-        409,
-      );
-    }
-    try {
+    const ran = await this.withSessionLock(session.id, async () => {
       // First answer wins: a retry after a failed evaluation keeps the stored text.
       await this.prisma.aiInterviewTurn.updateMany({
         where: { sessionId: session.id, idx, status: 'asked' },
         data: { status: 'answered', answer, answeredAt: new Date() },
       });
       await this.evaluate(session.id, idx);
+    });
+    if (!ran) {
+      throw new DomainException(
+        'turn_in_progress',
+        'Your previous answer is still being processed.',
+        409,
+      );
+    }
+    return this.view(userId, postId);
+  }
+
+  /** Run `fn` under the per-session Redis lock; false when another step holds it. */
+  private async withSessionLock(sessionId: string, fn: () => Promise<void>): Promise<boolean> {
+    const lockKey = `ai-interview:${sessionId}`;
+    const lock = randomBytes(8).toString('hex');
+    if ((await this.redis.set(lockKey, lock, 'PX', LOCK_MS, 'NX')) !== 'OK') return false;
+    try {
+      await fn();
+      return true;
     } finally {
       if ((await this.redis.get(lockKey)) === lock) await this.redis.del(lockKey);
     }
-    return this.view(userId, postId);
   }
 
   // ---- steps --------------------------------------------------------------
@@ -215,12 +229,18 @@ export class InterviewService {
       await this.release(sessionId, OPENING_TURN, attempt, estimate);
       throw e;
     }
-    await this.prisma.$transaction(async (tx) => {
-      await this.settle(tx, sessionId, OPENING_TURN, attempt, estimate, res.usage);
-      await tx.aiInterviewTurn.create({
-        data: { sessionId, idx: 0, question: res.question.text, focus: res.question.focus },
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await this.settle(tx, sessionId, OPENING_TURN, attempt, estimate, res.usage);
+        await tx.aiInterviewTurn.create({
+          data: { sessionId, idx: 0, question: res.question.text, focus: res.question.focus },
+        });
       });
-    });
+    } catch (e) {
+      // The settle rolled back with the write: give the reservation back.
+      await this.release(sessionId, OPENING_TURN, attempt, estimate);
+      throw e;
+    }
   }
 
   private async evaluate(sessionId: string, idx: number) {
@@ -271,8 +291,29 @@ export class InterviewService {
       throw e;
     }
     const next = plan.wantNext ? res.next_question : null;
+    try {
+      await this.recordTurn(sessionId, idx, attempt, plan.estimate, res, next);
+    } catch (e) {
+      // The settle rolled back with the write: give the reservation back.
+      await this.release(sessionId, idx, attempt, plan.estimate);
+      throw e;
+    }
+    // No next question: the planned end (caps, or the interviewer had no more to
+    // ask) is `completed`; ending early because of the budget is `budget_exhausted`.
+    if (!next)
+      await this.finish(sessionId, isLast || plan.wantNext ? 'completed' : 'budget_exhausted');
+  }
+
+  private async recordTurn(
+    sessionId: string,
+    idx: number,
+    attempt: number,
+    estimate: Estimate,
+    res: TurnResponse,
+    next: TurnResponse['next_question'] | null,
+  ) {
     await this.prisma.$transaction(async (tx) => {
-      await this.settle(tx, sessionId, idx, attempt, plan.estimate, res.usage);
+      await this.settle(tx, sessionId, idx, attempt, estimate, res.usage);
       await tx.aiInterviewTurn.update({
         where: { sessionId_idx: { sessionId, idx } },
         data: {
@@ -291,10 +332,6 @@ export class InterviewService {
         data: { lastActivityAt: new Date() },
       });
     });
-    // No next question: the planned end (caps, or the interviewer had no more to
-    // ask) is `completed`; ending early because of the budget is `budget_exhausted`.
-    if (!next)
-      await this.finish(sessionId, isLast || plan.wantNext ? 'completed' : 'budget_exhausted');
   }
 
   // ---- budget ledger --------------------------------------------------------

@@ -177,13 +177,20 @@ export class EngagementService {
     const existing = await this.prisma.postSave.findUnique({
       where: { postId_userId: { postId, userId } },
     });
+    // Count-based writes: a double tap that races another request is a no-op
+    // (no 500 on the unique key, no duplicate event).
     if (existing) {
-      await this.prisma.postSave.delete({ where: { postId_userId: { postId, userId } } });
-      await this.dispatcher.emit(createDomainEvent('post.unsaved', 'post', postId, userId, {}));
+      const removed = await this.prisma.postSave.deleteMany({ where: { postId, userId } });
+      if (removed.count > 0)
+        await this.dispatcher.emit(createDomainEvent('post.unsaved', 'post', postId, userId, {}));
       return { saved: false };
     }
-    await this.prisma.postSave.create({ data: { postId, userId } });
-    await this.dispatcher.emit(createDomainEvent('post.saved', 'post', postId, userId, {}));
+    const added = await this.prisma.postSave.createMany({
+      data: [{ postId, userId }],
+      skipDuplicates: true,
+    });
+    if (added.count > 0)
+      await this.dispatcher.emit(createDomainEvent('post.saved', 'post', postId, userId, {}));
     return { saved: true };
   }
 
@@ -204,7 +211,14 @@ export class EngagementService {
     }
 
     const posts = await Promise.all(
-      saves.map((s) => this.content.getPost(userId, s.postId).catch(() => null)),
+      // A saved post that is gone or no longer visible is skipped; any other
+      // failure is a real error and surfaces.
+      saves.map((s) =>
+        this.content.getPost(userId, s.postId).catch((err: unknown) => {
+          if (err instanceof NotFoundException) return null;
+          throw err;
+        }),
+      ),
     );
     return { posts: posts.filter((p) => p !== null), nextCursor };
   }

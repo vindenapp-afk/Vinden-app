@@ -1,6 +1,8 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -25,6 +27,8 @@ import { ApplicantListDto, PanelListDto, ShareJobDto } from './schemas/company.s
  */
 @Injectable()
 export class RecruitingService {
+  private readonly logger = new Logger(RecruitingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
@@ -108,12 +112,11 @@ export class RecruitingService {
   }
 
   async getApplicationDetail(userId: string, applicationId: string) {
-    const core = await this.recruiterJobs.getApplicationCore(applicationId);
-    await assertRecruiter(this.prisma, core.job.companyId, userId);
+    const core = await this.recruiterApplication(userId, applicationId);
 
     const [snapshot, resumeUrl, interviews, evidence] = await Promise.all([
       this.profile.getApplicantSnapshot(core.applicantId),
-      this.resumeUrl(core.resumeMediaId),
+      this.resumeUrl(core.resumeMediaId, { applicationId, userId }),
       this.prisma.interview.findMany({
         where: { applicationId },
         orderBy: { scheduledAt: 'asc' },
@@ -135,7 +138,9 @@ export class RecruitingService {
             companyId: core.job.companyId,
           },
         })
-        .catch(() => undefined);
+        .catch((err: unknown) => {
+          this.logger.warn(`Evidence access log write failed for ${applicationId}: ${String(err)}`);
+        });
     }
 
     return {
@@ -167,8 +172,7 @@ export class RecruitingService {
   }
 
   async setApplicationStatus(userId: string, applicationId: string, to: string) {
-    const core = await this.recruiterJobs.getApplicationCore(applicationId);
-    await assertRecruiter(this.prisma, core.job.companyId, userId);
+    await this.recruiterApplication(userId, applicationId);
     return this.jobs.updateApplicationStatus(applicationId, to, userId);
   }
 
@@ -211,6 +215,22 @@ export class RecruitingService {
 
   // ---- Helpers ------------------------------------------------------------
 
+  /**
+   * The application for a recruiter of its company. Missing, on a removed job
+   * or company, and "not your company" all answer the same 404, so the API
+   * never confirms that an application id exists.
+   */
+  private async recruiterApplication(userId: string, applicationId: string) {
+    const core = await this.recruiterJobs.getApplicationCore(applicationId);
+    try {
+      await assertRecruiter(this.prisma, core.job.companyId, userId);
+    } catch (err) {
+      if (err instanceof ForbiddenException) throw new NotFoundException('application_not_found');
+      throw err;
+    }
+    return core;
+  }
+
   private async assertLive(companyId: string) {
     const company = await this.prisma.company.findFirst({
       where: { id: companyId, deletedAt: null },
@@ -241,12 +261,19 @@ export class RecruitingService {
     if (!isMember) throw new UnprocessableEntityException('hiring_contact_not_member');
   }
 
-  private async resumeUrl(mediaId: string): Promise<string | null> {
+  private async resumeUrl(
+    mediaId: string,
+    audit: { applicationId: string; userId: string },
+  ): Promise<string | null> {
     const media = await this.prisma.mediaAsset.findUnique({
       where: { id: mediaId },
       select: { storageKey: true },
     });
     if (!media) return null; // purged ⇒ "Resume not uploaded"
+    // Every résumé link handed to a recruiter leaves a trace in the logs.
+    this.logger.log(
+      `Resume link issued: application ${audit.applicationId} to recruiter ${audit.userId}`,
+    );
     return this.storage.generatePresignedGetUrl(media.storageKey, 300); // 5-min TTL, never CDN
   }
 }

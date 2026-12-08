@@ -5,6 +5,7 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { HatchConfigService } from '../config/config.service';
@@ -147,5 +148,23 @@ export class StorageService {
       Key: key,
     });
     await this.s3.send(command);
+  }
+
+  /** Keys under a prefix (all pages). Used by the account purge. */
+  async listKeys(prefix: string): Promise<string[]> {
+    const keys: string[] = [];
+    let token: string | undefined;
+    do {
+      const page = await this.s3.send(
+        new ListObjectsV2Command({
+          Bucket: this.config.get('S3_BUCKET'),
+          Prefix: prefix,
+          ContinuationToken: token,
+        }),
+      );
+      for (const obj of page.Contents ?? []) if (obj.Key) keys.push(obj.Key);
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+    return keys;
   }
 }

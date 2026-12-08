@@ -22,6 +22,8 @@ export function assertInterviewConsent(version: string | null | undefined): stri
 }
 
 const DAY_MS = 86_400_000;
+/** An in-progress interview untouched this long is treated as abandoned. */
+export const INTERVIEW_ABANDON_AFTER_DAYS = 7;
 
 /**
  * Retention (blueprint 10): interview answers, transcripts and sandbox output
@@ -51,4 +53,30 @@ export async function sweepAssessmentRetention(
   const reports = await db.$executeRaw`
     DELETE FROM assessment_reports WHERE created_at < ${reportCutoff}`;
   return { answers, logs, reports };
+}
+
+/**
+ * An interview left idle ends as `abandoned` with an end time, so the
+ * transcript retention above reaches it too. Reservations still open on it (a
+ * crash between reserve and settle) are released at the same time.
+ */
+export async function sweepAbandonedInterviews(
+  db: { $executeRaw: (q: TemplateStringsArray | Prisma.Sql, ...v: unknown[]) => Promise<number> },
+  now = new Date(),
+) {
+  const idleCutoff = new Date(now.getTime() - INTERVIEW_ABANDON_AFTER_DAYS * DAY_MS);
+  const reservations = await db.$executeRaw`
+    UPDATE ai_provider_calls c
+       SET status = 'failed', actual_paise = 0, settled_at = ${now}
+      FROM ai_interview_sessions s
+     WHERE c.session_id = s.id
+       AND c.status = 'reserved'
+       AND s.status = 'in_progress'
+       AND s.last_activity_at < ${idleCutoff}`;
+  const abandoned = await db.$executeRaw`
+    UPDATE ai_interview_sessions
+       SET status = 'abandoned', reserved_paise = 0, completed_at = ${now}
+     WHERE status = 'in_progress'
+       AND last_activity_at < ${idleCutoff}`;
+  return { abandoned, reservations };
 }

@@ -1,8 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/db/prisma.service';
 import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
 import { createDomainEvent } from '../../infra/events/event-factory';
 import { RealtimeEmitter } from '../../infra/realtime';
+import { StorageService } from '../../infra/storage/storage.service';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above
 // realistic sizes, so responses are unchanged in practice; they stop one
@@ -40,6 +42,7 @@ export class IdentityService {
     private prisma: PrismaService,
     private eventDispatcher: EventDispatcher,
     private emitter: RealtimeEmitter,
+    private storage: StorageService,
   ) {}
 
   /**
@@ -124,6 +127,7 @@ export class IdentityService {
     // deleted row afterward, but it cannot reactivate an anonymized account.
     const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const deletionEvent = createDomainEvent('user.deleted', 'user', userId, null, { userId });
+    const storageKeys: string[] = [];
     const purged = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.user.updateMany({
         where: {
@@ -156,6 +160,46 @@ export class IdentityService {
       await tx.aiInterviewSession.deleteMany({ where: { userId } });
       await tx.assessmentReport.deleteMany({ where: { userId } });
       await tx.sandboxRun.deleteMany({ where: { post: { authorId: userId } } });
+      // Profile detail and job-seeking data are personal, not authored content.
+      await tx.userExperience.deleteMany({ where: { userId } });
+      await tx.userEducation.deleteMany({ where: { userId } });
+      await tx.roleProfile.deleteMany({ where: { userId } });
+      await tx.userSocialLink.deleteMany({ where: { userId } });
+      await tx.linkedProfile.deleteMany({ where: { userId } });
+      await tx.seekerMatchProfile.deleteMany({ where: { userId } });
+      // Résumés: the profile copy and every per-application snapshot. The
+      // application rows stay (companies keep their pipeline history) but the
+      // media rows go, so recruiters see "Resume not uploaded".
+      const profileResume = await tx.candidateResume.findUnique({
+        where: { userId },
+        select: { resumeMediaId: true },
+      });
+      const appliedResumes = await tx.jobApplication.findMany({
+        where: { applicantId: userId },
+        select: { resumeMediaId: true },
+      });
+      const resumeIds = [
+        ...new Set([
+          ...(profileResume ? [profileResume.resumeMediaId] : []),
+          ...appliedResumes.map((a) => a.resumeMediaId),
+        ]),
+      ];
+      await tx.candidateResume.deleteMany({ where: { userId } });
+      await tx.jobApplication.updateMany({
+        where: { applicantId: userId },
+        data: { coverLetter: null },
+      });
+      const resumeMedia = await tx.mediaAsset.findMany({
+        where: { id: { in: resumeIds }, ownerUserId: userId },
+        select: { storageKey: true },
+      });
+      storageKeys.push(...resumeMedia.map((m) => m.storageKey));
+      await tx.mediaAsset.deleteMany({ where: { id: { in: resumeIds }, ownerUserId: userId } });
+      // Raw verifier payloads (owner-only) go; the public result stays with the kept post.
+      await tx.workVerification.updateMany({
+        where: { post: { authorId: userId } },
+        data: { stepOutputs: Prisma.DbNull },
+      });
       await tx.user.update({
         where: { id: userId },
         data: {
@@ -189,6 +233,14 @@ export class IdentityService {
 
     this.logger.log(`Account purged: ${userId}`);
     await this.emitter.disconnectUser(userId).catch(() => 0);
+    // Object deletion is best effort after commit: a leftover object has no
+    // DB row pointing at it, so nothing can serve it again.
+    const exportKeys = await this.storage.listKeys(`exports/${userId}/`).catch(() => []);
+    for (const key of [...storageKeys, ...exportKeys]) {
+      await this.storage.deleteObject(key).catch((err: unknown) => {
+        this.logger.warn(`Purge: could not delete object for ${userId}: ${String(err)}`);
+      });
+    }
     return { purged: true };
   }
 

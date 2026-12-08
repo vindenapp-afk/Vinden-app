@@ -306,6 +306,16 @@ export class InterviewsService {
       ? Prisma.sql`OR (i.assigned_to IS NOT NULL AND i.assigned_to = ${assignee}::uuid)`
       : Prisma.empty;
 
+    // FOR UPDATE below cannot lock rows that do not exist yet, so two bookings
+    // into the same empty slot would both pass. Serialize on the candidate and
+    // the assignee instead (sorted, so two transactions never wait on each
+    // other in opposite order). Released at commit.
+    const lockKeys = [`interview-slot:${companyId}:candidate:${candidateId}`];
+    if (assignee) lockKeys.push(`interview-slot:${companyId}:assignee:${assignee}`);
+    for (const key of lockKeys.sort()) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+    }
+
     // Company-scoped overlap for the same candidate OR the same assignee. Strict
     // inequalities → back-to-back slots (end == start) do NOT conflict. FOR
     // UPDATE locks the sibling rows (the capacity-check precedent).

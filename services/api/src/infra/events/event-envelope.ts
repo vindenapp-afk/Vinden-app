@@ -136,8 +136,8 @@ export type DomainEventType =
   // account.export_requested payload: { userId (== entity_id) } — consumed by
   //   ExportWorker, which gathers the user's data, uploads a private JSON to
   //   S3 and emits export_ready.
-  // account.export_ready payload: { targetUserId, url (presigned GET, 24h),
-  //   expiresAt } — emitted with actor_id = null (system convention) so the
+  // account.export_ready payload: { targetUserId, expiresAt } (no URL: the
+  //   link is presigned on GET /settings/account/export) — emitted with actor_id = null (system convention) so the
   //   fan-out worker's skip-own-action rule doesn't drop the notification.
   | 'account.export_requested'
   | 'account.export_ready'

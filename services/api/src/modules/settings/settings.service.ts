@@ -14,6 +14,12 @@ import { DelayedJobHelper } from '../../infra/queue/delayed-job.helper';
 import { ACCOUNT_PURGE_JOB } from '../../infra/queue/job-names';
 import { createDomainEvent } from '../../infra/events/event-factory';
 import { CACHE_REDIS } from '../../infra/redis/redis.provider';
+import { StorageService } from '../../infra/storage/storage.service';
+import {
+  EXPORT_LINK_SECONDS,
+  exportInflightKey,
+  exportLatestKey,
+} from '../../domain/privacy/export-keys';
 import { RealtimeEmitter } from '../../infra/realtime';
 
 // Safety caps for lists the v1 API returns whole (no cursor). Far above
@@ -61,6 +67,7 @@ export class SettingsService {
     private readonly delayedJobs: DelayedJobHelper,
     @Inject(CACHE_REDIS) private readonly redis: Redis,
     private readonly emitter: RealtimeEmitter,
+    private readonly storage: StorageService,
   ) {}
 
   async getNotificationSettings(userId: string) {
@@ -271,7 +278,7 @@ export class SettingsService {
    * as the failure backstop; the worker clears it on success).
    */
   async exportAccountData(userId: string) {
-    const lock = await this.redis.set(`export:inflight:${userId}`, '1', 'EX', 3600, 'NX');
+    const lock = await this.redis.set(exportInflightKey(userId), '1', 'EX', 3600, 'NX');
     if (lock !== 'OK') {
       return {
         success: true,
@@ -288,6 +295,21 @@ export class SettingsService {
       pending: true,
       message: 'Export started. You will be notified when it is ready.',
     };
+  }
+
+  /**
+   * Export status for the settings screen. A finished export (kept 24h) gets a
+   * fresh 5-minute download link on every call; nothing long-lived is handed out.
+   */
+  async getAccountExport(userId: string) {
+    const raw = await this.redis.get(exportLatestKey(userId));
+    if (raw) {
+      const latest = JSON.parse(raw) as { key: string; expiresAt: string };
+      const url = await this.storage.generatePresignedGetUrl(latest.key, EXPORT_LINK_SECONDS);
+      return { status: 'ready' as const, url, expiresAt: latest.expiresAt };
+    }
+    const inflight = await this.redis.exists(exportInflightKey(userId));
+    return { status: inflight ? ('pending' as const) : ('none' as const) };
   }
 
   /**

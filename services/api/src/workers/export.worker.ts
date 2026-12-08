@@ -9,9 +9,11 @@ import { EventDispatcher } from '../infra/queue/event-dispatcher.service';
 import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
 import { generateId } from '../infra/db/id.helper';
 import { AssessmentReport, candidateView } from '../domain/assessment';
-
-/** Presigned download link lifetime for a finished export. */
-const EXPORT_URL_TTL_SECONDS = 86_400; // 24h
+import {
+  EXPORT_AVAILABLE_SECONDS,
+  exportInflightKey,
+  exportLatestKey,
+} from '../domain/privacy/export-keys';
 
 /**
  * Stage 10 (WS5.2) — the real account-data export pipeline. Replaces the
@@ -20,9 +22,10 @@ const EXPORT_URL_TTL_SECONDS = 86_400; // 24h
  *
  * Flow: SettingsService emits `account.export_requested` → dispatcher routes it
  * here → gather the user's data via reads → upload ONE private JSON to S3
- * (`exports/<userId>/<uuid>.json` — never a CDN URL) → emit
- * `account.export_ready` carrying a 24h presigned GET, actor-less so the
- * notification fan-out's skip-own-action rule doesn't drop it.
+ * (`exports/<userId>/<uuid>.json` — never a CDN URL) → remember the key in
+ * Redis for 24h → emit `account.export_ready` (no URL; the settings screen
+ * asks GET /settings/account/export for a short-lived link), actor-less so
+ * the notification fan-out's skip-own-action rule doesn't drop it.
  *
  * Failures throw so BullMQ retries (global 3-attempt default); the in-flight
  * Redis lock set by SettingsService is released on success AND on final
@@ -59,11 +62,16 @@ export class ExportWorker extends IdempotentEventHandler {
     const data = await this.gather(userId);
     const key = `exports/${userId}/${generateId()}.json`;
     await this.storage.putObject(key, JSON.stringify(data, null, 2), 'application/json');
-    const url = await this.storage.generatePresignedGetUrl(key, EXPORT_URL_TTL_SECONDS);
-    const expiresAt = new Date(Date.now() + EXPORT_URL_TTL_SECONDS * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + EXPORT_AVAILABLE_SECONDS * 1000).toISOString();
+    await this.redis.set(
+      exportLatestKey(userId),
+      JSON.stringify({ key, expiresAt }),
+      'EX',
+      EXPORT_AVAILABLE_SECONDS,
+    );
 
     // Release the in-flight lock so a follow-up export can start immediately.
-    await this.redis.del(`export:inflight:${userId}`);
+    await this.redis.del(exportInflightKey(userId));
 
     // actor_id = null (system convention, the work.recruiter_viewed precedent):
     // the requester IS the recipient, and the fan-out worker drops
@@ -71,7 +79,6 @@ export class ExportWorker extends IdempotentEventHandler {
     await this.dispatcher.emit(
       createDomainEvent('account.export_ready', 'user', userId, null, {
         targetUserId: userId,
-        url,
         expiresAt,
       }),
     );

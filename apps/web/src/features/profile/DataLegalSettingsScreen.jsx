@@ -5,7 +5,7 @@ import { ChevronRightIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons
 import PhoneShell from '../../components/PhoneShell.jsx'
 import SettingsHeader from '../../components/SettingsHeader.jsx'
 import { resetPersistedState } from '../../hooks/usePersistedState.js'
-import { useAccountLifecycle } from '../../services/settings.hooks.js'
+import { useAccountExport, useAccountLifecycle } from '../../services/settings.hooks.js'
 
 const LEGAL_LINKS = [
   { label: 'Terms of Service', path: '/settings/data-legal/terms' },
@@ -16,6 +16,8 @@ const LEGAL_LINKS = [
 export default function DataLegalSettingsScreen() {
   const navigate = useNavigate()
   const { exportData, requestDeletion } = useAccountLifecycle()
+  const exportStatus = useAccountExport()
+  const exportState = exportStatus.data?.status
   const [exportRequested, setExportRequested] = useState(false)
   const [confirmingReset, setConfirmingReset] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -75,8 +77,22 @@ export default function DataLegalSettingsScreen() {
           <Flex direction="column" gap="3">
             <Heading as="h2" size="4">Your Data</Heading>
             <Text size="2" color="gray">Download a copy of everything you&apos;ve posted and shared on Vinden.</Text>
-            <Button size="3" variant="soft" disabled={exportData.isPending} onClick={requestExport}>
-              {exportRequested ? 'Export requested — check Notifications when ready' : exportData.isPending ? 'Requesting…' : 'Request Data Export'}
+            {exportState === 'ready' && (
+              <Callout.Root color="green" size="1">
+                <Callout.Text>
+                  Your export is ready.{' '}
+                  <a href={exportStatus.data.url} download onClick={() => setTimeout(() => exportStatus.refetch(), 1000)}>
+                    Download JSON
+                  </a>
+                  {' '}(available until {new Date(exportStatus.data.expiresAt).toLocaleString()}).
+                </Callout.Text>
+              </Callout.Root>
+            )}
+            {exportState === 'pending' && (
+              <Text size="2" color="gray" role="status">Your export is being prepared. This page updates when it is ready.</Text>
+            )}
+            <Button size="3" variant="soft" disabled={exportData.isPending || exportState === 'pending'} onClick={requestExport}>
+              {exportRequested ? 'Export requested' : exportData.isPending ? 'Requesting…' : exportState === 'ready' ? 'Request a New Export' : 'Request Data Export'}
             </Button>
           </Flex>
 
@@ -108,7 +124,7 @@ export default function DataLegalSettingsScreen() {
 
           <Flex direction="column" gap="3">
             <Heading as="h2" size="4" color="red">Delete Account</Heading>
-            <Text size="2" color="gray">This permanently deletes your profile, work, and applications after a 30-day grace period.</Text>
+            <Text size="2" color="gray">After a 30-day grace period we permanently delete your personal data: name, email, profile details, résumés, cover letters, interview answers and GitHub connection. Works you published stay visible as &quot;Deleted User&quot;.</Text>
             {confirmingDelete && (
               <Callout.Root color="red" size="1">
                 <Callout.Icon>

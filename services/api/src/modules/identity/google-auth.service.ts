@@ -70,7 +70,7 @@ export class GoogleAuthService {
     });
     const routing = await this.identityService.getRoutingDecision(user.id);
 
-    this.logger.log(`Google sign-in (${how}): ${email}`);
+    this.logger.log(`Google sign-in (${how}): user ${user.id}`);
     return { token, ...routing };
   }
 
@@ -103,7 +103,8 @@ export class GoogleAuthService {
       orderBy: { createdAt: 'asc' },
     });
     if (verifiedOwner) {
-      if (!SIGN_IN_STATUSES.has(verifiedOwner.accountStatus)) return { user: verifiedOwner, how: 'linked' };
+      if (!SIGN_IN_STATUSES.has(verifiedOwner.accountStatus))
+        return { user: verifiedOwner, how: 'linked' };
       await this.recordIdentity(verifiedOwner.id, sub, email);
       return { user: verifiedOwner, how: 'linked' };
     }
@@ -144,7 +145,11 @@ export class GoogleAuthService {
   }
 
   /** Google-created accounts follow their Google email and picture; linked ones keep their own. */
-  private async refreshProfile(user: User, email: string, picture: string | undefined): Promise<User> {
+  private async refreshProfile(
+    user: User,
+    email: string,
+    picture: string | undefined,
+  ): Promise<User> {
     if (!user.authSubject.startsWith('google_')) return user;
     return this.prisma.user.update({
       where: { id: user.id },

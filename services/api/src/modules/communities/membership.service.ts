@@ -268,10 +268,13 @@ export class MembershipService {
     if (req.status !== 'pending') throw new ConflictException('Request already decided');
 
     await withTransaction(this.prisma, async (tx) => {
-      await tx.communityJoinRequest.update({
-        where: { id: requestId },
+      // Guarded on `pending`: of two admins deciding at once, the second gets
+      // 409 instead of a duplicate-member 500 or a double member count.
+      const decided = await tx.communityJoinRequest.updateMany({
+        where: { id: requestId, status: 'pending' },
         data: { status: 'approved', decidedBy: actorId, decidedAt: new Date() },
       });
+      if (decided.count !== 1) throw new ConflictException('Request already decided');
       const existing = await tx.communityMember.findUnique({
         where: { communityId_userId: { communityId, userId: req.userId } },
       });
@@ -309,10 +312,11 @@ export class MembershipService {
     if (!req || req.communityId !== communityId) throw new NotFoundException('Request not found');
     if (req.status !== 'pending') throw new ConflictException('Request already decided');
     const community = await this.requireCommunity(communityId);
-    await this.prisma.communityJoinRequest.update({
-      where: { id: requestId },
+    const decided = await this.prisma.communityJoinRequest.updateMany({
+      where: { id: requestId, status: 'pending' },
       data: { status: 'declined', decidedBy: actorId, decidedAt: new Date() },
     });
+    if (decided.count !== 1) throw new ConflictException('Request already decided');
     await this.dispatcher.emit(
       createDomainEvent('community.join_declined', 'Community', communityId, actorId, {
         communityId,

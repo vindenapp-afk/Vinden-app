@@ -14,15 +14,21 @@ import { ZodValidationException } from 'nestjs-zod';
 /**
  * Postgres/Prisma errors that mean "the client sent malformed input", not "the
  * server is broken": 22P02 invalid_text_representation (a non-UUID in a
- * `::uuid` cast) and 22021 character_not_in_repertoire (a NUL byte in text).
+ * `::uuid` cast), 22021 character_not_in_repertoire (a NUL byte in text), and
+ * 22007/22008 invalid or out-of-range datetime (a bad timestamp in a cursor).
  * They surface as P2010/P2023 or as an unknown-request error whose message
  * carries the SQLSTATE.
  */
-const MALFORMED_INPUT_SQLSTATE = /22P02|22021/;
+const MALFORMED_INPUT_SQLSTATE = /22P02|22021|22007|22008/;
 
 function isMalformedInputDbError(exception: unknown): boolean {
   if (typeof exception !== 'object' || exception === null) return false;
-  const e = exception as { code?: unknown; name?: unknown; message?: unknown; meta?: { code?: unknown } };
+  const e = exception as {
+    code?: unknown;
+    name?: unknown;
+    message?: unknown;
+    meta?: { code?: unknown };
+  };
   if (e.code === 'P2023') return true;
   const fromPrisma =
     e.code === 'P2010' || (typeof e.name === 'string' && e.name.startsWith('PrismaClient'));
@@ -92,7 +98,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     } else if (clientErrorStatus(exception) !== null) {
       status = clientErrorStatus(exception) as number;
       title = status === 413 ? 'Payload Too Large' : 'Bad Request';
-      detail = status === 413 ? 'The request body is too large.' : 'The request could not be parsed.';
+      detail =
+        status === 413 ? 'The request body is too large.' : 'The request could not be parsed.';
       type = `https://api.hatch.app/errors/http-${status}`;
     }
 

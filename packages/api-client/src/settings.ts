@@ -60,5 +60,7 @@ export function userDisplayName(u: any) {
 }
 
 export const exportAccountData = (client: ApiClient) => client.post('/settings/account/export', {})
+/** `{ status: 'none' | 'pending' } | { status: 'ready', url, expiresAt }`; the url lives 5 minutes. */
+export const getAccountExport = (client: ApiClient) => client.get('/settings/account/export')
 export const requestAccountDeletion = (client: ApiClient) => client.post('/settings/account/delete', {})
 export const cancelAccountDeletion = (client: ApiClient) => client.post('/settings/account/delete/cancel', {})

@@ -26,6 +26,5 @@ export class MailerService {
       text: `Your Hatch verification code is ${code}. It expires in 10 minutes.`,
       html: `<p>Your Hatch verification code is <strong style="font-size:20px;letter-spacing:2px">${code}</strong>.</p><p>It expires in 10 minutes.</p>`,
     });
-    this.logger.log(`OTP email sent to ${to}`);
   }
 }

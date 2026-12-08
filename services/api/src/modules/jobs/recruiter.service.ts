@@ -118,9 +118,13 @@ export class RecruiterJobsService {
 
   /** Raw application + job/company meta + score breakdown. Full assembly (profile
    *  snapshot + résumé presign) happens company-side in recruiting.service. */
+  /** The application, only while its job and company are live (else 404). */
   async getApplicationCore(applicationId: string) {
-    const app = await this.prisma.jobApplication.findUnique({
-      where: { id: applicationId },
+    const app = await this.prisma.jobApplication.findFirst({
+      where: {
+        id: applicationId,
+        job: { deletedAt: null, company: { deletedAt: null } },
+      },
       select: {
         id: true,
         applicantId: true,

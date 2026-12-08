@@ -1,4 +1,4 @@
-import { useSuspenseQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useApi } from './ApiProvider'
 import {
   getNotifications,
@@ -11,6 +11,7 @@ import {
   blockUser,
   unblockUser,
   exportAccountData,
+  getAccountExport,
   requestAccountDeletion,
   cancelAccountDeletion,
   getInterests,
@@ -96,10 +97,28 @@ export function useBlockActions(profileUsername?: string) {
   }
 }
 
+/**
+ * Export status. Polls every 10s while an export is being built; a ready
+ * export's link is short-lived, so it is refetched on focus, not cached.
+ */
+export function useAccountExport() {
+  const client = useApi()
+  return useQuery({
+    queryKey: ['settings', 'account-export'],
+    queryFn: () => getAccountExport(client) as Promise<any>,
+    staleTime: 0,
+    refetchInterval: (q: any) => (q.state.data?.status === 'pending' ? 10_000 : false),
+  })
+}
+
 export function useAccountLifecycle() {
   const client = useApi()
+  const qc = useQueryClient()
   return {
-    exportData: useMutation({ mutationFn: () => exportAccountData(client) }),
+    exportData: useMutation({
+      mutationFn: () => exportAccountData(client),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ['settings', 'account-export'] }),
+    }),
     requestDeletion: useMutation({ mutationFn: () => requestAccountDeletion(client) }),
     cancelDeletion: useMutation({ mutationFn: () => cancelAccountDeletion(client) }),
   }

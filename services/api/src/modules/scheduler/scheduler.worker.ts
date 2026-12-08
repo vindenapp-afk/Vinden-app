@@ -14,7 +14,7 @@ import {
 import { PrismaService } from '../../infra/db/prisma.service';
 import { MetricsService } from '../../infra/metrics/metrics.service';
 import { HatchConfigService } from '../../infra/config/config.service';
-import { sweepAssessmentRetention } from '../../domain/assessment';
+import { sweepAbandonedInterviews, sweepAssessmentRetention } from '../../domain/assessment';
 // Import from the service files, not the module barrels: a barrel re-exports its
 // module, which provides this worker — going through it forms an import cycle
 // that leaves the service undefined at injection time.
@@ -131,6 +131,9 @@ export class SchedulerWorker extends WorkerHost implements OnModuleInit {
         await this.sweepDeliveredOutbox();
         return;
       case ASSESSMENT_RETENTION_JOB: {
+        // Abandon idle interviews first so the transcript sweep can reach them.
+        const idle = await sweepAbandonedInterviews(this.prisma);
+        this.logger.log(`interview abandon sweep: ${JSON.stringify(idle)}`);
         const swept = await sweepAssessmentRetention(
           this.prisma,
           this.config.get('INTERVIEW_TRANSCRIPT_RETENTION_DAYS'),

@@ -27,8 +27,15 @@ import {
   normalizeSkill,
   SkillScoreEntry,
 } from '../domain/verification/skills';
-import { selectVerificationSource, startVerificationRun } from '../domain/verification/source';
-import { GITHUB_RECONNECT_REASON, isVerificationFinal } from '../domain/verification/submission-lock';
+import {
+  claimVerificationRun,
+  selectVerificationSource,
+  startVerificationRun,
+} from '../domain/verification/source';
+import {
+  GITHUB_RECONNECT_REASON,
+  isVerificationFinal,
+} from '../domain/verification/submission-lock';
 import { GithubService } from '../domain/github';
 import { DomainException } from '../common/exceptions/domain.exception';
 import { VERIFIED_THRESHOLD } from '../domain/verification/constants';
@@ -335,29 +342,6 @@ export class VerificationWorker extends IdempotentEventHandler {
       payload.ownership = ownership;
     }
 
-    // Supersession-guarded write: only the still-processing run may complete.
-    const updated = await this.prisma.workVerification.updateMany({
-      where: { postId, status: 'processing', sourceRef: row.sourceRef },
-      data: {
-        status: 'completed',
-        confidence: score.confidence,
-        workScore: score.workScore,
-        scoreComponents: score.scoreComponents as unknown as Prisma.InputJsonValue,
-        strongSignals: score.strongSignals as unknown as Prisma.InputJsonValue,
-        weakSignals: score.weakSignals as unknown as Prisma.InputJsonValue,
-        concerns: score.concerns as unknown as Prisma.InputJsonValue,
-        detectedSkills,
-        skillScores: skillScores as unknown as Prisma.InputJsonValue,
-        stepOutputs: payload as Prisma.InputJsonValue,
-        failureReason: null,
-        completedAt: new Date(),
-      },
-    });
-    if (updated.count === 0) {
-      this.logger.debug(`Verification for ${postId} superseded during pipeline; dropped`);
-      return;
-    }
-
     // Verified-skills overwrite: the work card shows ONLY skills the evidence
     // supports. The user's claimed tags went into the scoring prompt; now the
     // whole `work_skills` set is REPLACED by the verified set — every skill
@@ -388,50 +372,91 @@ export class VerificationWorker extends IdempotentEventHandler {
       seen.add(skill);
       finalSkills.push(skill);
     }
-    await this.prisma.$transaction([
-      this.prisma.workSkill.deleteMany({
-        where: { postId, skill: { notIn: finalSkills } },
-      }),
-      this.prisma.workSkill.createMany({
-        data: finalSkills.map((skill) => ({ postId, skill })),
-        skipDuplicates: true,
-      }),
-    ]);
 
     const verified = score.confidence >= VERIFIED_THRESHOLD;
 
     // Sandbox prototype: execute the submitted commit's own build and tests.
-    if (this.config.get('SANDBOX_ENABLED') && row.sourceType === 'github') {
-      const submitted = await this.prisma.workSubmission.findUnique({
+    const runSandbox =
+      this.config.get('SANDBOX_ENABLED') &&
+      row.sourceType === 'github' &&
+      !!(await this.prisma.workSubmission.findUnique({
         where: { postId },
         select: { postId: true },
-      });
-      if (submitted) {
-        await this.dispatcher.emit(
-          createDomainEvent('work.sandbox.requested', 'post', postId, null, {
-            postId,
-            authorId: post.authorId,
-          }),
-        );
-      }
-    }
+      }));
 
-    await this.dispatcher.emit(
-      createDomainEvent('work.verification.completed', 'post', postId, null, {
+    const events = {
+      sandbox: createDomainEvent('work.sandbox.requested', 'post', postId, null, {
+        postId,
+        authorId: post.authorId,
+      }),
+      completed: createDomainEvent('work.verification.completed', 'post', postId, null, {
         targetUserId: post.authorId,
         postId,
         confidence: score.confidence,
         workScore: score.workScore,
         verified,
       }),
-    );
+      published: createDomainEvent('work.published', 'portfolio', postId, post.authorId, {
+        authorId: post.authorId,
+      }),
+    };
 
-    // The publish gate. A passing run is the ONLY thing that makes a submitted
-    // work public; a below-threshold one leaves it in `pending_verification`
-    // for the author to improve and re-submit.
-    if (verified && post.status === 'pending_verification') {
-      await this.publishVerifiedWork(postId, post.authorId);
+    // One transaction for the whole outcome: the report, the verified skills,
+    // the publish gate and the outbox records of the events. Before, a crash
+    // between these writes left a `completed` report on a work that never went
+    // live, and a redelivered job skipped it as superseded.
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      // Supersession-guarded write: only the still-processing run may complete.
+      const updated = await tx.workVerification.updateMany({
+        where: { postId, status: 'processing', sourceRef: row.sourceRef },
+        data: {
+          status: 'completed',
+          confidence: score.confidence,
+          workScore: score.workScore,
+          scoreComponents: score.scoreComponents as unknown as Prisma.InputJsonValue,
+          strongSignals: score.strongSignals as unknown as Prisma.InputJsonValue,
+          weakSignals: score.weakSignals as unknown as Prisma.InputJsonValue,
+          concerns: score.concerns as unknown as Prisma.InputJsonValue,
+          detectedSkills,
+          skillScores: skillScores as unknown as Prisma.InputJsonValue,
+          stepOutputs: payload as Prisma.InputJsonValue,
+          failureReason: null,
+          completedAt: new Date(),
+        },
+      });
+      if (updated.count === 0) return null;
+      await tx.workSkill.deleteMany({ where: { postId, skill: { notIn: finalSkills } } });
+      await tx.workSkill.createMany({
+        data: finalSkills.map((skill) => ({ postId, skill })),
+        skipDuplicates: true,
+      });
+      // The publish gate. A passing run is the ONLY thing that makes a
+      // submitted work public; a below-threshold one leaves it in
+      // `pending_verification`. `created_at` is reset to the go-live moment so
+      // the feed's recency keyset orders it as freshly published. The status
+      // filter makes this idempotent.
+      let published = false;
+      if (verified && post.status === 'pending_verification') {
+        const promoted = await tx.post.updateMany({
+          where: { id: postId, status: 'pending_verification', deletedAt: null },
+          data: { status: 'published', createdAt: new Date() },
+        });
+        published = promoted.count === 1;
+      }
+      if (runSandbox) await this.dispatcher.record(tx, events.sandbox);
+      await this.dispatcher.record(tx, events.completed);
+      if (published) await this.dispatcher.record(tx, events.published);
+      return { published };
+    });
+    if (!outcome) {
+      this.logger.debug(`Verification for ${postId} superseded during pipeline; dropped`);
+      return;
     }
+
+    // Deliver after commit (the outbox relay retries anything not delivered here).
+    if (runSandbox) await this.dispatcher.emit(events.sandbox);
+    await this.dispatcher.emit(events.completed);
+    if (outcome.published) await this.dispatcher.emit(events.published);
   }
 
   /**
@@ -459,28 +484,6 @@ export class VerificationWorker extends IdempotentEventHandler {
     }
     const retryAfterMs = failure.decision === 'transient' ? failure.retryAfterMs : null;
     throw new SidecarRetryableError(failure.reason, retryAfterMs, `HTTP ${status}`);
-  }
-
-  /**
-   * Promote a work that just passed verification: `pending_verification` →
-   * `published`, then emit `work.published` (activity log, search index, match
-   * index). `created_at` is reset to the go-live moment so the feed's recency
-   * keyset orders it as freshly published rather than as of submission —
-   * the `publishScheduledPost` precedent.
-   *
-   * The status filter makes this idempotent: a redelivered job, or a
-   * re-verification of an already-live work, updates 0 rows and emits nothing.
-   */
-  private async publishVerifiedWork(postId: string, authorId: string): Promise<void> {
-    const promoted = await this.prisma.post.updateMany({
-      where: { id: postId, status: 'pending_verification', deletedAt: null },
-      data: { status: 'published', createdAt: new Date() },
-    });
-    if (promoted.count === 0) return;
-
-    await this.dispatcher.emit(
-      createDomainEvent('work.published', 'portfolio', postId, authorId, { authorId }),
-    );
   }
 
   /**
@@ -556,10 +559,15 @@ export class VerificationWorker extends IdempotentEventHandler {
       postId,
       authorId: post.authorId,
     });
-    await this.prisma.$transaction(async (tx) => {
+    const started = await this.prisma.$transaction(async (tx) => {
+      // Re-check under a per-work lock: a concurrent request may have started
+      // a run, or finished the one-time run, since the checks above.
+      if (await claimVerificationRun(tx, postId)) return false;
       await startVerificationRun(tx, postId, source);
       await this.dispatcher.record(tx, requested);
+      return true;
     });
+    if (!started) return;
     await this.dispatcher.emit(requested);
   }
 

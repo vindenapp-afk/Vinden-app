@@ -52,7 +52,7 @@ export class LocalAuthService {
     });
     const routing = await this.identityService.getRoutingDecision(user.id);
 
-    this.logger.log(`Local login: ${email}`);
+    this.logger.log(`Local login: user ${user.id}`);
     return { token, ...routing };
   }
 

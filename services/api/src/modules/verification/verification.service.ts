@@ -9,6 +9,7 @@ import { computeSkillEvidence, SkillScoreEntry } from '../../domain/verification
 import { buildImprovementSuggestions } from '../../domain/verification/suggestions';
 import { Signal } from '../../domain/verification/scoring';
 import {
+  claimVerificationRun,
   selectVerificationSource,
   SourceLinks,
   startVerificationRun,
@@ -110,6 +111,22 @@ export class VerificationService {
       authorId: post.authorId,
     });
     const row = await this.prisma.$transaction(async (tx) => {
+      // Re-check under a per-work lock: the checks above ran outside it.
+      const blocked = await claimVerificationRun(tx, postId);
+      if (blocked === 'in_progress') {
+        throw new DomainException(
+          'verification_in_progress',
+          'A verification is already running for this work',
+          409,
+        );
+      }
+      if (blocked === 'already_verified') {
+        throw new DomainException(
+          'project_already_verified',
+          'This project was already verified at its submitted commit. Create a new work to verify a newer commit.',
+          409,
+        );
+      }
       const started = await startVerificationRun(tx, postId, source);
       await this.dispatcher.record(tx, requested);
       return started;

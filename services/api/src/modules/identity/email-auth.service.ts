@@ -65,7 +65,12 @@ export class EmailAuthService {
     // Google) gets the same answer: a second account for one address would
     // split the person's data. They sign in with that provider instead.
     const otherOwner = await this.prisma.user.findFirst({
-      where: { primaryEmail: email, emailVerifiedAt: { not: null }, deletedAt: null, NOT: { authSubject } },
+      where: {
+        primaryEmail: email,
+        emailVerifiedAt: { not: null },
+        deletedAt: null,
+        NOT: { authSubject },
+      },
       select: { id: true },
     });
     if (otherOwner) {
@@ -77,7 +82,7 @@ export class EmailAuthService {
     const otpCodeHash = await hashPassword(code);
     const now = new Date();
 
-    await this.prisma.user.upsert({
+    const pending = await this.prisma.user.upsert({
       where: { authSubject },
       create: {
         id: generateId(),
@@ -100,7 +105,7 @@ export class EmailAuthService {
     });
 
     await this.mailer.sendOtpEmail(email, code);
-    this.logger.log(`Signup OTP sent: ${email}`);
+    this.logger.log(`Signup OTP sent: user ${pending.id}`);
     return { email };
   }
 
@@ -129,7 +134,13 @@ export class EmailAuthService {
       // The verified address is this account's email login identity.
       await tx.identity.upsert({
         where: { provider_providerSub: { provider: 'email', providerSub: email } },
-        create: { id: generateId(), userId: updated.id, provider: 'email', providerSub: email, email },
+        create: {
+          id: generateId(),
+          userId: updated.id,
+          provider: 'email',
+          providerSub: email,
+          email,
+        },
         update: { userId: updated.id },
       });
       return updated;
@@ -142,7 +153,7 @@ export class EmailAuthService {
     });
     const routing = await this.identityService.getRoutingDecision(verified.id);
 
-    this.logger.log(`Signup verified: ${email}`);
+    this.logger.log(`Signup verified: user ${verified.id}`);
     return { token, ...routing };
   }
 
@@ -160,7 +171,7 @@ export class EmailAuthService {
     this.checkResendCooldown(user.otpSentAt);
 
     const now = await this.issueOtp(user.id, email);
-    this.logger.log(`OTP resent: ${email}`);
+    this.logger.log(`OTP resent: user ${user.id}`);
     return { sentAt: now.toISOString() };
   }
 
@@ -172,13 +183,15 @@ export class EmailAuthService {
   async forgotPassword(body: { email: string }): Promise<{ email: string }> {
     const email = normalizeEmail(body.email);
     const user = await this.prisma.user.findUnique({ where: { authSubject: emailSubject(email) } });
+    // Same answer whether or not the account exists, so this endpoint cannot be
+    // used to find out who has an account. Only a real account gets a code.
     if (!user || !user.passwordHash || user.accountStatus === 'pending_verification') {
-      throw new NotFoundException('No account found for this email.');
+      return { email };
     }
     this.checkResendCooldown(user.otpSentAt);
 
     await this.issueOtp(user.id, email);
-    this.logger.log(`Password-reset OTP sent: ${email}`);
+    this.logger.log(`Password-reset OTP sent: user ${user.id}`);
     return { email };
   }
 
@@ -225,7 +238,7 @@ export class EmailAuthService {
       }),
     ]);
 
-    this.logger.log(`Password reset: ${email}`);
+    this.logger.log(`Password reset: user ${user.id}`);
     return { ok: true };
   }
 

@@ -73,6 +73,11 @@ export class SettingsController {
     return this.settingsService.removeInterest(user.userId, topicName);
   }
 
+  @Get('account/export')
+  async getAccountExport(@CurrentUser() user: Principal) {
+    return this.settingsService.getAccountExport(user.userId);
+  }
+
   @Post('account/export')
   async exportAccountData(@CurrentUser() user: Principal) {
     return this.settingsService.exportAccountData(user.userId);

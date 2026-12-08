@@ -144,6 +144,32 @@ export function selectVerificationSource(links: SourceLinks): VerificationSource
 }
 
 /**
+ * Serialise run starts for one work: take a per-post advisory lock inside the
+ * caller's transaction and re-read the run, so two requests at once cannot both
+ * start a paid run, and a request racing a finishing run cannot reset a final
+ * one-time result. Returns why a new run must not start, or null to go ahead.
+ */
+export async function claimVerificationRun(
+  tx: Pick<Prisma.TransactionClient, '$executeRaw' | 'workVerification' | 'workSubmission'>,
+  postId: string,
+): Promise<'in_progress' | 'already_verified' | null> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`verification:${postId}`}, 0))`;
+  const current = await tx.workVerification.findUnique({
+    where: { postId },
+    select: { status: true },
+  });
+  if (current?.status === 'processing') return 'in_progress';
+  if (current?.status === 'completed' || current?.status === 'unverifiable') {
+    const submitted = await tx.workSubmission.findUnique({
+      where: { postId },
+      select: { postId: true },
+    });
+    if (submitted) return 'already_verified';
+  }
+  return null;
+}
+
+/**
  * Upsert the `processing` row for a new verification run, wiping every field
  * of a previous report (re-verify resets to a clean slate). Shared by the
  * manual trigger and the auto-verify-on-publish path.

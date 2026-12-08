@@ -4,6 +4,7 @@ requests bearing a matching X-Service-Token (constant-time compare)."""
 import asyncio
 import hmac
 import json
+import logging
 from contextlib import asynccontextmanager
 
 import httpx
@@ -165,7 +166,9 @@ async def embed(
         # retrying forever against a key that will never appear.
         raise HTTPException(status_code=503, detail={"reason": "embeddings_not_configured"})
     except EmbeddingUnavailable as exc:
-        raise HTTPException(status_code=502, detail={"reason": "embeddings_unavailable", "message": str(exc)})
+        # The provider's text stays in our logs; the caller only needs the reason.
+        logging.getLogger(__name__).warning("embed provider error: %s", exc)
+        raise HTTPException(status_code=502, detail={"reason": "embeddings_unavailable"})
 
     return EmbedResponse(
         model=active_embed_model(),

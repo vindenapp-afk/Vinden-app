@@ -23,8 +23,8 @@ from .resume.keywords import LlmInvalidOutput as ResumeLlmInvalidOutput, extract
 from .resume.schemas import ParseRequest, ParseResponse
 
 # Vinden imports (module-level for monkeypatch-ability in tests).
-from .vinden.code_sampler import fetch_code_sample
-from .vinden.github_adapter import (
+from .verification.code_sampler import fetch_code_sample
+from .verification.github_adapter import (
     SHA_RE,
     CommitNotFound,
     GithubRateLimited,
@@ -36,27 +36,27 @@ from .vinden.github_adapter import (
     fetch_public_metadata,
     parse_repo_url,
 )
-from .vinden.llm import (
+from .verification.llm import (
     LlmInvalidOutput as VindenLlmInvalidOutput,
     analyze_github,
     analyze_pdf,
     classify,
     score_skills,
 )
-from .vinden.gdrive_adapter import (
+from .verification.gdrive_adapter import (
     InvalidGdriveUrl,
     export_pdf_url,
     fetch_drive_metadata,
     parse_gdrive_url,
 )
-from .vinden.medium_adapter import (
+from .verification.medium_adapter import (
     InvalidMediumUrl,
     MediumNoText,
     MediumNotAccessible,
     fetch_medium_post,
     parse_medium_url,
 )
-from .vinden.dribbble_adapter import (
+from .verification.dribbble_adapter import (
     DribbbleNoText,
     DribbbleProfileNotAccessible,
     InvalidDribbbleProfileUrl,
@@ -74,7 +74,7 @@ from .embed.pinecone_client import (
     is_configured as embeddings_configured,
 )
 from .embed.schemas import EmbedRequest, EmbedResponse
-from .vinden.pdf_adapter import NoExtractableText as VindenNoExtractableText, UnsupportedFormat as VindenUnsupportedFormat, extract_pdf
+from .verification.pdf_adapter import NoExtractableText as VindenNoExtractableText, UnsupportedFormat as VindenUnsupportedFormat, extract_pdf
 from .interview import engine as interview_engine
 from .interview.providers import ProviderUnavailable as SpeechProviderUnavailable
 from .interview.schemas import (
@@ -83,7 +83,7 @@ from .interview.schemas import (
     InterviewTurnRequest,
     InterviewTurnResponse,
 )
-from .vinden.schemas import (
+from .verification.schemas import (
     Classification,
     DribbbleVerifyRequest,
     DribbbleVerifyResponse,

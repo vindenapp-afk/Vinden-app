@@ -7,7 +7,7 @@ every score is clamped and validated here regardless of what comes back.
 import json
 
 from ..config import settings
-from ..vinden.llm import LlmInvalidOutput, _chat_json
+from ..verification.llm import LlmInvalidOutput, _chat_json
 from .providers import STT_PROVIDERS, TTS_PROVIDERS, with_fallback
 from .schemas import (
     FOCUS,

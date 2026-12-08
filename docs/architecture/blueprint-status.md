@@ -13,7 +13,7 @@ Legend: **done** = built and checked on the local stack · **prototype** = built
 | Pick a project, one-time submission | done | `work_submissions`, `services/api/src/modules/content/portfolio.service.ts` |
 | Free allowance, payment after it | done / deferred | `FREE_PROJECT_LIMIT` (default 3, deleted works count); payment deferred by the blueprint |
 | Commit SHA locked | done | resolved server-side from the default branch head at publish |
-| One-time verification at the SHA | done (static) | sidecar reads that commit with the author's token; re-verify refused once a result exists: `services/api/src/workers/verification.worker.ts`, `services/ai/app/vinden/github_adapter.py` |
+| One-time verification at the SHA | done (static) | sidecar reads that commit with the author's token; re-verify refused once a result exists: `services/api/src/workers/verification.worker.ts`, `services/ai/app/verification/github_adapter.py` |
 | Sandbox (dynamic) verification | prototype, off | `services/sandbox-runner/`, `services/api/src/workers/sandbox.worker.ts`; see [sandbox threat model](../security/sandbox-threat-model.md) |
 | AI voice interview, Rs 12 cap, resume | done (text mode, fake speech providers) | `services/api/src/modules/assessment/interview.service.ts`, `services/ai/app/interview/`; real STT/TTS providers and prices open |
 | Role-specific assessment report | done | `services/api/src/domain/assessment/assessment-report.ts` |

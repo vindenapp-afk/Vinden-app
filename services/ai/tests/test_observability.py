@@ -119,7 +119,7 @@ def test_missing_reasoning_field_is_reported_as_none(hatch_log, usage):
 
 def test_real_call_path_logs_counts_but_never_reasoning_or_document(hatch_log):
     """The app's own JSON-mode call with a reasoning-model-shaped answer."""
-    from app.vinden import llm as V
+    from app.verification import llm as V
 
     document = "Abstract\nConfidential marker 9q2z inside the document body."
     usage = SimpleNamespace(prompt_tokens=300, completion_tokens=120, total_tokens=420,

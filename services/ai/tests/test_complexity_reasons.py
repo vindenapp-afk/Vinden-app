@@ -9,7 +9,7 @@ import pytest
 from app.config import settings
 from app.logging_setup import configure_logging
 from app.main import app  # noqa: F401  imported first: it configures logging at import
-from app.vinden import llm
+from app.verification import llm
 
 # Real gpt-oss-120b reasons for the strong PDF (validation run, 7 Nov):
 # 130, 122 and 126 characters. All three were dropped before this fix.

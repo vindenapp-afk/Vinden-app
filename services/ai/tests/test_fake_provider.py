@@ -19,8 +19,8 @@ from reportlab.pdfgen import canvas
 from app import llm_provider
 from app.config import FAKE_MODEL_ID, Settings, settings
 from app.fake_llm import FakeChatClient, FakeProviderError
-from app.vinden import llm as vinden_llm
-from app.vinden.pdf_adapter import extract_pdf
+from app.verification import llm as vinden_llm
+from app.verification.pdf_adapter import extract_pdf
 
 SECRET_LINE = "Confidential marker 7f3a: do not log me."
 

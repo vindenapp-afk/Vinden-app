@@ -180,7 +180,7 @@ def _interview_turn(user: str) -> dict:
 
 
 # System-prompt fingerprint -> (operation name, answer builder). The prompts are
-# owned by vinden/llm.py and resume/keywords.py; matching on a stable opening
+# owned by verification/llm.py and resume/keywords.py; matching on a stable opening
 # phrase keeps this file free of import cycles.
 _OPERATIONS = [
     ("You are a work-classification engine", "classify", _classify),

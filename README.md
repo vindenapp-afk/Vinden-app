@@ -11,9 +11,12 @@ The repository contains a browser app and an Expo mobile app on one backend and 
 | Shared client | `packages/api-client/` | TanStack Query/fetch hooks used by web and mobile |
 | Mobile UI kit | `apps/mobile/src/ui/`, `apps/mobile/src/brand/` | restyle theme, tokens and atoms; Vinden brand overrides |
 | API and workers | `services/api/` | NestJS, Prisma, PostgreSQL/pgvector, Redis ×2, BullMQ, Socket.IO |
-| AI sidecar | `services/ai/` | FastAPI; résumé extraction, embeddings, work verification |
+| AI sidecar | `services/ai/` | FastAPI; résumé extraction, embeddings, work verification, AI interview |
+| Sandbox runner | `services/sandbox-runner/` | prototype, off by default: runs a submitted project's tests in isolated containers |
 | Infrastructure | `infra/` | Docker (local stack), Terraform (AWS), observability, edge config |
 | Tooling | `scripts/` | `stack/` (run, smoke, chaos, load, restore), `qa/`, `reliability/`, `docs/` |
+
+Folders: `apps/` are the user-facing clients, `services/` the server-side processes, `packages/` shared code. Each has a README. To find the code for a feature (screen, API, rules, worker, tables), start at the [code map](docs/architecture/CODE-MAP.md).
 
 ## Run the whole system
 

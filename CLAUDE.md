@@ -2,6 +2,8 @@
 
 Working rules the owner has set for this repository. They apply to every session and override defaults. Backend specifics live in `services/api/AGENTS.md`.
 
+Code layout: `apps/` (web, mobile), `services/` (api, ai, sandbox-runner), `packages/api-client`. Each has a README; [docs/architecture/CODE-MAP.md](docs/architecture/CODE-MAP.md) maps every feature to its code.
+
 ## Communication
 
 - Chat replies in Hinglish, in simple words. Prefer short bullets and tables. No em-dashes.

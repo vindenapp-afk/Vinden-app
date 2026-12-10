@@ -63,12 +63,15 @@ const VERIFIED_SKILL_MIN_SCORE = 61;
 // configuration errors and rejected requests fail at once (UnrecoverableError),
 // invalid model output gets one retry, transient ones ride BullMQ retries
 // (3 attempts, exponential backoff or Retry-After) → onFailed marks `failed`.
+//
+// `repo_not_accessible` and `download_failed` are deliberately NOT here: an
+// outage or a lost access grant says nothing about the work, so the run ends
+// `failed` (the author may request verification again) instead of a final
+// `unverifiable` that would burn a one-time submission (owner decision #3).
 const UNVERIFIABLE_REASONS = new Set([
   'invalid_repo_url',
-  'repo_not_accessible',
   'unsupported_format',
   'no_extractable_text',
-  'download_failed',
   'file_too_large',
   'invalid_gdrive_url',
   'file_not_accessible', // Google doc not link-shared

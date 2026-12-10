@@ -38,6 +38,7 @@ export const TEMPORARY_FAILURE_REASONS: ReadonlySet<string> = new Set([
   'github_rate_limited',
   'github_unavailable', // the author's GitHub token could not be refreshed (GitHub down)
   'sidecar_unavailable',
+  'download_failed', // the source could not be downloaded (network or host outage)
 ]);
 
 const TRANSIENT_REASONS = new Set([
@@ -158,6 +159,9 @@ export function verificationFailedCopy(reason: unknown): string {
   }
   if (typeof reason === 'string' && TEMPORARY_FAILURE_REASONS.has(reason)) {
     return 'Verification is temporarily unavailable. Your work is saved and stays private. Please try verifying again later.';
+  }
+  if (reason === 'repo_not_accessible') {
+    return 'We could not open the repository. Check that Vinden can still access it on GitHub, then request verification again. Your work stays private until then.';
   }
   return 'We couldn’t verify your work — update it to publish';
 }

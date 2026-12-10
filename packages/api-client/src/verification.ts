@@ -26,6 +26,7 @@ const TEMPORARY_FAILURE_REASONS = new Set([
   'github_rate_limited',
   'github_unavailable',
   'sidecar_unavailable',
+  'download_failed',
 ])
 
 /** True when a failed run says nothing about the work itself. */

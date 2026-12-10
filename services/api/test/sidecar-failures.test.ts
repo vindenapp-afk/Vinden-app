@@ -118,7 +118,10 @@ test('notification copy: outages say unavailable and safe, never "update your wo
     assert.doesNotMatch(copy, /update/i);
   }
   // Genuine source problems keep the actionable copy.
-  for (const reason of ['no_extractable_text', 'repo_not_accessible', 'no_verifiable_source', undefined]) {
+  for (const reason of ['no_extractable_text', 'no_verifiable_source', undefined]) {
     assert.match(verificationFailedCopy(reason), /update it to publish/);
   }
+  // A lost repository grant is retryable: ask for access, not for an edit.
+  assert.match(verificationFailedCopy('repo_not_accessible'), /request verification again/);
+  assert.doesNotMatch(verificationFailedCopy('repo_not_accessible'), /update/i);
 });

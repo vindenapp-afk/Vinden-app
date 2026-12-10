@@ -24,11 +24,22 @@ class GithubVerifyRequest(BaseModel):
 class OwnerInfo(BaseModel):
     display_name: str | None = None
     public_email: str | None = None
+    # The repository owner's GitHub login (user or organization).
+    login: str | None = None
 
 
 class CommitAuthor(BaseModel):
     name: str
     email: str
+    commits: int
+
+
+class CommitAccount(BaseModel):
+    """A GitHub account GitHub itself linked to sampled commits (by a verified
+    email on that account). Unlike commit author names and emails, this cannot
+    be set by whoever writes the commit."""
+
+    login: str
     commits: int
 
 
@@ -57,6 +68,10 @@ class GithubSource(BaseModel):
     commit_count_sampled: int = 0
     commit_authors: list[CommitAuthor] = []
     commit_log: list[CommitLogEntry] = []
+    # GitHub accounts linked to the sampled commits (commits API), and how many
+    # commits that sample held, linked or not.
+    commit_accounts: list[CommitAccount] = []
+    commit_accounts_sampled: int = 0
     # False -> clone breached caps; metadata-only fallback (Appendix B).
     clone_ok: bool = True
     # The commit the evidence was read at (one-time submissions); None for the

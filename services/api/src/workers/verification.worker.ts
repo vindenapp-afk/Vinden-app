@@ -201,6 +201,9 @@ export class VerificationWorker extends IdempotentEventHandler {
     const claimedSkills = claimed.map((s) => s.skill);
 
     let res: Response;
+    // The author's connected GitHub login, compared with the commit accounts
+    // (owner decision #1). Only submissions have one; legacy runs stay null.
+    let connectedLogin: string | null = null;
     if (row.sourceType === 'github') {
       // One-time submission: read the locked commit with the author's token
       // (private repositories too). Legacy works without a submission keep the
@@ -212,6 +215,11 @@ export class VerificationWorker extends IdempotentEventHandler {
       if (submission) {
         const token = await this.githubToken(postId, post.authorId);
         if (token === null) return;
+        const connection = await this.prisma.githubConnection.findUnique({
+          where: { userId: post.authorId },
+          select: { login: true },
+        });
+        connectedLogin = connection?.login ?? null;
         res = await this.callSidecar('/v1/verify/github', {
           repo_url: submission.repoUrl,
           ref: submission.commitSha,
@@ -289,6 +297,10 @@ export class VerificationWorker extends IdempotentEventHandler {
         ownerPublicEmail: gh.source?.owner?.public_email ?? null,
         commitAuthors: gh.source?.commit_authors ?? [],
         commitCountSampled: gh.source?.commit_count_sampled ?? 0,
+        connectedLogin,
+        ownerLogin: gh.source?.owner?.login ?? null,
+        commitAccounts: gh.source?.commit_accounts ?? [],
+        commitAccountsSampled: gh.source?.commit_accounts_sampled ?? 0,
       };
       const ownership = matchOwnership(user, evidence);
       score = scoreGithub(gh, ownership);

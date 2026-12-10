@@ -21,7 +21,7 @@ from pathlib import Path
 import httpx
 
 from ..config import settings
-from .schemas import CommitAuthor, CommitLogEntry, GithubSource, OwnerInfo
+from .schemas import CommitAccount, CommitAuthor, CommitLogEntry, GithubSource, OwnerInfo
 
 API_BASE = "https://api.github.com"
 RAW_BASE = "https://raw.githubusercontent.com"
@@ -144,12 +144,13 @@ async def fetch_public_metadata(
         if lang_resp.status_code == 200 and isinstance(lang_resp.json(), dict):
             languages = {k: int(v) for k, v in lang_resp.json().items()}
 
-        owner_info = OwnerInfo()
+        owner_login = (repo_json.get("owner") or {}).get("login")
+        owner_info = OwnerInfo(login=owner_login)
         user_resp = await client.get(f"{API_BASE}/users/{owner}")
         if user_resp.status_code == 200:
             u = user_resp.json()
             owner_info = OwnerInfo(
-                display_name=u.get("name"), public_email=u.get("email")
+                display_name=u.get("name"), public_email=u.get("email"), login=owner_login
             )
 
         default_branch = repo_json.get("default_branch") or "main"
@@ -173,6 +174,39 @@ async def fetch_public_metadata(
             pass
 
     return repo_json, languages, owner_info, readme_text
+
+
+COMMIT_ACCOUNTS_PAGE = 100
+
+
+async def fetch_commit_accounts(
+    owner: str, repo: str, rev: str, token: str | None = None
+) -> tuple[list[CommitAccount], int]:
+    """GitHub accounts linked to the latest commits up to `rev` (one page of
+    the commits API), with the page size. GitHub links a commit to an account
+    by a verified email, so the commit writer cannot forge it. Best-effort:
+    any failure gives ([], 0) and the ownership account check stays unmatched."""
+    try:
+        async with httpx.AsyncClient(
+            timeout=settings.http_timeout_s, headers=_api_headers(token)
+        ) as client:
+            resp = await client.get(
+                f"{API_BASE}/repos/{owner}/{repo}/commits",
+                params={"sha": rev, "per_page": COMMIT_ACCOUNTS_PAGE},
+            )
+        if resp.status_code != 200 or not isinstance(resp.json(), list):
+            return [], 0
+        commits = resp.json()
+    except (httpx.HTTPError, ValueError):
+        return [], 0
+    counts: Counter[str] = Counter()
+    for c in commits:
+        author = c.get("author") if isinstance(c, dict) else None
+        login = author.get("login") if isinstance(author, dict) else None
+        if isinstance(login, str) and login:
+            counts[login] += 1
+    accounts = [CommitAccount(login=login, commits=n) for login, n in counts.most_common()]
+    return accounts, len(commits)
 
 
 def clone_commit_data(
@@ -273,6 +307,7 @@ def build_source(
     readme_present: bool,
     clone_result: tuple[list[CommitAuthor], list[CommitLogEntry], list[str]] | None,
     commit_sha: str | None = None,
+    commit_accounts: tuple[list[CommitAccount], int] = ([], 0),
 ) -> GithubSource:
     license_obj = repo_json.get("license") or {}
     authors, commit_log, manifests = clone_result or ([], [], [])
@@ -293,6 +328,8 @@ def build_source(
         commit_count_sampled=len(commit_log),
         commit_authors=authors,
         commit_log=commit_log,
+        commit_accounts=commit_accounts[0],
+        commit_accounts_sampled=commit_accounts[1],
         clone_ok=clone_result is not None,
         commit_sha=commit_sha,
     )

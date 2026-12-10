@@ -34,6 +34,7 @@ from .verification.github_adapter import (
     RepoNotAccessible,
     build_source,
     clone_commit_data,
+    fetch_commit_accounts,
     fetch_public_metadata,
     parse_repo_url,
 )
@@ -246,8 +247,18 @@ async def verify_github(
     clone_url = repo_json.get("clone_url") or f"https://github.com/{owner}/{repo}.git"
     clone_result = await asyncio.to_thread(clone_commit_data, clone_url, token, ref)
 
+    commit_accounts = await fetch_commit_accounts(
+        owner, repo, ref or repo_json.get("default_branch") or "main", token=token
+    )
+
     source = build_source(
-        repo_json, languages, owner_info, bool(readme_text), clone_result, commit_sha=ref
+        repo_json,
+        languages,
+        owner_info,
+        bool(readme_text),
+        clone_result,
+        commit_sha=ref,
+        commit_accounts=commit_accounts,
     )
 
     # Actual code sample (tarball snapshot) --- lets conceptual claims like

@@ -9,14 +9,18 @@ import { Signal } from './scoring';
 /** Ordered: biggest levers first — the list renders as a checklist. */
 const SUGGESTION_COPY: [string, string][] = [
   [
+    'github_account_not_author',
+    'Your connected GitHub account is not linked to the commits. Add the email you commit with to your GitHub account (Settings > Emails), or submit a repository you wrote.',
+  ],
+  ['repository_is_fork', 'Forks are not verified. Submit the original repository you wrote.'],
+  [
     'author_email_not_matched',
-    'Add a public email to your GitHub profile (or commit using the email on your Hatch account) — an email match is the single biggest lever (+0.35 of the ownership score).',
+    'Add a public email to your GitHub profile (or commit using the email on your Hatch account): an email match adds +0.15 to the ownership score.',
   ],
   [
     'author_name_not_matched',
     'Set your GitHub display name (or your commit author name) to match your Hatch profile name.',
   ],
-  ['repository_is_fork', 'Verify the original repository, not a fork — forks are penalized.'],
   [
     'repository_archived',
     'Archived repositories score lower — verify an actively maintained project if you have one.',

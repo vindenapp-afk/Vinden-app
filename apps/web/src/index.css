@@ -134,6 +134,28 @@ button {
   justify-content: center;
 }
 
+/* Tap targets: on touch screens small buttons get an invisible hit area of at
+   least 44x44 px, centered on the control. The visual size is unchanged (owner
+   decision in docs/DECISIONS.md). Radix does not use ::before on buttons. */
+@media (pointer: coarse) {
+  .radix-themes .rt-BaseButton.rt-r-size-1,
+  .radix-themes .rt-BaseButton.rt-r-size-2,
+  .action-hit {
+    position: relative;
+  }
+  .radix-themes .rt-BaseButton.rt-r-size-1::before,
+  .radix-themes .rt-BaseButton.rt-r-size-2::before,
+  .action-hit::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* Keyboard-only focus ring for the app's custom `.tap-target` controls
    (see src/a11y/tapTargetSupport.js) — invisible on mouse/touch interaction,
    so it doesn't change how anything looks for the vast majority of users. */

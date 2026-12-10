@@ -175,6 +175,7 @@ function CommunityView({ id }: { id: string }) {
           <CommunityArt community={c} detail />
           {isAdmin ? (
             <Pressable
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Upload community cover"
               disabled={coverBusy}
@@ -335,6 +336,7 @@ function CommunityView({ id }: { id: string }) {
                 ))}
               </View>
               <Pressable
+                hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel="Search community posts"
                 onPress={() => setSearchOpen(!searchOpen)}

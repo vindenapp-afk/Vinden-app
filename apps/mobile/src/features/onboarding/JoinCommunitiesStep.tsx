@@ -73,6 +73,7 @@ function CommunityCard({ c, joined, onToggle }: { c: OnboardingCommunity; joined
         </View>
 
         <Pressable
+          hitSlop={{ top: 3, bottom: 3 }}
           onPress={onToggle}
           accessibilityRole="button"
           accessibilityLabel={(joined ? 'Leave ' : 'Join ') + c.name}

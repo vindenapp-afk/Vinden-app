@@ -196,6 +196,7 @@ function Editor({ username }: { username: string }) {
       >
         <ProfileCover user={user}>
           <Pressable
+            hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Change cover photo"
             disabled={blocked}
@@ -216,6 +217,7 @@ function Editor({ username }: { username: string }) {
           </Pressable>
         </ProfileCover>
         <Pressable
+          hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Change profile photo"
           disabled={blocked}

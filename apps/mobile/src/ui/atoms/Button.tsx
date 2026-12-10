@@ -47,7 +47,8 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? children}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
-      hitSlop={8}
+      // Invisible padding up to a 44 px touch area; the visual size is unchanged.
+      hitSlop={Math.max(8, Math.ceil((44 - s.height) / 2))}
       {...rest}
     >
       {({ pressed }) => (

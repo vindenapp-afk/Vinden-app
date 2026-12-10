@@ -37,6 +37,7 @@ export function JobButton({
             : C.gray;
   return (
     <Pressable
+      hitSlop={{ top: 6, bottom: 6 }}
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}

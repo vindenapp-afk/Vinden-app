@@ -65,6 +65,7 @@ export function Pill({
           : C.blue;
   return (
     <Pressable
+      hitSlop={{ top: 5, bottom: 5 }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || label}
       disabled={disabled}
@@ -114,6 +115,7 @@ export function GlyphButton({
 }) {
   return (
     <Pressable
+      hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -161,6 +163,7 @@ export function Header({
         }}
       >
         <Pressable
+          hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={close ? "Close" : "Back"}
           onPress={() =>

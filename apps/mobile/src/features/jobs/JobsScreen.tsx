@@ -321,6 +321,7 @@ function JobsView() {
         ))}
         <View style={{ flex: 1 }} />
         <Pressable
+          hitSlop={11}
           accessibilityRole="button"
           accessibilityLabel="Search jobs"
           onPress={() => setSearch((v) => !v)}

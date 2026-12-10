@@ -56,9 +56,9 @@ These scripts are run by hand and record evidence in `.local/`.
 |---|---|
 | High | **Legal content:** Terms of Service and Privacy Policy text is not written; retention windows (180 / 730 days) need legal review |
 | High | **Real GitHub and AI runs:** no GitHub App is configured locally, so a real submission, verification and AI interview have not run end-to-end; interview speech uses fake providers |
-| High | **Owner decisions** on verification and the interview (ownership checks, outage handling, prompt injection, cost caps), listed in `.local/improve/PLAN.md` |
+| High | **Owner decisions** still open in `.local/improve/PLAN.md` (ownership checks, outage handling, prompt injection and cost caps are done, see [D13](DECISIONS.md#d13--verification-hardening-round-2)); the GitHub account ownership check is untested end-to-end until a GitHub App is configured |
 | High | **Devices and accessibility:** physical Android acceptance and a screen-reader pass since the redesign |
-| Medium | **Mobile parity:** the interview, report and evidence screens exist on web only |
+| Medium | **Mobile parity:** the interview, report and evidence screens were added on 11 Dec 2026 and pass typecheck, lint and the web export; they are not yet tested on a device |
 | Medium | **Media safety:** uploads are type and size checked, not malware-scanned |
 | Medium | **Duplicates:** push and export are at-least-once (a crash between effect and marker can repeat them); provider calls may repeat after crashes |
 | Medium | **Capacity:** no load test since the October laptop run (p95 332 ms vs the 300 ms target) |

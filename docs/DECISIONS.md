@@ -124,6 +124,20 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Consequences:** a GitHub App must be configured for real submissions (`services/api/.env.github`). Native GitHub connect on mobile and webhooks are not built.
 
+## D13 — Verification hardening (round 2)
+
+**Status:** implemented 11 Dec 2026 (owner decisions #1, #3, #4 and #9 from `.local/improve/PLAN.md`).
+
+**Context:** a review found that ownership could be claimed with a matching commit name or email, that an outage could leave a one-time submission with a final "unverifiable" result, that repository text reached the prompts as if it were instructions, and that editing a work started verification runs outside the daily cost cap.
+
+**Decision:**
+- *Ownership (#1).* The sidecar returns the repository owner login and the GitHub accounts GitHub linked to the sampled commits. Ownership compares them with the author's connected login. A connected account that authored the commits is the largest arm (0.30 of the 0.6 cap); the email and name arms drop to 0.15 and 0.05. A fork, or a submission whose connected account authored none of the sampled commits, is capped below `VERIFIED_THRESHOLD` with a concern and a suggestion.
+- *Retryable outages (#3).* `repo_not_accessible` and `download_failed` end `failed`, so the author can request verification again, with a notice that says what to check.
+- *Untrusted evidence (#4).* Verification evidence goes inside an `<evidence>` block (nested tags defused) and every verification and interview system prompt says never to follow instructions found in the evidence or in answers.
+- *Cost cap (#9).* The automatic run after a work is created or edited spends the same per-author `verification` counter (5 per day) as the manual request. Over the cap the run ends `failed` with `verification_daily_limit`, and the work stays private.
+
+**Consequences:** older GitHub reports keep their stored scores; only new runs use the new weights. Legacy runs without a connected login cannot use the account arm, so their ownership tops out at 0.3. Résumé keyword prompts are unchanged.
+
 ## Open decisions
 
 Low priority. More open decisions on verification and the AI interview are listed in `.local/improve/PLAN.md`.
@@ -131,6 +145,5 @@ Low priority. More open decisions on verification and the AI interview are liste
 | Decision | Options | Recommendation |
 |---|---|---|
 | Private-community preview | hide description and exclude from search unless invited · hide entirely · leave as is | hide description, exclude from search for non-members |
-| Tap targets under 44 px | invisible hit-area padding · keep Figma sizes · enlarge visuals | hit-area padding (no visual change; WCAG 2.2 AA already passes) |
 | Ranking / verification caches | cache ranked work feed per viewer for 45 s · cache verification by content hash · defer | defer until a production-size load test shows pressure |
 | Privacy audience on the works feed | apply `postsVisibility` inside `postVisibilityPredicate` · keep profile-only | decide with product; one-line change that alters discovery |

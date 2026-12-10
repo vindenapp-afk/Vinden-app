@@ -73,7 +73,7 @@ Candidates submit real projects (a GitHub repository at a locked commit, or link
 - Apple sign-in, password change, editing a published work, iOS acceptance.
 
 **Technical constraints**
-- **Platforms:** web (desktop and phone width) and Android (`com.vindenapp.app`). iOS unverified. Mobile lacks the interview, report and evidence screens (owner decision #16 in `.local/improve/PLAN.md`).
+- **Platforms:** web (desktop and phone width) and Android (`com.vindenapp.app`). iOS unverified. Mobile has the AI interview, assessment report and evidence package screens (added 11 Dec 2026); GitHub connect stays web-only.
 - **Auth:** local JWT, 7-day sliding session tied to a `user_sessions` row; revocation also drops live sockets. Credential routes allow 5 attempts per 15 min.
 - **Verification:** a submitted GitHub project is verified once at its locked commit with the author's token (private repos work). A finished result (`completed` or `unverifiable`) is final; only a failed run may retry. A newer commit needs a new work.
 - **AI interview:** one per submitted, verified work; a per-session budget is reserved before each provider call and never exceeded; consent version `interview-2026-12-09`.
@@ -139,7 +139,7 @@ Mobile-first, one responsive web app plus a native app, same API. Dense, profess
 **Accessibility Notes**
 - Keyboard: custom clickable elements are real buttons or links; the interview moves focus to each new question and supports Ctrl+Enter.
 - Screen reader: icon-only controls carry `aria-label`; status text uses `role="status"` / `role="alert"`.
-- Contrast: checked by `npm run check:contrast -w apps/mobile`. Some tap targets are under 44 px (open decision).
+- Contrast: checked by `npm run check:contrast -w apps/mobile`. Small controls get an invisible hit area of at least 44 px (mobile `hitSlop`; on web, touch screens only), with no visual change.
 
 **Figma / Design Link:** not in repo.
 
@@ -379,7 +379,7 @@ Legend: `[x]` passed on the local stack (10 Dec 2026: browser QA at 1071×666 an
 
 - **Q:** Approved Terms of Service and Privacy Policy text. — *Owner: PM / Legal. Launch blocker.*
 - **Q:** Retention windows (180 / 730 days) and whether a company's evidence copy survives account deletion (today: deleted). — *Owner: PM / Legal.*
-- **Q:** Verification and interview decisions listed as owner decisions in `.local/improve/PLAN.md` (ownership checks, outage reasons burning a submission, prompt injection, cost caps). — *Owner: Piyush.*
+- **Q:** The remaining verification and interview owner decisions in `.local/improve/PLAN.md`. Ownership checks, retryable outages, prompt injection and the cost cap were decided and built on 11 Dec 2026 ([D13](DECISIONS.md#d13--verification-hardening-round-2)). — *Owner: Piyush.*
 - **Q:** Real STT/TTS/LLM providers and prices for the interview. — *Owner: Piyush.*
 - **Q:** Payments beyond the free allowance. — *Owner: PM.*
 - **Q:** Success metrics and targets (section 2 is proposed). — *Owner: PM.*

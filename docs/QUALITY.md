@@ -34,7 +34,7 @@ Separate source implementation, unit assertions, real API journeys on the stack,
 - **Web** (`scripts/ci/web-bundle-guard.sh`, frontend area): builds with a sentinel `VITE_DEV_TOKEN` and a CI API URL; fails if the sentinel is in the output or the API URL is missing (proving the build saw the environment).
 - **Mobile** (`scripts/ci/android-bundle-guard.sh` and `scripts/mobile/check-release-bundle.mjs`, mobile area): a production Android export (`--no-bytecode --clear`) with a sentinel token and a CI API URL fails if the sentinel is present, the URL is missing, or `http://localhost:<port>` (React Native's own `:8081` excepted), `10.0.2.2` or a plain-HTTP private-LAN host appears.
 
-The guards cover release builds. The Docker stack's web image is a separate case: see Q-01 below.
+The guards cover release builds. For the Docker stack image, the root `.dockerignore` keeps every `.env` file out of the build context (Q-01).
 
 ## Manual QA and reliability tools
 
@@ -58,7 +58,6 @@ These scripts are run by hand and record evidence in `.local/`.
 | High | **Real GitHub and AI runs:** no GitHub App is configured locally, so a real submission, verification and AI interview have not run end-to-end; interview speech uses fake providers |
 | High | **Owner decisions** on verification and the interview (ownership checks, outage handling, prompt injection, cost caps), listed in `.local/improve/PLAN.md` |
 | High | **Devices and accessibility:** physical Android acceptance and a screen-reader pass since the redesign |
-| Medium | **Q-01:** realtime does not connect in the browser on the Docker stack (below) |
 | Medium | **Mobile parity:** the interview, report and evidence screens exist on web only |
 | Medium | **Media safety:** uploads are type and size checked, not malware-scanned |
 | Medium | **Duplicates:** push and export are at-least-once (a crash between effect and marker can repeat them); provider calls may repeat after crashes |
@@ -80,7 +79,7 @@ Branch journeys, all **pass**: work status badge, verification panel and AI inte
 
 | ID | New finding | Severity | Status |
 |---|---|---|---|
-| Q-01 | On the Docker stack the web bundle connects the socket to `ws://localhost:3000`, so every page logs a refused WebSocket connection and live updates need a reload. `.dockerignore` does not exclude `apps/web/.env`, so the developer `VITE_WS_URL` is baked into the stack image (no token was found in the bundle) | Medium | Open; fix proposed (`**/.env` in `.dockerignore`), awaiting approval |
+| Q-01 | On the Docker stack the web bundle connects the socket to `ws://localhost:3000`, so every page logs a refused WebSocket connection and live updates need a reload. `.dockerignore` does not exclude `apps/web/.env`, so the developer `VITE_WS_URL` is baked into the stack image (no token was found in the bundle) | Medium | **Fixed 10 Dec:** `.dockerignore` excludes `**/.env` and `**/.env.*`; after a rebuild the socket connects to `ws://localhost:8080/socket.io/`, a new notification appears without a reload, and no console errors |
 
 ## Critical journeys and regression checklist
 
@@ -99,7 +98,7 @@ Use isolated data and at least two accounts. Test from the visible UI, then veri
 - [x] Data export with a download link; account purge after the grace period.
 - [ ] Account deletion and cancel through the UI; session list and self-revocation.
 - [ ] Every back, close, cancel, save, delete, search and confirm control has the correct effect.
-- [ ] Live updates in the browser *(blocked by Q-01)*.
+- [x] Live updates in the browser (new notification without a reload).
 
 ## Release checklist
 

@@ -365,7 +365,7 @@ Legend: `[x]` passed on the local stack (10 Dec 2026: browser QA at 1071×666 an
 - [x] Each row shows the actor and opens the destination (V-04)
 - [x] Mark as read lowers the unread count *(e2e)*
 - [x] Comment box is visible on desktop and narrow widths and a comment posts (V-01)
-- [ ] Live updates in the browser *(blocked: the stack's web bundle connects the socket to `localhost:3000`, see QUALITY)*
+- [x] Live updates in the browser: a new notification appears without a reload *(Q-01 fixed, see QUALITY)*
 
 **US11 — Privacy and data**
 - [x] Data export: request, ready, 5-minute download link on Data & Legal
@@ -398,11 +398,10 @@ Legend: `[x]` passed on the local stack (10 Dec 2026: browser QA at 1071×666 an
 - Current work is on the `improve/quality` branch (not pushed).
 
 **Next steps** *(each needs the owner's approval)*
-1. Fix the web socket URL in the stack build (see QUALITY).
-2. Create the GitHub App and run a real verification end-to-end.
-3. Decide the owner decisions in `.local/improve/PLAN.md`.
-4. Mobile parity for the interview, report and evidence screens.
-5. Terms and Privacy text.
+1. Create the GitHub App and run a real verification end-to-end.
+2. Decide the owner decisions in `.local/improve/PLAN.md`.
+3. Mobile parity for the interview, report and evidence screens.
+4. Terms and Privacy text.
 
 **Sign-off needed from**
 - [ ] PM (metrics, scope, open decisions)

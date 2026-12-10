@@ -13,3 +13,8 @@ apps/mobile/assets
 apps/mobile/app
 apps/mobile/src
 **/*.log
+# Developer env files must never reach an image: Vite inlines VITE_* values at
+# build time, so apps/web/.env would bake dev-only URLs into the stack bundle.
+**/.env
+**/.env.*
+!**/.env.example

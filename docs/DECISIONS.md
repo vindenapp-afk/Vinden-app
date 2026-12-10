@@ -1,6 +1,6 @@
 # Significant decisions
 
-Use this file for choices with lasting product or technical consequences. Record context, decision, reasoning, alternatives and consequences; do not add an entry for every small fix. Original ADRs and earlier plans are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`). The status below reflects the current implementation.
+Use this file for choices with lasting product or technical consequences. Record context, decision, reasoning, alternatives and consequences; do not add an entry for every small fix. Original ADRs and earlier plans are in git history (`git show docs-archive-2026-10-12:docs/reference/HISTORY.md`). The status below reflects the current implementation. D6 (reference-fidelity layouts) and D9 (AWS topology) were superseded and removed on 11 Dec 2026; their numbers are not reused, and the old text is in git history.
 
 ## D1 — One monorepo with two clients and shared packages
 
@@ -66,18 +66,6 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Consequences:** adapter signals vary, providers can fail, and exact algorithms must be read from code. Research into additional platforms is not evidence of shipped support. Scores require product/fairness acceptance and honest UX wording.
 
-## D6 — Reference fidelity with platform-appropriate layouts
-
-**Status:** implemented partially; user-directed desktop change on 5 October 2026.
-
-**Context:** mobile reference exports guided the UI, but a fixed phone frame made the browser uncomfortable on desktop and independent icon substitutions drifted.
-
-**Decision:** use shared exported SVG paths/local assets, a light Expo reference theme, and a fluid desktop browser shell. Preserve mobile-native behavior and readable web content widths. Use Inter while licensed Graphik assets are unavailable.
-
-**Reasoning/alternatives:** copying a 393-point phone frame onto desktop was rejected by the user. Invented logo/icon replacements do not preserve reference fidelity. A complete new desktop visual system is not claimed.
-
-**Consequences:** both clients need screen/state comparisons; the browser responsive change intentionally supersedes earlier phone-frame guidance. Asset correctness and token verification are not a full design pass.
-
 ## D7 — A small maintained document set, evidence in one audit file, history in git
 
 **Status:** refactored 5 October 2026; consolidated again 12 October 2026.
@@ -103,12 +91,6 @@ Use this file for choices with lasting product or technical consequences. Record
 **Update (Nov 2026):** connections were removed with the move to Jobs + Work, so the `connections` audience and the "accepted connection" path are gone.
 
 **Consequences:** a user restricted to "communities" can still appear in discovery feeds, and a public post can be opened by id. The Privacy screen says so.
-
-## D9 — AWS topology and deployment path (historical)
-
-**Status:** superseded. Staging and production ran on AWS from 15 to 25 Oct 2026 and were destroyed on 25 Oct 2026. The Terraform and runbook live only in git (tag `aws-infra-archive-2026-10-25`).
-
-**Current decision:** local-first. The target is the app running on the Docker Compose stack (`scripts/stack/stack.mjs`); there is no cloud deployment, hosted CI or deployment pipeline, and no cloud work happens without the owner's approval. If a deployment is planned again it needs a new decision; the archived design is a starting point, not an approval.
 
 ## D10 — Module boundaries and data ownership in the backend
 
@@ -152,19 +134,3 @@ Low priority. More open decisions on verification and the AI interview are liste
 | Tap targets under 44 px | invisible hit-area padding · keep Figma sizes · enlarge visuals | hit-area padding (no visual change; WCAG 2.2 AA already passes) |
 | Ranking / verification caches | cache ranked work feed per viewer for 45 s · cache verification by content hash · defer | defer until a production-size load test shows pressure |
 | Privacy audience on the works feed | apply `postsVisibility` inside `postVisibilityPredicate` · keep profile-only | decide with product; one-line change that alters discovery |
-
-## Historical choices now superseded
-
-| Earlier claim | Current interpretation |
-|---|---|
-| Three-package monorepo | Five workspaces, including mobile and shared API |
-| Removed nested Expo means no mobile client | Root `apps/mobile/` is the current Expo app |
-| Web auth deferred / Clerk required | Real email/OTP/reset and optional Google with local JWT/SQL sessions |
-| Stateless single-admin JWTs with no session controls | SQL-backed sessions and revocation are implemented |
-| Nested CI/deploy workflows run from repository root | No hosted workflows remain; `scripts/ci/local.sh` is the CI, run by hand or as a pre-push hook |
-| Browser must appear in a phone frame | User requested responsive desktop layout; current shell is fluid |
-| Written AWS/DR plans imply deployed capacity/backups | AWS was destroyed on 25 Oct 2026 and nothing is deployed (D9); a local backup-restore drill passed on 12 Oct |
-| Stateless 30-day tokens | 7-day sliding sessions (D3) |
-| Privacy visibility settings exist | Enforced on profile, timeline and search (D8) |
-| Social network with feed, connections, messaging and events | Jobs + Work product; those features were removed in Nov 2026 (see [PRD](PRD.md)) |
-| PDF/PPTX uploads as work evidence | GitHub or links only (D12) |

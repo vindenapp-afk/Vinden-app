@@ -1,0 +1,1 @@
+{ "name": "fixture-timeout", "version": "1.0.0", "private": true, "scripts": { "test": "sleep 600" } }

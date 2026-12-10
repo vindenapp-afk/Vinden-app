@@ -11,7 +11,7 @@ function walk(dir) {
     else if (file.endsWith('.tsx')) files.push(file);
   }
 }
-walk('mobile/app'); walk('mobile/src');
+walk('apps/mobile/app'); walk('apps/mobile/src');
 const controls = [], forms = [], unavailable = [], parseErrors = [];
 for (const file of files) {
   const source = fs.readFileSync(path.join(root, file), 'utf8');

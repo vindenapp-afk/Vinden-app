@@ -103,4 +103,4 @@ Every error has the problem-details body written by `HttpExceptionFilter`
   declare their success response type (zod DTO + `@ZodResponse` / `@ApiOkResponse`), so the
   OpenAPI document describes responses, not only requests.
 - After any route change run `npm run openapi:export` and `node scripts/api/routes.mjs`
-  (from `backend/`) and commit both outputs; CI fails if they are stale.
+  (from `services/api/`) and commit both outputs; CI fails if they are stale.

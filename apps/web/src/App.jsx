@@ -1,0 +1,154 @@
+import LegalDocumentScreen from './features/profile/LegalDocumentScreen.jsx'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import RouteFallback from './components/RouteFallback.jsx'
+import PhoneShell from './components/PhoneShell.jsx'
+import EmptyState from './components/EmptyState.jsx'
+import { useAuth } from './state/AuthProvider.jsx'
+
+// Every screen is code-split by route: each import() below becomes its own
+// chunk that only downloads the first time a user navigates there, instead
+// of all screens shipping in one bundle up front. Login/Onboarding are the
+// only two loaded eagerly by nature of being the very first thing rendered.
+const LoginScreen = lazy(() => import('./features/auth/AuthFlow.jsx'))
+const OnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow.jsx'))
+const SearchScreen = lazy(() => import('./features/home/SearchScreen.jsx'))
+const NotificationsScreen = lazy(() => import('./features/home/NotificationsScreen.jsx'))
+const CommunitiesScreen = lazy(() => import('./features/communities/CommunitiesScreen.jsx'))
+const CommunityDetailScreen = lazy(() => import('./features/communities/CommunityDetailScreen.jsx'))
+const NewCommunityScreen = lazy(() => import('./features/communities/NewCommunityScreen.jsx'))
+const CommunityMembersScreen = lazy(() => import('./features/communities/CommunityMembersScreen.jsx'))
+const ModeratorPanelScreen = lazy(() => import('./features/communities/ModeratorPanelScreen.jsx'))
+const RoleManagementScreen = lazy(() => import('./features/communities/RoleManagementScreen.jsx'))
+const WorkScreen = lazy(() => import('./features/work/WorkScreen.jsx'))
+const WorkDetailScreen = lazy(() => import('./features/work/WorkDetailScreen.jsx'))
+const WorkAnalyticsScreen = lazy(() => import('./features/work/WorkAnalyticsScreen.jsx'))
+const JobsScreen = lazy(() => import('./features/jobs/JobsScreen.jsx'))
+const JobPreferencesScreen = lazy(() => import('./features/jobs/JobPreferencesScreen.jsx'))
+const JobDetailScreen = lazy(() => import('./features/jobs/JobDetailScreen.jsx'))
+const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen.jsx'))
+const EditProfileScreen = lazy(() => import('./features/profile/EditProfileScreen.jsx'))
+const EditExperienceScreen = lazy(() => import('./features/profile/EditExperienceScreen.jsx'))
+const EditEducationScreen = lazy(() => import('./features/profile/EditEducationScreen.jsx'))
+const EditSkillsScreen = lazy(() => import('./features/profile/EditSkillsScreen.jsx'))
+const SettingsScreen = lazy(() => import('./features/profile/SettingsScreen.jsx'))
+const AccountSettingsScreen = lazy(() => import('./features/profile/AccountSettingsScreen.jsx'))
+const PrivacySettingsScreen = lazy(() => import('./features/profile/PrivacySettingsScreen.jsx'))
+const NotificationSettingsScreen = lazy(() => import('./features/profile/NotificationSettingsScreen.jsx'))
+const SecuritySettingsScreen = lazy(() => import('./features/profile/SecuritySettingsScreen.jsx'))
+const GithubSettingsScreen = lazy(() => import('./features/profile/GithubSettingsScreen.jsx'))
+const SharedEvidenceScreen = lazy(() => import('./features/jobs/SharedEvidenceScreen.jsx'))
+const InterviewScreen = lazy(() => import('./features/work/InterviewScreen.jsx'))
+const DataLegalSettingsScreen = lazy(() => import('./features/profile/DataLegalSettingsScreen.jsx'))
+const CompanyScreen = lazy(() => import('./features/company/CompanyScreen.jsx'))
+const CreateCompanyIntroScreen = lazy(() => import('./features/company/CreateCompanyIntroScreen.jsx'))
+const CreateCompanyFormScreen = lazy(() => import('./features/company/CreateCompanyFormScreen.jsx'))
+const JobDashboardScreen = lazy(() => import('./features/company/JobDashboardScreen.jsx'))
+const JobViewScreen = lazy(() => import('./features/company/JobViewScreen.jsx'))
+const ApplicantsListScreen = lazy(() => import('./features/company/ApplicantsListScreen.jsx'))
+const ApplicantDetailScreen = lazy(() => import('./features/company/ApplicantDetailScreen.jsx'))
+const InterviewsScreen = lazy(() => import('./features/company/InterviewsScreen.jsx'))
+const ScheduleInterviewScreen = lazy(() => import('./features/company/ScheduleInterviewScreen.jsx'))
+const NewJobScreen = lazy(() => import('./features/company/NewJobScreen.jsx'))
+const PortfolioComposerScreen = lazy(() => import('./features/work/PortfolioComposerScreen.jsx'))
+const PostDetailScreen = lazy(() => import('./features/home/PostDetailScreen.jsx'))
+const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
+
+export default function App() {
+  // Auth + routing come from the backend (GET /auth/me via <AuthProvider>).
+  const { status, route, finishOnboarding, sessionError, refresh, signOut } = useAuth()
+
+  if (status === 'loading') {
+    return <RouteFallback />
+  }
+
+  if (status === 'unavailable') {
+    return <PhoneShell><EmptyState title="Could not connect" action="Try again" onAction={() => { void refresh().catch(() => {}); }} secondaryAction="Sign out" onSecondaryAction={signOut}>{sessionError || 'Your saved session is kept. Check your connection and try again.'}</EmptyState></PhoneShell>
+  }
+
+  if (status === 'anonymous') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LoginScreen />
+      </Suspense>
+    )
+  }
+
+  if (route === 'onboarding') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <OnboardingFlow
+          onComplete={async (data) => {
+            try {
+              await finishOnboarding(data)
+            } catch (err) {
+              // eslint-disable-next-line no-alert
+              window.alert(err?.message || 'Could not finish onboarding.')
+            }
+          }}
+        />
+      </Suspense>
+    )
+  }
+
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        {/* The works feed is the landing page. /home is kept as an alias so
+            old links and bookmarks still land somewhere useful. */}
+        <Route path="/" element={<Navigate to="/work" replace />} />
+        <Route path="/home" element={<Navigate to="/work" replace />} />
+        <Route path="/search" element={<SearchScreen />} />
+        <Route path="/notifications" element={<NotificationsScreen />} />
+        <Route path="/community" element={<CommunitiesScreen />} />
+        <Route path="/community/new" element={<NewCommunityScreen />} />
+        <Route path="/community/:id" element={<CommunityDetailScreen />} />
+        <Route path="/community/:id/members" element={<CommunityMembersScreen />} />
+        <Route path="/community/:id/moderator" element={<ModeratorPanelScreen />} />
+        <Route path="/community/:id/roles" element={<RoleManagementScreen />} />
+        <Route path="/work" element={<WorkScreen />} />
+        <Route path="/work/:id" element={<WorkDetailScreen />} />
+        <Route path="/work/:id/interview" element={<InterviewScreen />} />
+        <Route path="/work/new" element={<PortfolioComposerScreen />} />
+        <Route path="/work/analytics" element={<WorkAnalyticsScreen />} />
+        <Route path="/jobs" element={<JobsScreen />} />
+        <Route path="/jobs/preferences" element={<JobPreferencesScreen />} />
+        <Route path="/jobs/:id" element={<JobDetailScreen />} />
+        <Route path="/profile/edit" element={<EditProfileScreen />} />
+        <Route path="/profile/edit/experience" element={<EditExperienceScreen />} />
+        <Route path="/profile/edit/experience/:index" element={<EditExperienceScreen />} />
+        <Route path="/profile/edit/education" element={<EditEducationScreen />} />
+        <Route path="/profile/edit/education/:index" element={<EditEducationScreen />} />
+        <Route path="/profile/edit/skills" element={<EditSkillsScreen />} />
+        <Route path="/profile/:id" element={<ProfileScreen />} />
+        <Route path="/profile" element={<ProfileScreen />} />
+        <Route path="/settings" element={<SettingsScreen />} />
+        <Route path="/settings/account" element={<AccountSettingsScreen />} />
+        <Route path="/settings/privacy" element={<PrivacySettingsScreen />} />
+        <Route path="/settings/notifications" element={<NotificationSettingsScreen />} />
+        <Route path="/settings/security" element={<SecuritySettingsScreen />} />
+        <Route path="/settings/github" element={<GithubSettingsScreen />} />
+        <Route path="/jobs/applied/:applicationId/evidence" element={<SharedEvidenceScreen />} />
+        <Route path="/settings/data-legal" element={<DataLegalSettingsScreen />} />
+        <Route path="/settings/data-legal/terms" element={<LegalDocumentScreen kind="terms" />} />
+        <Route path="/settings/data-legal/privacy" element={<LegalDocumentScreen kind="privacy" />} />
+        <Route path="/settings/data-legal/guidelines" element={<LegalDocumentScreen kind="guidelines" />} />
+        <Route path="/company/new" element={<CreateCompanyIntroScreen />} />
+        <Route path="/company/new/form" element={<CreateCompanyFormScreen />} />
+        <Route path="/company/:id" element={<CompanyScreen />} />
+        <Route path="/company/:id/dashboard" element={<JobDashboardScreen />} />
+        <Route path="/company/:id/dashboard/new-job" element={<NewJobScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId" element={<JobViewScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/applicants" element={<ApplicantsListScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/applicants/:applicationId" element={<ApplicantDetailScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/interviews" element={<InterviewsScreen />} />
+        <Route path="/company/:id/dashboard/jobs/:jobId/interviews/schedule/:applicationId" element={<ScheduleInterviewScreen />} />
+        <Route path="/posts/:id/comments" element={<CommentsScreen />} />
+        <Route path="/posts/:id" element={<PostDetailScreen />} />
+        <Route path="*" element={<Navigate to="/work" replace />} />
+      </Routes>
+      </Suspense>
+    </BrowserRouter>
+  )
+}

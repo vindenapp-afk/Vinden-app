@@ -27,21 +27,16 @@
         ],
         "type": "object"
       },
-      "AddParticipantsDto": {
+      "AnswerDto": {
         "properties": {
-          "userIds": {
-            "items": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            },
-            "maxItems": 99,
-            "minItems": 1,
-            "type": "array"
+          "answer": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
-          "userIds"
+          "answer"
         ],
         "type": "object"
       },
@@ -72,19 +67,6 @@
         },
         "type": "object"
       },
-      "CanaryDto": {
-        "properties": {
-          "message": {
-            "maxLength": 500,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "message"
-        ],
-        "type": "object"
-      },
       "CommunitiesDto": {
         "properties": {
           "communityIds": {
@@ -101,80 +83,22 @@
         ],
         "type": "object"
       },
-      "CompleteIntegrationDto": {
-        "additionalProperties": false,
+      "CompleteGithubDto": {
         "properties": {
           "code": {
-            "maxLength": 4096,
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "state": {
-            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "maxLength": 200,
+            "minLength": 16,
             "type": "string"
           }
         },
         "required": [
           "state",
           "code"
-        ],
-        "type": "object"
-      },
-      "CreateBlogDto": {
-        "properties": {
-          "contentMd": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "coverMediaId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "description": {
-            "maxLength": 300,
-            "type": "string"
-          },
-          "scheduledFor": {
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "type": "string"
-          },
-          "status": {
-            "default": "published",
-            "enum": [
-              "published",
-              "draft",
-              "scheduled"
-            ],
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 50,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "title": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          },
-          "visibility": {
-            "default": "everyone",
-            "enum": [
-              "everyone",
-              "connections"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "contentMd"
         ],
         "type": "object"
       },
@@ -324,176 +248,6 @@
         },
         "required": [
           "name"
-        ],
-        "type": "object"
-      },
-      "CreateConnectionDto": {
-        "properties": {
-          "targetUserId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "targetUserId"
-        ],
-        "type": "object"
-      },
-      "CreateEventDto": {
-        "properties": {
-          "capacity": {
-            "maximum": 9007199254740991,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "category": {
-            "enum": [
-              "technology",
-              "business",
-              "design",
-              "marketing",
-              "career",
-              "education",
-              "networking",
-              "other"
-            ],
-            "type": "string"
-          },
-          "communityId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "companyId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "description": {
-            "maxLength": 1000,
-            "type": "string"
-          },
-          "endAt": {
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "type": "string"
-          },
-          "eventType": {
-            "enum": [
-              "mega_event",
-              "cohort",
-              "ama",
-              "workshop",
-              "career",
-              "other"
-            ],
-            "type": "string"
-          },
-          "guidelines": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "language": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "meetingUrl": {
-            "format": "uri",
-            "maxLength": 500,
-            "type": "string"
-          },
-          "posterMediaId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "priceType": {
-            "default": "free",
-            "enum": [
-              "free",
-              "paid"
-            ],
-            "type": "string"
-          },
-          "speakers": {
-            "items": {
-              "properties": {
-                "company": {
-                  "maxLength": 80,
-                  "type": "string"
-                },
-                "designation": {
-                  "maxLength": 80,
-                  "type": "string"
-                },
-                "intro": {
-                  "maxLength": 100,
-                  "type": "string"
-                },
-                "name": {
-                  "maxLength": 80,
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name"
-              ],
-              "type": "object"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "startAt": {
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "type": "string"
-          },
-          "status": {
-            "default": "published",
-            "enum": [
-              "draft",
-              "published"
-            ],
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 40,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "timezone": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          },
-          "venue": {
-            "maxLength": 300,
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "startAt",
-          "endAt",
-          "timezone",
-          "category",
-          "eventType"
         ],
         "type": "object"
       },
@@ -690,8 +444,8 @@
             "format": "uri",
             "type": "string"
           },
-          "githubUrl": {
-            "format": "uri",
+          "githubRepoId": {
+            "pattern": "^\\d{1,20}$",
             "type": "string"
           },
           "intents": {
@@ -805,7 +559,6 @@
             "default": "everyone",
             "enum": [
               "everyone",
-              "connections",
               "only_me"
             ],
             "type": "string"
@@ -828,113 +581,6 @@
         "required": [
           "title",
           "workType"
-        ],
-        "type": "object"
-      },
-      "CreatePostDto": {
-        "properties": {
-          "communityId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "contentText": {
-            "maxLength": 10000,
-            "type": "string"
-          },
-          "location": {
-            "maxLength": 120,
-            "type": "string"
-          },
-          "mediaIds": {
-            "items": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "postType": {
-            "enum": [
-              "text",
-              "media",
-              "podcast",
-              "product"
-            ],
-            "type": "string"
-          },
-          "publication": {
-            "additionalProperties": false,
-            "properties": {
-              "durationMinutes": {
-                "maximum": 1440,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "kind": {
-                "enum": [
-                  "podcast",
-                  "product"
-                ],
-                "type": "string"
-              },
-              "subtitle": {
-                "maxLength": 300,
-                "type": "string"
-              },
-              "title": {
-                "maxLength": 200,
-                "minLength": 1,
-                "type": "string"
-              },
-              "url": {
-                "format": "uri",
-                "maxLength": 2048,
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind",
-              "title",
-              "url"
-            ],
-            "type": "object"
-          },
-          "scheduledFor": {
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "type": "string"
-          },
-          "status": {
-            "default": "published",
-            "enum": [
-              "published",
-              "draft",
-              "scheduled"
-            ],
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 50,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "visibility": {
-            "default": "everyone",
-            "enum": [
-              "everyone",
-              "connections"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "postType"
         ],
         "type": "object"
       },
@@ -973,24 +619,6 @@
         },
         "required": [
           "email"
-        ],
-        "type": "object"
-      },
-      "ForwardMessageDto": {
-        "properties": {
-          "targetConversationIds": {
-            "items": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            },
-            "maxItems": 5,
-            "minItems": 1,
-            "type": "array"
-          }
-        },
-        "required": [
-          "targetConversationIds"
         ],
         "type": "object"
       },
@@ -1099,49 +727,6 @@
         ],
         "type": "object"
       },
-      "MarkReadDto": {
-        "properties": {
-          "lastReadMessageId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "lastReadMessageId"
-        ],
-        "type": "object"
-      },
-      "PatchConversationDto": {
-        "properties": {
-          "addPermission": {
-            "enum": [
-              "everyone",
-              "admins"
-            ],
-            "type": "string"
-          },
-          "avatarMediaId": {
-            "format": "uuid",
-            "nullable": true,
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "sendPermission": {
-            "enum": [
-              "everyone",
-              "admins"
-            ],
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "PatchIntentStatusDto": {
         "properties": {
           "status": {
@@ -1168,42 +753,6 @@
         ],
         "type": "object"
       },
-      "PatchMyParticipantDto": {
-        "properties": {
-          "isMuted": {
-            "type": "boolean"
-          },
-          "isPinned": {
-            "type": "boolean"
-          },
-          "notifLevel": {
-            "enum": [
-              "all",
-              "mentions"
-            ],
-            "type": "string"
-          },
-          "showReadReceipts": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "PatchParticipantRoleDto": {
-        "properties": {
-          "role": {
-            "enum": [
-              "member",
-              "admin"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "role"
-        ],
-        "type": "object"
-      },
       "PresignRequestDto": {
         "properties": {
           "byteSize": {
@@ -1223,9 +772,6 @@
               "event_poster",
               "company_banner",
               "company_logo",
-              "chat_image",
-              "chat_audio",
-              "chat_document",
               "resume",
               "community_icon",
               "community_cover"
@@ -1509,25 +1055,6 @@
         },
         "type": "object"
       },
-      "ReactDto": {
-        "properties": {
-          "reactionType": {
-            "enum": [
-              "like",
-              "celebrate",
-              "support",
-              "love",
-              "insightful",
-              "funny"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "reactionType"
-        ],
-        "type": "object"
-      },
       "RecordLinkClickDto": {
         "properties": {
           "linkType": {
@@ -1569,27 +1096,6 @@
         },
         "required": [
           "source"
-        ],
-        "type": "object"
-      },
-      "RegisterDeviceDto": {
-        "properties": {
-          "platform": {
-            "enum": [
-              "ios",
-              "android"
-            ],
-            "type": "string"
-          },
-          "pushToken": {
-            "maxLength": 512,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "platform",
-          "pushToken"
         ],
         "type": "object"
       },
@@ -1637,23 +1143,6 @@
         "type": "object"
       },
       "ReportCompanyDto": {
-        "properties": {
-          "detail": {
-            "maxLength": 1000,
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "reason"
-        ],
-        "type": "object"
-      },
-      "ReportEventDto": {
         "properties": {
           "detail": {
             "maxLength": 1000,
@@ -2038,8 +1527,7 @@
           "audience": {
             "default": "everyone",
             "enum": [
-              "everyone",
-              "connections"
+              "everyone"
             ],
             "type": "string"
           },
@@ -2070,6 +1558,30 @@
         },
         "required": [
           "communityIds"
+        ],
+        "type": "object"
+      },
+      "StartInterviewDto": {
+        "properties": {
+          "consentPolicyVersion": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "roleFamily": {
+            "enum": [
+              "backend",
+              "frontend",
+              "fullstack",
+              "data_ml",
+              "mobile",
+              "devops"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "roleFamily"
         ],
         "type": "object"
       },
@@ -2115,45 +1627,6 @@
         },
         "type": "object"
       },
-      "UpdateBlogDto": {
-        "properties": {
-          "contentMd": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "coverMediaId": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "description": {
-            "maxLength": 300,
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 50,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "title": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          },
-          "visibility": {
-            "enum": [
-              "everyone",
-              "connections"
-            ],
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "UpdateCommunityDto": {
         "properties": {
           "category": {
@@ -2178,16 +1651,6 @@
             "type": "string"
           },
           "discussionsEnabled": {
-            "type": "boolean"
-          },
-          "eventAccess": {
-            "enum": [
-              "everyone",
-              "admins"
-            ],
-            "type": "string"
-          },
-          "eventsEnabled": {
             "type": "boolean"
           },
           "name": {
@@ -2342,164 +1805,6 @@
           "websiteUrl": {
             "format": "uri",
             "maxLength": 100,
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "UpdateConnectionDto": {
-        "properties": {
-          "action": {
-            "enum": [
-              "accept",
-              "decline",
-              "withdraw"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "action"
-        ],
-        "type": "object"
-      },
-      "UpdateEventDto": {
-        "properties": {
-          "capacity": {
-            "maximum": 9007199254740991,
-            "minimum": 1,
-            "nullable": true,
-            "type": "integer"
-          },
-          "category": {
-            "enum": [
-              "technology",
-              "business",
-              "design",
-              "marketing",
-              "career",
-              "education",
-              "networking",
-              "other"
-            ],
-            "type": "string"
-          },
-          "companyId": {
-            "format": "uuid",
-            "nullable": true,
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "description": {
-            "maxLength": 1000,
-            "nullable": true,
-            "type": "string"
-          },
-          "endAt": {
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "type": "string"
-          },
-          "eventType": {
-            "enum": [
-              "mega_event",
-              "cohort",
-              "ama",
-              "workshop",
-              "career",
-              "other"
-            ],
-            "type": "string"
-          },
-          "guidelines": {
-            "items": {
-              "maxLength": 100,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "language": {
-            "maxLength": 40,
-            "nullable": true,
-            "type": "string"
-          },
-          "meetingUrl": {
-            "format": "uri",
-            "maxLength": 500,
-            "nullable": true,
-            "type": "string"
-          },
-          "posterMediaId": {
-            "format": "uuid",
-            "nullable": true,
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "priceType": {
-            "enum": [
-              "free",
-              "paid"
-            ],
-            "type": "string"
-          },
-          "speakers": {
-            "items": {
-              "properties": {
-                "company": {
-                  "maxLength": 80,
-                  "type": "string"
-                },
-                "designation": {
-                  "maxLength": 80,
-                  "type": "string"
-                },
-                "intro": {
-                  "maxLength": 100,
-                  "type": "string"
-                },
-                "name": {
-                  "maxLength": 80,
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name"
-              ],
-              "type": "object"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "startAt": {
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 40,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "timezone": {
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          },
-          "venue": {
-            "maxLength": 300,
-            "nullable": true,
             "type": "string"
           }
         },
@@ -2694,16 +1999,7 @@
           "allEnabled": {
             "type": "boolean"
           },
-          "events": {
-            "type": "boolean"
-          },
           "mentions": {
-            "type": "boolean"
-          },
-          "messages": {
-            "type": "boolean"
-          },
-          "newConnections": {
             "type": "boolean"
           },
           "newFollowers": {
@@ -2796,8 +2092,8 @@
             "format": "uri",
             "type": "string"
           },
-          "githubUrl": {
-            "format": "uri",
+          "githubRepoId": {
+            "pattern": "^\\d{1,20}$",
             "type": "string"
           },
           "intents": {
@@ -2911,7 +2207,6 @@
             "default": "everyone",
             "enum": [
               "everyone",
-              "connections",
               "only_me"
             ],
             "type": "string"
@@ -2937,42 +2232,12 @@
         ],
         "type": "object"
       },
-      "UpdatePostDto": {
-        "properties": {
-          "contentText": {
-            "maxLength": 10000,
-            "type": "string"
-          },
-          "location": {
-            "maxLength": 120,
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 50,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "type": "array"
-          },
-          "visibility": {
-            "enum": [
-              "everyone",
-              "connections"
-            ],
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "UpdatePrivacyDto": {
         "properties": {
           "communityVisibility": {
             "enum": [
               "everyone",
               "communities",
-              "connections",
               "no_one"
             ],
             "type": "string"
@@ -2980,7 +2245,6 @@
           "contactVisibility": {
             "enum": [
               "public",
-              "connections",
               "no_one"
             ],
             "type": "string"
@@ -2988,8 +2252,7 @@
           "postsVisibility": {
             "enum": [
               "everyone",
-              "communities",
-              "connections"
+              "communities"
             ],
             "type": "string"
           },
@@ -3761,298 +3024,6 @@
         ]
       }
     },
-    "/api/v1/billing": {
-      "get": {
-        "operationId": "BillingController_summary",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/billing/checkout": {
-      "post": {
-        "operationId": "BillingController_checkout",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "idempotency-key",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/billing/portal": {
-      "post": {
-        "operationId": "BillingController_portal",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/billing/webhook": {
-      "post": {
-        "operationId": "BillingController_webhook",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "stripe-signature",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [],
-        "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/blogs": {
-      "post": {
-        "operationId": "EditorController_createBlog",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBlogDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Editor"
-        ]
-      }
-    },
-    "/api/v1/blogs/{id}": {
-      "get": {
-        "operationId": "EditorController_getBlog",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Editor"
-        ]
-      },
-      "patch": {
-        "operationId": "EditorController_updateBlog",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateBlogDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Editor"
-        ]
-      }
-    },
-    "/api/v1/canary": {
-      "post": {
-        "operationId": "CanaryController_canary",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CanaryDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Canary"
-        ]
-      }
-    },
     "/api/v1/comments/{id}": {
       "delete": {
         "operationId": "EngagementController_deleteComment",
@@ -4575,44 +3546,6 @@
         ],
         "tags": [
           "Admin"
-        ]
-      }
-    },
-    "/api/v1/communities/{id}/conversation": {
-      "get": {
-        "operationId": "ConversationsController_communityConversation",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
         ]
       }
     },
@@ -5510,8 +4443,7 @@
               "enum": [
                 "post",
                 "comment",
-                "profile",
-                "event"
+                "profile"
               ],
               "type": "string"
             }
@@ -6952,1473 +5884,6 @@
         ]
       }
     },
-    "/api/v1/connections": {
-      "get": {
-        "operationId": "ConnectionsController_listConnections",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "state",
-            "required": false,
-            "schema": {
-              "enum": [
-                "pending",
-                "accepted",
-                "blocked"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Connections"
-        ]
-      },
-      "post": {
-        "operationId": "ConnectionsController_requestConnection",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateConnectionDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Connections"
-        ]
-      }
-    },
-    "/api/v1/connections/{id}": {
-      "delete": {
-        "operationId": "ConnectionsController_removeConnection",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Connections"
-        ]
-      },
-      "patch": {
-        "operationId": "ConnectionsController_updateConnection",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateConnectionDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Connections"
-        ]
-      }
-    },
-    "/api/v1/conversations": {
-      "get": {
-        "operationId": "ConversationsController_inbox",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 30,
-              "maximum": 50,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      },
-      "post": {
-        "operationId": "ConversationsController_create",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      }
-    },
-    "/api/v1/conversations/unread-counts": {
-      "get": {
-        "operationId": "ConversationsController_unreadCounts",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}": {
-      "patch": {
-        "operationId": "ConversationsController_patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PatchConversationDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}/messages": {
-      "get": {
-        "operationId": "MessagesController_history",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "before",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 30,
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Messages"
-        ]
-      },
-      "post": {
-        "operationId": "MessagesController_send",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Messages"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}/messages/search": {
-      "get": {
-        "operationId": "MessagesController_search",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "q",
-            "required": true,
-            "schema": {
-              "maxLength": 200,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Messages"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}/participants": {
-      "post": {
-        "operationId": "ConversationsController_addParticipants",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddParticipantsDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}/participants/me": {
-      "patch": {
-        "operationId": "ConversationsController_patchMyParticipant",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PatchMyParticipantDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}/participants/{userId}": {
-      "delete": {
-        "operationId": "ConversationsController_removeParticipant",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}/participants/{userId}/role": {
-      "patch": {
-        "operationId": "ConversationsController_setRole",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PatchParticipantRoleDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Conversations"
-        ]
-      }
-    },
-    "/api/v1/conversations/{id}/read": {
-      "post": {
-        "operationId": "MessagesController_markRead",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MarkReadDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Messages"
-        ]
-      }
-    },
-    "/api/v1/devices": {
-      "put": {
-        "operationId": "DevicesController_register",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterDeviceDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Devices"
-        ]
-      }
-    },
-    "/api/v1/devices/{pushToken}": {
-      "delete": {
-        "operationId": "DevicesController_unregister",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pushToken",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Devices"
-        ]
-      }
-    },
-    "/api/v1/events": {
-      "get": {
-        "operationId": "EventsController_list",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "scope",
-            "required": false,
-            "schema": {
-              "default": "discover",
-              "enum": [
-                "discover",
-                "mine"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "chip",
-            "required": false,
-            "schema": {
-              "default": "all",
-              "enum": [
-                "all",
-                "live",
-                "upcoming",
-                "past",
-                "saved"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "category",
-            "required": false,
-            "schema": {
-              "enum": [
-                "technology",
-                "business",
-                "design",
-                "marketing",
-                "career",
-                "education",
-                "networking",
-                "other"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "eventType",
-            "required": false,
-            "schema": {
-              "enum": [
-                "mega_event",
-                "cohort",
-                "ama",
-                "workshop",
-                "career",
-                "other"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "priceType",
-            "required": false,
-            "schema": {
-              "enum": [
-                "free",
-                "paid"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "communityId",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "companyId",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 50,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      },
-      "post": {
-        "operationId": "EventsController_create",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateEventDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/sections": {
-      "get": {
-        "operationId": "EventsController_sections",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}": {
-      "get": {
-        "operationId": "EventsController_detail",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      },
-      "patch": {
-        "operationId": "EventsController_update",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateEventDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}/attendees": {
-      "get": {
-        "operationId": "EventsController_attendees",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 50,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}/calendar.ics": {
-      "get": {
-        "operationId": "EventsController_calendar",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}/cancel": {
-      "post": {
-        "operationId": "EventsController_cancel",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}/publish": {
-      "post": {
-        "operationId": "EventsController_publish",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}/report": {
-      "post": {
-        "operationId": "EventsController_report",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReportEventDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}/rsvp": {
-      "delete": {
-        "operationId": "EventsController_withdraw",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      },
-      "post": {
-        "operationId": "EventsController_attend",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/events/{id}/save": {
-      "post": {
-        "operationId": "EventsController_save",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Events"
-        ]
-      }
-    },
-    "/api/v1/feed/home": {
-      "get": {
-        "operationId": "FeedController_home",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 50,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Feed"
-        ]
-      }
-    },
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_checkLiveness",
@@ -8444,9 +5909,9 @@
         ]
       }
     },
-    "/api/v1/integrations": {
-      "get": {
-        "operationId": "IntegrationsController_list",
+    "/api/v1/integrations/github": {
+      "delete": {
+        "operationId": "GithubController_disconnect",
         "parameters": [],
         "responses": {
           "200": {
@@ -8468,27 +5933,56 @@
             "bearer": []
           }
         ],
+        "summary": "Disconnect GitHub: revoke the authorization at GitHub and delete tokens",
         "tags": [
-          "Integrations"
+          "github"
+        ]
+      },
+      "get": {
+        "operationId": "GithubController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "GitHub connection status (never includes tokens)",
+        "tags": [
+          "github"
         ]
       }
     },
-    "/api/v1/integrations/complete": {
+    "/api/v1/integrations/github/complete": {
       "post": {
-        "operationId": "IntegrationsController_complete",
+        "operationId": "GithubController_complete",
         "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CompleteIntegrationDto"
+                "$ref": "#/components/schemas/CompleteGithubDto"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "201": {
+          "200": {
             "description": ""
           },
           "default": {
@@ -8507,24 +6001,16 @@
             "bearer": []
           }
         ],
+        "summary": "Finish connecting GitHub with the code GitHub returned",
         "tags": [
-          "Integrations"
+          "github"
         ]
       }
     },
-    "/api/v1/integrations/{provider}": {
-      "delete": {
-        "operationId": "IntegrationsController_disconnect",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "provider",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+    "/api/v1/integrations/github/connect": {
+      "post": {
+        "operationId": "GithubController_connect",
+        "parameters": [],
         "responses": {
           "200": {
             "description": ""
@@ -8545,26 +6031,18 @@
             "bearer": []
           }
         ],
+        "summary": "Start connecting GitHub: returns the GitHub authorize URL and state",
         "tags": [
-          "Integrations"
+          "github"
         ]
       }
     },
-    "/api/v1/integrations/{provider}/connect": {
-      "post": {
-        "operationId": "IntegrationsController_start",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "provider",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+    "/api/v1/integrations/github/repos": {
+      "get": {
+        "operationId": "GithubController_repos",
+        "parameters": [],
         "responses": {
-          "201": {
+          "200": {
             "description": ""
           },
           "default": {
@@ -8583,8 +6061,9 @@
             "bearer": []
           }
         ],
+        "summary": "Repositories the user granted this app (for the project picker)",
         "tags": [
-          "Integrations"
+          "github"
         ]
       }
     },
@@ -8709,6 +6188,73 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/applied/{applicationId}/evidence": {
+      "get": {
+        "operationId": "JobsController_sharedEvidence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "applicationId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/apply-preview": {
+      "get": {
+        "operationId": "JobsController_applyPreview",
+        "parameters": [],
         "responses": {
           "200": {
             "description": ""
@@ -9231,156 +6777,6 @@
         ]
       }
     },
-    "/api/v1/messages/sync": {
-      "get": {
-        "operationId": "MessagesController_sync",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "since_id",
-            "required": false,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 500,
-              "maximum": 500,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Messages"
-        ]
-      }
-    },
-    "/api/v1/messages/{id}": {
-      "delete": {
-        "operationId": "MessagesController_deleteMessage",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "scope",
-            "required": false,
-            "schema": {
-              "default": "self",
-              "enum": [
-                "self",
-                "everyone"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Messages"
-        ]
-      }
-    },
-    "/api/v1/messages/{id}/forward": {
-      "post": {
-        "operationId": "MessagesController_forward",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ForwardMessageDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Messages"
-        ]
-      }
-    },
     "/api/v1/notifications": {
       "get": {
         "operationId": "NotificationsController_getNotifications",
@@ -9392,8 +6788,6 @@
             "schema": {
               "enum": [
                 "activities",
-                "connections",
-                "events",
                 "mentions"
               ],
               "type": "string"
@@ -9824,45 +7218,6 @@
         ]
       }
     },
-    "/api/v1/posts": {
-      "post": {
-        "operationId": "ContentController_create",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePostDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Content"
-        ]
-      }
-    },
     "/api/v1/posts/company/{companyId}": {
       "get": {
         "operationId": "ContentController_companyPosts",
@@ -9988,52 +7343,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Content"
-        ]
-      },
-      "patch": {
-        "operationId": "ContentController_update",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePostDto"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "description": ""
@@ -10201,90 +7510,6 @@
         ]
       }
     },
-    "/api/v1/posts/{id}/react": {
-      "delete": {
-        "operationId": "EngagementController_unreact",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Engagement"
-        ]
-      },
-      "post": {
-        "operationId": "EngagementController_react",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReactDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Engagement"
-        ]
-      }
-    },
     "/api/v1/posts/{id}/report": {
       "post": {
         "operationId": "EngagementController_report",
@@ -10308,44 +7533,6 @@
           },
           "required": true
         },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Engagement"
-        ]
-      }
-    },
-    "/api/v1/posts/{id}/repost": {
-      "post": {
-        "operationId": "EngagementController_repost",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "201": {
             "description": ""
@@ -11139,8 +8326,6 @@
                 "posts",
                 "people",
                 "communities",
-                "blogs",
-                "events",
                 "company",
                 "job"
               ],
@@ -11362,6 +8547,33 @@
       }
     },
     "/api/v1/settings/account/export": {
+      "get": {
+        "operationId": "SettingsController_getAccountExport",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      },
       "post": {
         "operationId": "SettingsController_exportAccountData",
         "parameters": [],
@@ -11696,7 +8908,7 @@
     },
     "/api/v1/users/{id}/block": {
       "delete": {
-        "operationId": "ConnectionsController_unblockUser",
+        "operationId": "BlocksController_unblock",
         "parameters": [
           {
             "in": "path",
@@ -11728,11 +8940,11 @@
           }
         ],
         "tags": [
-          "Connections"
+          "Blocks"
         ]
       },
       "post": {
-        "operationId": "ConnectionsController_blockUser",
+        "operationId": "BlocksController_block",
         "parameters": [
           {
             "in": "path",
@@ -11764,7 +8976,7 @@
           }
         ],
         "tags": [
-          "Connections"
+          "Blocks"
         ]
       }
     },
@@ -11856,7 +9068,6 @@
               "default": "discover",
               "enum": [
                 "discover",
-                "following",
                 "communities"
               ],
               "type": "string"
@@ -11956,6 +9167,45 @@
         ],
         "tags": [
           "Works"
+        ]
+      }
+    },
+    "/api/v1/works/{postId}/assessment": {
+      "get": {
+        "operationId": "AssessmentController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "postId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The candidate's view of their work's assessment report (owner only)",
+        "tags": [
+          "assessment"
         ]
       }
     },
@@ -12060,6 +9310,149 @@
         ],
         "tags": [
           "Works"
+        ]
+      }
+    },
+    "/api/v1/works/{postId}/interview": {
+      "get": {
+        "operationId": "InterviewController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "postId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The interview session: current question and answered history",
+        "tags": [
+          "assessment"
+        ]
+      },
+      "post": {
+        "operationId": "InterviewController_start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "postId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartInterviewDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start (or resume) the one-time AI interview for a submitted work",
+        "tags": [
+          "assessment"
+        ]
+      }
+    },
+    "/api/v1/works/{postId}/interview/turns/{idx}/answer": {
+      "post": {
+        "operationId": "InterviewController_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "postId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "idx",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer a question (idempotent: an evaluated turn returns as stored)",
+        "tags": [
+          "assessment"
         ]
       }
     },

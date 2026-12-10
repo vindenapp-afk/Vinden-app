@@ -1,0 +1,24 @@
+node_modules
+dist
+# tsc --incremental cache. Landed in the repo root once tsconfig.build.json
+# stopped emitting into dist/ alongside the JS.
+*.tsbuildinfo
+.env*
+!.env.example
+!.env.development
+coverage
+.turbo
+.DS_Store
+deployment_hetzner.md
+hosting-cost-comparison.md
+# Zip archives (e.g. Design System package backups) — never commit
+*.zip
+# Python bytecode (ai-service) — was being tracked, so compiled caches showed
+# up as diffs on every test run.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# (Terraform ignores moved to the repo-root .gitignore when infra/ was hoisted
+# out of services/api/ — see ../../docs/DECISIONS.md.)
+ai_chat.txt

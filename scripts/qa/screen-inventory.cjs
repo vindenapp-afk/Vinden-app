@@ -32,8 +32,8 @@ function describe(route) {
     mobileBehavior: 'NOT VERIFIED per route', desktopBehavior: 'NOT VERIFIED per route' };
 }
 
-const web = [...read('frontend/src/App.jsx').matchAll(/<Route path="([^"]+)" element=\{<([A-Za-z]\w*)/g)]
-  .map((match) => ({ platform: 'web', route: match[1], screen: match[2], source: 'frontend/src/App.jsx', ...describe(match[1]) }));
+const web = [...read('apps/web/src/App.jsx').matchAll(/<Route path="([^"]+)" element=\{<([A-Za-z]\w*)/g)]
+  .map((match) => ({ platform: 'web', route: match[1], screen: match[2], source: 'apps/web/src/App.jsx', ...describe(match[1]) }));
 
 function walk(dir) {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -41,16 +41,16 @@ function walk(dir) {
     return entry.isDirectory() ? walk(child) : [child];
   });
 }
-const mobile = walk('mobile/app').filter((file) => file.endsWith('.tsx') && !file.endsWith('/_layout.tsx'))
+const mobile = walk('apps/mobile/app').filter((file) => file.endsWith('.tsx') && !file.endsWith('/_layout.tsx'))
   .map((file) => {
-    const route = '/' + file.slice('mobile/app/'.length, -4)
+    const route = '/' + file.slice('apps/mobile/app/'.length, -4)
       .split('/').filter((part) => !/^\(.+\)$/.test(part) && part !== 'index')
       .map((part) => part.replace(/^\[(.+)\]$/, ':$1')).join('/');
     return { platform: 'Expo', route, screen: path.basename(file, '.tsx'), source: file, ...describe(route) };
   });
 
 const overlayPatterns = /<(BottomSheet|Modal|Dialog(?:\.[A-Za-z]+)?|AlertDialog(?:\.[A-Za-z]+)?|DropdownMenu\.Root)\b/g;
-const overlays = walk('frontend/src').concat(walk('mobile/src'))
+const overlays = walk('apps/web/src').concat(walk('apps/mobile/src'))
   .filter((file) => /\.(jsx|tsx)$/.test(file) && !/\.(test|spec)\./.test(file))
   .flatMap((file) => {
     const source = read(file);

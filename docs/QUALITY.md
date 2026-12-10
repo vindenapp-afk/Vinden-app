@@ -1,136 +1,112 @@
 # Quality, evidence and release readiness
 
-Reviewed **24 October 2026**; rows say when each piece of evidence was last run. **The project is in development; nothing is deployed** (AWS was torn down on 25 Oct 2026 and the deployment files were removed). The 18 Oct staging acceptance test ended **NOT READY**; its findings V-01 to V-11 are fixed, retest pending on the local stack. The October audit closed the highest-severity security and reliability defects and proved them with drills (see [AUDIT-2026-10](audit/AUDIT-2026-10.md)); what remains is acceptance that needs real devices, real infrastructure and product/legal input. See [PRD](PRD.md) for capability boundaries and [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
+Reviewed **10 December 2026**; rows say when each piece of evidence was last run. **The project is in development and runs only on the local Docker stack; nothing is deployed and no deployment is planned.** The product is Jobs + Work (see [PRD](PRD.md)); events, text posts, connections and messaging were removed, so older evidence about them no longer applies. The staging findings V-01, V-02 and V-04 from 18 Oct 2026 were retested on the local stack on 10 Dec and pass. See [DEVELOPMENT](DEVELOPMENT.md) for repeatable commands.
 
-> **Automated test suites were removed on 25 Oct 2026** while the app's workflow is redesigned (git tag `tests-archive-2026-10-25`). Every test count, suite name and "tests pass" row below describes the repository as it was on 24 Oct 2026; none of it can be re-run from the current tree. What runs now: typecheck, lint, builds, the `@hatch/api` route contract and mapper tests, the mobile contrast check, the release-bundle guards and the secret scan. Restore the suites before the next release candidate (see [DEVELOPMENT](DEVELOPMENT.md#commands-and-verification)).
+> **Automated tests.** The large Jest, Testcontainers, AI and frontend suites were removed on 25 Oct 2026 (git tag `tests-archive-2026-10-25`). What runs now is listed under [Current evidence](#current-evidence). New automated tests are on hold by the owner's instruction (8 Dec 2026); verification relies on the existing checks plus live checks on the stack.
 
-## Evidence policy and test strategy
+## Evidence policy
 
-Separate source implementation, unit/component assertions, fixture-browser interactions, real API/SQL journeys, exports/builds, physical-device checks and production operations. A route rendering, a static inventory or an observed request does not prove every button or state works. Record artifact/version, environment, data isolation, actions, assertions, failures and remaining limits. An earlier passing build does not cover later source changes.
+Separate source implementation, unit assertions, real API journeys on the stack, browser checks, builds and physical-device checks. A route rendering or an observed request does not prove every button or state works. Record the commit, environment, accounts, actions, assertions, failures and remaining limits. An earlier passing run does not cover later source changes.
 
 | Layer | What it establishes | What it does not establish |
 |---|---|---|
-| Schema/service/component tests | Validation, state transitions, callbacks, failure handling | Live providers or cross-feature behaviour |
-| Testcontainers integration | Real migrations, SQL/cache/queue semantics on disposable services | Production infrastructure or customer data |
-| Fixture-browser QA | Selected rendered interactions, layout, injected failures | Live persistence, native permissions |
-| Real end-to-end journeys (`stack smoke`) | Actual client/API writes, reads, uploads, sockets through the edge | Every hidden state/control unless asserted |
-| Fault drills (`stack chaos`) | Behaviour of the recorded topology under a named fault | Other faults, other hardware, real traffic |
-| Build/export | Candidate compiles and bundles | Installed-device behaviour, performance, deployment |
+| Unit tests (`node:test`) | Validation, state transitions, failure handling in the tested units | Live providers or cross-feature behaviour |
+| Stack journeys (`stack smoke`, `scripts/stack/e2e.mjs`) | Real client/API writes, reads, uploads and sockets through the edge | Every hidden state or control unless asserted |
+| Browser QA (playwright-core, `.local/qa-tools/`) | Rendered interactions and layout at the tested widths | Native behaviour, screen readers |
+| Fault drills (`stack chaos`) | Behaviour of the stack under a named fault | Other faults, other hardware, real traffic |
+| Build/export | The candidate compiles and bundles | Installed-device behaviour, performance |
 
 ## Current evidence
 
-Rows marked *12 Oct* were not re-run on 24 Oct and do not cover later source changes.
-
-| Suite | Result |
+| Check | Result |
 |---|---|
-| Backend unit (`npm test`) | *24 Oct:* 1 222 tests pass across 96 suites on the branch that became `development`; lint 0 errors; CI (CodeBuild) green on PRs #45 to #49. The billing and OpenAPI suites need `stripe` installed locally (`npm ci` provides it) |
-| Backend integration (Testcontainers) | *12 Oct:* 22 suites / 200 tests (2 skipped) pass, incl. two browser signup→posting journeys; re-export the Expo web bundle first. Runs in CI |
-| AI service | *12 Oct:* 168 tests pass (run in a throw-away container). Runs in CI |
-| Frontend | *24 Oct:* 166 tests pass; build and lint clean (existing warnings only). *12 Oct:* axe 0 violations on 24 routes × 2 widths |
-| Mobile | *24 Oct:* typecheck clean. *12 Oct:* web/Android exports pass |
-| Full stack (`stack smoke`) | *12 Oct:* 13/13 end-to-end checks |
-| Fault drills | *12 Oct:* api kill, worker kill, cache/queue Redis, MinIO, AI, Postgres, queue loss + replay, backup→restore: all as recorded in the audit |
-| Terraform | `fmt`, `validate` (both environments) and tfsec HIGH+ clean. **Staging** applied 15 Oct 2026; **production** applied and live 18 Oct 2026 (same account, `hatch-prod-*`). **Both were destroyed on 25 Oct 2026** |
-| Live checks (24 Oct) | Both environments: health returns the deployed commit, fail-closed CORS and the Socket.IO allowlist reject an unknown origin, HSTS on. The ALB of both environments now rejects direct requests (production origin verify applied 24 Oct) |
-| Staging acceptance test (18 Oct, browser, one account) | Partial pass, verdict NOT READY. Passed: post publish/delete, reactions, profile persistence, privacy toggle, private community, event create and RSVP, work create, markup stays inert, search, mark-as-read. Failed: comments hidden (V-01), job preferences silent failure (V-02). See below |
-
-UI evidence from 5 October (108 registry icons at 320/393/430 px, home/comments fixtures, typography weights, name editor) stands for the code paths it covered; the intermittent Expo Go icon report is **not** confirmed fixed on a physical Android device.
+| CI (`bash scripts/ci/local.sh all`) | *9-10 Dec, branch `improve/quality`:* all areas green: tooling (docs links, module map), secrets scan, backend (typecheck, lint, 10 `node:test` files in `services/api/test`), api-client (route contract and mapper tests), AI sidecar tests, frontend (lint, build, web bundle guard), mobile (typecheck, contrast, web and Android exports, Android bundle guard), sandbox runner tests |
+| Full stack (`stack smoke`) | *10 Dec:* 13/13 |
+| Stack end-to-end (`scripts/stack/e2e.mjs`) | *10 Dec:* 88/88. Covers removed routes answering 404, privacy, GitHub status without a token, the unverifiable path, comments, saves, block/unblock, communities, company, jobs, apply, applicant pipeline, interviews and notifications |
+| Browser QA, two accounts | *10 Dec:* V-01, V-02, V-04 and the branch journeys pass at 1071x666 and 390x844 (details below) |
+| Fault drills | *12 Oct:* api kill, worker kill, cache/queue Redis, MinIO, AI, Postgres, queue loss and replay, backup and restore. Not re-run since the Jobs + Work changes |
+| Physical Android | *12 Oct:* Expo Go on a phone. Not re-run since the redesign |
 
 ## Release-bundle guards
 
-`EXPO_PUBLIC_*` and `VITE_*` values are compiled into the JavaScript bundle, so a release built on a machine with a dev token or a LAN API URL in its environment ships them. Both clients read their dev token only in development builds (see [DEVELOPMENT](DEVELOPMENT.md#mobile-expo-go-on-a-physical-phone-default)), and CI checks both production bundles.
+`EXPO_PUBLIC_*` and `VITE_*` values are compiled into the JavaScript bundle, so a release built on a machine with a dev token or a LAN API URL in its environment ships them. Both clients read their dev token only in development builds (see [DEVELOPMENT](DEVELOPMENT.md#mobile-expo-go-on-a-physical-phone-default)), and the CI script checks both production bundles. Never use a real token for these checks.
 
-**Web (Frontend job, since #17):** builds with a sentinel `VITE_DEV_TOKEN` and a CI API URL. It fails if the sentinel is in the output, or if the API URL is **missing** (proving the build saw the environment). `frontend/src/utils/config.test.js` covers development versus production behaviour.
+- **Web** (`scripts/ci/web-bundle-guard.sh`, frontend area): builds with a sentinel `VITE_DEV_TOKEN` and a CI API URL; fails if the sentinel is in the output or the API URL is missing (proving the build saw the environment).
+- **Mobile** (`scripts/ci/android-bundle-guard.sh` and `scripts/mobile/check-release-bundle.mjs`, mobile area): a production Android export (`--no-bytecode --clear`) with a sentinel token and a CI API URL fails if the sentinel is present, the URL is missing, or `http://localhost:<port>` (React Native's own `:8081` excepted), `10.0.2.2` or a plain-HTTP private-LAN host appears.
 
-**Mobile (Mobile job, since #15):**
-- `scripts/mobile/check-release-bundle.mjs` (7 `node --test` cases) runs in the CI Mobile job. It makes a production Android export (`--no-bytecode --clear`) with a **sentinel** token and a CI API URL, then fails if any of these hold:
-  - the sentinel is present;
-  - the URL is missing;
-  - `http://localhost:<port>` (React Native's own `:8081` constant excepted), `10.0.2.2` or a plain-HTTP private-LAN host appears;
-  - only Hermes bytecode is present, since its strings aren't reliably searchable.
-
-Evidence, 15 Oct 2026:
-- The guard **fails** on a pre-fix export and **passes** on the fixed one.
-- A Gradle release build of the fix runs on an emulator, and its Hermes bundle contains the staging host but not the sentinel.
-
-Never use a real token for this check.
+The guards cover release builds. For the Docker stack image, the root `.dockerignore` keeps every `.env` file out of the build context (Q-01).
 
 ## Manual QA and reliability tools
 
-These scripts are run by hand; CI does not use them. They record evidence in `.local/` and need the services they test (a stack, a browser, Docker).
+These scripts are run by hand and record evidence in `.local/`.
 
 | Script | Purpose |
 |---|---|
+| `scripts/stack/stack.mjs` | Start, stop, `smoke`, `chaos` and status for the local stack |
+| `scripts/stack/e2e.mjs`, `seed-demo.mjs` | End-to-end API journeys; demo accounts and data |
 | `scripts/qa/audit-controls.cjs` | Inventory of interactive controls (coverage list, not test evidence) |
-| `scripts/qa/screen-inventory.cjs`, `design-reference-inventory.cjs` | Static route/overlay discovery and design-reference inventory (source evidence, not visual QA) |
-| `scripts/qa/web-reference-icons.cjs` | Regenerates the browser icon set from the Expo icon paths (browser-used icons only) |
+| `scripts/qa/screen-inventory.cjs`, `design-reference-inventory.cjs` | Static route and design-reference inventory |
+| `scripts/qa/web-reference-icons.cjs` | Regenerates the browser icon set from the Expo icon paths |
 | `scripts/qa/compress-web-fonts.py` | Rebuilds lossless WOFF font assets (needs `fonttools`) |
-| `scripts/reliability/inventory.cjs` | Static capability inventory (routes, controllers, migrations, workflows) |
-
-The Playwright-based QA fixtures (`{home,comments,settings,performance,icons}-browser.cjs`), the release-image boot gate, the reliability rollback/image-check scripts, the design-system visual-diff evals, and the local Prometheus/Grafana/Tempo observability stack were removed on 25 Oct 2026 while the app's workflow is redesigned (git tag `tooling-cleanup-2026-10-25`).
+| `scripts/reliability/inventory.cjs` | Static capability inventory |
 
 ## Release blockers
 
 | Priority | Open issue / acceptance needed |
 |---|---|
-| High | **Legal content:** the Terms of Service and Privacy Policy pages say the approved text "has not been published yet" (confirmed 18 Oct); Community Guidelines was not opened. Approved legal text, account-data/journal retention and complete deletion acceptance are required |
-| High | **Real devices and providers:** physical Android acceptance, live provider flows (Groq, Pinecone, FCM, SMTP), screen-reader testing |
-| High | **Staging retest:** the V-01, V-02 and V-04 fixes (24 Oct build) must be re-verified. The 18 Oct test used one account, so connections, messaging, blocking, other-user views, uploads, email flows, narrow width, data export and account deletion are untested |
-| High | **Capacity:** no load/soak on production-size compute; laptop p95 332 ms vs the 300 ms target |
-| Medium | **Media safety:** uploads are type/size checked but not malware-scanned or re-encoded (post-processing worker is a stub) |
-| Medium | **Coverage:** every screen/control/state is not tested; notifications, works vouches/shares, moderation actions and event attendee lists were not authorization-swept; native/browser parity unaccepted |
+| High | **Legal content:** Terms of Service and Privacy Policy text is not written; retention windows (180 / 730 days) need legal review |
+| High | **Real GitHub and AI runs:** no GitHub App is configured locally, so a real submission, verification and AI interview have not run end-to-end; interview speech uses fake providers |
+| High | **Owner decisions** on verification and the interview (ownership checks, outage handling, prompt injection, cost caps), listed in `.local/improve/PLAN.md` |
+| High | **Devices and accessibility:** physical Android acceptance and a screen-reader pass since the redesign |
+| Medium | **Mobile parity:** the interview, report and evidence screens exist on web only |
+| Medium | **Media safety:** uploads are type and size checked, not malware-scanned |
 | Medium | **Duplicates:** push and export are at-least-once (a crash between effect and marker can repeat them); provider calls may repeat after crashes |
-| Medium | **Operations:** backup ownership, retention, RTO/RPO, on-call routing and alert delivery are unconfirmed; external security assessment not done |
-| Low | Open product choices in [DECISIONS](DECISIONS.md#open-decisions) (private-community preview, tap-target size, ranking/verification caches) |
+| Medium | **Capacity:** no load test since the October laptop run (p95 332 ms vs the 300 ms target) |
+| Low | Open product choices in [DECISIONS](DECISIONS.md#open-decisions) |
 
-**Closed by the audit (verified):** pre-effect Redis claims (worker-death loss), `work.submitted` crash window, queue-Redis loss recovery, dependency outages turning into 401/hangs, engagement and connection authorization gaps, socket outliving session, SSRF rebinding, unenforced privacy audiences, 30-day sessions, unbounded LLM output, outbox growth, full-history secret scan. Receipt/journal cleanup must still not delete rows while uncertain operations can replay.
+## Local-stack QA, 10 Dec 2026
 
-## Staging acceptance test, 18 Oct 2026
+Branch `improve/quality` at `7c6385f`, stack started with `--fake-llm`, system Chrome through playwright-core, two demo accounts (candidate and recruiter), viewports 1071x666 and 390x844. Raw results and screenshots are in `.local/qa/2026-12-10/`.
 
-One signed-in test user, Chrome, viewport 1071x666, email flows skipped. Fixes below are in the build deployed to staging on 24 Oct (`9ee1a41`) unless noted; none has been re-verified yet.
+| ID | Finding (18 Oct staging test) | Status |
+|---|---|---|
+| V-01 | Comment box hidden on desktop | **Pass:** visible at both widths; a sent comment appears |
+| V-02 | Job preferences failed silently when min salary exceeds max | **Pass:** visible error; the invalid range is not saved |
+| V-04 | Notifications had no actor and clicking did nothing | **Pass:** "Ravi Demo commented on your post"; clicking opens the work |
+| V-03, V-05 to V-11 | Copy, form errors, avatars, feed, loading shell, device marker, unnamed controls | Not re-run one by one; most of those screens (events, attendees, feed, composer) were removed or redesigned |
 
-| ID | Finding | Severity | Status |
+Branch journeys, all **pass**: work status badge, verification panel and AI interview card for the owner; apply preview lists résumé, profile and verified works, and Cancel does not apply; data export download on Data & Legal; recruiter applicant detail shows the evidence legend and the self-reported profile label; Reject asks for confirmation.
+
+| ID | New finding | Severity | Status |
 |---|---|---|---|
-| V-01 | Comment box hidden on desktop (a CSS rule hid every shell footer) | High | Fixed, retest |
-| V-02 | Job preferences fail silently when min salary exceeds max | High | Fixed, retest |
-| V-03 | Internal "exists in Figma" copy shown to users | Medium | Fixed, retest |
-| V-04 | Notifications had no actor and clicking did nothing | Medium | Fixed, retest. The Accept button on connection notifications and the Mute, Report and Turn-off menu items still do nothing |
-| V-05, V-06 | Malformed social link and event form errors were silent or generic | Medium | Fixed, retest |
-| V-07 | Placeholder attendee avatars at 0 going | Low | Fixed, retest |
-| V-08 to V-11 | Feed line breaks, nested loading shell, no "this device" marker, unnamed controls | Low | Fixed, retest. V-10 shows a marker only (device and location are not stored); two of the unnamed composer buttons in the report were not found in code |
-| Uncertain | Save/Share feedback, event meeting link not shown, contradictory work status, delete confirmation, connection state mismatch | n/a | Open, unconfirmed |
-| D-01 to D-03 | Edit post, Settings > Your company and password change not built; Terms and Privacy text missing; billing and integrations not built | Deferred | Open |
-
-The profile-save fix (Settings > Profile now writes to the server) is on `development` only, never deployed.
+| Q-01 | On the Docker stack the web bundle connects the socket to `ws://localhost:3000`, so every page logs a refused WebSocket connection and live updates need a reload. `.dockerignore` does not exclude `apps/web/.env`, so the developer `VITE_WS_URL` is baked into the stack image (no token was found in the bundle) | Medium | **Fixed 10 Dec:** `.dockerignore` excludes `**/.env` and `**/.env.*`; after a rebuild the socket connects to `ws://localhost:8080/socket.io/`, a new notification appears without a reload, and no console errors |
 
 ## Critical journeys and regression checklist
 
-Use isolated data and at least two accounts. The 18 Oct pass covered single-account post, reaction, profile, privacy, community, event and work basics only. Test from the visible UI, then verify authoritative data, reload and related screens. Unchecked items have not been accepted end to end.
+Use isolated data and at least two accounts. Test from the visible UI, then verify the stored data, reload and related screens. `[x]` = accepted on the local stack on 10 Dec 2026 (browser or `e2e.mjs`); unchecked items are not yet accepted end to end.
 
-- [ ] Signup/OTP/resend/reset; invalid input, cooldown, abuse limits, interrupted onboarding, returning login.
-- [ ] Expired/revoked sessions, offline startup, transient auth failure, account switching, stale requests, socket isolation.
-- [ ] Profile name/avatar/cover/about/skills/links; feed, conversation and profile show the same identity.
-- [ ] Create/edit/delete content; visibility, blank input, duplicate taps/retries, cross-account access.
-- [ ] Reactions/comments/saves/reposts/vouches; failed-write rollback, pagination, empty/error/loading.
-- [ ] Community join/invite/private access/roles/moderation across features.
-- [ ] Event discovery/hosting/RSVP/capacity/waitlist/calendar/timezone.
-- [ ] Work evidence submission/status/retry/publication, AI failure, blocked/private viewers.
-- [ ] Jobs/preferences/save/apply/résumé replacement; recruiter permissions, applicants, interviews.
-- [ ] Message send/read/history, reconnect, participant removal/block, notification destinations.
-- [ ] Settings/privacy/export/delete grace-period cancel/finalization; session list and self-revocation.
-- [ ] Every back/close/cancel/save/delete/edit/search/filter/sort/confirm control has the correct effect.
-- [ ] Reload restores saved data; errors offer recovery; no unnoticed runtime/API failures.
+- [ ] Signup, OTP, resend, reset in the browser; invalid input, cooldown, interrupted onboarding, returning login *(API level only)*.
+- [ ] Expired or revoked sessions, account switching, socket isolation.
+- [ ] Profile name, avatar, about, skills, links, experience; the same identity on work, job and applicant screens.
+- [x] Work submission states: pending verification hidden from others, unverifiable path, owner status and panel.
+- [ ] Real GitHub submission, commit lock, one-time verification, AI interview, report *(needs a GitHub App and a real LLM run)*.
+- [x] Comments, saves, block and unblock; notification destinations and mark-as-read.
+- [ ] Vouches and shares; failed-write rollback, pagination, empty, error and loading states.
+- [x] Community create, join, invite, member count; job cards shared into communities.
+- [ ] Community roles and moderation in the browser.
+- [x] Jobs, preferences, apply preview, apply with résumé, "Evidence you shared"; recruiter applicants, pipeline, interviews, evidence package.
+- [x] Data export with a download link; account purge after the grace period.
+- [ ] Account deletion and cancel through the UI; session list and self-revocation.
+- [ ] Every back, close, cancel, save, delete, search and confirm control has the correct effect.
+- [x] Live updates in the browser (new notification without a reload).
 
 ## Release checklist
 
-- [ ] Close High blockers and record accepted risks with owners.
-- [ ] Run the regression checklist plus the full backend/integration/stack suites against the **final** candidate; preserve failures and skips.
-- [ ] Physical Android (Expo Go/native permissions, lifecycle, performance) and responsive browser states.
-- [ ] Rebuild and re-audit API/client images; record immutable digests and migration versions.
-- [ ] Validate production environment separation, auth/CORS/storage/provider settings and secret handling (the config guard refuses unsafe combinations at boot).
-- [ ] Review the Terraform plan; obtain authorization before production actions.
-- [ ] Provider-backed backup/restore and application rollback drills; measure agreed RTO/RPO.
-- [ ] Load/soak at production sizes; queue/provider failure drills; alerts reach a responsible owner.
-- [ ] Legal/product/security acceptance and explicit deployment approval.
+Nothing is deployed and no deployment is planned. Before any future release:
 
-Nothing is deployed and no deployment is planned. Before any future release: retest V-01, V-02 and V-04 (on the local stack, or on a fresh staging), have the Terms and Privacy text, and re-run the full suites on the final candidate. Production's last release was v1.0.0.
+- [ ] Close the High blockers and record accepted risks with owners.
+- [ ] Run the regression checklist and the full CI script against the **final** candidate; keep failures and skips.
+- [ ] Physical Android and responsive browser states; a screen-reader pass.
+- [ ] A real GitHub App and LLM provider run end to end.
+- [ ] Re-run the fault drills and a backup and restore drill; agree RTO and RPO.
+- [ ] Legal, product and security acceptance and an explicit deployment approval from the owner.

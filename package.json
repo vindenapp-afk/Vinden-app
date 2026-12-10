@@ -12,10 +12,10 @@
     }
   },
   "workspaces": [
-    "frontend",
-    "backend",
-    "mobile",
-    "packages/api"
+    "apps/web",
+    "services/api",
+    "apps/mobile",
+    "packages/api-client"
   ],
   "scripts": {
     "stack": "node scripts/stack/stack.mjs",

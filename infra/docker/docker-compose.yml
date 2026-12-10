@@ -67,8 +67,8 @@ x-app-env: &app-env
 x-app-image: &app-image
   image: hatch-api:dev
   build:
-    context: ../../backend
-    dockerfile: ../infra/docker/Dockerfile.api
+    context: ../../services/api
+    dockerfile: ../../infra/docker/Dockerfile.api
 
 services:
   # ======================= data plane (always on) ===========================
@@ -161,10 +161,26 @@ services:
     ports: ['1025:1025', '8025:8025']
     logging: *logging
 
+  # Sandbox runner PROTOTYPE (blueprint 3): runs a submitted project's own
+  # build and tests in throwaway containers. It holds the Docker socket, which
+  # is root on the host, so it lives in its own profile and is never started
+  # by default. Read docs/security/sandbox-threat-model.md first.
+  #   docker compose -f infra/docker/docker-compose.yml --profile sandbox up -d sandbox-runner
+  sandbox-runner:
+    profiles: ['sandbox']
+    build: ../../services/sandbox-runner
+    image: vinden-sandbox-runner:dev
+    environment:
+      SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN:-dev-sandbox-token}
+      SANDBOX_ALLOW_FIXTURES: ${SANDBOX_ALLOW_FIXTURES:-false}
+    volumes: ['/var/run/docker.sock:/var/run/docker.sock']
+    ports: ['127.0.0.1:8100:8100']
+    logging: *logging
+
   # Unified AI sidecar (resume + vinden). Private: no host port in the app
   # profile's network path other than 8000 for debugging.
   ai-service:
-    build: ../../backend/ai-service
+    build: ../../services/ai
     image: hatch-ai:dev
     ports: ['8000:8000']
     environment:
@@ -175,7 +191,7 @@ services:
       # the fake LLM (that also needs LLM_PROVIDER=fake, see --fake-llm).
       APP_ENV: development
     env_file:
-      - path: ../../backend/ai-service/.env # provider keys (optional)
+      - path: ../../services/ai/.env # provider keys (optional)
         required: false
     healthcheck:
       test:
@@ -247,9 +263,9 @@ services:
     profiles: ['app']
     <<: [*app-image, *app-hardening]
     command: ['node', 'dist/main.js']
-    # GitHub App values (optional, git-ignored): see backend/.env.example.
+    # GitHub App values (optional, git-ignored): see services/api/.env.example.
     env_file:
-      - path: ../../backend/.env.github
+      - path: ../../services/api/.env.github
         required: false
     environment:
       <<: *app-env
@@ -282,9 +298,9 @@ services:
     profiles: ['app']
     <<: [*app-image, *app-hardening]
     command: ['node', 'dist/main.js']
-    # GitHub App values (optional, git-ignored): see backend/.env.example.
+    # GitHub App values (optional, git-ignored): see services/api/.env.example.
     env_file:
-      - path: ../../backend/.env.github
+      - path: ../../services/api/.env.github
         required: false
     environment:
       <<: *app-env

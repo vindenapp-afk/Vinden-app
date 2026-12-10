@@ -39,7 +39,7 @@ const PRESENCE_TTL_SECONDS = 60;
 /**
  * WebSocket Gateway for real-time features (arch §4.4).
  *
- * Handshake resolves the Clerk token to the internal user id and rejects
+ * Handshake resolves the session token to the internal user id and rejects
  * users that are missing, suspended/pending-deletion, or not onboarded — the
  * same gate the HTTP OnboardingGuard applies. All rooms and presence keys use
  * `user:{internalUserId}` / `presence:{internalUserId}`.
@@ -110,7 +110,7 @@ export class RealtimeGateway
         return;
       }
 
-      // 1. Verify the Clerk session token.
+      // 1. Verify the session token.
       const { sub: authSubject, sessionId } = await this.sessionTokens.verifySessionToken(token);
 
       // 2. Resolve to the internal user and apply the gated-surface rules.

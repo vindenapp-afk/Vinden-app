@@ -47,7 +47,7 @@ export class IdentityService {
 
   /**
    * Returns the routing decision for a user.
-   * Called by GET /auth/me after Clerk sign-in to determine navigation.
+   * Called by GET /auth/me after sign-in to determine navigation.
    *
    * Routing decision table (arch §6):
    * - isOnboardingComplete = false → route to onboarding (with step)

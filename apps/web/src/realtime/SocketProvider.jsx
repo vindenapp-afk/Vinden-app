@@ -9,7 +9,7 @@
  *   useReconnectSocket()        force a fresh connect
  *
  * The gateway authenticates via `auth.token` (our local JWT — the same one
- * `ClerkService.verifySessionToken` accepts), joins the per-user room, and
+ * `SessionTokenService` verifies), joins the per-user room, and
  * keeps a Redis presence key alive; this client sends a `ping` every 30s.
  * Transport is websocket-only, matching the gateway.
  */

@@ -5,7 +5,7 @@ Runs a submitted project's own build and tests at its locked commit in throwaway
 ```sh
 SANDBOX_ALLOW_FIXTURES=true docker compose -f infra/docker/docker-compose.yml --profile sandbox up -d --build sandbox-runner
 node services/sandbox-runner/selfcheck.mjs      # isolation checks on local fixtures
-node --test services/sandbox-runner/test        # unit tests
+node --test services/sandbox-runner/test/*.test.mjs   # unit tests
 ```
 
 | File | What it does |

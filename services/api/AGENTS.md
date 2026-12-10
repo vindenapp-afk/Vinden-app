@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
+This file guides coding agents working in this package. Repository-wide rules (scope, approval, git, secrets, testing) are in the root `CLAUDE.md` and override anything here.
 
 ## Project Overview
 
@@ -40,7 +40,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Backend structure (`src/`)
 
-- **`src/modules/`** — Domain modules (one directory per bounded context). Each module has its own controller, service, schemas, and index barrel export. Implemented so far: identity, onboarding, profile, connections, settings, media, notifications, realtime, health, canary.
+- **`src/modules/`** — Domain modules (one directory per bounded context). Each module has its own controller, service, schemas, and index barrel export. Current modules: identity, onboarding, profile, settings, media, notifications, realtime, health, canary, content, feed, works, verification, github, assessment, communities, jobs, company, search, scheduler.
 - **`src/common/`** — Cross-cutting concerns: guards (`auth.guard.ts` — local-JWT session verification, `onboarding.guard.ts`), interceptors (rate-limit, idempotency), filters (http-exception), decorators (`@Public()`, `@CurrentUser()`, `@SkipOnboarding()`, `@RateLimit()`), middleware (request-id with AsyncLocalStorage).
 - **`src/infra/`** — Technical plumbing: `config/` (Zod-validated env), `db/` (Prisma service, transaction helper, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `events/` (domain event envelope + factory), `storage/` (S3 presigned upload + CDN URL), `auth/`, `mail/`, `metrics/`, `realtime/`, `http/`.
 - **`src/domain/`** — Business rules shared by modules and workers, no HTTP: `verification/`, `assessment/`, `github/`, `evidence/`, `content/`, `community/`, `work/`, `privacy/` and more. Neither `infra/` nor `domain/` imports a feature module.
@@ -51,7 +51,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 - **Auth**: local HS256 JWTs with SQL-backed sessions, email/password OTP signup/reset, and optional Google exchange. Legacy Clerk names do not imply Clerk SDK use. Global auth/onboarding guards protect routes; public/onboarding exceptions use the actual decorators. See [current authentication](../../docs/architecture/LLD.md#3-authentication-and-sessions-infraauth-modulesidentity).
 - **Validation**: Zod schemas via `nestjs-zod`. One Zod schema per request/response — no class-validator DTOs.
 - **IDs**: UUIDv7 generated app-side via `uuidv7` package (`src/infra/db/id.helper.ts`).
-- **Event bus**: Domain events go through BullMQ with a dispatcher pattern (fan-out to consumer queues). Side effects (notifications, search indexing, activity log) happen async via events, never in the request path.
+- **Event bus**: Domain events go through BullMQ with a dispatcher pattern (fan-out to consumer queues). Side effects (notifications, search indexing, exports, verification) happen async via events, never in the request path. Write the outbox row in the same transaction as the state change (`dispatcher.record(tx, event)`), then `emit` after commit.
 - **Two Redis instances**: Cache Redis (LRU, port 6379) for rate-limiting/idempotency/presence/pubsub. Queue Redis (noeviction, port 6380) for BullMQ. This split is mandatory — BullMQ requires noeviction.
 - **Module boundaries**: Cross-module imports must go through the module's `index.ts` barrel — enforced by an ESLint rule.
 - **Media**: Direct-to-S3 upload via presigned URLs. Bytes never transit the API server.
@@ -60,17 +60,17 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 ### Database
 
 - **PostgreSQL 16** via Prisma ORM. Schema in `prisma/schema.prisma`.
-- Prisma is the source of truth for schema/migrations. Some paths use `$queryRaw` (capacity-safe RSVP, role-cap guards, FTS).
+- Prisma is the source of truth for schema/migrations. Some paths use `$queryRaw` (role-cap guards, keyset pagination, FTS) and `pg_advisory_xact_lock` for per-entity serialization (verification runs, submissions, interview slots).
 - Two connection URLs: `DATABASE_URL` (pooled, for app runtime) and `DIRECT_DATABASE_URL` (direct, for migrations).
 - Soft delete via `deleted_at` column. UUIDv7 primary keys. `TIMESTAMPTZ` for all timestamps.
 
 ### Testing
 
-- `npm test` runs the `node:test` files in `test/` (verification worker and provider errors, GitHub connection). The older Jest suites removed on 25 Oct 2026 live under the git tag `tests-archive-2026-10-25`; `test/load` (k6) under `tests-archive-load-2026-10-25`.
+- `npm test` runs the `node:test` files in `test/` (verification worker, sidecar failures, provider recovery, GitHub connection, résumé parsing, sandbox worker, evidence snapshot, assessment report, interview budget, consent and retention). Do not add new tests unless the owner asks (root `CLAUDE.md`). The older Jest suites removed on 25 Oct 2026 live under the git tag `tests-archive-2026-10-25`; `test/load` (k6) under `tests-archive-load-2026-10-25`.
 
 ### CI
 
-CI runs on GitHub Actions (`../../.github/workflows`); `../../scripts/ci/local.sh` runs the same checks locally. Package-local workflows do not execute. See [testing and release workflow](../../docs/DEVELOPMENT.md).
+There is no hosted CI workflow: `../../scripts/ci/local.sh` is the CI (run it by hand or as a pre-push hook). See [testing and release workflow](../../docs/DEVELOPMENT.md).
 
 ### Commit conventions
 

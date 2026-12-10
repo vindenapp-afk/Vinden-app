@@ -28,13 +28,6 @@ export const DEFAULT_PRIVACY = {
   contactVisibility: 'no_one',
 }
 
-export const JOURNEY_POINTS = ['Founder', 'Aspiring Founder', 'Operator', 'Student', 'Investor', 'Other']
-export const INTEREST_TOPICS = [
-  'Startups', 'Product Design', 'Web Development', 'Freelancing', 'Content Creation', 'AI/ML', 'UI/UX',
-  'Marketing', 'Career Growth', 'Networking', 'Community Building', 'Storytelling', 'Personal Branding',
-  'Investing', 'No-code Tools', 'Pitching & Decks',
-]
-
 export const getInterests = (client: ApiClient) => client.get('/settings/interests')
 export const updateInterests = (client: ApiClient, topics: string[]) => client.put('/settings/interests', { topics })
 export const removeInterest = (client: ApiClient, topic: string) => client.del(`/settings/interests/${encodeURIComponent(topic)}`)

@@ -96,7 +96,6 @@ from .verification.schemas import (
     MediumVerifyResponse,
     ModelsUsed,
     PdfTextSignals,
-    PdfVerifyResponse,
 )
 
 

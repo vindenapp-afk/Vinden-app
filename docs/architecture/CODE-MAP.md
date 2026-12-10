@@ -28,10 +28,10 @@ API paths below are under `services/api/src/`; web paths under `apps/web/src/`; 
 | Sandbox run (prototype) | - | - | - | `workers/sandbox.worker.ts` → `services/sandbox-runner/` | - | `sandbox_runs` |
 | AI interview | `features/work/InterviewScreen.jsx` | `modules/assessment/interview.*` | `domain/assessment/` (budget, evidence, consent) | - | `/v1/interview/*` in `interview/` | `ai_interview_sessions`, `ai_interview_turns`, `ai_provider_calls` |
 | Assessment report | work page (`WorkDetailScreen.jsx`) | `modules/assessment/assessment.*` | `domain/assessment/assessment-report.ts` | notification on ready | - | `assessment_reports` |
-| Works feed, vouches, analytics | `features/work/`, `features/home/` | `modules/works/`, `modules/feed/` | `domain/work-card/`, `domain/content/` | `workers/analytics-rollup.worker.ts`, `workers/post-counters.worker.ts` | - | `posts`, `work_vouches`, `work_views`, ... |
+| Works feed, vouches, analytics | `features/work/`, `features/home/` | `modules/works/` (`GET /works/feed`) | `domain/work-card/`, `domain/content/` | `workers/analytics-rollup.worker.ts`, `workers/post-counters.worker.ts` | - | `posts`, `work_vouches`, `work_views`, ... |
 | Jobs, apply, evidence to the company | `features/jobs/` (incl. `SharedEvidenceScreen.jsx`) | `modules/jobs/` | `domain/evidence/` (snapshot at apply), `domain/ats/` | `workers/resume-parse.worker.ts`, `workers/ats-scoring.worker.ts` | `/v1/resume/parse`, `/v1/embed` | `jobs`, `job_applications`, `application_evidence`, `evidence_access_log` |
 | Company and recruiting | `features/company/` (incl. `ApplicantDetailScreen.jsx`) | `modules/company/` | `domain/company-access/` | - | - | `companies`, `company_members`, `interviews` |
-| Communities | `features/communities/` | `modules/communities/` | `domain/community/` | - | - | `communities`, `community_members` |
+| Communities | `features/communities/` | `modules/communities/`, `modules/feed/` (community post feed) | `domain/community/` | - | - | `communities`, `community_members` |
 | Notifications | header bell | `modules/notifications/` | `domain/notifications/` | `workers/notification-fan-out.worker.ts`, `workers/dispatcher.worker.ts` | - | `notifications` |
 | Search | `features/home/SearchScreen.jsx` | `modules/search/` | - | `workers/search-indexer.worker.ts` | - | Postgres full-text and trigram indexes |
 | Media upload | composer, profile | `modules/media/` | `infra/storage/` | `workers/media-postproc.worker.ts` | - | `media_assets` |

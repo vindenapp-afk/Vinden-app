@@ -41,7 +41,7 @@ Copy examples to local `.env` files only if absent; do not replace existing cred
 
 ## Start the stack
 
-> **Whole system in one command:** `node scripts/stack/stack.mjs up --obs`, then `… smoke` — see [Full local stack](#full-local-stack). The commands below run only the data services and expect you to start the API and web on the host.
+> **Whole system in one command:** `node scripts/stack/stack.mjs up`, then `… smoke` — see [Full local stack](#full-local-stack). The commands below run only the data services and expect you to start the API and web on the host.
 
 From the root:
 
@@ -121,13 +121,13 @@ Ports 5173 and 8082 are **different clients**, not interchangeable pages. The br
 
 ## Full local stack
 
-One command brings up the production topology at small scale: edge → 2× `api` → PgBouncer → PostgreSQL, 2× `worker`, two Redis, MinIO, AI sidecar, web, with optional Prometheus/Grafana/Tempo. Design rationale: [HLD](architecture/HLD.md), component detail: [LLD](architecture/LLD.md).
+One command brings up the production topology at small scale: edge → 2× `api` → PgBouncer → PostgreSQL, 2× `worker`, two Redis, MinIO, AI sidecar, web. Design rationale: [HLD](architecture/HLD.md), component detail: [LLD](architecture/LLD.md).
 
 ### Quick start
 
 ```sh
 npm ci                                    # once (CLI uses socket.io-client for the realtime check)
-node scripts/stack/stack.mjs up --obs     # build + start everything, wait for health
+S3_PUBLIC_HOST=<LAN IP> node scripts/stack/stack.mjs up   # build + start everything, wait for health
 node scripts/stack/stack.mjs smoke        # 13 end-to-end checks through the edge
 node scripts/stack/stack.mjs up --fake-llm   # same, with the deterministic fake LLM in ai-service
 STACK_URL=http://localhost:8080 node scripts/stack/e2e.mjs   # multi-user product E2E
@@ -160,19 +160,16 @@ Presigned upload URLs are signed for one host that **both** the api container an
 | `minio` + `createbuckets` | S3-compatible storage, `hatch-uploads`, `hatch-backups` | 9000 / 9001 | |
 | `ai-service` | FastAPI sidecar | 8000 | provider keys optional (`services/ai/.env`); `/health` shows `llm_provider`, `app_env` and `model_check` |
 | `mailhog` | SMTP catcher | 8025 | OTP emails |
-| `prometheus`, `alertmanager`, `tempo`, `grafana`, exporters | `--obs` | 9090, 9093, 3200, **3001** | api/worker replicas discovered via DNS; postgres/redis exporters |
 
 ### CLI
 
 | Command | What it does |
 |---|---|
-| `up [--obs] [--api N] [--worker N] [--no-build]` | build, start, wait healthy, enable `pg_stat_statements` |
+| `up [--api N] [--worker N] [--no-build] [--fake-llm]` | build, start, wait healthy, enable `pg_stat_statements` |
 | `status [--db]` | containers + edge readiness (+ top queries by total time) |
-| `scale api=3 worker=4` | change replica counts live (edge and Prometheus pick them up) |
+| `scale api=3 worker=4` | change replica counts live (the edge picks them up) |
 | `smoke` | 13 checks: edge, SPA, readiness, auth, write, read, **async consumer**, **upload → direct PUT → complete → CDN**, **WebSocket**, rate-limit headers, replicas |
-| `chaos <fault> [--bypass] [--seconds N]` | inject a fault under load and print a per-second success/503/fail table |
-| `bypass on|off` | seed 50 fixture users and toggle the **local-only** auth bypass so load isn't capped by the per-user limiter |
-| `load [smoke|average|stress]` | seed, enable bypass, run k6 through the edge, restore |
+| `chaos <fault> [--seconds N]` | inject a fault under load (admin identity) and print a per-second success/503/fail table |
 | `backup` / `restore-drill` | `pg_dump -Fc` to `.local/backups`; restore into a scratch DB and compare row counts |
 | `logs [service]`, `down [--volumes]` | tail logs; stop (optionally delete data) |
 
@@ -210,7 +207,7 @@ median 82 ms, p95 332 ms, max 548 ms, **0 % errors**, 600 checks all green. The 
 |---|---|---|
 | Upload `PUT` fails / `complete` 503 | presign host unreachable from where the PUT runs | set `S3_PUBLIC_HOST` (Linux) |
 | `npm ci` fails in the api build | `services/api/package-lock.json` out of sync (generate it with the **same npm major as the image**: run `npm install --package-lock-only` inside `node:22-alpine`) | regenerate lockfile |
-| Everything 429 | one identity above 100 req/min | `bypass on` for load/chaos; never in production |
+| Everything 429 | one identity above 100 req/min | expected during `chaos` (single admin identity); spread real load over several accounts |
 | Port in use (3000/8080/5433…) | a host-run API/dev server | stop it; the stack uses 8080 for the app |
 | `compose up` waits on `migrate` | schema migration failing | `docker compose -f infra/docker/docker-compose.yml logs migrate` |
 
@@ -230,10 +227,12 @@ Run commands from the directory shown; use separate commands so one failure is n
 | `apps/mobile/` | `npm run typecheck`; `npx expo export --platform web --platform android --output-dir ../.local/exports` |
 | `apps/mobile/` | `npm run check:contrast` — WCAG AA pairs for the base and branded light/dark themes |
 | `packages/api-client/` | `npm run typecheck`, `npm test` (route contract + mappers) |
+| `services/sandbox-runner/` | `node --test services/sandbox-runner/test/*.test.mjs` (from the root) |
+| Root | `bash scripts/ci/local.sh [area...]` — the CI: tooling, secrets, backend, api, ai, frontend, mobile, sandbox |
 | Root | `node scripts/qa/screen-inventory.cjs`, `node scripts/reliability/inventory.cjs` — static inventories written to the git-ignored `.local/inventories/`, not acceptance |
 | Root | `node scripts/qa/web-reference-icons.cjs --check` — generated browser paths match shared Expo exports |
 | Root | `node scripts/docs/check-links.cjs` — internal documentation file/anchor validation. It runs in the CI `tooling` job |
-| Root | `node scripts/stack/stack.mjs smoke|chaos|restore-drill|load` — end-to-end, fault and recovery checks on the compose stack |
+| Root | `node scripts/stack/stack.mjs smoke|chaos|restore-drill` and `node scripts/stack/e2e.mjs` — end-to-end, fault and recovery checks on the compose stack |
 
 ## Coding and design workflow
 
@@ -245,7 +244,7 @@ Run commands from the directory shown; use separate commands so one failure is n
 - After changing a colour, run `npm run check:contrast -w apps/mobile`. The former design-system specs, registry and token generator were removed on 7 Nov 2026 (git history before `d7bf223`).
 - Component acceptance also requires frontmatter/anatomy/token/state coverage, a matching export, registry/gallery inclusion, Dynamic Type/reduced-motion support, and visual comparisons. The historical UI target was at most 2% pixel deviation with golden fixtures; a ready harness without captured fixtures does not meet that target.
 - Reference screen assets/inventory support comparisons; no pixel-accuracy claim is valid without actual comparisons. Graphik is licensed and absent; current Inter fallback is deliberate.
-- Git: `main` is the integration branch; work on a short-lived branch (`feat/…`, `fix/…`, `docs/…`) and open a pull request so CI runs. Conventional-commit messages (`feat:`, `fix:`, `docs:`, `chore:`). Do not push to `main` directly once branch protection is on; releases are tags `vX.Y.Z` (which trigger the gated CD). Consult `services/api/AGENTS.md` for agent-specific rules.
+- Git: `main` is the integration branch; work on a short-lived branch (`feat/…`, `fix/…`, `docs/…`) and run `bash scripts/ci/local.sh` before pushing (there is no hosted CI workflow). Conventional-commit messages (`feat:`, `fix:`, `docs:`, `chore:`). Do not push to `main` directly. Nothing is deployed. Consult `services/api/AGENTS.md` for agent-specific rules.
 
 ## Debugging
 
@@ -284,7 +283,7 @@ These are investigation steps, not authorization to mutate production. Record th
 | Queue backlog / worker down | Worker process role, Redis connectivity/memory, oldest job and pending outbox age | Restore connectivity/consumer first; approved scaling must preserve receipt/cutover assumptions |
 | AI provider key / model broken | Sidecar `/health` `model_check`, `llm_provider_error` log lines, runs `failed` with `llm_auth_failed` / `llm_model_unavailable` | Fix the key or the `GROQ_MODEL*` ids, wait for `model_check` `ok`, then `npx ts-node --transpile-only scripts/requeue-provider-failures.ts` (dry run) and `--apply` |
 | Dead letters | From `services/api/`, `npx ts-node scripts/replay-dlq.ts --list`; inspect error cause and source state | Replay only scoped events whose effects can safely retry; never blindly purge or replay everything |
-| Socket storm / missing history | Active connection count, account isolation, reconnect rate and persisted message history | Recover history from SQL; confirm client backoff and server limits before changing capacity |
+| Socket storm | Active connection count, account isolation and reconnect rate | Confirm client backoff and server limits before changing capacity |
 | Counter drift | Current source rows versus derived counters, receipt and reconciliation evidence | Investigate missing/duplicate effects; source reconciliation and receipt rollout require a reviewed plan |
 | Redis memory / queue loss | Distinguish LRU cache from noeviction queue; persistence, volume and backlog | Cache loss is harmless. For queue loss run `npx ts-node scripts/replay-outbox.ts --since <loss time − 5 min>` (dry run), then `--apply`: it re-delivers outbox rows and consumers are replay-safe |
 | Media failure | Presign/complete status, ownership/readiness, signature host, bucket/CORS and object bytes | Fix the identified configuration/lifecycle issue; preserve objects while diagnosing |

@@ -22,9 +22,9 @@ export class MailerService {
     await this.transport.sendMail({
       from: this.from,
       to,
-      subject: `${code} is your Hatch verification code`,
-      text: `Your Hatch verification code is ${code}. It expires in 10 minutes.`,
-      html: `<p>Your Hatch verification code is <strong style="font-size:20px;letter-spacing:2px">${code}</strong>.</p><p>It expires in 10 minutes.</p>`,
+      subject: `${code} is your Vinden verification code`,
+      text: `Your Vinden verification code is ${code}. It expires in 10 minutes.`,
+      html: `<p>Your Vinden verification code is <strong style="font-size:20px;letter-spacing:2px">${code}</strong>.</p><p>It expires in 10 minutes.</p>`,
     });
   }
 }

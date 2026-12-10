@@ -421,8 +421,6 @@ function Analyst({ id }: { id: string }) {
               ))}
             </View>
           </View>
-          <Label>Event Analytics</Label>
-          <Stat label="Event RSVPs" value={e.rsvps} />
           <Label>Top Posts</Label>
           {d?.topPosts?.length ? (
             d.topPosts.map((p: any) => (

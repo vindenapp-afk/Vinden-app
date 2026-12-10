@@ -1,8 +1,8 @@
 # Vinden-app · Hatch
 
-Hatch is a professional networking app built around demonstrated work: share projects, receive peer vouches, connect through communities and events, and apply for jobs. **Vinden** is its proof-of-work verification subsystem; `Vinden-app` is the repository name. These are not three separate products.
+Hatch is a professional networking app built around demonstrated work: share projects, get them verified, receive peer vouches, join communities, and apply for jobs. **Vinden** is its proof-of-work verification subsystem; `Vinden-app` is the repository name. These are not three separate products.
 
-The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, messaging, communities, portfolios (work with verification and vouches), jobs and company recruiting. Events, blogs, podcast/product posts, billing, integrations and campus representatives were removed on 6 Nov 2026. The project is **in development**: nothing is deployed and there is no release plan for now. See [QUALITY](docs/QUALITY.md#release-blockers) for the open gaps.
+The repository contains a browser app and an Expo mobile app on one backend and shared API hooks. Implemented flows include email signup/OTP, login/reset, onboarding, profiles, posts/comments, communities, work (GitHub submission, verification, AI project interview, assessment report, vouches), jobs and company recruiting with a frozen evidence package. Events, messaging, blogs, podcast/product posts, billing, integrations and campus representatives were removed. The project is **in development**: nothing is deployed and there is no release plan for now. See [QUALITY](docs/QUALITY.md#release-blockers) for the open gaps.
 
 | Part | Location | Stack / responsibility |
 |---|---|---|
@@ -13,8 +13,8 @@ The repository contains a browser app and an Expo mobile app on one backend and 
 | API and workers | `services/api/` | NestJS, Prisma, PostgreSQL/pgvector, Redis ×2, BullMQ, Socket.IO |
 | AI sidecar | `services/ai/` | FastAPI; résumé extraction, embeddings, work verification, AI interview |
 | Sandbox runner | `services/sandbox-runner/` | prototype, off by default: runs a submitted project's tests in isolated containers |
-| Infrastructure | `infra/` | Docker (local stack), Terraform (AWS), observability, edge config |
-| Tooling | `scripts/` | `stack/` (run, smoke, chaos, load, restore), `qa/`, `reliability/`, `docs/` |
+| Infrastructure | `infra/` | Docker (local stack) and edge config |
+| Tooling | `scripts/` | `stack/` (run, smoke, e2e, demo seed, chaos, backup/restore), `ci/` (local CI), `qa/`, `reliability/`, `docs/` |
 
 Folders: `apps/` are the user-facing clients, `services/` the server-side processes, `packages/` shared code. Each has a README. To find the code for a feature (screen, API, rules, worker, tables), start at the [code map](docs/architecture/CODE-MAP.md).
 
@@ -24,11 +24,11 @@ Node 22 and Docker Desktop/Engine. From the repository root:
 
 ```sh
 npm ci
-node scripts/stack/stack.mjs up --obs     # edge, 2× api, 2× worker, PgBouncer, Postgres, 2× Redis, MinIO, AI, web, Grafana
+S3_PUBLIC_HOST=<your LAN IP> node scripts/stack/stack.mjs up   # edge, 2× api, 2× worker, PgBouncer, Postgres, 2× Redis, MinIO, AI, web
 node scripts/stack/stack.mjs smoke        # 13 end-to-end checks
 ```
 
-Open **http://localhost:8080** (login `admin@hatch.local` / `devpass123`, dev only). Grafana **:3001**, mail catcher **:8025**, MinIO console **:9001**. Stop with `node scripts/stack/stack.mjs down`. Details, the CLI and fault drills: [DEVELOPMENT](docs/DEVELOPMENT.md#full-local-stack).
+Open **http://localhost:8080** (login `admin@hatch.local` / `devpass123`, dev only). Mail catcher **:8025**, MinIO console **:9001**. Stop with `node scripts/stack/stack.mjs down`. Details, the CLI and fault drills: [DEVELOPMENT](docs/DEVELOPMENT.md#full-local-stack).
 
 ### Develop with hot reload
 

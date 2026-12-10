@@ -6,7 +6,7 @@
  *   node scripts/stack/stack.mjs status
  *   node scripts/stack/stack.mjs scale api=3 worker=4
  *   node scripts/stack/stack.mjs smoke
- *   node scripts/stack/stack.mjs chaos <api-kill|worker-kill|redis-cache|redis-queue|postgres|minio|ai-service>
+ *   node scripts/stack/stack.mjs chaos <api-kill|worker-kill|redis-cache|redis-queue|postgres|minio|ai-service> [--seconds N]
  *   node scripts/stack/stack.mjs backup
  *   node scripts/stack/stack.mjs restore-drill
  *   node scripts/stack/stack.mjs logs [service]
@@ -259,9 +259,8 @@ async function chaos() {
   const scenario = args[0];
   const f = FAULTS[scenario];
   if (!f) { console.error(`scenarios: ${Object.keys(FAULTS).join(', ')}`); process.exit(2); }
-  const useBypass = flag('bypass');
-  const adminToken = useBypass ? null : await getToken();
-  const tokenFor = (i) => (useBypass ? `loadtest:loadtest_${i % 50}` : adminToken);
+  const adminToken = await getToken();
+  const tokenFor = () => adminToken;
   const ids = containerIds(f.service);
   if (!ids.length) { console.error(`no running container for ${f.service}`); process.exit(2); }
   const total = +opt('seconds', 40), faultAt = 8, healAt = 20;
@@ -271,7 +270,8 @@ async function chaos() {
   let seq = 0;
   const worker = async (kind) => {
     while (!stop) {
-      const token = tokenFor(seq++);
+      seq++;
+      const token = tokenFor();
       const r = kind === 'read'
         ? await http('/api/v1/works/feed', { token, timeout: 6000 })
         : await http('/api/v1/portfolios', { method: 'POST', token, body: { title: `chaos ${Date.now() % 1e9}`, workType: 'other', selfProject: true, status: 'draft' }, timeout: 6000 });
@@ -359,27 +359,9 @@ async function restoreDrill() {
 // The `load` command (k6 fixtures) was removed with the test suites on 25 Oct 2026;
 // see git tag tests-archive-load-2026-10-25.
 
-// ----------------------------------------------------------------- bypass ---
-// Local-only: lets chaos/load runs spread traffic over 50 fixture identities so
-// the per-user rate limiter (100 req/min) does not dominate the measurement.
-// NODE_ENV=production refuses to boot with the flag, so it cannot reach prod.
-function bypass() {
-  const on = args[0] !== 'off';
-  const env = devEnv();
-  if (on) {
-    console.log(c.d('seeding 50 fixture users via the published Postgres port…'));
-    const seed = spawnSync('npx', ['ts-node', 'scripts/seed-load-users.ts', '--users', '50', '--posts', '300'], { cwd: join(ROOT, 'services', 'api'), stdio: 'inherit', shell: process.platform === 'win32', env: { ...env, DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch', DIRECT_DATABASE_URL: 'postgresql://hatch:hatch_dev@localhost:5433/hatch' } });
-    if (seed.status !== 0) process.exit(seed.status || 1);
-  }
-  env.LOAD_TEST_AUTH_BYPASS = on ? 'true' : 'false';
-  const r = compose(['app'], ['up', '-d', '--force-recreate', '--no-deps', '--wait', 'api', 'worker'], { env });
-  console.log(on ? c.y('bypass ON — remember `bypass off` when done') : c.g('bypass OFF'));
-  process.exit(r.status ?? 0);
-}
-
 // ------------------------------------------------------------------- main ---
 const commands = {
-  up, down, status, scale, smoke, chaos, bypass, backup, 'restore-drill': restoreDrill,
+  up, down, status, scale, smoke, chaos, backup, 'restore-drill': restoreDrill,
   logs: () => process.exit(dc(['logs', '-f', '--tail', '100', ...args]).status ?? 0),
 };
 if (!commands[cmd]) {

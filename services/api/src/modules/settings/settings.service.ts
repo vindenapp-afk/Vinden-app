@@ -125,7 +125,7 @@ export class SettingsService {
 
   // ---- Account ------------------------------------------------------------
 
-  /** Email is Clerk-owned and read-only here — echoed so the screen has a fallback. */
+  /** Email is read-only here (it is the login identity), echoed so the screen has a fallback. */
   async getAccount(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

@@ -38,8 +38,8 @@ flowchart LR
 | feed | 0 | 1 | content | — | **domain/content**, **domain/privacy**, **domain/work-card**, infra/db | — / — |
 | github | 5 | 0 | — | — | **domain/github** | — / — |
 | health | 2 | 0 | — | — | infra/db, infra/redis | — / — |
-| identity | 11 | 4 | — | — | infra/auth, infra/config, infra/db, infra/events, infra/mail, infra/queue, infra/realtime | — / — |
-| jobs | 13 | 8 | — | — | **domain/evidence**, **domain/reports**, **domain/verification**, infra/config, infra/db, infra/events, infra/queue, infra/storage | — / MATCH_INDEX |
+| identity | 11 | 4 | — | — | infra/auth, infra/config, infra/db, infra/events, infra/mail, infra/queue, infra/realtime, infra/storage | — / — |
+| jobs | 14 | 8 | — | — | **domain/evidence**, **domain/reports**, **domain/verification**, infra/config, infra/db, infra/events, infra/queue, infra/storage | — / MATCH_INDEX |
 | media | 2 | 1 | — | — | infra/db, infra/events, infra/queue, infra/storage | — / — |
 | notifications | 3 | 1 | — | — | **domain/notifications**, infra/db | — / — |
 | onboarding | 5 | 1 | communities | — | infra/db, infra/events, infra/queue | — / — |
@@ -47,7 +47,7 @@ flowchart LR
 | realtime | 0 | 1 | — | — | infra/auth, infra/config, infra/db, infra/http, infra/metrics, infra/realtime, infra/redis | — / — |
 | scheduler | 0 | 0 | content, identity, works | — | **domain/assessment**, infra/config, infra/db, infra/metrics, infra/queue | SCHEDULER / SCHEDULER |
 | search | 3 | 1 | — | — | **domain/content**, **domain/privacy**, infra/db, infra/queue | — / — |
-| settings | 16 | 1 | — | — | infra/db, infra/events, infra/queue, infra/realtime, infra/redis | — / — |
+| settings | 17 | 1 | — | — | **domain/privacy**, infra/db, infra/events, infra/queue, infra/realtime, infra/redis, infra/storage | — / — |
 | verification | 2 | 1 | works | — | **domain/verification**, infra/db, infra/events, infra/queue | — / — |
 | works | 15 | 6 | content | — | **domain/community**, **domain/content**, **domain/work**, **domain/work-card**, infra/db, infra/events, infra/queue, infra/redis | — / — |
 
@@ -65,7 +65,7 @@ Bold entries are shared business rules in `src/domain/` (see below).
 | domain/evidence | modules/jobs |
 | domain/github | infra/queue, modules/github, workers |
 | domain/notifications | modules/notifications, workers |
-| domain/privacy | domain/content, modules/feed, modules/profile, modules/search |
+| domain/privacy | domain/content, modules/feed, modules/profile, modules/search, modules/settings, workers |
 | domain/reports | modules/communities, modules/company, modules/content, modules/jobs |
 | domain/verification | domain/assessment, domain/evidence, domain/work-card, infra/queue, modules/content, modules/jobs, modules/verification, workers |
 | domain/work | modules/content, modules/works, workers |
@@ -82,27 +82,33 @@ None.
 | aiInterviewSession | assessment, identity |
 | applicationEvidence | company, identity, jobs |
 | assessmentReport | assessment, identity |
+| candidateResume | identity, jobs |
 | comment | communities, content |
 | company | company, jobs |
 | job | company, jobs |
-| jobApplication | company, jobs |
+| jobApplication | company, identity, jobs |
 | jobHide | identity, jobs |
 | jobSave | identity, jobs |
-| mediaAsset | communities, company, content, jobs, media, profile |
+| mediaAsset | communities, company, content, identity, jobs, media, profile |
 | notification | identity, notifications |
 | portfolio | content, profile, verification, works |
 | portfolioContributor | content, works |
 | post | assessment, communities, content, verification, works |
 | postSave | content, identity |
+| roleProfile | identity, onboarding |
 | sandboxRun | assessment, identity |
+| seekerMatchProfile | identity, jobs |
 | user | communities, company, content, identity, jobs, notifications, onboarding, profile, realtime, scheduler, settings |
 | userBlock | identity, profile, settings |
-| userExperience | jobs, profile |
+| userEducation | identity, profile |
+| userExperience | identity, jobs, profile |
 | userNotificationSettings | identity, settings |
 | userPrivacySettings | identity, profile, settings |
 | userRecentSearch | identity, search |
 | userSkill | jobs, profile, works |
+| userSocialLink | identity, profile |
 | userTopic | identity, onboarding, settings |
 | workSkill | assessment, content, verification, works |
 | workSubmission | assessment, content, verification |
+| workVerification | identity, verification |
 | workVouch | content, identity, works |

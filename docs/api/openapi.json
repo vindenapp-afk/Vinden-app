@@ -6303,6 +6303,35 @@
         ]
       }
     },
+    "/api/v1/jobs/apply-preview": {
+      "get": {
+        "operationId": "JobsController_applyPreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
     "/api/v1/jobs/preferences": {
       "get": {
         "operationId": "JobsController_getPreferences",
@@ -8570,6 +8599,33 @@
       }
     },
     "/api/v1/settings/account/export": {
+      "get": {
+        "operationId": "SettingsController_getAccountExport",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      },
       "post": {
         "operationId": "SettingsController_exportAccountData",
         "parameters": [],

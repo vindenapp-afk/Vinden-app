@@ -148,7 +148,7 @@ export class IdentityController {
    * GET /api/v1/auth/me
    *
    * Returns the current user's profile + routing decision.
-   * Called by the frontend after Clerk sign-in to determine:
+   * Called by the client after sign-in to determine:
    * - "onboarding" → user needs to complete onboarding
    * - "home" → user is fully set up, go to main app
    *

@@ -16,8 +16,8 @@ export const updateInterestsSchema = z.object({
 export class UpdateInterestsDto extends createZodDto(updateInterestsSchema) {}
 
 // ---- Account ----
-// Email is Clerk-managed and read-only here; the client renders it from Clerk
-// and we echo the stored primaryEmail so the screen has a fallback.
+// Email is the login identity and read-only here; we echo the stored
+// primaryEmail so the account screen can show it.
 export const updateAccountSchema = z
   .object({
     mobile: z.string().trim().max(20).nullable().optional(),

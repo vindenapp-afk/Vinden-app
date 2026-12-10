@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Run the pull-request CI checks on this machine. Same commands as .github/workflows/ci.yml, so it works with
-# or without GitHub Actions (for example while Actions billing is blocked).
+# Run the project's CI checks on this machine. There is no hosted CI workflow in the repo: this script is the
+# CI, run by hand or as a pre-push hook (see --install-hook).
 #
 #   bash scripts/ci/local.sh                 only the areas changed against origin/development (default)
 #   bash scripts/ci/local.sh all             everything below
 #   bash scripts/ci/local.sh backend frontend    just those areas
 #   bash scripts/ci/local.sh --install-hook  run the changed areas automatically before every `git push`
 #
-# Areas: tooling  secrets  backend  api  ai  frontend  mobile
+# Areas: tooling  secrets  backend  api  ai  frontend  mobile  sandbox
 # Needs: Node 22, and Docker for secrets (pinned gitleaks image) and ai (builds the sidecar image, runs its pytest suite). `npm ci` runs once if node_modules is missing
-# (several GB: delete the node_modules folders when you are done). The only unit tests are packages/api-client's (route contract + mappers);
-# the stack E2E is separate: node scripts/stack/e2e.mjs against a running stack.
+# (several GB: delete the node_modules folders when you are done). Unit tests: services/api (node:test), packages/api-client
+# (route contract + mappers), services/ai (pytest) and services/sandbox-runner (node:test, no Docker needed).
+# The stack E2E is separate: node scripts/stack/e2e.mjs against a running stack.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export CI=true HUSKY=0 MSYS_NO_PATHCONV=1
@@ -33,8 +34,9 @@ if [ ${#want[@]} -eq 0 ]; then
   has '^(packages/|services/api/src/modules/|apps/web/src/|apps/mobile/(src|app)/|package(-lock)?\.json)' && want+=(api)
   has '^(apps/web/|packages/|package(-lock)?\.json|scripts/ci/)' && want+=(frontend)
   has '^(apps/mobile/|packages/|package(-lock)?\.json|scripts/mobile/|scripts/ci/)' && want+=(mobile)
+  has '^services/sandbox-runner/' && want+=(sandbox)
 elif [ "${want[0]}" = all ]; then
-  want=(tooling secrets backend api ai frontend mobile)
+  want=(tooling secrets backend api ai frontend mobile sandbox)
 fi
 echo "areas: ${want[*]}"
 
@@ -52,10 +54,11 @@ secrets()  { docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.21
 backend()  { need_install && (cd services/api && npx prisma generate && npm run typecheck && npm run lint && npm test); }
 api()      { need_install && npm run typecheck -w packages/api-client && npm test -w packages/api-client; }
 frontend() { need_install && (cd apps/web && npm run lint && npm run build && bash ../../scripts/ci/web-bundle-guard.sh); }
+sandbox()  { node --test services/sandbox-runner/test/*.test.mjs; }
 mobile()   { need_install && (cd apps/mobile && npm run typecheck && npm run check:contrast && node ../../node_modules/expo/bin/cli export --platform web --output-dir ../../.local/ci-web && node ../../node_modules/expo/bin/cli export --platform android --output-dir ../../.local/ci-android) && bash scripts/ci/android-bundle-guard.sh; }
 for area in "${want[@]}"; do
   case "$area" in
-    tooling|secrets|backend|api|ai|frontend|mobile) run "$area" "$area" ;;
+    tooling|secrets|backend|api|ai|frontend|mobile|sandbox) run "$area" "$area" ;;
     *) echo "unknown area: $area"; skipped+=("$area") ;;
   esac
 done

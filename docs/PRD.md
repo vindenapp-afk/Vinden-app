@@ -237,7 +237,7 @@ Reliability tables (not user-facing): `DomainEventOutbox`, `EventConsumerReceipt
 
 ## 9. API / Integration Surface
 
-175 operations under `/api/v1`, generated in `docs/api/routes.md`, schemas in `docs/api/openapi.json`. Errors follow a problem-details shape; validation errors carry `errors: [{ path, message }]`.
+174 operations under `/api/v1`, generated in `docs/api/routes.md`, schemas in `docs/api/openapi.json`. Errors follow a problem-details shape; validation errors carry `errors: [{ path, message }]`.
 
 | Area | Ops | Key endpoints |
 |------|-----|---------------|
@@ -249,7 +249,7 @@ Reliability tables (not user-facing): `DomainEventOutbox`, `EventConsumerReceipt
 | jobs | 14 | `GET /jobs`, `GET /jobs/apply-preview`, `POST /jobs/{id}/apply`, preferences, résumé, applied evidence |
 | profile / identity | 12 / 11 | profile sections; login, register, OTP, reset, Google, `GET /auth/me`, sessions |
 | onboarding / github | 5 / 5 | onboarding steps; GitHub status, connect, callback, repositories, disconnect |
-| assessment, search, notifications, verification, media, health, canary | 4, 3, 3, 2, 2, 2, 1 | `POST /works/{id}/interview`, `GET /works/{id}/assessment`, `POST /works/{id}/verification`, `POST /media/presign` |
+| assessment, search, notifications, verification, media, health | 4, 3, 3, 2, 2, 2 | `POST /works/{id}/interview`, `GET /works/{id}/assessment`, `POST /works/{id}/verification`, `POST /media/presign` |
 
 - **Auth:** bearer JWT on almost every route (9 public). Explicit rate limits on 24 operations. 12 operations usable during onboarding.
 - **Realtime:** Socket.IO, WebSocket transport only; per-user rooms; Redis adapter, no sticky sessions.

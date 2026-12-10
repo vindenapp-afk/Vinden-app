@@ -1,6 +1,4 @@
 export type DomainEventType =
-  // Stage 0 / Testing
-  | 'sample.test_event'
   // Stage 1: Identity & Profiles
   | 'user.created'
   | 'user.deleted'

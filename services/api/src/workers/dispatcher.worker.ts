@@ -19,7 +19,6 @@ export class DispatcherWorker extends WorkerHost {
     // Identity events
     ['user.created', [QUEUES.NOTIFICATIONS, QUEUES.ACTIVITY_LOG, QUEUES.SEARCH_INDEXER]],
     ['user.deleted', [QUEUES.SEARCH_INDEXER]],
-    ['user.updated', [QUEUES.ACTIVITY_LOG]],
 
     ['user.blocked', [QUEUES.ACTIVITY_LOG]],
 
@@ -131,9 +130,6 @@ export class DispatcherWorker extends WorkerHost {
     // Blueprint 5: the assessment report built when the interview ends.
     ['work.assessment.ready', [QUEUES.NOTIFICATIONS]],
     ['work.sandbox.requested', [QUEUES.SANDBOX]],
-
-    // Test event (kept for integration testing)
-    ['sample.test_event', [QUEUES.NOTIFICATIONS]],
   ]);
 
   constructor(

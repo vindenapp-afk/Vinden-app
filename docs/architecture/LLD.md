@@ -23,7 +23,7 @@ The fetch client takes token access by injection rather than owning storage (web
 | Communities / events | membership, roles, moderation, community activity, hosting and capacity |
 | Jobs / company | opportunities, applications, résumé parsing, recruiting and interviews |
 | Messaging / realtime / notifications | conversation access, message persistence, sockets, delivery, unread state |
-| Media / health / canary | upload lifecycle, operational probes, diagnostics |
+| Media / health | upload lifecycle, operational probes |
 
 Domain services must perform object-level ownership and membership checks themselves; the global guards authenticate but do not authorise resources. Cross-module imports should go through the module's public barrel; the remaining deep imports, the one module cycle and the domain code still in `lib/` are listed in [ARCHITECTURE.md](ARCHITECTURE.md) with the cleanup order.
 

@@ -67,19 +67,6 @@
         },
         "type": "object"
       },
-      "CanaryDto": {
-        "properties": {
-          "message": {
-            "maxLength": 500,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "message"
-        ],
-        "type": "object"
-      },
       "CommunitiesDto": {
         "properties": {
           "communityIds": {
@@ -3034,45 +3021,6 @@
         "security": [],
         "tags": [
           "Identity"
-        ]
-      }
-    },
-    "/api/v1/canary": {
-      "post": {
-        "operationId": "CanaryController_canary",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CanaryDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Error (problem details)"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Canary"
         ]
       }
     },

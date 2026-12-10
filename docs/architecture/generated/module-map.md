@@ -31,7 +31,6 @@ flowchart LR
 | Module | Routes | Providers | Depends on (barrel) | Deep imports | infra/ and domain/ used | Queues produced / consumed |
 |---|---:|---:|---|---|---|---|
 | assessment | 4 | 2 | — | — | **domain/assessment**, infra/config, infra/db, infra/events, infra/queue, infra/redis | — / — |
-| canary | 1 | 0 | — | — | infra/db, infra/events, infra/queue | — / — |
 | communities | 32 | 5 | content, feed | — | **domain/reports**, infra/db, infra/events, infra/queue, infra/storage | — / — |
 | company | 29 | 6 | content, jobs, profile | — | **domain/community**, **domain/company-access**, **domain/reports**, infra/db, infra/events, infra/queue, infra/storage | — / — |
 | content | 18 | 3 | github | — | **domain/content**, **domain/reports**, **domain/verification**, **domain/work**, **domain/work-card**, infra/config, infra/db, infra/events, infra/queue, infra/storage | — / — |

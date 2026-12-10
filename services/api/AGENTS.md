@@ -40,7 +40,7 @@ npm run prisma:seed       # ts-node prisma/seed.ts
 
 ### Backend structure (`src/`)
 
-- **`src/modules/`** — Domain modules (one directory per bounded context). Each module has its own controller, service, schemas, and index barrel export. Current modules: identity, onboarding, profile, settings, media, notifications, realtime, health, canary, content, feed, works, verification, github, assessment, communities, jobs, company, search, scheduler.
+- **`src/modules/`** — Domain modules (one directory per bounded context). Each module has its own controller, service, schemas, and index barrel export. Current modules: identity, onboarding, profile, settings, media, notifications, realtime, health, content, feed, works, verification, github, assessment, communities, jobs, company, search, scheduler.
 - **`src/common/`** — Cross-cutting concerns: guards (`auth.guard.ts` — local-JWT session verification, `onboarding.guard.ts`), interceptors (rate-limit, idempotency), filters (http-exception), decorators (`@Public()`, `@CurrentUser()`, `@SkipOnboarding()`, `@RateLimit()`), middleware (request-id with AsyncLocalStorage).
 - **`src/infra/`** — Technical plumbing: `config/` (Zod-validated env), `db/` (Prisma service, transaction helper, UUIDv7 id helper), `redis/` (ioredis provider, rate-limiter, idempotency store, pubsub), `queue/` (BullMQ + event dispatcher/fan-out), `events/` (domain event envelope + factory), `storage/` (S3 presigned upload + CDN URL), `auth/`, `mail/`, `metrics/`, `realtime/`, `http/`.
 - **`src/domain/`** — Business rules shared by modules and workers, no HTTP: `verification/`, `assessment/`, `github/`, `evidence/`, `content/`, `community/`, `work/`, `privacy/` and more. Neither `infra/` nor `domain/` imports a feature module.

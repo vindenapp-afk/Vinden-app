@@ -8,7 +8,6 @@ import { QueueModule } from './infra/queue/queue.module';
 import { StorageModule } from './infra/storage/storage.module';
 import { AuthModule } from './infra/auth';
 import { MailModule } from './infra/mail';
-import { CanaryModule } from './modules/canary/canary.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -64,7 +63,6 @@ import { MetricsModule } from './infra/metrics';
     StorageModule,
     AuthModule,
     MailModule,
-    CanaryModule,
     IdentityModule,
     MediaModule,
     NotificationsModule,

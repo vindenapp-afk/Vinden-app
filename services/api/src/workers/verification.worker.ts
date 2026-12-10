@@ -10,6 +10,12 @@ import { EventDispatcher } from '../infra/queue/event-dispatcher.service';
 import { createDomainEvent } from '../infra/events/event-factory';
 import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
 import { matchOwnership, OwnershipEvidence } from '../domain/verification/ownership';
+import { SlidingWindowRateLimiter } from '../infra/redis/rate-limiter';
+import {
+  VERIFICATION_DAILY_LIMIT,
+  VERIFICATION_LIMIT_REASON,
+  verificationLimitKey,
+} from '../domain/verification/daily-limit';
 import {
   DribbbleVerifyPayload,
   GdriveVerifyPayload,
@@ -125,6 +131,7 @@ export class VerificationWorker extends IdempotentEventHandler {
     private config: HatchConfigService,
     private dispatcher: EventDispatcher,
     private github: GithubService,
+    private rateLimiter: SlidingWindowRateLimiter,
   ) {
     super();
   }
@@ -554,6 +561,13 @@ export class VerificationWorker extends IdempotentEventHandler {
       return;
     }
 
+    // The automatic run spends the same daily budget as a manual request, so
+    // repeated edits cannot start runs past the cap (owner decision #9).
+    if (!(await this.withinDailyLimit(post.authorId))) {
+      await this.markDailyLimitReached(postId, post.authorId);
+      return;
+    }
+
     // One transaction: the `processing` row and the durable outbox record of the
     // request commit together. Previously a crash between the two left a row in
     // `processing` with nothing behind it, and the "already processing" guard
@@ -602,6 +616,63 @@ export class VerificationWorker extends IdempotentEventHandler {
    * outside `markTerminal` because there is no `processing` row to supersede —
    * this run never started.
    */
+  /**
+   * Charges one run to the author's `verification` budget. Fails open when the
+   * cache Redis is down, the same policy the HTTP rate limiter applies.
+   */
+  private async withinDailyLimit(authorId: string): Promise<boolean> {
+    try {
+      const { allowed } = await this.rateLimiter.check(
+        verificationLimitKey(authorId),
+        VERIFICATION_DAILY_LIMIT.limit,
+        VERIFICATION_DAILY_LIMIT.windowMs,
+      );
+      return allowed;
+    } catch (err) {
+      this.logger.warn(
+        `Verification limit unavailable, allowing the run: ${(err as Error).message}`,
+      );
+      return true;
+    }
+  }
+
+  /**
+   * Over the daily cap: the run ends `failed` (not final), the work stays
+   * private, and the author can request verification again later.
+   */
+  private async markDailyLimitReached(postId: string, authorId: string): Promise<void> {
+    const marked = await this.prisma.$transaction(async (tx) => {
+      // Same per-work lock as a run start: never overwrite a run in flight or
+      // the final result of a submitted project.
+      if (await claimVerificationRun(tx, postId)) return false;
+      await tx.workVerification.upsert({
+        where: { postId },
+        create: {
+          postId,
+          status: 'failed',
+          failureReason: VERIFICATION_LIMIT_REASON,
+          completedAt: new Date(),
+        },
+        update: {
+          status: 'failed',
+          failureReason: VERIFICATION_LIMIT_REASON,
+          confidence: null,
+          workScore: null,
+          completedAt: new Date(),
+        },
+      });
+      return true;
+    });
+    if (!marked) return;
+    await this.dispatcher.emit(
+      createDomainEvent('work.verification.failed', 'post', postId, null, {
+        postId,
+        targetUserId: authorId,
+        reason: VERIFICATION_LIMIT_REASON,
+      }),
+    );
+  }
+
   private async upsertUnverifiableNoSource(postId: string, authorId: string): Promise<void> {
     const reason = 'no_verifiable_source';
     await this.prisma.workVerification.upsert({

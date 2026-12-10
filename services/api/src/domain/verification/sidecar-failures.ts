@@ -160,6 +160,9 @@ export function verificationFailedCopy(reason: unknown): string {
   if (typeof reason === 'string' && TEMPORARY_FAILURE_REASONS.has(reason)) {
     return 'Verification is temporarily unavailable. Your work is saved and stays private. Please try verifying again later.';
   }
+  if (reason === 'verification_daily_limit') {
+    return 'You reached today’s verification limit. Your work is saved and stays private. Request verification again tomorrow.';
+  }
   if (reason === 'repo_not_accessible') {
     return 'We could not open the repository. Check that Vinden can still access it on GitHub, then request verification again. Your work stays private until then.';
   }

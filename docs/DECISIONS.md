@@ -52,7 +52,7 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Update (12 Oct 2026):** every base-class consumer now uses a renewed lease plus a post-effect completion marker (a dead worker's event is re-driven after lease expiry; at-least-once, so push/export can rarely repeat). `work.submitted` writes its row and outbox record in one transaction. Delivered outbox rows are kept 7 days, then swept. **Queue loss is recoverable:** `services/api/scripts/replay-outbox.ts --since <t> --apply` resets delivery for the window; deterministic job ids and replay-safe consumers make it idempotent (verified: flush the queue, effects lost, replay, recovered; a second replay creates no duplicates).
 
-**Consequences:** at-least-once means each new consumer must document its replay story (SQL receipt, guarded write or lease). Provider calls may repeat after crashes. ElastiCache has no AOF, so queue durability on AWS relies on the replay tool plus failover notifications (D9).
+**Consequences:** at-least-once means each new consumer must document its replay story (SQL receipt, guarded write or lease). Provider calls may repeat after crashes. On the local stack the queue Redis runs with AOF; the replay tool is the recovery path if it is lost.
 
 ## D5 — Evidence-grounded work verification
 
@@ -96,31 +96,29 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Context:** `postsVisibility` / `communityVisibility` were stored and returned but enforced nowhere: a saved restriction the API ignored.
 
-**Decision:** `domain/privacy/audience.ts`. `postsVisibility` (`everyone` | `communities` | `connections`) gates a user's posts on their profile, the same posts in search and their activity timeline; `communities` means an accepted connection **or** a shared *active* community. `communityVisibility` (adds `no_one`) hides `community.*` activity. Restricted viewers get an empty page, not an error; the owner always sees everything; a blocked viewer gets 404.
+**Decision:** `domain/privacy/audience.ts`. `postsVisibility` (`everyone` | `communities`) gates a user's posts on their profile, the same posts in search and their activity timeline; `communities` means both users are *active* members of at least one shared community. `communityVisibility` (adds `no_one`) hides `community.*` activity. Restricted viewers get an empty page, not an error; the owner always sees everything; a blocked viewer gets 404.
 
 **Reasoning/alternatives:** applying the rule inside the shared post-visibility predicate would also cover feeds, direct reads and engagement, but changes delivery and ranking everywhere; it is a one-line follow-up if wanted. `contactVisibility` has no surface (email/phone are never returned to other users).
 
-**Consequences:** a user restricted to "connections" can still appear in discovery feeds, and a public post can be opened by id. The Privacy screen says so.
+**Update (Nov 2026):** connections were removed with the move to Jobs + Work, so the `connections` audience and the "accepted connection" path are gone.
 
-## D9 — AWS topology and deployment path
+**Consequences:** a user restricted to "communities" can still appear in discovery feeds, and a public post can be opened by id. The Privacy screen says so.
 
-**Status:** staging applied and released through the pipeline (16 Oct 2026); production written, validated and not applied (it shares the staging account under `hatch-prod-*` names).
+## D9 — AWS topology and deployment path (historical)
 
-**Decision:** CloudFront serves the SPA from private S3 and routes `/api/*` and `/socket.io/*` to the ALB (same-origin, no CORS); ECS Fargate runs `api`, `worker`, `ai` and a one-shot `migrate`; RDS PostgreSQL 16 (pooled-by-Prisma + direct URLs; Neon was replaced to keep everything in AWS), two ElastiCache groups, S3 + CloudFront for media. AWS CodeBuild + CodePipeline (`modules/cicd`; GitHub Actions was dropped on 16 Oct 2026) runs CI on pull requests and, on pushes to `main` (staging) or `v*` tags (production), CI → manual approval → build/push `:<sha>` images, migrate, roll with the circuit breaker, then sync the web bundle. Workers autoscale on backlog per task (CloudWatch EMF) and CPU; alarms feed one SNS topic. Queue durability: ElastiCache + failover notifications + outbox replay now; MemoryDB only if failovers prove costly (it is cluster-mode only and needs a BullMQ cluster connection and hash-tagged prefix first). *(Archived 25 Oct 2026: the Terraform lives under the git tag `aws-infra-archive-2026-10-25` and nothing is deployed.)*
+**Status:** superseded. Staging and production ran on AWS from 15 to 25 Oct 2026 and were destroyed on 25 Oct 2026. The Terraform and runbook live only in git (tag `aws-infra-archive-2026-10-25`).
 
-**Reasoning/alternatives:** one image for api/worker/migrate keeps deploys atomic. RDS/Aurora and a dedicated vector store were not chosen at this scale; the two-URL DB pattern keeps a later switch code-free.
-
-**Consequences:** the AWS code was later removed from the tree (git tag `aws-infra-archive-2026-10-25`); the project is back in development with no deployment.
+**Current decision:** local-first. The target is the app running on the Docker Compose stack (`scripts/stack/stack.mjs`); there is no cloud deployment, hosted CI or deployment pipeline, and no cloud work happens without the owner's approval. If a deployment is planned again it needs a new decision; the archived design is a starting point, not an approval.
 
 ## D10 — Module boundaries and data ownership in the backend
 
-**Status:** decided 17 Oct 2026; cleanup in progress (see [ARCHITECTURE.md](architecture/ARCHITECTURE.md)).
+**Status:** decided 17 Oct 2026; folder split done 9 Dec 2026 (see [ARCHITECTURE.md](architecture/ARCHITECTURE.md) and [CODE-MAP](architecture/CODE-MAP.md)).
 
-**Decision:** feature modules depend on each other only through their barrels, without cycles; `lib/` holds infrastructure only; every Prisma model has one owning module that writes it; services throw domain errors with stable codes that the global filter maps to the same HTTP statuses as today. The module map is generated from the code and checked in CI.
+**Decision:** feature modules depend on each other only through their barrels, without cycles; `src/infra/` holds technical plumbing and `src/domain/` holds shared business rules (the old `lib/` folder was split into these two), and neither imports a feature module; every Prisma model has one owning module that writes it; services throw domain errors with stable codes that the global filter maps to the same HTTP statuses as today. The module map is generated from the code and checked in CI.
 
 **Reasoning/alternatives:** a repository layer over Prisma was considered and rejected (it duplicates Prisma's typed client without adding a boundary); enforcing ownership per module gives the boundary without the indirection. Splitting into separate services was rejected at this scale.
 
-**Consequences:** domain folders move out of `lib/` one PR at a time; cross-module writes move behind owner services or domain events; behaviour and the API stay unchanged.
+**Consequences:** cross-module writes move behind owner services or domain events; behaviour and the API stay unchanged.
 
 ## D11 — Login identities and Google account linking
 
@@ -132,16 +130,28 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Consequences:** one person, one account across providers; adding Apple later is another provider value, not another column.
 
+## D12 — Work evidence from GitHub, submitted and verified once
+
+**Status:** implemented 8 Dec 2026 (owner decision).
+
+**Context:** uploaded PDF/PPTX files were weak evidence and easy to fake; re-verifying a changing repository made results unstable and costly.
+
+**Decision:** work evidence comes from GitHub (a GitHub App, repositories the user chooses) or links. Uploaded PDF/PPTX files are no longer a verification source, and their code paths are removed. A GitHub project is submitted once: the server locks the commit SHA at publish and it never changes; a newer commit needs a new work. It is verified once at that commit with the author's token (private repos work). A finished result is final; only a failed run may retry. Each user has `FREE_PROJECT_LIMIT` free submissions (default 3; deleted works still count); payments are deferred. GitHub tokens are encrypted and never returned, exported or logged.
+
+**Reasoning/alternatives:** a locked commit makes the result reproducible and the company's evidence package trustworthy. Re-verification on every push and file uploads were rejected.
+
+**Consequences:** a GitHub App must be configured for real submissions (`services/api/.env.github`). Native GitHub connect on mobile and webhooks are not built.
+
 ## Open decisions
 
-Low priority; none blocks a staging deploy.
+Low priority. More open decisions on verification and the AI interview are listed in `.local/improve/PLAN.md`.
 
 | Decision | Options | Recommendation |
 |---|---|---|
 | Private-community preview | hide description and exclude from search unless invited · hide entirely · leave as is | hide description, exclude from search for non-members |
 | Tap targets under 44 px | invisible hit-area padding · keep Figma sizes · enlarge visuals | hit-area padding (no visual change; WCAG 2.2 AA already passes) |
 | Ranking / verification caches | cache ranked work feed per viewer for 45 s · cache verification by content hash · defer | defer until a production-size load test shows pressure |
-| Privacy audience on feeds | apply `postsVisibility` inside `postVisibilityPredicate` · keep profile-only | decide with product; one-line change that alters discovery |
+| Privacy audience on the works feed | apply `postsVisibility` inside `postVisibilityPredicate` · keep profile-only | decide with product; one-line change that alters discovery |
 
 ## Historical choices now superseded
 
@@ -151,8 +161,10 @@ Low priority; none blocks a staging deploy.
 | Removed nested Expo means no mobile client | Root `apps/mobile/` is the current Expo app |
 | Web auth deferred / Clerk required | Real email/OTP/reset and optional Google with local JWT/SQL sessions |
 | Stateless single-admin JWTs with no session controls | SQL-backed sessions and revocation are implemented |
-| Nested CI/deploy workflows run from repository root | All workflows now live in the root `.github/` (`ci`, `cd`, `design-system`); the nested copies were removed |
+| Nested CI/deploy workflows run from repository root | No hosted workflows remain; `scripts/ci/local.sh` is the CI, run by hand or as a pre-push hook |
 | Browser must appear in a phone frame | User requested responsive desktop layout; current shell is fluid |
-| Written AWS/DR plans imply deployed capacity/backups | Infrastructure source and planned drills are not deployment evidence; a local backup-restore drill passed; staging is applied (15 Oct 2026) but undrilled, and production is unapplied |
+| Written AWS/DR plans imply deployed capacity/backups | AWS was destroyed on 25 Oct 2026 and nothing is deployed (D9); a local backup-restore drill passed on 12 Oct |
 | Stateless 30-day tokens | 7-day sliding sessions (D3) |
 | Privacy visibility settings exist | Enforced on profile, timeline and search (D8) |
+| Social network with feed, connections, messaging and events | Jobs + Work product; those features were removed in Nov 2026 (see [PRD](PRD.md)) |
+| PDF/PPTX uploads as work evidence | GitHub or links only (D12) |

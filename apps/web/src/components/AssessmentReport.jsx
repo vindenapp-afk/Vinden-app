@@ -6,7 +6,7 @@ function Dimension({ d, detailed }) {
     <Box py="2" style={{ borderBottom: '1px solid var(--gray-4)' }}>
       <Flex align="center" justify="between" gap="2">
         <Text size="2">{d.label}</Text>
-        <Badge color={d.assessed ? 'indigo' : 'gray'} variant="soft">{dimensionScoreLabel(d)}</Badge>
+        <Badge color={d.assessed ? 'indigo' : 'gray'} variant="soft">{dimensionScoreLabel(d)}{d.assessed && d.score != null ? '/100' : ''}</Badge>
       </Flex>
       {detailed && d.sources?.length > 0 && (
         <Text size="1" color="gray" style={{ display: 'block' }}>

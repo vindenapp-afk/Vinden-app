@@ -15,6 +15,7 @@ import { setStringAsync } from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
 import WorkOwnerActions from "./WorkOwnerActions";
 import WorkComments from "./WorkComments";
+import InterviewEntry from "./InterviewEntry";
 import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";
 import { useAuth } from "../../state/AuthProvider";
@@ -325,6 +326,7 @@ function WorkView({ id }: { id: string }) {
               />
             </View>
           ) : null}
+          {own && w.submission ? <InterviewEntry id={id} /> : null}
           {!own && w.myVouchedSkills.length ? (
             <View style={{ gap: 8 }}>
               <Label>Your vouches</Label>

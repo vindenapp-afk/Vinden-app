@@ -4,6 +4,8 @@ import { Box, Text, IconButton, Button, Badge, Tag, Avatar } from '../../ui'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import { useApplication, useApplicationActions } from '../../services/recruiting.hooks'
 import { APPLICATION_ACTIONS, statusMeta, interviewTimeLabel } from '../../services/recruiting'
+import { mapEvidence } from '../../services/evidence'
+import EvidencePackage from '../evidence/EvidencePackage'
 
 function dateRange(a?: string, b?: string, current?: boolean) {
   const f = (d?: string) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '')
@@ -65,6 +67,12 @@ function Body({ companyId, jobId, applicationId }: { companyId: string; jobId: s
           </Box>
         </Box>
       ) : null}
+
+      <EvidencePackage evidence={mapEvidence(data.evidence)} />
+
+      <Text variant="caption" color="textMuted">
+        From the candidate&apos;s live profile: self-reported and not verified, unlike the evidence above.
+      </Text>
 
       {p.about ? (
         <Box gap={2}>

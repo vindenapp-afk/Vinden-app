@@ -163,6 +163,18 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Consequences:** the report version is `assessment-v2`. Reports already stored keep their old fields and are not regenerated; older interviews have no end reason and show none. The consent disclosure text is unchanged, so no new consent version is needed.
 
+## D16: Evidence and its access log cannot be removed by accident; comment like counts
+
+**Status:** implemented 11 Dec 2026 (owner decisions #10 and #11 from `.local/improve/PLAN.md`, option A each).
+
+**Context:** a trigger refused UPDATE on `application_evidence` but not DELETE, and `evidence_access_log` hung off the snapshot with `ON DELETE CASCADE`, so the account purge (or any hard delete or manual SQL) also erased the company's record of who opened the evidence. Separately, `comments.like_count` existed in the database and was kept up to date by the counters worker, but the Prisma model lacked it, so the API never returned it and every comment showed 0 likes.
+
+**Decision:**
+- *Evidence (#10, A).* The access log is append-only (a trigger refuses UPDATE and DELETE). It now references `job_applications` instead of the snapshot, so it outlives a purged snapshot; it holds ids and a time only. A snapshot can still not be updated, and can be deleted only inside the account purge, which sets the transaction-local flag `app.evidence_purge`; anywhere else a trigger refuses the delete. Both foreign keys to `job_applications` are `RESTRICT`, so a hard delete of an application with evidence or a log fails instead of cascading.
+- *Like counts (#11, A).* `Comment.likeCount` is mapped to the existing column; no migration was needed for it.
+
+**Consequences:** the privacy default is unchanged: the candidate's evidence goes with their account. The company keeps only the fact that it viewed an application. How long the company's copy is kept is still open (decision #13). A dev reseed (`prisma/seed.ts`) that tries to delete a seeded application with evidence now fails loudly instead of cascading.
+
 ## Open decisions
 
 Low priority. More open decisions on verification and the AI interview are listed in `.local/improve/PLAN.md`.

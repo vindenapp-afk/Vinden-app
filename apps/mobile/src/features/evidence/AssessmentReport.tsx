@@ -1,5 +1,6 @@
 import { Box, Text, Badge } from '../../ui'
-import { ROLE_FAMILY_LABELS, dimensionScoreLabel } from '../../services/assessment'
+import { ROLE_FAMILY_LABELS, dimensionScoreLabel, ownershipBandLabel } from '../../services/assessment'
+import { interviewEndLabel } from '../../services/interview'
 
 function Dimension({ d, detailed }: { d: any; detailed: boolean }) {
   const scored = d.assessed && d.score != null
@@ -14,6 +15,7 @@ function Dimension({ d, detailed }: { d: any; detailed: boolean }) {
           {d.sources.map((s: any) => `${s.source} ${s.score}`).join(' · ')} · confidence {Math.round((d.confidence ?? 0) * 100)}%
         </Text>
       ) : null}
+      {ownershipBandLabel(d) ? <Text variant="caption">{ownershipBandLabel(d)}</Text> : null}
       {d.limitation ? <Text variant="caption" color="textMuted">{d.limitation}</Text> : null}
       {detailed && d.evidence?.length > 0 ? (
         <Text variant="caption" color="textMuted">{d.evidence.join(' · ')}</Text>
@@ -47,6 +49,9 @@ export default function AssessmentReport({ report, detailed = false }: { report:
               )}% of that track's weights (assessed dimensions only).`
             : ''}
         </Text>
+      ) : null}
+      {interviewEndLabel(report.interview) ? (
+        <Text variant="caption" color="textMuted">Interview: {interviewEndLabel(report.interview)}</Text>
       ) : null}
       {(report.dimensions ?? []).map((d: any) => (
         <Dimension key={d.key} d={d} detailed={detailed} />

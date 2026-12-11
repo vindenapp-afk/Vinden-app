@@ -150,6 +150,19 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Consequences:** only new verification runs and new interview answers change; finished results keep their stored scores. A turn with no usable scores still counts toward the interview's turn-based confidence.
 
+## D15: Interview time limit stated, sandbox failures not scored, honest report labels
+
+**Status:** implemented 11 Dec 2026 (owner decisions #6, #7 and #8 from `.local/improve/PLAN.md`, option A each).
+
+**Context:** the interview screen said "you can leave and come back", but the 30-minute limit counts from the start and keeps running, and a finished interview did not say why it ended. A sandbox run whose dependency install failed, or whose tests hit the time limit, scored functional correctness 0, although it says nothing about the code. The report called `workScore` "Code quality" although no code review happens, and the repository side of ownership was the 0.6-capped score rescaled to 0 to 100, which read as more precise than it is.
+
+**Decision:**
+- *Interview time (#6, A).* The 30-minute wall clock stays. The start screen says it takes about 30 minutes and the clock keeps running if you leave; the interview shows the time left (`endsAt` in the session view). `ai_interview_sessions.end_reason` records why it ended: `question_limit`, `time_limit`, `interviewer_done`, `budget` or `idle`. The interview screen and the assessment report show it.
+- *Sandbox (#7, A).* A failed dependency install or a test run that timed out makes functional correctness "Not assessed" with the reason, not 0. Tests that ran and failed still score.
+- *Report labels (#8, A).* "Code quality" is renamed "Project depth & completeness", with a note that it is not a code review. Repository ownership is a band beside the interview score: Strong (the connected GitHub account matched and authored most commits), Moderate (some account, email or name match), Weak (no match). The ownership score is the interview score only; a Weak band with a high interview score, or a Strong band with a low one, is flagged as a disagreement.
+
+**Consequences:** the report version is `assessment-v2`. Reports already stored keep their old fields and are not regenerated; older interviews have no end reason and show none. The consent disclosure text is unchanged, so no new consent version is needed.
+
 ## Open decisions
 
 Low priority. More open decisions on verification and the AI interview are listed in `.local/improve/PLAN.md`.

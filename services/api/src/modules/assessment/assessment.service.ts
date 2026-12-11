@@ -10,6 +10,7 @@ import {
   candidateView,
   InterviewTurnInput,
   SandboxInput,
+  InterviewEndReason,
 } from '../../domain/assessment';
 
 type Signal = { code?: string; message?: string };
@@ -85,6 +86,11 @@ export class AssessmentService {
       sandbox: await this.sandboxResult(session.postId),
       commitSha: post?.workSubmission?.commitSha ?? null,
       sessionId: session.id,
+      interviewEnd: {
+        reason: (session.endReason ?? null) as InterviewEndReason | null,
+        answered: session.turns.filter((t) => t.status === 'evaluated').length,
+        maxQuestions: session.maxQuestions,
+      },
     });
 
     try {
@@ -155,6 +161,7 @@ export class AssessmentService {
       buildOk: run.buildOk ?? false,
       testsPassed: run.testsPassed ?? 0,
       testsFailed: run.testsFailed ?? 0,
+      timedOut: run.timedOut ?? false,
       logExcerpt: run.logExcerpt ?? '',
     };
   }

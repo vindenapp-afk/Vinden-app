@@ -75,7 +75,7 @@ export async function sweepAbandonedInterviews(
        AND s.last_activity_at < ${idleCutoff}`;
   const abandoned = await db.$executeRaw`
     UPDATE ai_interview_sessions
-       SET status = 'abandoned', reserved_paise = 0, completed_at = ${now}
+       SET status = 'abandoned', end_reason = 'idle', reserved_paise = 0, completed_at = ${now}
      WHERE status = 'in_progress'
        AND last_activity_at < ${idleCutoff}`;
   return { abandoned, reservations };

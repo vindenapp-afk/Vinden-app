@@ -6,13 +6,32 @@ import PhoneShell from '../../components/PhoneShell.jsx'
 import {
   INTERVIEW_DISCLOSURE,
   INTERVIEW_DISCLOSURE_POINTS,
+  INTERVIEW_INTRO,
   ROLE_FAMILIES,
+  interviewEndLabel,
   interviewStatusLabel,
+  interviewTimeLeft,
 } from '../../services/interview.js'
 import { useInterview, useInterviewActions } from '../../services/interview.hooks.js'
 import { goBack } from '../../utils/goBack.js'
 
 const MAX_ANSWER = 4000
+
+/** Re-renders every 30 s so the time-left line stays current. */
+function useTimeLeft(endsAt) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!endsAt) return undefined
+    const t = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(t)
+  }, [endsAt])
+  return interviewTimeLeft(endsAt, now)
+}
+
+function TimeLeft({ endsAt }) {
+  const line = useTimeLeft(endsAt)
+  return line ? <Text size="1" color="gray" role="timer">{line}</Text> : null
+}
 
 function StartPanel({ postId }) {
   const { start } = useInterviewActions(postId)
@@ -21,8 +40,7 @@ function StartPanel({ postId }) {
   return (
     <Flex direction="column" gap="4">
       <Text size="2" color="gray">
-        A short AI interview about this project. Questions come from what verification found in your repository at the submitted commit.
-        You can leave and come back: it resumes at the current question.
+        {INTERVIEW_INTRO}
       </Text>
       <Box>
         <Text size="2" weight="bold" style={{ display: 'block', marginBottom: 8 }}>Role you are targeting</Text>
@@ -123,6 +141,11 @@ function Body({ postId }) {
     )
   }
   if (!session) return <StartPanel postId={postId} />
+  const endLine = interviewEndLabel({
+    reason: session.endReason,
+    answered: session.history.length,
+    maxQuestions: session.maxQuestions,
+  })
   return (
     <Flex direction="column" gap="4">
       <Flex align="center" gap="2">
@@ -131,12 +154,14 @@ function Body({ postId }) {
         </Badge>
         <Text size="1" color="gray">{session.history.length} answered</Text>
       </Flex>
+      {session.status === 'in_progress' && <TimeLeft endsAt={session.endsAt} />}
       {session.status === 'in_progress' && session.current && <QuestionPanel postId={postId} session={session} />}
       {session.status === 'in_progress' && !session.current && (
         <Text size="2" color="gray" role="status">Preparing the next question… this page updates by itself.</Text>
       )}
       {session.status !== 'in_progress' && (
         <Flex direction="column" gap="2" align="start" role="status">
+          {endLine && <Text size="2" weight="bold">{endLine}</Text>}
           <Text size="2" color="gray">
             {session.status === 'completed'
               ? 'Interview complete. Your assessment report is on the work page.'

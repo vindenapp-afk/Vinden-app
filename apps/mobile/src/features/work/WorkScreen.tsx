@@ -235,6 +235,7 @@ export default function WorkScreen() {
         ))}
         <View style={{ flex: 1 }} />
         <Pressable
+          hitSlop={11}
           accessibilityRole="button"
           accessibilityLabel="Search work"
           onPress={() => setShowSearch((v) => !v)}

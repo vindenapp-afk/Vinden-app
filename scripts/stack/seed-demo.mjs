@@ -115,7 +115,15 @@ async function account(role, firstName, lastName) {
 
 // A one-page PDF for the resume upload (resumes still accept PDF).
 function resumePdf(name) {
-  const text = `BT /F1 11 Tf 60 740 Td (${name} - Backend Engineer - TypeScript, PostgreSQL, Redis) Tj ET`
+  // The parser needs at least 200 characters of text (MIN_TEXT_CHARS in the AI service).
+  const lines = [
+    `${name} - Backend Engineer`,
+    'Skills: TypeScript, Node.js, PostgreSQL, Redis, Docker, React, REST APIs',
+    'Experience: 3 years building backend services and data pipelines',
+    'Built a job matching service with Node.js and PostgreSQL full text search',
+    'Education: B.Tech Computer Science',
+  ]
+  const text = 'BT /F1 11 Tf 60 740 Td 14 TL ' + lines.map((l) => `(${l}) Tj T*`).join(' ') + ' ET'
   const objs = [
     '<</Type/Catalog/Pages 2 0 R>>',
     '<</Type/Pages/Kids[3 0 R]/Count 1>>',

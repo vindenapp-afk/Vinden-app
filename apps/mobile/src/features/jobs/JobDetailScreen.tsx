@@ -6,6 +6,7 @@ import { QueryBoundary } from "../../components/QueryBoundary";
 import { BottomSheet } from "../../components/BottomSheet";
 import { useJob, useJobActions } from "../../services/jobs.hooks";
 import { isResumeRequired } from "../../services/jobs";
+import { useApplyPreview } from "../../services/evidence.hooks";
 import { CircleAvatar } from "../home/homeUi";
 import {
   C,
@@ -266,7 +267,7 @@ function JobView({ id }: { id: string }) {
           {sheet === "apply" ? (
             <>
               <Label size={20}>Apply for {job.title}</Label>
-              <Copy muted>Your uploaded résumé will be included.</Copy>
+              <ApplyPreview open={sheet === "apply"} />
               <Field
                 accessibilityLabel="Cover letter"
                 placeholder="Cover letter (optional)"
@@ -373,6 +374,49 @@ function JobView({ id }: { id: string }) {
           )}
         </ScrollView>
       </BottomSheet>
+    </View>
+  );
+}
+/** Before applying: exactly what the company will receive (dry run). */
+function ApplyPreview({ open }: { open: boolean }) {
+  const { data, isPending, isError, refetch } = useApplyPreview(open);
+  if (isPending) return <Copy muted>Checking what will be shared…</Copy>;
+  if (isError || !data)
+    return (
+      <View style={{ gap: 8, alignItems: "flex-start" }}>
+        <Copy muted>Could not load the preview.</Copy>
+        <JobButton label="Try again" tone="gray" onPress={() => refetch()} />
+      </View>
+    );
+  const works = data.evidence?.works ?? [];
+  return (
+    <View style={{ gap: 6 }}>
+      <Copy>The company will receive:</Copy>
+      <Copy>
+        •{" "}
+        {data.hasResume
+          ? "Your résumé"
+          : "Your résumé (none on file yet: add one in job preferences first)"}
+      </Copy>
+      <Copy>• Your profile (name, headline, experience)</Copy>
+      {works.length === 0 ? (
+        <Copy muted>• No verified works yet, so no work evidence.</Copy>
+      ) : (
+        works.map((w) => (
+          <Copy key={w.postId}>
+            • {w.title}
+            {w.repo ? ` (${w.repo}${w.shortSha ? ` @ ${w.shortSha}` : ""})` : ""}
+            {w.confidence != null ? `: verification ${w.confidence}/100` : ""}
+            {w.assessment
+              ? ", with the full assessment report including short excerpts of your interview answers"
+              : ""}
+          </Copy>
+        ))
+      )}
+      <Copy muted>
+        This package is frozen when you apply: later changes to your works do
+        not update it. You can review it any time under Applied jobs.
+      </Copy>
     </View>
   );
 }

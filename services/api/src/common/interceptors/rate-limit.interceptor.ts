@@ -12,6 +12,7 @@ import { Request, Response } from 'express';
 import { SlidingWindowRateLimiter } from '../../infra/redis/rate-limiter';
 import { DomainException } from '../exceptions/domain.exception';
 import { createHash } from 'node:crypto';
+import { VERIFICATION_DAILY_LIMIT } from '../../domain/verification/daily-limit';
 
 const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   default: { limit: 100, windowMs: 60_000 },
@@ -20,7 +21,8 @@ const RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   vouch: { limit: 10, windowMs: 86_400_000 }, // spec §17.1 — 10 vouches/day
   engagement: { limit: 240, windowMs: 60_000 }, // views + link-clicks
   // Vinden V1: verification triggers are LLM-cost-bounded (§0-12) — 5/day.
-  verification: { limit: 5, windowMs: 86_400_000 },
+  // Shared with the automatic run after a work edit (domain/verification/daily-limit).
+  verification: VERIFICATION_DAILY_LIMIT,
   // GitHub connect/complete: each start writes a state key and calls GitHub.
   github: { limit: 20, windowMs: 3_600_000 },
   // AI interview start/answer: each call reaches paid providers.

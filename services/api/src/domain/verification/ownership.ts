@@ -1,9 +1,11 @@
 /**
  * Vinden V1 (§0-2/§0-7) — pure ownership evidence matcher. The sidecar returns
- * RAW public evidence; Nest matches it here against the Hatch profile's
- * name/email. No account identifiers, no login concepts, ever — which is
- * exactly why the score is hard-capped at OWNERSHIP_CAP (0.6): heuristic
- * signals are spoofable and the cap says so honestly.
+ * RAW evidence; Nest matches it here against the Hatch profile's name/email
+ * and, for GitHub submissions, the author's connected GitHub login. Name and
+ * email signals are spoofable, which is why the score is hard-capped at
+ * OWNERSHIP_CAP (0.6). The GitHub account arm is not: GitHub links a commit to
+ * an account by a verified email, so it carries the largest weight
+ * (owner decision #1).
  *
  * Deterministic and golden-testable: case/diacritic-normalized comparisons,
  * token-set name matching (subset ⇒ match, so "Harsh" vs "Harsh Jha" passes —
@@ -22,6 +24,14 @@ export interface GithubOwnershipEvidence {
   ownerPublicEmail: string | null;
   commitAuthors: { name: string; email: string; commits: number }[];
   commitCountSampled: number;
+  /** The author's connected GitHub login; null for legacy runs without a submission. */
+  connectedLogin?: string | null;
+  /** The repository owner's login (user or organization). */
+  ownerLogin?: string | null;
+  /** GitHub accounts GitHub linked to the sampled commits. */
+  commitAccounts?: { login: string; commits: number }[];
+  /** Commits in that sample, linked to an account or not. */
+  commitAccountsSampled?: number;
 }
 
 export interface GdriveOwnershipEvidence {
@@ -92,8 +102,9 @@ export interface OwnershipResult {
 
 // Weight tables (exported for golden specs / suggestions copy).
 export const GITHUB_OWNERSHIP_WEIGHTS = {
-  emailMatch: 0.35, // Hatch email == commit author email OR owner public email
-  nameMatch: 0.15, // fuzzy vs commit author names / owner display name
+  githubAccount: 0.3, // the connected GitHub account authored sampled commits
+  emailMatch: 0.15, // Hatch email == commit author email OR owner public email
+  nameMatch: 0.05, // fuzzy vs commit author names / owner display name
   majorityCommitter: 0.1, // matched author ≥50% of sampled commits
 } as const;
 
@@ -199,7 +210,25 @@ function matchGithub(user: HatchUserIdentity, ev: GithubOwnershipEvidence): Owne
 
   const userEmail = normalizeEmail(user.email);
 
-  // Email arm (+0.35): commit author email or owner public email.
+  // Account arm (+0.30): the connected GitHub login authored sampled commits.
+  // Only checked when a login is known (submissions); legacy runs skip it.
+  const login = (ev.connectedLogin ?? '').trim().toLowerCase();
+  const account = login
+    ? (ev.commitAccounts ?? []).find((a) => a.login.toLowerCase() === login)
+    : undefined;
+  if (account) {
+    score += GITHUB_OWNERSHIP_WEIGHTS.githubAccount;
+    matched.push('github_account');
+  } else if (login) {
+    unmatched.push('github_account');
+    if ((ev.ownerLogin ?? '').toLowerCase() === login) {
+      // Owning the repository is not authorship: a stranger's history can be
+      // pushed into a new repository under your account.
+      unmatched.push('github_owner_only');
+    }
+  }
+
+  // Email arm (+0.15): commit author email or owner public email.
   const emailAuthor = userEmail
     ? ev.commitAuthors.find((a) => normalizeEmail(a.email) === userEmail)
     : undefined;
@@ -211,7 +240,7 @@ function matchGithub(user: HatchUserIdentity, ev: GithubOwnershipEvidence): Owne
     unmatched.push('author_email');
   }
 
-  // Name arm (+0.15): commit author names or the owner's public display name.
+  // Name arm (+0.05): commit author names or the owner's public display name.
   const nameAuthor = ev.commitAuthors.find(
     (a) => tokenSetRatio(user.name, a.name) >= NAME_MATCH_THRESHOLD,
   );
@@ -223,13 +252,18 @@ function matchGithub(user: HatchUserIdentity, ev: GithubOwnershipEvidence): Owne
     unmatched.push('author_name');
   }
 
-  // Majority arm (+0.10): the matched author accounts for ≥50% of sampled commits.
+  // Majority arm (+0.10): the matched author accounts for ≥50% of sampled
+  // commits. The account match is preferred: it cannot be spoofed.
   const matchedAuthor = emailAuthor ?? nameAuthor;
-  if (
-    matchedAuthor &&
+  const accountMajority =
+    !!account &&
+    (ev.commitAccountsSampled ?? 0) > 0 &&
+    account.commits / (ev.commitAccountsSampled ?? 1) >= 0.5;
+  const authorMajority =
+    !!matchedAuthor &&
     ev.commitCountSampled > 0 &&
-    matchedAuthor.commits / ev.commitCountSampled >= 0.5
-  ) {
+    matchedAuthor.commits / ev.commitCountSampled >= 0.5;
+  if (account ? accountMajority : authorMajority) {
     score += GITHUB_OWNERSHIP_WEIGHTS.majorityCommitter;
     matched.push('majority_committer');
   } else {

@@ -22,11 +22,18 @@ DOCX_TYPES = {
 def extract_text(data: bytes, content_type: str) -> str:
     ct = (content_type or "").split(";")[0].strip().lower()
     if ct in PDF_TYPES:
-        text = _extract_pdf(data)
+        reader = _extract_pdf
     elif ct in DOCX_TYPES:
-        text = _extract_docx(data)
+        reader = _extract_docx
     else:
         raise UnsupportedFormat(ct or "unknown")
+
+    try:
+        text = reader(data)
+    except Exception as exc:
+        # A corrupt or truncated file is the user's file problem, not an outage:
+        # answer like an empty document so the worker does not retry it.
+        raise NoExtractableText() from exc
 
     text = text.strip()
     if len(text) < MIN_TEXT_CHARS:

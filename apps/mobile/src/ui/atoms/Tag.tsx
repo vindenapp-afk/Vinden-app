@@ -52,7 +52,8 @@ export function Tag({ children, size = 'md', selected = false, onPress }: TagPro
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={4}
+      // Vertical padding up to a 44 px touch area; the visual size is unchanged.
+      hitSlop={{ top: Math.ceil((44 - HEIGHT[size]) / 2), bottom: Math.ceil((44 - HEIGHT[size]) / 2), left: 4, right: 4 }}
       accessibilityRole="button"
       accessibilityLabel={children}
       accessibilityState={{ selected }}

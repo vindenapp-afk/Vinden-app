@@ -17,6 +17,7 @@ import {
   COMPLEXITY_SCORES,
   PDF_SUBSTANTIAL_PAGES,
   RECENT_PUSH_DAYS,
+  VERIFIED_THRESHOLD,
 } from './constants';
 import { OwnershipResult } from './ownership';
 
@@ -55,13 +56,16 @@ export interface SidecarGithubSource {
   homepage: string | null;
   license: string | null;
   default_branch: string;
-  owner: { display_name: string | null; public_email: string | null };
+  owner: { display_name: string | null; public_email: string | null; login?: string | null };
   readme_present: boolean;
   manifests: string[];
   languages: Record<string, number>;
   commit_count_sampled: number;
   commit_authors: SidecarCommitAuthor[];
   commit_log: SidecarCommitLogEntry[];
+  /** GitHub accounts linked to the sampled commits (commits API page). */
+  commit_accounts?: { login: string; commits: number }[];
+  commit_accounts_sampled?: number;
   clone_ok: boolean;
 }
 
@@ -238,7 +242,11 @@ export function scoreGithub(
   // Source sub-score: exists (0.6) + not-fork (+0.2) + not-archived (+0.1) + license/readme (+0.1).
   let sourceScore = src.exists ? 0.6 : 0;
   if (!src.is_fork) sourceScore += 0.2;
-  else concerns.push(sig('repository_is_fork', 'The repository is a fork, not an original'));
+  else {
+    concerns.push(
+      sig('repository_is_fork', 'The repository is a fork, not an original, so it is not verified'),
+    );
+  }
   if (!src.archived) sourceScore += 0.1;
   else concerns.push(sig('repository_archived', 'The repository is archived'));
   if (src.license || src.readme_present) sourceScore += 0.1;
@@ -261,7 +269,22 @@ export function scoreGithub(
 
   applyOwnershipSignals(ownership, strong, weak, 'github');
 
-  const confidence = combineConfidence(sourceScore, ownership.score, activity);
+  let confidence = combineConfidence(sourceScore, ownership.score, activity);
+  // Owner decision #1: a fork, or a submission whose connected GitHub account
+  // authored none of the sampled commits, is never verified, whatever the
+  // spoofable name/email signals say.
+  const notAuthor = ownership.unmatched.includes('github_account');
+  if (src.is_fork || notAuthor) {
+    confidence = Math.min(confidence, VERIFIED_THRESHOLD - 1);
+  }
+  if (notAuthor) {
+    concerns.push(
+      sig(
+        'github_account_not_author',
+        'Your connected GitHub account did not author the sampled commits, so the work is not verified',
+      ),
+    );
+  }
 
   // Work Score: complexity map ⊕ completeness quarters.
   const complexityScore = COMPLEXITY_SCORES[payload.complexity.level] ?? COMPLEXITY_SCORES.basic;
@@ -722,6 +745,23 @@ const OWNERSHIP_SIGNAL_COPY: Record<
   string,
   { matched: [string, string]; unmatched: [string, string] }
 > = {
+  github_account: {
+    matched: [
+      'github_account_matched',
+      'Sampled commits are linked to your connected GitHub account',
+    ],
+    unmatched: [
+      'github_account_not_matched',
+      'No sampled commit is linked to your connected GitHub account',
+    ],
+  },
+  github_owner_only: {
+    matched: ['github_owner_only', ''],
+    unmatched: [
+      'github_owner_only',
+      'Your account owns the repository, but the sampled commits were written by other accounts',
+    ],
+  },
   author_email: {
     matched: ['email_matched', 'A commit author email matches your Hatch account email'],
     unmatched: [
@@ -815,7 +855,7 @@ function applyOwnershipSignals(
   ownership: OwnershipResult,
   strong: Signal[],
   weak: Signal[],
-  _kind: 'github' | 'pdf',
+  kind: 'github' | 'pdf',
 ): void {
   for (const code of ownership.matched) {
     const copy = OWNERSHIP_SIGNAL_COPY[code];
@@ -826,10 +866,14 @@ function applyOwnershipSignals(
     if (copy) weak.push(sig(copy.unmatched[0], copy.unmatched[1]));
   }
   // The cap is self-explaining (§0-2): every report says ownership is heuristic.
+  const accountChecked =
+    ownership.matched.includes('github_account') || ownership.unmatched.includes('github_account');
   weak.push(
     sig(
       'ownership_heuristic',
-      'Ownership estimated from public name/email signals only (no account linking) — capped',
+      kind === 'github' && accountChecked
+        ? 'Ownership checked against your connected GitHub account plus name/email signals — capped'
+        : 'Ownership estimated from public name/email signals only (no account linking) — capped',
     ),
   );
 }

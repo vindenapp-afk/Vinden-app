@@ -92,6 +92,7 @@ function CommunitiesView() {
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Pressable
+            hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Search communities"
             onPress={() => setSearchOpen(!searchOpen)}

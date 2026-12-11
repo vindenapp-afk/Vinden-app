@@ -68,6 +68,7 @@ export function ReadMore({
       </Text>
       {text.length > 180 ? (
         <Pressable
+          hitSlop={{ top: 12, bottom: 12 }}
           accessibilityRole="button"
           accessibilityLabel={expanded ? "Read less" : "Read more"}
           onPress={() => setExpanded(!expanded)}

@@ -10,6 +10,12 @@ import { EventDispatcher } from '../infra/queue/event-dispatcher.service';
 import { createDomainEvent } from '../infra/events/event-factory';
 import { IdempotentEventHandler } from '../infra/queue/idempotent-handler';
 import { matchOwnership, OwnershipEvidence } from '../domain/verification/ownership';
+import { SlidingWindowRateLimiter } from '../infra/redis/rate-limiter';
+import {
+  VERIFICATION_DAILY_LIMIT,
+  VERIFICATION_LIMIT_REASON,
+  verificationLimitKey,
+} from '../domain/verification/daily-limit';
 import {
   DribbbleVerifyPayload,
   GdriveVerifyPayload,
@@ -63,12 +69,15 @@ const VERIFIED_SKILL_MIN_SCORE = 61;
 // configuration errors and rejected requests fail at once (UnrecoverableError),
 // invalid model output gets one retry, transient ones ride BullMQ retries
 // (3 attempts, exponential backoff or Retry-After) → onFailed marks `failed`.
+//
+// `repo_not_accessible` and `download_failed` are deliberately NOT here: an
+// outage or a lost access grant says nothing about the work, so the run ends
+// `failed` (the author may request verification again) instead of a final
+// `unverifiable` that would burn a one-time submission (owner decision #3).
 const UNVERIFIABLE_REASONS = new Set([
   'invalid_repo_url',
-  'repo_not_accessible',
   'unsupported_format',
   'no_extractable_text',
-  'download_failed',
   'file_too_large',
   'invalid_gdrive_url',
   'file_not_accessible', // Google doc not link-shared
@@ -122,6 +131,7 @@ export class VerificationWorker extends IdempotentEventHandler {
     private config: HatchConfigService,
     private dispatcher: EventDispatcher,
     private github: GithubService,
+    private rateLimiter: SlidingWindowRateLimiter,
   ) {
     super();
   }
@@ -191,6 +201,9 @@ export class VerificationWorker extends IdempotentEventHandler {
     const claimedSkills = claimed.map((s) => s.skill);
 
     let res: Response;
+    // The author's connected GitHub login, compared with the commit accounts
+    // (owner decision #1). Only submissions have one; legacy runs stay null.
+    let connectedLogin: string | null = null;
     if (row.sourceType === 'github') {
       // One-time submission: read the locked commit with the author's token
       // (private repositories too). Legacy works without a submission keep the
@@ -202,6 +215,11 @@ export class VerificationWorker extends IdempotentEventHandler {
       if (submission) {
         const token = await this.githubToken(postId, post.authorId);
         if (token === null) return;
+        const connection = await this.prisma.githubConnection.findUnique({
+          where: { userId: post.authorId },
+          select: { login: true },
+        });
+        connectedLogin = connection?.login ?? null;
         res = await this.callSidecar('/v1/verify/github', {
           repo_url: submission.repoUrl,
           ref: submission.commitSha,
@@ -279,6 +297,10 @@ export class VerificationWorker extends IdempotentEventHandler {
         ownerPublicEmail: gh.source?.owner?.public_email ?? null,
         commitAuthors: gh.source?.commit_authors ?? [],
         commitCountSampled: gh.source?.commit_count_sampled ?? 0,
+        connectedLogin,
+        ownerLogin: gh.source?.owner?.login ?? null,
+        commitAccounts: gh.source?.commit_accounts ?? [],
+        commitAccountsSampled: gh.source?.commit_accounts_sampled ?? 0,
       };
       const ownership = matchOwnership(user, evidence);
       score = scoreGithub(gh, ownership);
@@ -551,6 +573,13 @@ export class VerificationWorker extends IdempotentEventHandler {
       return;
     }
 
+    // The automatic run spends the same daily budget as a manual request, so
+    // repeated edits cannot start runs past the cap (owner decision #9).
+    if (!(await this.withinDailyLimit(post.authorId))) {
+      await this.markDailyLimitReached(postId, post.authorId);
+      return;
+    }
+
     // One transaction: the `processing` row and the durable outbox record of the
     // request commit together. Previously a crash between the two left a row in
     // `processing` with nothing behind it, and the "already processing" guard
@@ -599,6 +628,63 @@ export class VerificationWorker extends IdempotentEventHandler {
    * outside `markTerminal` because there is no `processing` row to supersede —
    * this run never started.
    */
+  /**
+   * Charges one run to the author's `verification` budget. Fails open when the
+   * cache Redis is down, the same policy the HTTP rate limiter applies.
+   */
+  private async withinDailyLimit(authorId: string): Promise<boolean> {
+    try {
+      const { allowed } = await this.rateLimiter.check(
+        verificationLimitKey(authorId),
+        VERIFICATION_DAILY_LIMIT.limit,
+        VERIFICATION_DAILY_LIMIT.windowMs,
+      );
+      return allowed;
+    } catch (err) {
+      this.logger.warn(
+        `Verification limit unavailable, allowing the run: ${(err as Error).message}`,
+      );
+      return true;
+    }
+  }
+
+  /**
+   * Over the daily cap: the run ends `failed` (not final), the work stays
+   * private, and the author can request verification again later.
+   */
+  private async markDailyLimitReached(postId: string, authorId: string): Promise<void> {
+    const marked = await this.prisma.$transaction(async (tx) => {
+      // Same per-work lock as a run start: never overwrite a run in flight or
+      // the final result of a submitted project.
+      if (await claimVerificationRun(tx, postId)) return false;
+      await tx.workVerification.upsert({
+        where: { postId },
+        create: {
+          postId,
+          status: 'failed',
+          failureReason: VERIFICATION_LIMIT_REASON,
+          completedAt: new Date(),
+        },
+        update: {
+          status: 'failed',
+          failureReason: VERIFICATION_LIMIT_REASON,
+          confidence: null,
+          workScore: null,
+          completedAt: new Date(),
+        },
+      });
+      return true;
+    });
+    if (!marked) return;
+    await this.dispatcher.emit(
+      createDomainEvent('work.verification.failed', 'post', postId, null, {
+        postId,
+        targetUserId: authorId,
+        reason: VERIFICATION_LIMIT_REASON,
+      }),
+    );
+  }
+
   private async upsertUnverifiableNoSource(postId: string, authorId: string): Promise<void> {
     const reason = 'no_verifiable_source';
     await this.prisma.workVerification.upsert({

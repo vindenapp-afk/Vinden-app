@@ -35,7 +35,7 @@ import {
   Copy,
 } from "./jobUi";
 type Tab = "Discover" | "Saved" | "Applied";
-function JobCard({ job }: { job: any }) {
+function JobCard({ job, tab }: { job: any; tab?: Tab }) {
   const save = useToggleSaveJob(),
     [error, setError] = useState("");
   return (
@@ -71,6 +71,17 @@ function JobCard({ job }: { job: any }) {
         </Copy>
         <JobStatus job={job} />
         {job.removed ? <Copy muted>This listing has been removed.</Copy> : null}
+        {tab === "Applied" && job.applicationId ? (
+          <JobButton
+            label="Evidence you shared"
+            tone="gray"
+            onPress={() =>
+              router.push(
+                ("/jobs/applied/" + job.applicationId + "/evidence") as any,
+              )
+            }
+          />
+        ) : null}
         <Notice message={error} error />
         <View style={{ flexDirection: "row", gap: 10 }}>
           <View style={{ flex: 1 }}>
@@ -110,7 +121,7 @@ function List({ q, query, tab }: { q: any; query: string; tab: Tab }) {
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}>
       {jobs.length ? (
-        jobs.map((j: any) => <JobCard key={j.id} job={j} />)
+        jobs.map((j: any) => <JobCard key={j.id} job={j} tab={tab} />)
       ) : (
         <View
           style={{
@@ -321,6 +332,7 @@ function JobsView() {
         ))}
         <View style={{ flex: 1 }} />
         <Pressable
+          hitSlop={11}
           accessibilityRole="button"
           accessibilityLabel="Search jobs"
           onPress={() => setSearch((v) => !v)}

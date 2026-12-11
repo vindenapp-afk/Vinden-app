@@ -104,6 +104,7 @@ export function OnbScreen({ title, onBack, onSkip, current, total = 5, contentTo
           </Text>
           {onSkip ? (
             <Pressable
+              hitSlop={{ top: 9, bottom: 9 }}
               onPress={onSkip}
               accessibilityRole="button"
               style={{ height: 27.5, borderRadius: 8, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eef1fd' }}
@@ -154,6 +155,7 @@ export function Field({ label, children, style }: { label: string; children: Rea
 export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
   return (
     <Pressable
+      hitSlop={{ top: 8, bottom: 8 }}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}

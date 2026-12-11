@@ -70,11 +70,26 @@ export class MembershipService {
       orderBy: { createdAt: 'asc' },
       take: MAX_LISTED_JOIN_REQUESTS,
     });
+    // The join request has no user relation; load the requesters in one query
+    // so the moderator sees who is asking (same fields as the member list).
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: requests.map((r) => r.userId) } },
+      select: {
+        id: true,
+        username: true,
+        firstName: true,
+        lastName: true,
+        avatarUrl: true,
+        headline: true,
+      },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
     return {
       requests: requests.map((r) => ({
         requestId: r.id,
         userId: r.userId,
         createdAt: r.createdAt,
+        user: byId.get(r.userId) ?? null,
       })),
     };
   }

@@ -101,7 +101,18 @@ function Moderator({ id }: { id: string }) {
                 gap: 12,
               }}
             >
-              <Label>{r.user?.firstName || "Member"}</Label>
+              <Label>
+                {[r.user?.firstName, r.user?.lastName]
+                  .filter(Boolean)
+                  .join(" ") ||
+                  r.user?.username ||
+                  "Member"}
+              </Label>
+              {r.user?.headline ? (
+                <Text style={{ color: C.muted, fontSize: 13 }}>
+                  {r.user.headline}
+                </Text>
+              ) : null}
               <Text style={{ color: C.muted, fontSize: 13 }}>
                 Requested {new Date(r.createdAt).toLocaleDateString()}
               </Text>

@@ -22,7 +22,52 @@ import {
   RoleBadge,
   SearchField,
 } from "./communityUi";
+type MemberAction = "remove" | "ban";
+
+// What the viewer may do to one member. Mirrors the API (and the web members
+// screen): admins can remove or ban anyone but themselves; moderators can ban
+// plain members only.
+function memberActions(
+  myRole: string | null,
+  member: any,
+  myId: string | undefined,
+): MemberAction[] {
+  if (!member.id || member.id === myId) return [];
+  if (myRole === "admin") return ["remove", "ban"];
+  if (
+    myRole === "moderator" &&
+    member.role !== "admin" &&
+    member.role !== "moderator"
+  )
+    return ["ban"];
+  return [];
+}
+
+const ACTION_COPY: Record<
+  MemberAction,
+  {
+    label: string;
+    title: (name: string) => string;
+    body: string;
+    confirm: string;
+  }
+> = {
+  remove: {
+    label: "Remove from community",
+    title: (n) => `Remove ${n}?`,
+    body: "They leave the community and can ask to join again later.",
+    confirm: "Remove",
+  },
+  ban: {
+    label: "Ban from community",
+    title: (n) => `Ban ${n}?`,
+    body: "They leave the community and cannot join again unless an admin unbans them.",
+    confirm: "Ban",
+  },
+};
+
 function MembersView({ id, roles = false }: { id: string; roles?: boolean }) {
+  const { user } = useAuth();
   const { data: c } = useCommunity(id);
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useCommunityMembers(id);
@@ -32,6 +77,32 @@ function MembersView({ id, roles = false }: { id: string; roles?: boolean }) {
   const [note, setNote] = useState("");
   const [draftRoles, setDraftRoles] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // Member whose action sheet is open; `action` is set once one is picked
+  // and the sheet then asks for confirmation.
+  const [acting, setActing] = useState<{
+    member: any;
+    action?: MemberAction;
+  } | null>(null);
+  const [actionError, setActionError] = useState("");
+  const actionBusy = admin.banMember.isPending || admin.removeMember.isPending;
+  const closeActions = () => {
+    setActing(null);
+    setActionError("");
+  };
+  const runAction = () => {
+    if (!acting?.action) return;
+    const { member, action } = acting;
+    setActionError("");
+    const done = {
+      onSuccess: closeActions,
+      onError: (e: Error) =>
+        setActionError(
+          e?.message || "Could not update this member. Please try again.",
+        ),
+    };
+    if (action === "ban") admin.banMember.mutate({ userId: member.id }, done);
+    else admin.removeMember.mutate(member.id, done);
+  };
   const saveRoles = async () => {
     setSaving(true);
     setNote("");
@@ -109,9 +180,21 @@ function MembersView({ id, roles = false }: { id: string; roles?: boolean }) {
                   disabled={saving}
                   onPress={() => setSelected(m)}
                 />
-              ) : m.role !== "member" ? (
-                <RoleBadge role={m.role} />
-              ) : null
+              ) : (
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+                >
+                  {m.role !== "member" ? <RoleBadge role={m.role} /> : null}
+                  {!roles && memberActions(c.myRole, m, user?.id).length > 0 ? (
+                    <Pill
+                      accessibilityLabel={"Actions for " + m.name}
+                      label="⋯"
+                      tone="soft"
+                      onPress={() => setActing({ member: m })}
+                    />
+                  ) : null}
+                </View>
+              )
             }
           />
         )}
@@ -126,6 +209,49 @@ function MembersView({ id, roles = false }: { id: string; roles?: boolean }) {
           ) : undefined
         }
       />
+      <BottomSheet visible={!!acting} onClose={closeActions}>
+        {acting ? (
+          <View style={{ padding: 16, gap: 12 }}>
+            {acting.action ? (
+              <>
+                <Label size={20}>
+                  {ACTION_COPY[acting.action].title(acting.member.name)}
+                </Label>
+                <Text>{ACTION_COPY[acting.action].body}</Text>
+                {actionError ? <Notice error message={actionError} /> : null}
+                <Pill
+                  label={
+                    actionBusy ? "Working…" : ACTION_COPY[acting.action].confirm
+                  }
+                  tone="red"
+                  disabled={actionBusy}
+                  onPress={runAction}
+                />
+                <Pill
+                  label="Cancel"
+                  tone="gray"
+                  disabled={actionBusy}
+                  onPress={closeActions}
+                />
+              </>
+            ) : (
+              <>
+                <Label size={20}>{acting.member.name}</Label>
+                {memberActions(c.myRole, acting.member, user?.id).map(
+                  (action) => (
+                    <Pill
+                      key={action}
+                      label={ACTION_COPY[action].label}
+                      tone="red"
+                      onPress={() => setActing({ ...acting, action })}
+                    />
+                  ),
+                )}
+              </>
+            )}
+          </View>
+        ) : null}
+      </BottomSheet>
       <BottomSheet visible={!!selected} onClose={() => setSelected(null)}>
         <View style={{ padding: 16, gap: 12 }}>
           <Label size={20}>Choose role</Label>

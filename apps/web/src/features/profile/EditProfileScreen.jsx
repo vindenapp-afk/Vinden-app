@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AlertDialog,
   Flex,
   Text,
   Heading,
@@ -95,6 +96,9 @@ function Editor({ username }) {
   const [newPlatform, setNewPlatform] = useState('linkedin')
   const [newUrl, setNewUrl] = useState('')
   const [linkError, setLinkError] = useState(null)
+  // Row waiting for the remove confirmation: { kind, id, label }.
+  const [removing, setRemoving] = useState(null)
+  const [removeError, setRemoveError] = useState(null)
 
   const skills = (user.skills ?? []).map((s) => (typeof s === 'string' ? s : s.skill)).filter(Boolean)
   const links = user.socialLinks ?? []
@@ -116,6 +120,17 @@ function Editor({ username }) {
       },
       { onSuccess: async () => { await refresh().catch(() => {}); goBack(navigate) } },
     )
+  }
+
+  const removeMutation = removing?.kind === 'education' ? m.deleteEducation : m.deleteExperience
+  const removePending = removeMutation.isPending
+  const confirmRemove = () => {
+    if (!removing) return
+    setRemoveError(null)
+    removeMutation.mutate(removing.id, {
+      onSuccess: () => setRemoving(null),
+      onError: (err) => setRemoveError(err?.message || `Could not remove this ${removing.kind}.`),
+    })
   }
 
   const addLink = () => {
@@ -189,7 +204,7 @@ function Editor({ username }) {
                 {[e.company, dateRange(e.startDate, e.endDate, e.isCurrent)].filter(Boolean).join(' · ')}
               </Text>
             </Box>
-            <IconButton size="1" variant="ghost" color="red" onClick={() => m.deleteExperience.mutate(e.id)} aria-label="Remove experience">
+            <IconButton size="1" variant="ghost" color="red" onClick={() => setRemoving({ kind: 'experience', id: e.id, label: e.jobTitle })} aria-label="Remove experience">
               <TrashIcon />
             </IconButton>
           </Flex>
@@ -211,7 +226,7 @@ function Editor({ username }) {
                 {[e.degree, e.course].filter(Boolean).join(' · ')}
               </Text>
             </Box>
-            <IconButton size="1" variant="ghost" color="red" onClick={() => m.deleteEducation.mutate(e.id)} aria-label="Remove education">
+            <IconButton size="1" variant="ghost" color="red" onClick={() => setRemoving({ kind: 'education', id: e.id, label: e.institution })} aria-label="Remove education">
               <TrashIcon />
             </IconButton>
           </Flex>
@@ -263,6 +278,32 @@ function Editor({ username }) {
       <Button size="3" mt="2" disabled={m.update.isPending} onClick={saveBasics}>
         {m.update.isPending ? 'Saving…' : 'Save Changes'}
       </Button>
+
+      <AlertDialog.Root
+        open={!!removing}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRemoving(null)
+            setRemoveError(null)
+          }
+        }}
+      >
+        <AlertDialog.Content maxWidth="400px">
+          <AlertDialog.Title>Remove this {removing?.kind ?? 'item'}?</AlertDialog.Title>
+          <AlertDialog.Description size="2">
+            {removing?.label ? `"${removing.label}" is` : 'It is'} removed from your profile.
+          </AlertDialog.Description>
+          {removeError && <Text as="p" size="2" color="red" role="alert" mt="2">{removeError}</Text>}
+          <Flex gap="3" mt="4" justify="end">
+            <AlertDialog.Cancel>
+              <Button variant="soft" color="gray">Cancel</Button>
+            </AlertDialog.Cancel>
+            <Button color="red" disabled={removePending} onClick={confirmRemove}>
+              {removePending ? 'Removing…' : 'Remove'}
+            </Button>
+          </Flex>
+        </AlertDialog.Content>
+      </AlertDialog.Root>
     </Flex>
   )
 }

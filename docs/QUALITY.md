@@ -91,7 +91,7 @@ Branch `improve/round-3` (from `main` at `3c6a0bf`), stack started with `--fake-
 | Sessions: list, revoke another device, self sign-out, broken token, account switch with socket isolation, deletion | 12 | 11 pass; R-01 |
 | Profile and identity across screens; web evidence badge | 12 | 10 pass; R-03, R-08 |
 | Vouch, save, share, copy link, rollback, comment pagination, empty, error and loading states | 13 | 9 pass; R-05, R-06, R-07, R-10 |
-| Community roles and moderation | 12 | 11 pass; R-11 (R-04 seen while passing); R-01 to R-08 fixed afterwards, see the table |
+| Community roles and moderation | 12 | 11 pass; R-11 (R-04 seen while passing); R-01 to R-08 and R-11 fixed afterwards, see the table |
 | Back, close, cancel, search and confirm controls | 26 | 23 pass, F7 not re-run; R-02, R-09 |
 
 The web evidence package fix on this branch was checked live: a work at 45 shows "Not verified · 45/100" and "Checked on", a work at 82 shows "Verified · 82/100".
@@ -108,7 +108,7 @@ The web evidence package fix on this branch was checked live: a work at 45 shows
 | R-08 | Clearing headline, about, location or pronouns in Edit Profile does not clear them: the web sends no value, while the API clears with an empty string | Medium; **Fixed 11 Dec:** the web sends an empty string, which clears the field (mobile already did) |
 | R-09 | Back on a deep link opened in a new tab leaves the app (`about:blank`) | Low |
 | R-10 | "Share" on the post screen gives no feedback and the share count does not update | Low |
-| R-11 | The web has no control to remove or ban a community member (the API supports both) | Medium |
+| R-11 | The web has no control to remove or ban a community member (the API supports both) | Medium; **Fixed 11 Dec:** the web members screen has a per-member menu (admins: remove and ban; moderators: ban plain members) with a confirmation; checked live with owner, moderator and member accounts. The mobile app still has no such control |
 | R-12 | Removing an experience or education row has no confirmation | Low |
 | R-13 | A moderator sees the role selects; the API refuses the change with a visible error | Low |
 | R-14 | Applicant header runs headline and location together ("QA headline 20365Pune, India") | Low |
@@ -120,7 +120,7 @@ The web evidence package fix on this branch was checked live: a work at 45 shows
 | R-20 | A failed save rolls back silently, with no message | Low |
 | R-21 | Recruiter evidence cards keep candidate wording ("matches your account"), and the "Verified evidence" heading now also lists not-verified works | Low |
 
-Side effects on local data: the demo candidate's second work was deleted by the R-02 check, the demo candidate now has a 1x1 test avatar, `qa-r3-*` accounts exist, and test comments were removed again.
+Side effects on local data: the R-02 check deleted the demo candidate's second work and a test avatar was uploaded; both were restored on 11 Dec (the work by clearing its `deleted_at` in the local database, because `seed-demo.mjs --extra-work` cannot submit the same commit twice). `qa-r3-*` and `qa-r4-*` accounts remain; test comments, communities and works were removed.
 
 ## Critical journeys and regression checklist
 
@@ -128,17 +128,17 @@ Use isolated data and at least two accounts. Test from the visible UI, then veri
 
 - [x] Signup, OTP, resend, reset in the browser; invalid input, cooldown, interrupted onboarding, returning login *(11 Dec)*.
 - [x] Expired or revoked sessions, account switching, socket isolation *(11 Dec)*.
-- [ ] Profile name, avatar, about, skills, links, experience; the same identity on work, job and applicant screens *(11 Dec: R-03, R-08 open)*.
+- [x] Profile name, avatar, about, skills, links, experience; the same identity on work, job and applicant screens *(11 Dec; R-03 and R-08 fixed)*.
 - [x] Work submission states: pending verification hidden from others, unverifiable path, owner status and panel.
 - [ ] Real GitHub submission, commit lock, one-time verification, AI interview, report *(needs a GitHub App and a real LLM run)*.
 - [x] Comments, saves, block and unblock; notification destinations and mark-as-read.
-- [ ] Vouches and shares; failed-write rollback, pagination, empty, error and loading states *(11 Dec: states pass; R-05, R-06, R-07, R-10 open)*.
+- [ ] Vouches and shares; failed-write rollback, pagination, empty, error and loading states *(11 Dec: states pass; R-05, R-06, R-07 fixed; R-10 and R-20 open)*.
 - [x] Community create, join, invite, member count; job cards shared into communities.
-- [ ] Community roles and moderation in the browser *(11 Dec: roles, join requests and reports pass; R-04, R-11 open)*.
+- [x] Community roles and moderation in the browser *(11 Dec; R-04 and R-11 fixed; low R-13 open)*.
 - [x] Jobs, preferences, apply preview, apply with résumé, "Evidence you shared"; recruiter applicants, pipeline, interviews, evidence package.
 - [x] Data export with a download link; account purge after the grace period.
-- [ ] Account deletion and cancel through the UI; session list and self-revocation *(11 Dec: sessions pass; R-01 open)*.
-- [ ] Every back, close, cancel, save, delete, search and confirm control has the correct effect *(11 Dec: R-02, R-09 open)*.
+- [x] Account deletion and cancel through the UI; session list and self-revocation *(11 Dec; R-01 fixed: signing in again cancels)*.
+- [ ] Every back, close, cancel, save, delete, search and confirm control has the correct effect *(11 Dec: R-02 fixed; R-09 and R-12 open)*.
 - [x] Live updates in the browser (new notification without a reload).
 
 ## Release checklist

@@ -138,6 +138,18 @@ Use this file for choices with lasting product or technical consequences. Record
 
 **Consequences:** older GitHub reports keep their stored scores; only new runs use the new weights. Legacy runs without a connected login cannot use the account arm, so their ownership tops out at 0.3. Résumé keyword prompts are unchanged.
 
+## D14: Names in any script, and a missing interview score is not 0
+
+**Status:** implemented 11 Dec 2026 (owner decisions #2 and #5 from `.local/improve/PLAN.md`, option A each).
+
+**Context:** the ownership name match kept only `a-z` and digits, so a name written in Devanagari, Cyrillic, CJK or another non-Latin script had no tokens and never matched (up to 0.15 of ownership, about 6 confidence points, without a connected GitHub account; more on Medium, Dribbble and Drive links). In the AI interview, a per-answer score the model left out or sent as text was stored as 0 and pulled the report average down.
+
+**Decision:**
+- *Names (#2, A).* `nameTokens` keeps letters, combining marks and digits of every script; Latin accents still fold (José = Jose). Names in different scripts are not transliterated, so a Latin and a Devanagari spelling of one name still do not match.
+- *Missing scores (#5, A).* The sidecar returns `null` for a missing or non-numeric turn score (`TurnEvaluation` fields are optional). The report averages only numeric scores, so a missing score is "not scored", not 0; a real 0 still counts. No extra model call is made.
+
+**Consequences:** only new verification runs and new interview answers change; finished results keep their stored scores. A turn with no usable scores still counts toward the interview's turn-based confidence.
+
 ## Open decisions
 
 Low priority. More open decisions on verification and the AI interview are listed in `.local/improve/PLAN.md`.

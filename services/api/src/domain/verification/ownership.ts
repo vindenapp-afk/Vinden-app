@@ -158,14 +158,21 @@ export const DRIBBBLE_OWNERSHIP_WEIGHTS = {
 
 export const NAME_MATCH_THRESHOLD = 0.8;
 
-/** lowercase + strip diacritics + strip punctuation → whitespace tokens. */
+/**
+ * lowercase + strip Latin diacritics + strip punctuation → whitespace tokens.
+ * Letters, combining marks and digits of every script are kept, so names
+ * written in Devanagari, Cyrillic, CJK and so on still match when both sides
+ * use the same script (owner decision #2, option A). Names in different
+ * scripts (a Latin and a Devanagari spelling of one name) are not
+ * transliterated, so they still do not match.
+ */
 export function nameTokens(raw: string | null | undefined): string[] {
   if (!raw) return [];
   return raw
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter(Boolean);
 }

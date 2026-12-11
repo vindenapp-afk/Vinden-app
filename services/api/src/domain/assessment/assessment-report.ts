@@ -92,9 +92,10 @@ export interface InterviewTurnInput {
   focus: string;
   answer: string;
   evaluation: {
-    technical_understanding?: number;
-    ownership?: number;
-    communication?: number;
+    // null or missing: the model gave no usable score for this answer.
+    technical_understanding?: number | null;
+    ownership?: number | null;
+    communication?: number | null;
     strengths?: string[];
     gaps?: string[];
     summary?: string;
@@ -137,6 +138,9 @@ export interface AssessmentReport {
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+/** The numeric scores only: a missing (null) turn score is skipped, never read as 0. */
+const scored = (xs: unknown[]) =>
+  xs.filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
 const round = (x: number) => Math.round(x);
 const clamp = (x: number) => Math.max(0, Math.min(100, x));
 const msgs = (list: { message?: string }[]) =>
@@ -155,15 +159,13 @@ export function buildAssessmentReport(input: {
   const turns = input.turns.filter((t) => t.evaluation);
   const interviewConfidence = Math.min(1, turns.length / 4);
   const ev = (key: 'technical_understanding' | 'ownership' | 'communication') =>
-    mean(turns.map((t) => Number(t.evaluation[key])).filter((x) => Number.isFinite(x)));
+    mean(scored(turns.map((t) => t.evaluation[key])));
 
   const tech = ev('technical_understanding');
   const ownInterview = ev('ownership');
   const comm = ev('communication');
   const problemTurns = turns.filter((t) => t.focus === 'problem_solving');
-  const problemTech = mean(
-    problemTurns.map((t) => Number(t.evaluation.technical_understanding ?? 0)),
-  );
+  const problemTech = mean(scored(problemTurns.map((t) => t.evaluation.technical_understanding)));
   const ownVerification =
     v.scoreComponents?.ownership != null
       ? clamp((v.scoreComponents.ownership / OWNERSHIP_CAP) * 100)

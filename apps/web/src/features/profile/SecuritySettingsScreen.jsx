@@ -29,7 +29,7 @@ function Sessions() {
             <Smartphone size={18} style={{ color: 'var(--gray-10)' }} />
             <Box>
               <Text size="2" weight="bold" style={{ display: 'block' }}>
-                {s.isCurrent ? 'This device' : s.status || 'Session'}
+                {s.isCurrent ? 'This device' : 'Other device'}
               </Text>
               <Text size="1" color="gray">
                 {[s.createdAt && `Signed in ${fmt(s.createdAt)}`, s.lastActiveAt && `Last active ${fmt(s.lastActiveAt)}`, s.expireAt && `Expires ${fmt(s.expireAt)}`]

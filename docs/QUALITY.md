@@ -91,21 +91,21 @@ Branch `improve/round-3` (from `main` at `3c6a0bf`), stack started with `--fake-
 | Sessions: list, revoke another device, self sign-out, broken token, account switch with socket isolation, deletion | 12 | 11 pass; R-01 |
 | Profile and identity across screens; web evidence badge | 12 | 10 pass; R-03, R-08 |
 | Vouch, save, share, copy link, rollback, comment pagination, empty, error and loading states | 13 | 9 pass; R-05, R-06, R-07, R-10 |
-| Community roles and moderation | 12 | 11 pass; R-11 (R-04 seen while passing) |
+| Community roles and moderation | 12 | 11 pass; R-11 (R-04 seen while passing); R-01 to R-08 fixed afterwards, see the table |
 | Back, close, cancel, search and confirm controls | 26 | 23 pass, F7 not re-run; R-02, R-09 |
 
 The web evidence package fix on this branch was checked live: a work at 45 shows "Not verified · 45/100" and "Checked on", a work at 82 shows "Verified · 82/100".
 
-| ID | Finding | Severity |
+| ID | Finding | Severity / status |
 |---|---|---|
-| R-01 | After "Delete Account" the screen says "Log back in any time before then to cancel", but login is refused with "Invalid email or password" and the web has no cancel control. The cancel API works only with a session that still exists | High |
-| R-02 | Deleting your own work from the post menu happens on one click, with no confirmation (a deleted GitHub work still counts against the free limit) | High |
-| R-03 | The recruiter applicants list shows "Candidate" for every applicant and name search finds nobody: the screen reads `applicant.name`, the API sends `profile.name`. The applicant detail shows the right name | Medium |
-| R-04 | Join requests in the moderator panel show "Member" instead of the requester; the API returns only `userId`, so an admin cannot tell whom they approve | Medium |
-| R-05 | The vouch sheet shows "Thanks, your vouch helps..." on a timer even when the server rejects the vouch; the count stays unchanged | Medium |
-| R-06 | The comments screen shows only the first 20 comments; there is no way to load the rest (the API returns `nextCursor`) | Medium |
-| R-07 | "Copy Link" on a work card (profile, community) copies the page URL, not the work | Medium |
-| R-08 | Clearing headline, about, location or pronouns in Edit Profile does not clear them: the web sends no value, while the API clears with an empty string | Medium |
+| R-01 | After "Delete Account" the screen says "Log back in any time before then to cancel", but login is refused with "Invalid email or password" and the web has no cancel control. The cancel API works only with a session that still exists | High; **Fixed 11 Dec:** signing in (password or Google) during the grace period cancels the deletion and reactivates the account; verified in the browser |
+| R-02 | Deleting your own work from the post menu happens on one click, with no confirmation (a deleted GitHub work still counts against the free limit) | High; **Fixed 11 Dec:** the post menu asks "Delete this work?" first; Cancel sends nothing |
+| R-03 | The recruiter applicants list shows "Candidate" for every applicant and name search finds nobody: the screen reads `applicant.name`, the API sends `profile.name`. The applicant detail shows the right name | Medium; **Fixed 11 Dec:** the shared client maps `profile` to `applicant`; list, job view and search show the name (web and mobile) |
+| R-04 | Join requests in the moderator panel show "Member" instead of the requester; the API returns only `userId`, so an admin cannot tell whom they approve | Medium; **Fixed 11 Dec:** the API returns the requester's name, username, avatar and headline; web and mobile show them |
+| R-05 | The vouch sheet shows "Thanks, your vouch helps..." on a timer even when the server rejects the vouch; the count stays unchanged | Medium; **Fixed 11 Dec:** the sheet waits for the server; a failure shows the error and keeps the form (mobile already waited) |
+| R-06 | The comments screen shows only the first 20 comments; there is no way to load the rest (the API returns `nextCursor`) | Medium; **Fixed 11 Dec:** "Load more comments" on the web (mobile already had it); 22 of 22 reachable |
+| R-07 | "Copy Link" on a work card (profile, community) copies the page URL, not the work | Medium; **Fixed 11 Dec:** Copy Link copies `/work/<id>`. Correction: the profile case in the first run clicked the profile's own menu, whose link is correct |
+| R-08 | Clearing headline, about, location or pronouns in Edit Profile does not clear them: the web sends no value, while the API clears with an empty string | Medium; **Fixed 11 Dec:** the web sends an empty string, which clears the field (mobile already did) |
 | R-09 | Back on a deep link opened in a new tab leaves the app (`about:blank`) | Low |
 | R-10 | "Share" on the post screen gives no feedback and the share count does not update | Low |
 | R-11 | The web has no control to remove or ban a community member (the API supports both) | Medium |

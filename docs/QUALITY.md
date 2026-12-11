@@ -81,23 +81,64 @@ Branch journeys, all **pass**: work status badge, verification panel and AI inte
 |---|---|---|---|
 | Q-01 | On the Docker stack the web bundle connects the socket to `ws://localhost:3000`, so every page logs a refused WebSocket connection and live updates need a reload. `.dockerignore` does not exclude `apps/web/.env`, so the developer `VITE_WS_URL` is baked into the stack image (no token was found in the bundle) | Medium | **Fixed 10 Dec:** `.dockerignore` excludes `**/.env` and `**/.env.*`; after a rebuild the socket connects to `ws://localhost:8080/socket.io/`, a new notification appears without a reload, and no console errors |
 
+## Local-stack regression, 11 Dec 2026
+
+Branch `improve/round-3` (from `main` at `3c6a0bf`), stack started with `--fake-llm`, system Chrome through playwright-core at 1071x666 and 390x844. Fresh `qa-r3-*` accounts plus the demo candidate and recruiter. Failed writes, outages and slow responses were injected in the browser only (route intercepts). Auth and default rate-limit keys in the local cache Redis were cleared between suites so the suites could run back to back. Scripts are in `.local/qa-tools/r3-*.mjs`; results and screenshots in `.local/qa/2026-12-11/regression/`.
+
+| Suite | Checks | Result |
+|---|---|---|
+| Auth: signup, OTP, resend cooldown, interrupted onboarding, returning login, reset | 15 | All pass |
+| Sessions: list, revoke another device, self sign-out, broken token, account switch with socket isolation, deletion | 12 | 11 pass; R-01 |
+| Profile and identity across screens; web evidence badge | 12 | 10 pass; R-03, R-08 |
+| Vouch, save, share, copy link, rollback, comment pagination, empty, error and loading states | 13 | 9 pass; R-05, R-06, R-07, R-10 |
+| Community roles and moderation | 12 | 11 pass; R-11 (R-04 seen while passing) |
+| Back, close, cancel, search and confirm controls | 26 | 23 pass, F7 not re-run; R-02, R-09 |
+
+The web evidence package fix on this branch was checked live: a work at 45 shows "Not verified · 45/100" and "Checked on", a work at 82 shows "Verified · 82/100".
+
+| ID | Finding | Severity |
+|---|---|---|
+| R-01 | After "Delete Account" the screen says "Log back in any time before then to cancel", but login is refused with "Invalid email or password" and the web has no cancel control. The cancel API works only with a session that still exists | High |
+| R-02 | Deleting your own work from the post menu happens on one click, with no confirmation (a deleted GitHub work still counts against the free limit) | High |
+| R-03 | The recruiter applicants list shows "Candidate" for every applicant and name search finds nobody: the screen reads `applicant.name`, the API sends `profile.name`. The applicant detail shows the right name | Medium |
+| R-04 | Join requests in the moderator panel show "Member" instead of the requester; the API returns only `userId`, so an admin cannot tell whom they approve | Medium |
+| R-05 | The vouch sheet shows "Thanks, your vouch helps..." on a timer even when the server rejects the vouch; the count stays unchanged | Medium |
+| R-06 | The comments screen shows only the first 20 comments; there is no way to load the rest (the API returns `nextCursor`) | Medium |
+| R-07 | "Copy Link" on a work card (profile, community) copies the page URL, not the work | Medium |
+| R-08 | Clearing headline, about, location or pronouns in Edit Profile does not clear them: the web sends no value, while the API clears with an empty string | Medium |
+| R-09 | Back on a deep link opened in a new tab leaves the app (`about:blank`) | Low |
+| R-10 | "Share" on the post screen gives no feedback and the share count does not update | Low |
+| R-11 | The web has no control to remove or ban a community member (the API supports both) | Medium |
+| R-12 | Removing an experience or education row has no confirmation | Low |
+| R-13 | A moderator sees the role selects; the API refuses the change with a visible error | Low |
+| R-14 | Applicant header runs headline and location together ("QA headline 20365Pune, India") | Low |
+| R-15 | Other sessions are labelled with the raw status "active" | Low |
+| R-16 | A 429 while loading the app shows "Could not connect / Rate limit exceeded" | Low |
+| R-17 | After sign-out and a new login (even as another account) the app reopens the previous URL | Low |
+| R-18 | Reloading during onboarding restarts at the name step and drops typed data | Low |
+| R-19 | Preset avatars and vouch skill chips are clickable `div`s without a role, so keyboards and screen readers cannot use them | Low |
+| R-20 | A failed save rolls back silently, with no message | Low |
+| R-21 | Recruiter evidence cards keep candidate wording ("matches your account"), and the "Verified evidence" heading now also lists not-verified works | Low |
+
+Side effects on local data: the demo candidate's second work was deleted by the R-02 check, the demo candidate now has a 1x1 test avatar, `qa-r3-*` accounts exist, and test comments were removed again.
+
 ## Critical journeys and regression checklist
 
 Use isolated data and at least two accounts. Test from the visible UI, then verify the stored data, reload and related screens. `[x]` = accepted on the local stack on 10 Dec 2026 (browser or `e2e.mjs`); unchecked items are not yet accepted end to end.
 
-- [ ] Signup, OTP, resend, reset in the browser; invalid input, cooldown, interrupted onboarding, returning login *(API level only)*.
-- [ ] Expired or revoked sessions, account switching, socket isolation.
-- [ ] Profile name, avatar, about, skills, links, experience; the same identity on work, job and applicant screens.
+- [x] Signup, OTP, resend, reset in the browser; invalid input, cooldown, interrupted onboarding, returning login *(11 Dec)*.
+- [x] Expired or revoked sessions, account switching, socket isolation *(11 Dec)*.
+- [ ] Profile name, avatar, about, skills, links, experience; the same identity on work, job and applicant screens *(11 Dec: R-03, R-08 open)*.
 - [x] Work submission states: pending verification hidden from others, unverifiable path, owner status and panel.
 - [ ] Real GitHub submission, commit lock, one-time verification, AI interview, report *(needs a GitHub App and a real LLM run)*.
 - [x] Comments, saves, block and unblock; notification destinations and mark-as-read.
-- [ ] Vouches and shares; failed-write rollback, pagination, empty, error and loading states.
+- [ ] Vouches and shares; failed-write rollback, pagination, empty, error and loading states *(11 Dec: states pass; R-05, R-06, R-07, R-10 open)*.
 - [x] Community create, join, invite, member count; job cards shared into communities.
-- [ ] Community roles and moderation in the browser.
+- [ ] Community roles and moderation in the browser *(11 Dec: roles, join requests and reports pass; R-04, R-11 open)*.
 - [x] Jobs, preferences, apply preview, apply with résumé, "Evidence you shared"; recruiter applicants, pipeline, interviews, evidence package.
 - [x] Data export with a download link; account purge after the grace period.
-- [ ] Account deletion and cancel through the UI; session list and self-revocation.
-- [ ] Every back, close, cancel, save, delete, search and confirm control has the correct effect.
+- [ ] Account deletion and cancel through the UI; session list and self-revocation *(11 Dec: sessions pass; R-01 open)*.
+- [ ] Every back, close, cancel, save, delete, search and confirm control has the correct effect *(11 Dec: R-02, R-09 open)*.
 - [x] Live updates in the browser (new notification without a reload).
 
 ## Release checklist

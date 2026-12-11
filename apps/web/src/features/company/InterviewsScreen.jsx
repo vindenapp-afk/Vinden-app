@@ -7,6 +7,7 @@ import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useCompanyInterviews } from '../../services/recruiting.hooks.js'
 import { INTERVIEW_TABS, interviewTimeLabel } from '../../services/recruiting.js'
+import { goBack } from '../../utils/goBack.js'
 
 function List({ companyId, jobId, tab, navigate }) {
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useCompanyInterviews(companyId, tab)
@@ -56,7 +57,7 @@ export default function InterviewsScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Interviews</Heading>

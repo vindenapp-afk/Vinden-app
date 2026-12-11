@@ -9,6 +9,7 @@ import { useApplication, useApplicationActions } from '../../services/recruiting
 import { APPLICATION_ACTIONS, statusMeta, interviewTimeLabel } from '../../services/recruiting.js'
 import { mapEvidence } from '../../services/evidence.js'
 import EvidencePackage from '../../components/EvidencePackage.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 function dateRange(a, b, current) {
   const f = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '')
@@ -166,7 +167,7 @@ export default function ApplicantDetailScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Applicant</Heading>

@@ -7,6 +7,7 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useCommunity, useCommunityMembers, useCommunityAdmin } from '../../services/communities.hooks.js'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { avatarColorFor } from '../../services/feed.js'
+import { goBack } from '../../utils/goBack.js'
 
 function initials(name) {
   return name.split(' ').map((p) => p[0]).filter(Boolean).join('').slice(0, 2).toUpperCase()
@@ -57,7 +58,7 @@ function MembersView({ id }) {
   return (
     <Flex direction="column" pb="6">
       <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
         <Heading as="h2" size="3" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>

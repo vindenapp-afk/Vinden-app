@@ -8,6 +8,7 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { SKILL_OPTIONS } from '../../data/settingsData.js'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { useProfile, useProfileMutations } from '../../services/profile.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 function SkillPicker({ username }) {
   const navigate = useNavigate()
@@ -67,7 +68,7 @@ function SkillPicker({ username }) {
       </Flex>
 
       <Box pt="2">
-        <Button size="3" style={{ width: '100%' }} onClick={() => navigate(-1)}>Done</Button>
+        <Button size="3" style={{ width: '100%' }} onClick={() => goBack(navigate)}>Done</Button>
       </Box>
     </Flex>
   )
@@ -81,7 +82,7 @@ export default function EditSkillsScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6" style={{ flex: 1 }}>
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Edit Skills</Heading>

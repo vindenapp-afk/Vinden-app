@@ -14,6 +14,7 @@ import { ArrowLeftIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { useProfileMutations } from '../../services/profile.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 const iso = (d) => (d ? new Date(d).toISOString() : undefined)
 
@@ -48,7 +49,7 @@ export default function EditEducationScreen() {
         description: description.trim() || undefined,
       },
       {
-        onSuccess: () => navigate(-1),
+        onSuccess: () => goBack(navigate),
         onError: (e) => setError(e?.message || 'Could not save.'),
       },
     )
@@ -58,7 +59,7 @@ export default function EditEducationScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Add Education</Heading>

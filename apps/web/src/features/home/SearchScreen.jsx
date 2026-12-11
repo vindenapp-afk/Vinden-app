@@ -14,6 +14,7 @@ import {
   useDebounced,
 } from '../../services/search.hooks.js'
 import { SEARCH_TABS } from '../../services/search.js'
+import { goBack } from '../../utils/goBack.js'
 
 function Section({ title, show, children }) {
   if (!show) return null
@@ -117,7 +118,7 @@ export default function SearchScreen() {
       <Flex direction="column" pt="1" gap="4" pb="6">
         <VisuallyHidden><h1>Search</h1></VisuallyHidden>
         <Flex align="center" gap="2" px="5">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <TextField.Root size="3" placeholder="Search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1 }}>

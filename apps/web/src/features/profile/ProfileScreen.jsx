@@ -25,6 +25,7 @@ import { useBlockActions } from '../../services/settings.hooks.js'
 import { avatarColorFor, timeAgo } from '../../services/feed.js'
 import TabBar from '../../components/TabBar.jsx'
 import Avatar from '../../components/Avatar.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 const SOCIAL_ICON = {
   linkedin: LinkedInLogoIcon,
@@ -270,7 +271,7 @@ function ProfileView({ username }) {
           variant="soft"
           color="gray"
           size="1"
-          onClick={() => navigate(-1)}
+          onClick={() => goBack(navigate)}
           aria-label="Back"
           className="mobile-only"
           style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(255,255,255,.85)' }}

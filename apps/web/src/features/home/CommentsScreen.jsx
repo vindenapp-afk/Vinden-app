@@ -18,6 +18,7 @@ import { timeAgo, avatarColorFor } from '../../services/feed.js'
 import { REPORT_REASONS } from '../../services/engagement.js'
 import { usePost, useComments, usePostActions } from '../../services/engagement.hooks.js'
 import { useAuth } from '../../state/AuthProvider.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 function CommentRow({ comment, isOwn, isPostAuthor, onLike, onDelete, onReport }) {
   return (
@@ -209,7 +210,7 @@ export default function CommentsScreen() {
           flexShrink="0"
           style={{ borderBottom: '1px solid var(--gray-4)' }}
         >
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Text size="3" weight="bold">Comments</Text>

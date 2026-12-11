@@ -6,6 +6,7 @@ import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
 import { useApplicationActions } from '../../services/recruiting.hooks.js'
 import { INTERVIEW_MODES } from '../../services/recruiting.js'
+import { goBack } from '../../utils/goBack.js'
 
 function plusHours(n) {
   const d = new Date(Date.now() + n * 3600_000)
@@ -47,7 +48,7 @@ export default function ScheduleInterviewScreen() {
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       },
       {
-        onSuccess: () => navigate(-1),
+        onSuccess: () => goBack(navigate),
         onError: (err) => setError(err?.message || 'Could not schedule the interview.'),
       },
     )
@@ -57,7 +58,7 @@ export default function ScheduleInterviewScreen() {
     <PhoneShell>
       <Flex direction="column" style={{ flex: 1 }}>
         <Flex align="center" justify="between" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
           <Heading as="h2" size="4">Schedule Interview</Heading>

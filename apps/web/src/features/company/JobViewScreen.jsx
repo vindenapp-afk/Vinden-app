@@ -5,6 +5,7 @@ import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useJobSummary } from '../../services/recruiting.hooks.js'
 import { summaryStats, statusMeta, jobStatusMeta, postedLabel } from '../../services/recruiting.js'
+import { goBack } from '../../utils/goBack.js'
 
 function StatTile({ label, value, color }) {
   return (
@@ -94,7 +95,7 @@ export default function JobViewScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Job View</Heading>

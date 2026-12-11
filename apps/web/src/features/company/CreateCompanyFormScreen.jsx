@@ -4,6 +4,7 @@ import { Flex, Text, Heading, IconButton, TextField, TextArea, Button, Box, Sele
 import { ArrowLeftIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import { useCreateCompany } from '../../services/company.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 import {
   COMPANY_SIZES, SIZE_LABELS,
   COMPANY_TYPES, TYPE_LABELS,
@@ -61,7 +62,7 @@ export default function CreateCompanyFormScreen() {
     <PhoneShell>
       <Flex direction="column" style={{ flex: 1 }}>
         <Flex align="center" justify="between" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading as="h1" size="4">Create a Company</Heading>

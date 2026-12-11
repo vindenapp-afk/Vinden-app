@@ -10,6 +10,7 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { usePost, usePostActions } from '../../services/engagement.hooks.js'
 import { REPORT_REASONS } from '../../services/engagement.js'
+import { goBack } from '../../utils/goBack.js'
 
 function PostDetail() {
   const navigate = useNavigate()
@@ -28,7 +29,7 @@ function PostDetail() {
       </VisuallyHidden>
 
       <Flex align="center" justify="between" px="4" py="3" flexShrink="0">
-        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
         <PostOptionsMenu
@@ -38,7 +39,7 @@ function PostDetail() {
           onShare={() => actions.share.mutate()}
           onMute={() => {
             actions.mute.mutate()
-            navigate(-1)
+            goBack(navigate)
           }}
           onReport={() => setReportOpen(true)}
           onDelete={() => {

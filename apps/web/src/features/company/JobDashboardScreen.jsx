@@ -7,6 +7,7 @@ import Chip from '../../components/Chip.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useJobPanel, useJobPanelActions } from '../../services/recruiting.hooks.js'
 import { PANEL_TABS, PANEL_WINDOWS, jobStatusMeta, postedLabel } from '../../services/recruiting.js'
+import { goBack } from '../../utils/goBack.js'
 
 function PanelJobCard({ companyId, job, navigate, actions }) {
   const meta = jobStatusMeta(job.status, job.urgency)
@@ -102,7 +103,7 @@ export default function JobDashboardScreen() {
       <Flex direction="column" pb="6">
         <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
           <Flex align="center" gap="3">
-            <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+            <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
               <ArrowLeftIcon width="20" height="20" />
             </IconButton>
             <Heading size="5">Job Dashboard</Heading>

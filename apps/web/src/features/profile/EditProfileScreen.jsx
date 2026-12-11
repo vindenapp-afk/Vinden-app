@@ -19,6 +19,7 @@ import { useAuth } from '../../state/AuthProvider.jsx'
 import { useProfile, useProfileMutations } from '../../services/profile.hooks.js'
 import { dateRange } from '../../services/profile.js'
 import { useMediaUpload } from '../../services/media.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 const SOCIAL_PLATFORMS = ['linkedin', 'x', 'instagram', 'github']
 
@@ -113,7 +114,7 @@ function Editor({ username }) {
         location: location.trim(),
         aboutMe: aboutMe.trim(),
       },
-      { onSuccess: async () => { await refresh().catch(() => {}); navigate(-1) } },
+      { onSuccess: async () => { await refresh().catch(() => {}); goBack(navigate) } },
     )
   }
 
@@ -274,7 +275,7 @@ export default function EditProfileScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Edit Profile</Heading>

@@ -6,6 +6,7 @@ import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useCommunity, useCommunityMembers, useCommunityAdmin } from '../../services/communities.hooks.js'
 import { avatarColorFor } from '../../services/feed.js'
+import { goBack } from '../../utils/goBack.js'
 
 const ROLES = ['admin', 'moderator', 'analyst', 'member']
 const ROLE_LABEL = { admin: 'Admin', moderator: 'Moderator', analyst: 'Analyst', member: 'Member' }
@@ -46,7 +47,7 @@ function RolesView({ id }) {
   return (
     <Flex direction="column" pb="6" style={{ flex: 1 }}>
       <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
         <Heading as="h2" size="3">Roles · {community.name}</Heading>
@@ -115,7 +116,7 @@ export default function RoleManagementScreen() {
         fallback={(err, retry) => (
           <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
             <Text color="gray">{err?.message || 'You can’t manage roles here.'}</Text>
-            <Button onClick={() => navigate(-1)}>Go Back</Button>
+            <Button onClick={() => goBack(navigate)}>Go Back</Button>
             <Button variant="soft" onClick={retry}>Retry</Button>
           </Flex>
         )}

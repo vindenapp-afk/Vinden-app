@@ -4,6 +4,7 @@ import { ArrowLeftIcon, ChevronRightIcon, GitHubLogoIcon, Pencil1Icon } from '@r
 import { Building2, User, ShieldCheck, Bell, Lock, FileText } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 const SETTINGS_ITEMS = [
   { label: 'Edit profile', icon: Pencil1Icon, path: '/profile/edit' },
@@ -24,7 +25,7 @@ export default function SettingsScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Settings</Heading>

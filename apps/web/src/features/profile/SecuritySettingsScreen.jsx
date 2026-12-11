@@ -5,6 +5,7 @@ import { Smartphone } from 'lucide-react'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useSessions, useRevokeSession } from '../../services/identity.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 function fmt(ts) {
   if (ts == null) return ''
@@ -59,7 +60,7 @@ export default function SecuritySettingsScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Security & Access</Heading>

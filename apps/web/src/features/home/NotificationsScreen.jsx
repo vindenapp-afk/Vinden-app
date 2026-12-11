@@ -9,6 +9,7 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useNotificationList, useMarkNotificationsRead } from '../../services/notifications.hooks.js'
 import { NOTIF_CATEGORIES, DATE_PRESETS, notificationRoute } from '../../services/notifications.js'
 import { useSocketEvent } from '../../realtime/SocketProvider.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 const TABS = [{ key: 'all', label: 'All' }, ...NOTIF_CATEGORIES]
 
@@ -65,7 +66,7 @@ export default function NotificationsScreen() {
       <Flex direction="column" pt="1" gap="4" pb="6">
         <Flex align="center" justify="between" px="5">
           <Flex align="center" gap="3">
-            <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+            <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
               <ArrowLeftIcon width="20" height="20" />
             </IconButton>
             <Heading size="5">Notifications</Heading>

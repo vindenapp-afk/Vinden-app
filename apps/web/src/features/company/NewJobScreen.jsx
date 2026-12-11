@@ -7,6 +7,7 @@ import Chip from '../../components/Chip.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { useCreateCompanyJob } from '../../services/company.hooks.js'
 import { EMPLOYMENT_TYPES, WORK_MODES } from '../../services/company.js'
+import { goBack } from '../../utils/goBack.js'
 
 function ChipRow({ title, options, value, onChange }) {
   return (
@@ -78,7 +79,7 @@ export default function NewJobScreen() {
     <PhoneShell>
       <Flex direction="column" style={{ flex: 1 }}>
         <Flex align="center" justify="between" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
           <Heading as="h2" size="4">New Job</Heading>

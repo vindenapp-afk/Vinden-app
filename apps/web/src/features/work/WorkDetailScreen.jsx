@@ -16,6 +16,7 @@ import { useInterview } from '../../services/interview.hooks.js'
 import { interviewStatusLabel } from '../../services/interview.js'
 import { useAssessment } from '../../services/assessment.hooks.js'
 import AssessmentReport from '../../components/AssessmentReport.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 function VouchList({ id }) {
   const { data } = useWorkVouches(id)
@@ -190,7 +191,7 @@ function WorkView({ id }) {
     <>
       <Flex direction="column" pb="6">
         <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <IconButton variant="ghost" color="gray" onClick={() => toggleSave.mutate()} aria-label={work.isSaved ? 'Unsave' : 'Save'}>

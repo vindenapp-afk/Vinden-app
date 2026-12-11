@@ -10,6 +10,7 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useJob, useJobActions } from '../../services/jobs.hooks.js'
 import { isResumeRequired } from '../../services/jobs.js'
 import { useApplyPreview } from '../../services/evidence.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 const REPORT_REASONS = ['Spam or scam', 'Misleading listing', 'Discriminatory', 'Duplicate', 'Other']
 
@@ -79,7 +80,7 @@ function JobView({ id }) {
     <>
       <Flex direction="column" pb="6">
         <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading as="h2" size="4" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, textAlign: 'center' }}>

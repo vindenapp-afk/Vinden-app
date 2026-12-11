@@ -128,7 +128,7 @@ One command brings up the production topology at small scale: edge → 2× `api`
 ```sh
 npm ci                                    # once (CLI uses socket.io-client for the realtime check)
 S3_PUBLIC_HOST=<LAN IP> node scripts/stack/stack.mjs up   # build + start everything, wait for health
-node scripts/stack/stack.mjs smoke        # 13 end-to-end checks through the edge
+node scripts/stack/stack.mjs smoke        # 14 end-to-end checks through the edge
 node scripts/stack/stack.mjs up --fake-llm   # same, with the deterministic fake LLM in ai-service
 STACK_URL=http://localhost:8080 node scripts/stack/e2e.mjs   # multi-user product E2E
 ```
@@ -168,7 +168,7 @@ Presigned upload URLs are signed for one host that **both** the api container an
 | `up [--api N] [--worker N] [--no-build] [--fake-llm]` | build, start, wait healthy, enable `pg_stat_statements` |
 | `status [--db]` | containers + edge readiness (+ top queries by total time) |
 | `scale api=3 worker=4` | change replica counts live (the edge picks them up) |
-| `smoke` | 13 checks: edge, SPA, readiness, auth, write, read, **async consumer**, **upload → direct PUT → complete → CDN**, **WebSocket**, rate-limit headers, replicas |
+| `smoke` | 14 checks: edge, SPA, readiness, auth, write, read, **async consumer**, cleanup (deletes the smoke work again), **upload → direct PUT → complete → CDN**, **WebSocket**, rate-limit headers, replicas |
 | `chaos <fault> [--seconds N]` | inject a fault under load (admin identity) and print a per-second success/503/fail table |
 | `backup` / `restore-drill` | `pg_dump -Fc` to `.local/backups`; restore into a scratch DB and compare row counts |
 | `logs [service]`, `down [--volumes]` | tail logs; stop (optionally delete data) |

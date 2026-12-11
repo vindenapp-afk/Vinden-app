@@ -25,7 +25,7 @@ Node 22 and Docker Desktop/Engine. From the repository root:
 ```sh
 npm ci
 S3_PUBLIC_HOST=<your LAN IP> node scripts/stack/stack.mjs up   # edge, 2× api, 2× worker, PgBouncer, Postgres, 2× Redis, MinIO, AI, web
-node scripts/stack/stack.mjs smoke        # 13 end-to-end checks
+node scripts/stack/stack.mjs smoke        # 14 end-to-end checks
 ```
 
 Open **http://localhost:8080** (login `admin@hatch.local` / `devpass123`, dev only). Mail catcher **:8025**, MinIO console **:9001**. Stop with `node scripts/stack/stack.mjs down`. Details, the CLI and fault drills: [DEVELOPMENT](docs/DEVELOPMENT.md#full-local-stack).

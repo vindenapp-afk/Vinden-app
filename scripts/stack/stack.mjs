@@ -204,6 +204,12 @@ async function smoke() {
     }
     must(ok, `no verification result within 15 s (last: ${last}) — workers are not consuming`);
   });
+  // Remove the smoke work again: every run would otherwise add one, and the
+  // account hits the per-user work limit after 20 runs.
+  if (postId) await check('cleanup: delete the smoke work', async () => {
+    const r = await http(`/api/v1/posts/${postId}`, { method: 'DELETE', token });
+    must(r.status === 200 || r.status === 204, `HTTP ${r.status} ${r.text?.slice(0, 100)}`);
+  });
   await check('object storage: presign → direct PUT → complete → CDN GET', async () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     const p = await http('/api/v1/media/presign', { method: 'POST', token, body: { kind: 'post_media', contentType: 'image/png', byteSize: png.length } });

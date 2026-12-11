@@ -236,7 +236,7 @@ Trace context: OpenTelemetry auto-instrumentation → OTLP (`OTEL_EXPORTER_OTLP_
 | Integration (real Postgres/Redis via Testcontainers, incl. browser journeys) | `services/api/test/integration` | 22 suites, 200 tests |
 | AI sidecar | `services/ai/tests` | 168 |
 | Frontend component/hooks | `apps/web/src/**/*.test.jsx` | 137 |
-| E2E smoke (real stack) | `apps/web/e2e/smoke.spec.js`, `scripts/stack/stack.mjs smoke` | 4 + 13 checks |
+| E2E smoke (real stack) | `apps/web/e2e/smoke.spec.js`, `scripts/stack/stack.mjs smoke` | 4 + 14 checks |
 | Load | `services/api/test/load/*.js` (k6) | smoke, feed, write, messaging, works, ws-storm |
 | Fault injection | `stack.mjs chaos <fault>` | 7 scenarios |
 | Recovery | `stack.mjs restore-drill` | backup → restore → row-count parity |

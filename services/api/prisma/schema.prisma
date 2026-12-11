@@ -990,6 +990,7 @@ model Comment {
   authorId        String    @map("author_id") @db.Uuid
   parentCommentId String?   @map("parent_comment_id") @db.Uuid
   contentText     String    @map("content_text") @db.VarChar(1000)
+  likeCount       Int       @default(0) @map("like_count") // post-counters worker; nightly reconcile
   depth           Int       @default(0) // 0..2 (max 3 levels); chk_comment_depth in SQL
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()

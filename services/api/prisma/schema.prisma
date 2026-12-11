@@ -1773,6 +1773,8 @@ model AiInterviewSession {
   startedAt            DateTime          @default(now()) @map("started_at") @db.Timestamptz()
   lastActivityAt       DateTime          @default(now()) @map("last_activity_at") @db.Timestamptz()
   completedAt          DateTime?         @map("completed_at") @db.Timestamptz()
+  /// Why it ended: question_limit, time_limit, interviewer_done, budget or idle.
+  endReason            String?           @map("end_reason") @db.VarChar(20)
 
   post  Post              @relation(fields: [postId], references: [id], onDelete: Cascade)
   user  User              @relation(fields: [userId], references: [id], onDelete: Cascade)

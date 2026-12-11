@@ -17,7 +17,7 @@ const verification = {
   confidence: 72,
   workScore: 40,
   scoreComponents: { ownership: 0.3 }, // 50 on a 0..100 scale (cap 0.6)
-  strongSignals: [{ code: 'email_match', message: 'Commit email matches' }],
+  strongSignals: [{ code: 'email_matched', message: 'Commit email matches' }],
   weakSignals: [{ code: 'few_commits', message: 'Only a few commits' }],
   complexityReasons: ['Small single-module service'],
   completedAt: new Date('2026-12-01T00:00:00Z'),
@@ -73,15 +73,14 @@ test('five separate dimensions; functional correctness is honestly not assessed 
 });
 
 test('ownership keeps verification and interview as separate sources', () => {
+  // Owner decision #8 (A): the repository side is a band beside the interview score.
   const own = build().dimensions.find((d) => d.key === 'project_ownership')!;
   assert.deepEqual(
     own.sources.map((s) => [s.source, s.score]),
-    [
-      ['verification', 50],
-      ['interview', 86],
-    ],
+    [['interview', 86]],
   );
-  assert.equal(own.score, 68);
+  assert.equal(own.band, 'moderate');
+  assert.equal(own.score, 86);
 });
 
 test('a strong interview over weak code is flagged as a disagreement', () => {
@@ -111,10 +110,11 @@ test('a sandbox result fills functional correctness', () => {
   const fc = r.dimensions.find((d) => d.key === 'functional_correctness')!;
   assert.equal(fc.assessed, true);
   assert.equal(fc.score, 90);
+  // Owner decision #7 (A): a failed dependency install measured nothing.
   assert.equal(
     build({ sandbox: { buildOk: false, testsPassed: 0, testsFailed: 0, logExcerpt: '' } })
       .dimensions[1].score,
-    0,
+    null,
   );
 });
 

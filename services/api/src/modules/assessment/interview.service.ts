@@ -14,6 +14,7 @@ import {
   assertInterviewConsent,
   estimateStart,
   Estimate,
+  InterviewEndReason,
   InterviewEvidence,
   MAX_ANSWER_CHARS,
   planTurn,
@@ -156,7 +157,11 @@ export class InterviewService {
         Math.round((100 * session.spentPaise) / session.budgetPaise),
       ),
       startedAt: session.startedAt,
+      maxDurationSec: session.maxDurationSec,
+      /** When the time limit is reached; the clock keeps running while away. */
+      endsAt: new Date(session.startedAt.getTime() + session.maxDurationSec * 1000),
       completedAt: session.completedAt,
+      endReason: session.endReason,
     };
   }
 
@@ -216,7 +221,7 @@ export class InterviewService {
     const estimate = estimateStart(JSON.stringify(evidence).length);
     const attempt = await this.reserve(sessionId, OPENING_TURN, estimate);
     if (attempt === null) {
-      await this.finish(sessionId, 'budget_exhausted');
+      await this.finish(sessionId, 'budget_exhausted', 'budget');
       return;
     }
     let res: StartResponse;
@@ -258,7 +263,11 @@ export class InterviewService {
       JSON.stringify(evidence).length + JSON.stringify(history).length + turn.question.length;
     const elapsedSec = (Date.now() - session.startedAt.getTime()) / 1000;
     // Question cap or time cap reached: this is the last question by design.
-    const isLast = idx + 1 >= session.maxQuestions || elapsedSec >= session.maxDurationSec;
+    // The time cap counts from the start and keeps running while the
+    // candidate is away (owner decision #6, option A).
+    const questionCap = idx + 1 >= session.maxQuestions;
+    const timeUp = elapsedSec >= session.maxDurationSec;
+    const isLast = questionCap || timeUp;
     const plan = planTurn({
       budget: session.budgetPaise,
       spent: session.spentPaise,
@@ -268,12 +277,12 @@ export class InterviewService {
       isLast,
     });
     if (plan.kind === 'exhausted') {
-      await this.finish(sessionId, 'budget_exhausted');
+      await this.finish(sessionId, 'budget_exhausted', 'budget');
       return;
     }
     const attempt = await this.reserve(sessionId, idx, plan.estimate);
     if (attempt === null) {
-      await this.finish(sessionId, 'budget_exhausted');
+      await this.finish(sessionId, 'budget_exhausted', 'budget');
       return;
     }
     let res: TurnResponse;
@@ -300,8 +309,20 @@ export class InterviewService {
     }
     // No next question: the planned end (caps, or the interviewer had no more to
     // ask) is `completed`; ending early because of the budget is `budget_exhausted`.
-    if (!next)
-      await this.finish(sessionId, isLast || plan.wantNext ? 'completed' : 'budget_exhausted');
+    if (!next) {
+      const reason: InterviewEndReason = questionCap
+        ? 'question_limit'
+        : timeUp
+          ? 'time_limit'
+          : plan.wantNext
+            ? 'interviewer_done'
+            : 'budget';
+      await this.finish(
+        sessionId,
+        isLast || plan.wantNext ? 'completed' : 'budget_exhausted',
+        reason,
+      );
+    }
   }
 
   private async recordTurn(
@@ -446,10 +467,14 @@ export class InterviewService {
        WHERE id = ${sessionId}::uuid`;
   }
 
-  private async finish(sessionId: string, status: 'completed' | 'budget_exhausted') {
+  private async finish(
+    sessionId: string,
+    status: 'completed' | 'budget_exhausted',
+    endReason: InterviewEndReason,
+  ) {
     const updated = await this.prisma.aiInterviewSession.updateMany({
       where: { id: sessionId, status: 'in_progress' },
-      data: { status, completedAt: new Date(), lastActivityAt: new Date() },
+      data: { status, endReason, completedAt: new Date(), lastActivityAt: new Date() },
     });
     if (updated.count === 1 && this.onComplete) {
       await this.onComplete(sessionId).catch((e) =>

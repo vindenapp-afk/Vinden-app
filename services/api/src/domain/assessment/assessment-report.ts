@@ -6,9 +6,10 @@
  *
  * Pure: the caller loads verification, interview and sandbox results.
  */
-import { OWNERSHIP_CAP } from '../verification/constants';
-
-export const REPORT_VERSION = 'assessment-v1';
+// v2 (owner decisions #7 and #8, option A): a failed sandbox install is not
+// assessed; "Code quality" is named for what it measures; repository ownership
+// is a band, not a number rescaled from the 0.6 cap.
+export const REPORT_VERSION = 'assessment-v2';
 
 export const DIMENSIONS = [
   'code_quality',
@@ -20,7 +21,7 @@ export const DIMENSIONS = [
 export type Dimension = (typeof DIMENSIONS)[number];
 
 export const DIMENSION_LABELS: Record<Dimension, string> = {
-  code_quality: 'Code quality & engineering',
+  code_quality: 'Project depth & completeness',
   functional_correctness: 'Functional correctness',
   technical_understanding: 'Technical understanding',
   project_ownership: 'Project ownership',
@@ -76,6 +77,42 @@ export const ROLE_WEIGHTS: Record<string, Record<Dimension, number>> = {
 /** Verification-based and interview-based views further apart than this are flagged. */
 export const DISAGREEMENT_GAP = 30;
 
+/**
+ * How strongly the repository shows that the candidate wrote the work. A band,
+ * because the ownership arms do not add up to a meaningful 0..100 scale (a
+ * connected account that authored every commit, with another commit email,
+ * read as 67/100).
+ *   strong:   the connected GitHub account authored most sampled commits
+ *   moderate: some match (account, commit email or name), not all of the above
+ *   weak:     nothing in the repository links the commits to the candidate
+ */
+export type OwnershipBand = 'strong' | 'moderate' | 'weak';
+export const OWNERSHIP_BAND_LABELS: Record<OwnershipBand, string> = {
+  strong: 'Strong',
+  moderate: 'Moderate',
+  weak: 'Weak',
+};
+const OWNERSHIP_MATCH_CODES = [
+  'github_account_matched',
+  'email_matched',
+  'name_matched',
+  'majority_committer',
+];
+/** Interview ownership at or above / below these disagrees with a weak / strong band. */
+const OWNERSHIP_INTERVIEW_HIGH = 70;
+const OWNERSHIP_INTERVIEW_LOW = 40;
+
+export function ownershipBand(v: {
+  scoreComponents: { ownership?: number } | null;
+  strongSignals: { code?: string }[];
+}): OwnershipBand | null {
+  const codes = new Set(v.strongSignals.map((s) => s.code));
+  const matched = OWNERSHIP_MATCH_CODES.some((c) => codes.has(c));
+  if (v.scoreComponents?.ownership == null && !matched) return null;
+  if (codes.has('github_account_matched') && codes.has('majority_committer')) return 'strong';
+  return matched ? 'moderate' : 'weak';
+}
+
 export interface VerificationInput {
   confidence: number | null;
   workScore: number | null;
@@ -106,7 +143,26 @@ export interface SandboxInput {
   buildOk: boolean;
   testsPassed: number;
   testsFailed: number;
+  /** The test run hit the sandbox time limit. */
+  timedOut?: boolean;
   logExcerpt: string;
+}
+
+/**
+ * Why an AI interview ended (owner decision #6, option A).
+ *   question_limit:   every planned question was asked
+ *   time_limit:       the time limit, counted from the start, was reached
+ *   interviewer_done: the interviewer had no further question
+ *   budget:           the interview budget ran out
+ *   idle:             closed after a long time without answers
+ */
+export type InterviewEndReason =
+  'question_limit' | 'time_limit' | 'interviewer_done' | 'budget' | 'idle';
+
+export interface InterviewEnd {
+  reason: InterviewEndReason | null;
+  answered: number;
+  maxQuestions: number;
 }
 
 export interface DimensionResult {
@@ -116,6 +172,8 @@ export interface DimensionResult {
   score: number | null; // 0..100
   confidence: number; // 0..1
   sources: { source: 'verification' | 'interview' | 'sandbox'; score: number }[];
+  /** Repository proof of authorship (project_ownership only); null elsewhere. */
+  band?: OwnershipBand | null;
   evidence: string[];
   limitation: string | null;
 }
@@ -125,11 +183,19 @@ export interface AssessmentReport {
   roleFamily: string;
   dimensions: DimensionResult[];
   roleFit: { score: number | null; coverage: number; weights: Record<Dimension, number> };
-  disagreements: { dimension: Dimension; verification: number; interview: number; note: string }[];
+  /** `verification` is a 0..100 score, or the ownership band label. */
+  disagreements: {
+    dimension: Dimension;
+    verification: number | string;
+    interview: number;
+    note: string;
+  }[];
   strengths: string[];
   improvements: string[];
   feedback: string;
   interviewExcerpts: { question: string; answer: string; summary: string }[];
+  /** How the interview ended; null on reports made before it was recorded. */
+  interview: InterviewEnd | null;
   trace: {
     commitSha: string | null;
     verificationCompletedAt: string | null;
@@ -154,6 +220,7 @@ export function buildAssessmentReport(input: {
   sandbox: SandboxInput | null;
   commitSha: string | null;
   sessionId: string | null;
+  interviewEnd?: InterviewEnd | null;
 }): AssessmentReport {
   const v = input.verification;
   const turns = input.turns.filter((t) => t.evaluation);
@@ -166,10 +233,7 @@ export function buildAssessmentReport(input: {
   const comm = ev('communication');
   const problemTurns = turns.filter((t) => t.focus === 'problem_solving');
   const problemTech = mean(scored(problemTurns.map((t) => t.evaluation.technical_understanding)));
-  const ownVerification =
-    v.scoreComponents?.ownership != null
-      ? clamp((v.scoreComponents.ownership / OWNERSHIP_CAP) * 100)
-      : null;
+  const band = ownershipBand(v);
   const codeQuality = v.workScore != null ? clamp(v.workScore) : null;
 
   const dims: DimensionResult[] = [];
@@ -188,27 +252,30 @@ export function buildAssessmentReport(input: {
       ...msgs(v.weakSignals),
     ]).slice(0, 8),
     limitation:
-      'Static analysis of the repository at the submitted commit; the code was not executed.',
+      'How large and complete the project looks (AI-rated complexity, README, recent activity, homepage). It is not a review of code quality, and the code was not executed.',
   });
 
-  if (input.sandbox) {
+  // A sandbox run that could not install the dependencies, or whose tests did
+  // not finish in time, measured nothing: "not assessed", never 0 (owner
+  // decision #7, option A). The cause may be the environment, not the code.
+  const sandboxLimit = !input.sandbox
+    ? 'Not assessed: the project was not executed (sandbox verification is off).'
+    : !input.sandbox.buildOk
+      ? 'Not assessed: the dependencies could not be installed in the sandbox, so the project was not run. This can be an environment problem, not the code.'
+      : input.sandbox.timedOut
+        ? 'Not assessed: the tests did not finish within the sandbox time limit.'
+        : null;
+  if (input.sandbox && !sandboxLimit) {
     const s = input.sandbox;
     const totalTests = s.testsPassed + s.testsFailed;
-    const score = !s.buildOk
-      ? 0
-      : totalTests === 0
-        ? 50
-        : round((100 * s.testsPassed) / totalTests);
+    const score = totalTests === 0 ? 50 : round((100 * s.testsPassed) / totalTests);
     push({
       key: 'functional_correctness',
       assessed: true,
       score,
       confidence: totalTests === 0 ? 0.3 : 0.8,
       sources: [{ source: 'sandbox', score }],
-      evidence: [
-        s.buildOk ? 'Build succeeded' : 'Build failed',
-        `${s.testsPassed} tests passed, ${s.testsFailed} failed`,
-      ],
+      evidence: ['Build succeeded', `${s.testsPassed} tests passed, ${s.testsFailed} failed`],
       limitation: totalTests === 0 ? "The project's own test command ran no tests." : null,
     });
   } else {
@@ -219,7 +286,7 @@ export function buildAssessmentReport(input: {
       confidence: 0,
       sources: [],
       evidence: [],
-      limitation: 'Not assessed: the project was not executed (sandbox verification is off).',
+      limitation: sandboxLimit,
     });
   }
 
@@ -233,22 +300,18 @@ export function buildAssessmentReport(input: {
     limitation: tech == null ? 'Not assessed: no interview answers were evaluated.' : null,
   });
 
-  const ownSources = [
-    ...(ownVerification != null
-      ? [{ source: 'verification' as const, score: round(ownVerification) }]
-      : []),
-    ...(ownInterview != null ? [{ source: 'interview' as const, score: round(ownInterview) }] : []),
-  ];
-  const ownScore = mean(ownSources.map((s) => s.score));
+  // The score is the interview's; the repository side is the band beside it.
+  const ownKinds = (band != null ? 1 : 0) + (ownInterview != null ? 1 : 0);
   push({
     key: 'project_ownership',
-    assessed: ownScore != null,
-    score: ownScore != null ? round(ownScore) : null,
-    confidence: ownSources.length === 2 ? 0.7 : ownSources.length === 1 ? 0.4 : 0,
-    sources: ownSources,
+    assessed: ownKinds > 0,
+    score: ownInterview != null ? round(ownInterview) : null,
+    confidence: ownKinds === 2 ? 0.7 : ownKinds === 1 ? 0.4 : 0,
+    sources: ownInterview != null ? [{ source: 'interview', score: round(ownInterview) }] : [],
+    band,
     evidence: msgs(v.strongSignals).slice(0, 4),
     limitation:
-      ownSources.length === 2
+      ownKinds === 2
         ? null
         : 'Only one of repository ownership signals and interview answers was available.',
   });
@@ -278,16 +341,17 @@ export function buildAssessmentReport(input: {
     });
   }
   if (
-    ownVerification != null &&
+    band != null &&
     ownInterview != null &&
-    Math.abs(ownVerification - ownInterview) > DISAGREEMENT_GAP
+    ((band === 'weak' && ownInterview >= OWNERSHIP_INTERVIEW_HIGH) ||
+      (band === 'strong' && ownInterview < OWNERSHIP_INTERVIEW_LOW))
   ) {
     disagreements.push({
       dimension: 'project_ownership',
-      verification: round(ownVerification),
+      verification: OWNERSHIP_BAND_LABELS[band],
       interview: round(ownInterview),
       note:
-        ownInterview > ownVerification
+        band === 'weak'
           ? 'The candidate explains the project well, but repository signals of authorship are weak.'
           : 'Repository signals point to the candidate, but the interview shows little first-hand ownership.',
     });
@@ -332,6 +396,7 @@ export function buildAssessmentReport(input: {
       answer: t.answer.slice(0, 600),
       summary: t.evaluation.summary ?? '',
     })),
+    interview: input.interviewEnd ?? null,
     trace: {
       commitSha: input.commitSha,
       verificationCompletedAt: v.completedAt?.toISOString() ?? null,
@@ -356,11 +421,13 @@ export function candidateView(r: AssessmentReport) {
       label: d.label,
       assessed: d.assessed,
       score: d.score,
+      band: d.band ?? null,
       limitation: d.limitation ?? null,
     })),
     strengths: r.strengths,
     improvements: r.improvements,
     feedback: r.feedback,
+    interview: r.interview ?? null,
   };
 }
 

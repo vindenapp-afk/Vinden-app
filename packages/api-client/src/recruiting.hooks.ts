@@ -3,6 +3,7 @@ import { useApi } from './ApiProvider'
 import {
   jobPanel, jobSummary, listApplicants, setJobStatus, deleteJob, companyInterviews,
   getApplication, setApplicationStatus, scheduleInterview, patchInterview,
+  withApplicant,
 } from './recruiting'
 
 export const recruitingKeys = {
@@ -31,6 +32,7 @@ export function useJobSummary(companyId: string, jobId: string) {
   return useSuspenseQuery({
     queryKey: recruitingKeys.jobSummary(companyId, jobId),
     queryFn: () => jobSummary(client, companyId, jobId),
+    select: (data: any) => (data?.applicants ? { ...data, applicants: data.applicants.map(withApplicant) } : data),
   })
 }
 
@@ -42,7 +44,7 @@ export function useApplicants(companyId: string, jobId: string, status = 'all') 
     queryFn: ({ pageParam }: { pageParam?: string }) => listApplicants(client, companyId, jobId, { status, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
-    select: (data) => ({ applicants: data.pages.flatMap((p: any) => p.items ?? []) }),
+    select: (data) => ({ applicants: data.pages.flatMap((p: any) => p.items ?? []).map(withApplicant) }),
   })
 }
 

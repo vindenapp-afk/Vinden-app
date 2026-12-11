@@ -27,7 +27,7 @@ const COMPOSE_FILE = join(ROOT, 'infra', 'docker', 'docker-compose.yml');
 // Opt-in overlay: deterministic fake LLM in the AI sidecar (local/E2E only).
 const FAKE_LLM_FILE = join(ROOT, 'infra', 'docker', 'docker-compose.fake-llm.yml');
 const LOCAL = join(ROOT, '.local');
-const EDGE = process.env.STACK_URL || 'http://localhost:8080';
+let EDGE = process.env.STACK_URL || 'http://localhost:8080';
 const require = createRequire(import.meta.url);
 
 // ---------------------------------------------------------------- helpers ---
@@ -117,9 +117,12 @@ async function up() {
   if (r.status !== 0) { console.error(c.r('compose up failed')); process.exit(r.status || 1); }
   // pg_stat_statements: lets `status --db` and the audit tooling see slow queries.
   compose(profiles, ['exec', '-T', 'postgres', 'psql', '-U', 'hatch', '-d', 'hatch', '-c', 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements;'], { env, stdio: 'ignore' });
+  const app = EDGE;
+  const pinned = await pinEdge();
+  if (pinned) console.log(c.y(`\nwarning: ${pinned}`));
   console.log(`\n${c.g('stack is up')}
-  app        ${EDGE}
-  api docs   ${EDGE}/api/docs
+  app        ${app}
+  api docs   ${app}/api/docs
   mail       http://localhost:8025
   minio      http://localhost:9001   (minioadmin / minioadmin)
   login      ${env.ADMIN_EMAIL || 'admin@hatch.local'} / devpass123
@@ -149,8 +152,37 @@ function scale() {
   process.exit(r.status ?? 0);
 }
 
+// When the edge URL uses `localhost`, Node tries ::1 first and falls back to
+// 127.0.0.1 after 250 ms. If another program owns the IPv4 port (on Windows,
+// for example, a `netsh interface portproxy` rule on 0.0.0.0:8080), a busy
+// host sends some requests there and they fail at random. Probe both loopback
+// addresses; if only one is the edge (it stamps X-Request-Id), use that one for
+// this run and say why.
+async function pinEdge() {
+  const u = new URL(EDGE);
+  if (u.hostname !== 'localhost') return null;
+  const port = u.port || '80';
+  const isEdge = async (host) => {
+    try {
+      const r = await fetch(`${u.protocol}//${host}:${port}/healthz`, { signal: AbortSignal.timeout(3000) });
+      return r.status === 200 && r.headers.has('x-request-id');
+    } catch {
+      return false;
+    }
+  };
+  const [v4, v6] = await Promise.all([isEdge('127.0.0.1'), isEdge('[::1]')]);
+  if (v4 === v6) return null; // both fine, or the edge is down: nothing to pin
+  const [good, bad] = v6 ? ['[::1]', '127.0.0.1'] : ['127.0.0.1', '[::1]'];
+  EDGE = `${u.protocol}//${good}:${port}`;
+  return `${bad}:${port} is answered by another program, not the edge, so requests to localhost:${port} can fail at random.\n` +
+    `  This run uses ${EDGE}. To fix it for browsers too, free that port` +
+    (process.platform === 'win32' ? ' (check `netsh interface portproxy show all`)' : '') + '.';
+}
+
 // ------------------------------------------------------------------ smoke ---
 async function smoke() {
+  const pinned = await pinEdge();
+  if (pinned) console.log(c.y(`warning: ${pinned}`));
   const rows = [];
   const check = async (name, fn) => {
     const t0 = performance.now();

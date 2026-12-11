@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Box, IconButton, Button, TextField, Select, Heading, Callout } from '@radix-ui/themes'
+import { Flex, Text, Box, IconButton, Button, TextField, Select, Heading, Callout, Badge } from '@radix-ui/themes'
 import { ArrowLeftIcon, MagnifyingGlassIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
@@ -23,6 +23,9 @@ function RolesView({ id }) {
   const [query, setQuery] = useState('')
   const [error, setError] = useState(null)
   const [savedId, setSavedId] = useState(null)
+  // Only admins may change roles (the API refuses anyone else), so other
+  // roles see a read-only list.
+  const canEdit = community.myRole === 'admin'
 
   const members = useMemo(() => {
     if (!query.trim()) return data.members
@@ -62,6 +65,12 @@ function RolesView({ id }) {
         </TextField.Root>
       </Box>
 
+      {!canEdit && (
+        <Box px="5" pb="2">
+          <Text size="2" color="gray">Only community admins can change roles.</Text>
+        </Box>
+      )}
+
       {error && (
         <Box px="5" pb="2">
           <Callout.Root color="red" size="1">
@@ -87,18 +96,22 @@ function RolesView({ id }) {
                 </Text>
               </Box>
             </Flex>
-            <Select.Root
-              value={m.role}
-              onValueChange={(v) => changeRole(m, v)}
-              disabled={!m.id || setRole.isPending}
-            >
-              <Select.Trigger aria-label={`Role for ${m.name}`} variant="soft" />
-              <Select.Content>
-                {ROLES.map((r) => (
-                  <Select.Item key={r} value={r}>{ROLE_LABEL[r]}</Select.Item>
-                ))}
-              </Select.Content>
-            </Select.Root>
+            {canEdit ? (
+              <Select.Root
+                value={m.role}
+                onValueChange={(v) => changeRole(m, v)}
+                disabled={!m.id || setRole.isPending}
+              >
+                <Select.Trigger aria-label={`Role for ${m.name}`} variant="soft" />
+                <Select.Content>
+                  {ROLES.map((r) => (
+                    <Select.Item key={r} value={r}>{ROLE_LABEL[r]}</Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Root>
+            ) : (
+              <Badge color="gray" variant="soft">{ROLE_LABEL[m.role] ?? m.role}</Badge>
+            )}
           </Flex>
         ))}
       </Flex>

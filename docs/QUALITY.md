@@ -106,19 +106,21 @@ The web evidence package fix on this branch was checked live: a work at 45 shows
 | R-06 | The comments screen shows only the first 20 comments; there is no way to load the rest (the API returns `nextCursor`) | Medium; **Fixed 11 Dec:** "Load more comments" on the web (mobile already had it); 22 of 22 reachable |
 | R-07 | "Copy Link" on a work card (profile, community) copies the page URL, not the work | Medium; **Fixed 11 Dec:** Copy Link copies `/work/<id>`. Correction: the profile case in the first run clicked the profile's own menu, whose link is correct |
 | R-08 | Clearing headline, about, location or pronouns in Edit Profile does not clear them: the web sends no value, while the API clears with an empty string | Medium; **Fixed 11 Dec:** the web sends an empty string, which clears the field (mobile already did) |
-| R-09 | Back on a deep link opened in a new tab leaves the app (`about:blank`) | Low |
-| R-10 | "Share" on the post screen gives no feedback and the share count does not update | Low |
-| R-11 | The web has no control to remove or ban a community member (the API supports both) | Medium; **Fixed 11 Dec:** the web members screen has a per-member menu (admins: remove and ban; moderators: ban plain members) with a confirmation; checked live with owner, moderator and member accounts. The mobile app still has no such control |
-| R-12 | Removing an experience or education row has no confirmation | Low |
-| R-13 | A moderator sees the role selects; the API refuses the change with a visible error | Low |
-| R-14 | Applicant header runs headline and location together ("QA headline 20365Pune, India") | Low |
-| R-15 | Other sessions are labelled with the raw status "active" | Low |
-| R-16 | A 429 while loading the app shows "Could not connect / Rate limit exceeded" | Low |
-| R-17 | After sign-out and a new login (even as another account) the app reopens the previous URL | Low |
-| R-18 | Reloading during onboarding restarts at the name step and drops typed data | Low |
-| R-19 | Preset avatars and vouch skill chips are clickable `div`s without a role, so keyboards and screen readers cannot use them | Low |
-| R-20 | A failed save rolls back silently, with no message | Low |
-| R-21 | Recruiter evidence cards keep candidate wording ("matches your account"), and the "Verified evidence" heading now also lists not-verified works | Low |
+| R-09 | Back on a deep link opened in a new tab leaves the app (`about:blank`) | Low; **Fixed 11 Dec:** every in-app Back, Close and Cancel goes to the landing page when there is no earlier in-app page |
+| R-10 | "Share" on the post screen gives no feedback and the share count does not update | Low; **Fixed 11 Dec:** Share opens the system share sheet or copies the work link and says "Link copied"; the count goes up at once. Copy Link also confirms |
+| R-11 | The web has no control to remove or ban a community member (the API supports both) | Medium; **Fixed 11 Dec:** the web members screen has a per-member menu (admins: remove and ban; moderators: ban plain members) with a confirmation; checked live with owner, moderator and member accounts. The mobile members screen has the same control since round 5 (typecheck and export only, not tried on a device) |
+| R-12 | Removing an experience or education row has no confirmation | Low; **Fixed 11 Dec:** a "Remove this experience/education?" dialog; Cancel keeps the row |
+| R-13 | A moderator sees the role selects; the API refuses the change with a visible error | Low; **Fixed 11 Dec:** non-admins see the roles read-only with a note; admins keep the selects |
+| R-14 | Applicant header runs headline and location together ("QA headline 20365Pune, India") | Low; **Fixed 11 Dec:** separate lines |
+| R-15 | Other sessions are labelled with the raw status "active" | Low; **Fixed 11 Dec:** "This device" or "Other device" (web and mobile; the API sends no device name) |
+| R-16 | A 429 while loading the app shows "Could not connect / Rate limit exceeded" | Low; **Fixed 11 Dec:** "Please wait a moment" with a wait-and-retry message |
+| R-17 | After sign-out and a new login (even as another account) the app reopens the previous URL | Low; **Fixed 11 Dec:** sign-out resets the URL, so the next sign-in starts on the landing page. A deep link opened while signed out is still kept |
+| R-18 | Reloading during onboarding restarts at the name step and drops typed data | Low; **Fixed 11 Dec:** the draft (step and answers) is kept in this tab's session storage per account and restored on reload |
+| R-19 | Preset avatars and vouch skill chips are clickable `div`s without a role, so keyboards and screen readers cannot use them | Low; **Fixed 11 Dec:** both are buttons with a pressed state; toasts are announced (`role=status`) |
+| R-20 | A failed save rolls back silently, with no message | Low; **Fixed 11 Dec:** a failed save or unsave (work, post, job) shows "Could not update Saved" |
+| R-21 | Recruiter evidence cards keep candidate wording ("matches your account"), and the "Verified evidence" heading now also lists not-verified works | Low; **Fixed 11 Dec:** the recruiter view rewords signals in the third person at display time (the frozen snapshot is unchanged) under the heading "Shared evidence"; the candidate's own copy keeps its wording |
+
+Round 5 (11 Dec) fixed R-09, R-10 and R-12 to R-21 and checked each live in the browser (`r5-fixes`, 16 of 16; R-11 re-run 8 of 8). Mobile changes (member remove/ban, session labels, evidence wording) pass typecheck and the web and Android export; they were not tried on a device.
 
 Side effects on local data: the R-02 check deleted the demo candidate's second work and a test avatar was uploaded; both were restored on 11 Dec (the work by clearing its `deleted_at` in the local database, because `seed-demo.mjs --extra-work` cannot submit the same commit twice). `qa-r3-*` and `qa-r4-*` accounts remain; test comments, communities and works were removed.
 
@@ -132,13 +134,13 @@ Use isolated data and at least two accounts. Test from the visible UI, then veri
 - [x] Work submission states: pending verification hidden from others, unverifiable path, owner status and panel.
 - [ ] Real GitHub submission, commit lock, one-time verification, AI interview, report *(needs a GitHub App and a real LLM run)*.
 - [x] Comments, saves, block and unblock; notification destinations and mark-as-read.
-- [ ] Vouches and shares; failed-write rollback, pagination, empty, error and loading states *(11 Dec: states pass; R-05, R-06, R-07 fixed; R-10 and R-20 open)*.
+- [ ] Vouches and shares; failed-write rollback, pagination, empty, error and loading states *(11 Dec: states pass; R-05, R-06, R-07, R-10 and R-20 fixed; a real share from a phone share sheet not tried)*.
 - [x] Community create, join, invite, member count; job cards shared into communities.
-- [x] Community roles and moderation in the browser *(11 Dec; R-04 and R-11 fixed; low R-13 open)*.
+- [x] Community roles and moderation in the browser *(11 Dec; R-04, R-11 and R-13 fixed)*.
 - [x] Jobs, preferences, apply preview, apply with résumé, "Evidence you shared"; recruiter applicants, pipeline, interviews, evidence package.
 - [x] Data export with a download link; account purge after the grace period.
 - [x] Account deletion and cancel through the UI; session list and self-revocation *(11 Dec; R-01 fixed: signing in again cancels)*.
-- [ ] Every back, close, cancel, save, delete, search and confirm control has the correct effect *(11 Dec: R-02 fixed; R-09 and R-12 open)*.
+- [x] Every back, close, cancel, save, delete, search and confirm control has the correct effect *(11 Dec: R-02, R-09 and R-12 fixed)*.
 - [x] Live updates in the browser (new notification without a reload).
 
 ## Release checklist

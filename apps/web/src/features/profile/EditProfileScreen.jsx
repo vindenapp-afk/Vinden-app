@@ -107,10 +107,11 @@ function Editor({ username }) {
       {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        headline: headline.trim() || undefined,
-        pronouns: pronouns.trim() || undefined,
-        location: location.trim() || undefined,
-        aboutMe: aboutMe.trim() || undefined,
+        // An empty string clears the field; undefined would leave the old value.
+        headline: headline.trim(),
+        pronouns: pronouns.trim(),
+        location: location.trim(),
+        aboutMe: aboutMe.trim(),
       },
       { onSuccess: async () => { await refresh().catch(() => {}); navigate(-1) } },
     )

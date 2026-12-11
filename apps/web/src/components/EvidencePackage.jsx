@@ -6,6 +6,14 @@ import AssessmentReport from './AssessmentReport.jsx'
 /** Mirrors VERIFIED_THRESHOLD in services/api/src/domain/verification/constants.ts. */
 const VERIFIED_PASS_MARK = 60
 
+/** Badge for one shared work; below the pass mark it is not verified (same rule as mobile). */
+function verificationBadge(w) {
+  if (w.confidence == null) return { label: 'Not verified', color: 'gray' }
+  if (w.confidence < VERIFIED_PASS_MARK) return { label: `Not verified · ${w.confidence}/100`, color: 'gray' }
+  if (w.concerns.length > 0) return { label: `Verified, with concerns · ${w.confidence}/100`, color: 'amber' }
+  return { label: `Verified · ${w.confidence}/100`, color: 'green' }
+}
+
 /**
  * The evidence package frozen when the candidate applied: verified works with
  * their report and the GitHub commit they were verified at. Read-only by design.
@@ -36,13 +44,12 @@ export default function EvidencePackage({ evidence, title = 'Verified evidence' 
           <Box key={w.postId} style={{ border: '1px solid var(--gray-5)', borderRadius: 'var(--radius-3)', padding: 12 }}>
             <Flex align="center" justify="between" gap="2">
               <Text size="2" weight="bold">{w.title}</Text>
-              {w.confidence != null && (
-                <Badge color={w.concerns.length > 0 ? 'amber' : 'green'} variant="soft">
-                  {w.concerns.length > 0 ? 'Verified, with concerns' : 'Verified'} · {w.confidence}/100
-                </Badge>
-              )}
+              {(() => {
+                const badge = verificationBadge(w)
+                return <Badge color={badge.color} variant="soft">{badge.label}</Badge>
+              })()}
             </Flex>
-            {w.verifiedAt && <Text size="1" color="gray" style={{ display: 'block' }}>Verified on {new Date(w.verifiedAt).toLocaleDateString()}</Text>}
+            {w.verifiedAt && <Text size="1" color="gray" style={{ display: 'block' }}>{w.confidence != null && w.confidence >= VERIFIED_PASS_MARK ? 'Verified' : 'Checked'} on {new Date(w.verifiedAt).toLocaleDateString()}</Text>}
             {w.summary && <Text size="1" color="gray" style={{ display: 'block', marginTop: 4 }}>{w.summary}</Text>}
             {w.repo && (
               <Flex align="center" gap="1" mt="2" asChild>

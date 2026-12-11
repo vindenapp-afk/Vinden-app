@@ -44,6 +44,7 @@ function PostDetail() {
           onDelete={() => {
             actions.remove.mutate(undefined, { onSuccess: () => navigate('/work') })
           }}
+          linkPath={`/work/${id}`}
         />
       </Flex>
 

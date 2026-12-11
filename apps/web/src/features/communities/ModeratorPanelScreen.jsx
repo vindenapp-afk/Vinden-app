@@ -58,7 +58,10 @@ function ModeratorTab({ id, canModerate, navigate }) {
               <Flex align="center" gap="3" style={{ minWidth: 0 }}>
                 <Box style={{ width: 32, height: 32, borderRadius: '50%', background: avatarColorFor(r.userId), flexShrink: 0 }} />
                 <Box style={{ minWidth: 0 }}>
-                  <Text size="2" weight="bold" style={{ display: 'block' }}>Member</Text>
+                  <Text size="2" weight="bold" style={{ display: 'block' }}>
+                    {[r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ') || r.user?.username || 'Member'}
+                  </Text>
+                  {r.user?.headline && <Text size="1" color="gray" style={{ display: 'block' }}>{r.user.headline}</Text>}
                   <Text size="1" color="gray">Requested {new Date(r.createdAt).toLocaleDateString()}</Text>
                 </Box>
               </Flex>

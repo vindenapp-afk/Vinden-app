@@ -24,7 +24,7 @@ function WorkEvidence({ w }: { w: EvidenceWorkVM }) {
         <Badge color={v.color}>{v.label}</Badge>
       </Box>
       {w.verifiedAt ? (
-        <Text variant="caption" color="textMuted">Verified on {new Date(w.verifiedAt).toLocaleDateString()}</Text>
+        <Text variant="caption" color="textMuted">{w.confidence != null && w.confidence >= VERIFIED_PASS_MARK ? 'Verified' : 'Checked'} on {new Date(w.verifiedAt).toLocaleDateString()}</Text>
       ) : null}
       {w.summary ? <Text variant="caption" color="textMuted">{w.summary}</Text> : null}
       {w.repo && w.commitUrl ? (

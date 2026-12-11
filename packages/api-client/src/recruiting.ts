@@ -110,6 +110,14 @@ export function interviewTimeLabel(iso: string) {
   return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
 }
 
+/**
+ * Applicant rows from `/summary` and `/applicants` carry the candidate under
+ * `profile`; screens read `applicant`. Keep both so either name works.
+ */
+export function withApplicant(row: any) {
+  return row && !row.applicant ? { ...row, applicant: row.profile ?? null } : row
+}
+
 export function applicantName(a: any) {
   return a?.name || 'Candidate'
 }

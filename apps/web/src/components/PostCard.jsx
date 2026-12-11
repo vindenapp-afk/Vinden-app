@@ -69,6 +69,7 @@ export default function PostCard({
             onShare={() => onShare?.(post.id)}
             onReport={() => onReport?.(post.id)}
             onMute={() => onMute?.(post.id)}
+            linkPath={`/work/${post.id}`}
           />
         </div>
       </div>

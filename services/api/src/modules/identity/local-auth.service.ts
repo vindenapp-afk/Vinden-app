@@ -4,6 +4,8 @@ import { HatchConfigService } from '../../infra/config/config.service';
 import { AuthTokenService, verifyPassword } from '../../infra/auth';
 import { generateId } from '../../infra/db/id.helper';
 import { IdentityService } from './identity.service';
+import { DelayedJobHelper } from '../../infra/queue/delayed-job.helper';
+import { cancelPendingDeletion } from '../../domain/account/deletion';
 
 /**
  * The single local admin's synthetic `clerk_id`. Using the `clerk_id` column
@@ -30,6 +32,7 @@ export class LocalAuthService {
     private readonly config: HatchConfigService,
     private readonly authTokenService: AuthTokenService,
     private readonly identityService: IdentityService,
+    private readonly delayedJobs: DelayedJobHelper,
   ) {}
 
   async login(body: { email: string; password: string }) {
@@ -41,8 +44,23 @@ export class LocalAuthService {
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (user.accountStatus === 'suspended' || user.accountStatus === 'pending_deletion') {
+    if (user.accountStatus === 'suspended') {
       throw new UnauthorizedException('Account is unavailable');
+    }
+    // Signing in during the 30-day grace period cancels the scheduled
+    // deletion, as the deletion screen promises.
+    if (user.accountStatus === 'pending_deletion') {
+      const cancelled = await cancelPendingDeletion(
+        this.prisma,
+        this.delayedJobs,
+        user.id,
+        (error) =>
+          this.logger.warn(
+            `Deletion job cleanup deferred: ${error instanceof Error ? error.name : 'UnknownError'}`,
+          ),
+      );
+      if (!cancelled) throw new UnauthorizedException('Account is unavailable');
+      this.logger.log(`Account deletion cancelled by sign-in: user ${user.id}`);
     }
 
     const token = await this.authTokenService.issue({
@@ -84,7 +102,7 @@ export class LocalAuthService {
     if (
       !user ||
       !user.passwordHash ||
-      !['active', 'pending_onboarding'].includes(user.accountStatus)
+      !['active', 'pending_onboarding', 'pending_deletion'].includes(user.accountStatus)
     )
       return null;
     if (!(await verifyPassword(password, user.passwordHash))) return null;

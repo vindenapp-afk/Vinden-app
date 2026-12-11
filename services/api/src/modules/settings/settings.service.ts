@@ -12,6 +12,7 @@ import {
 import { EventDispatcher } from '../../infra/queue/event-dispatcher.service';
 import { DelayedJobHelper } from '../../infra/queue/delayed-job.helper';
 import { ACCOUNT_PURGE_JOB } from '../../infra/queue/job-names';
+import { cancelPendingDeletion, purgeJobId } from '../../domain/account/deletion';
 import { createDomainEvent } from '../../infra/events/event-factory';
 import { CACHE_REDIS } from '../../infra/redis/redis.provider';
 import { StorageService } from '../../infra/storage/storage.service';
@@ -30,9 +31,6 @@ const MAX_LISTED_BLOCKS = 500;
 
 /** 30-day grace window before the purge job fires (dev plan §C5). */
 export const ACCOUNT_PURGE_DELAY_MS = 30 * 24 * 60 * 60 * 1000;
-
-/** Deterministic jobId so cancel can remove the delayed purge (no colons). */
-export const purgeJobId = (userId: string) => `purge-${userId}`;
 
 /** Row (or absence of one) → the nested shape the Privacy screen renders. */
 export function toPrivacyDto(row: UserPrivacySettings | null) {
@@ -348,24 +346,14 @@ export class SettingsService {
   }
 
   async cancelAccountDeletion(userId: string) {
-    const updated = await this.prisma.user.updateMany({
-      where: { id: userId, accountStatus: 'pending_deletion' },
-      data: {
-        accountStatus: 'active',
-        deletedAt: null,
-      },
-    });
-    if (updated.count !== 1) {
-      throw new ConflictException('Account deletion can no longer be cancelled.');
-    }
-    // A fired job is harmless now: purge claims only pending_deletion rows.
-    try {
-      await this.delayedJobs.cancel(purgeJobId(userId));
-    } catch (error) {
+    const cancelled = await cancelPendingDeletion(this.prisma, this.delayedJobs, userId, (error) =>
       // An uncancelled job cannot purge a row that is active again.
       this.logger.warn(
         `Deletion job cleanup deferred: ${error instanceof Error ? error.name : 'UnknownError'}`,
-      );
+      ),
+    );
+    if (!cancelled) {
+      throw new ConflictException('Account deletion can no longer be cancelled.');
     }
     return { success: true, message: 'Account deletion cancelled.' };
   }

@@ -11,6 +11,7 @@ import { useJob, useJobActions } from '../../services/jobs.hooks.js'
 import { isResumeRequired } from '../../services/jobs.js'
 import { useApplyPreview } from '../../services/evidence.hooks.js'
 import { goBack } from '../../utils/goBack.js'
+import { useToast } from '../../state/ToastProvider.jsx'
 
 const REPORT_REASONS = ['Spam or scam', 'Misleading listing', 'Discriminatory', 'Duplicate', 'Other']
 
@@ -59,6 +60,8 @@ function JobView({ id }) {
   const navigate = useNavigate()
   const { data: job } = useJob(id)
   const { toggleSave, apply, report } = useJobActions(id)
+  const toast = useToast()
+  const saveFailed = () => toast('Could not update Saved. Try again.', { tone: 'error' })
   const [reportOpen, setReportOpen] = useState(false)
   const [notice, setNotice] = useState(null)
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -86,7 +89,7 @@ function JobView({ id }) {
           <Heading as="h2" size="4" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, textAlign: 'center' }}>
             {job.title}
           </Heading>
-          <IconButton variant="ghost" color="gray" onClick={() => toggleSave.mutate()} aria-label={job.isSaved ? 'Unsave' : 'Save'}>
+          <IconButton variant="ghost" color="gray" onClick={() => toggleSave.mutate(undefined, { onError: saveFailed })} aria-label={job.isSaved ? 'Unsave' : 'Save'}>
             {job.isSaved ? <BookmarkFilledIcon width="18" height="18" style={{ color: 'var(--accent-9)' }} /> : <BookmarkIcon width="18" height="18" />}
           </IconButton>
         </Flex>
@@ -187,7 +190,7 @@ function JobView({ id }) {
           )}
 
           <Flex align="center" gap="3" mt="2">
-            <Button size="3" variant="soft" color="gray" style={{ flex: 1 }} disabled={toggleSave.isPending} onClick={() => toggleSave.mutate()}>
+            <Button size="3" variant="soft" color="gray" style={{ flex: 1 }} disabled={toggleSave.isPending} onClick={() => toggleSave.mutate(undefined, { onError: saveFailed })}>
               {job.isSaved ? 'Saved' : 'Save'}
             </Button>
             {job.hasApplied ? (

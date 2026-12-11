@@ -11,6 +11,7 @@ import { useAuth } from '../../state/AuthProvider.jsx'
 import { usePost, usePostActions } from '../../services/engagement.hooks.js'
 import { REPORT_REASONS } from '../../services/engagement.js'
 import { goBack } from '../../utils/goBack.js'
+import { useToast } from '../../state/ToastProvider.jsx'
 
 function PostDetail() {
   const navigate = useNavigate()
@@ -18,6 +19,8 @@ function PostDetail() {
   const { user } = useAuth()
   const { data: post } = usePost(id)
   const actions = usePostActions(id)
+  const toast = useToast()
+  const saveFailed = () => toast('Could not update Saved. Try again.', { tone: 'error' })
   const [reportOpen, setReportOpen] = useState(false)
 
   const isOwn = !!user && post.authorId === user.id
@@ -35,7 +38,7 @@ function PostDetail() {
         <PostOptionsMenu
           isOwn={isOwn}
           saved={post.isSaved}
-          onSave={() => actions.toggleSave.mutate()}
+          onSave={() => actions.toggleSave.mutate(undefined, { onError: saveFailed })}
           onShare={() => actions.share.mutate()}
           onMute={() => {
             actions.mute.mutate()

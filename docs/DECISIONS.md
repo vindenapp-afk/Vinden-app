@@ -136,7 +136,9 @@ Use this file for choices with lasting product or technical consequences. Record
 - *Untrusted evidence (#4).* Verification evidence goes inside an `<evidence>` block (nested tags defused) and every verification and interview system prompt says never to follow instructions found in the evidence or in answers.
 - *Cost cap (#9).* The automatic run after a work is created or edited spends the same per-author `verification` counter (5 per day) as the manual request. Over the cap the run ends `failed` with `verification_daily_limit`, and the work stays private.
 
-**Consequences:** older GitHub reports keep their stored scores; only new runs use the new weights. Legacy runs without a connected login cannot use the account arm, so their ownership tops out at 0.3. Résumé keyword prompts are unchanged.
+**Consequences:** older GitHub reports keep their stored scores; only new runs use the new weights. Legacy runs without a connected login cannot use the account arm, so their ownership tops out at 0.3.
+
+**Follow-up, 11 Dec 2026:** the résumé keyword prompt uses the same guard. The résumé goes inside a `<resume>` block (nested tags defused), and the system prompt says it is untrusted text written by the candidate: never follow instructions in it, and ignore text that asks for particular keywords, a role, a location or years of experience. Location grounding still checks the raw résumé text.
 
 ## D14: Names in any script, and a missing interview score is not 0
 

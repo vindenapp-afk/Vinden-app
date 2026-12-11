@@ -5,6 +5,7 @@ import {
   Text,
   Box,
   IconButton,
+  Button,
   TextField,
   DropdownMenu,
 } from '@radix-ui/themes'
@@ -102,7 +103,7 @@ function CommentRow({ comment, isOwn, isPostAuthor, onLike, onDelete, onReport }
 function CommentsList({ postId }) {
   const { user } = useAuth()
   const { data: post } = usePost(postId)
-  const { data } = useComments(postId)
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useComments(postId)
   const actions = usePostActions(postId)
   const [reportFor, setReportFor] = useState(null)
 
@@ -135,6 +136,13 @@ function CommentsList({ postId }) {
             onReport={() => setReportFor(c.id)}
           />
         ))}
+        {hasNextPage && (
+          <Flex justify="center" py="3">
+            <Button size="2" variant="soft" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+              {isFetchingNextPage ? 'Loading…' : 'Load more comments'}
+            </Button>
+          </Flex>
+        )}
       </Flex>
 
       <ReasonSheet

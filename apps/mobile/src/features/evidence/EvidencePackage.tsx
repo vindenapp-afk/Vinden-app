@@ -1,6 +1,6 @@
 import { Linking, Pressable } from 'react-native'
 import { Box, Text, Badge, Tag } from '../../ui'
-import type { EvidenceWorkVM } from '../../services/evidence'
+import { toCompanyWording, type EvidenceWorkVM } from '../../services/evidence'
 import AssessmentReport from './AssessmentReport'
 
 /** Mirrors VERIFIED_THRESHOLD in services/api/src/domain/verification/constants.ts. */
@@ -15,7 +15,7 @@ function verdict(w: EvidenceWorkVM): { label: string; color: 'success' | 'warnin
   return { label: `Verified · ${w.confidence}/100`, color: 'success' }
 }
 
-function WorkEvidence({ w }: { w: EvidenceWorkVM }) {
+function WorkEvidence({ w, say }: { w: EvidenceWorkVM; say: (text: string) => string }) {
   const v = verdict(w)
   return (
     <Box borderWidth={1} borderRadius={3} padding={3} gap={1} style={{ borderColor: 'rgba(0,0,0,0.1)' }}>
@@ -38,7 +38,7 @@ function WorkEvidence({ w }: { w: EvidenceWorkVM }) {
         </Pressable>
       ) : null}
       {w.workScore != null ? <Text variant="caption" color="textMuted">Work score {w.workScore}/100</Text> : null}
-      {w.concerns.length > 0 ? <Text variant="caption" color="dangerText">! {w.concerns.join(' · ')}</Text> : null}
+      {w.concerns.length > 0 ? <Text variant="caption" color="dangerText">! {w.concerns.map(say).join(' · ')}</Text> : null}
       {w.skills.length > 0 ? (
         <Box flexDirection="row" flexWrap="wrap" gap={1} marginTop={1}>
           {w.skills.map((s) => (
@@ -46,8 +46,8 @@ function WorkEvidence({ w }: { w: EvidenceWorkVM }) {
           ))}
         </Box>
       ) : null}
-      {w.strong.length > 0 ? <Text variant="caption" color="successText">+ {w.strong.join(' · ')}</Text> : null}
-      {w.weak.length > 0 ? <Text variant="caption" color="textMuted">− {w.weak.join(' · ')}</Text> : null}
+      {w.strong.length > 0 ? <Text variant="caption" color="successText">+ {w.strong.map(say).join(' · ')}</Text> : null}
+      {w.weak.length > 0 ? <Text variant="caption" color="textMuted">− {w.weak.map(say).join(' · ')}</Text> : null}
       {w.assessment ? (
         <Box marginTop={3}>
           <AssessmentReport report={w.assessment} detailed />
@@ -60,10 +60,20 @@ function WorkEvidence({ w }: { w: EvidenceWorkVM }) {
 /**
  * The evidence package frozen when the candidate applied: works with their
  * verification report and the GitHub commit they were verified at. Read-only.
- * `evidence` is the view model from mapEvidence. Port of
+ * `evidence` is the view model from mapEvidence. `viewer` 'company' (default)
+ * rewords the signals in the third person. Port of
  * apps/web/src/components/EvidencePackage.jsx.
  */
-export default function EvidencePackage({ evidence, title = 'Verified evidence' }: { evidence: Evidence; title?: string }) {
+export default function EvidencePackage({
+  evidence,
+  title = 'Shared evidence',
+  viewer = 'company',
+}: {
+  evidence: Evidence
+  title?: string
+  viewer?: 'company' | 'candidate'
+}) {
+  const say = viewer === 'company' ? toCompanyWording : (text: string) => text
   if (!evidence) {
     return (
       <Box gap={1}>
@@ -89,11 +99,11 @@ export default function EvidencePackage({ evidence, title = 'Verified evidence' 
         never replace, a human review.
       </Text>
       {evidence.works.length === 0 ? (
-        <Text variant="body" color="textMuted">No verified work at the time of applying.</Text>
+        <Text variant="body" color="textMuted">No work was shared when applying.</Text>
       ) : null}
       <Box gap={3}>
         {evidence.works.map((w) => (
-          <WorkEvidence key={w.postId} w={w} />
+          <WorkEvidence key={w.postId} w={w} say={say} />
         ))}
       </Box>
     </Box>

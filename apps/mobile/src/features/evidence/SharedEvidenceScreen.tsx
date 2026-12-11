@@ -7,7 +7,7 @@ import EvidencePackage from './EvidencePackage'
 
 function Body({ applicationId }: { applicationId: string }) {
   const { data } = useSharedEvidence(applicationId)
-  return <EvidencePackage evidence={data} title="What you shared" />
+  return <EvidencePackage evidence={data} title="What you shared" viewer="candidate" />
 }
 
 /**

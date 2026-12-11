@@ -9,7 +9,7 @@ import { goBack } from '../../utils/goBack.js'
 
 function Body({ applicationId }) {
   const { data } = useSharedEvidence(applicationId)
-  return <EvidencePackage evidence={data} title="What you shared" />
+  return <EvidencePackage evidence={data} title="What you shared" viewer="candidate" />
 }
 
 /** The candidate's own copy of the evidence an application sent to the company. */

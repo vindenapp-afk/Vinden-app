@@ -58,11 +58,16 @@ export default function VouchSheet({ open, onClose, post, onSubmit }) {
             {skillOptions.map((skill) => {
               const selected = skills.includes(skill)
               return (
-                <Box
+                <button
+                  type="button"
                   key={skill}
                   className="tap-target"
-                  onClick={() => step === 'form' && toggleSkill(skill)}
+                  aria-pressed={selected}
+                  disabled={step !== 'form'}
+                  onClick={() => toggleSkill(skill)}
                   style={{
+                    font: 'inherit',
+                    cursor: 'pointer',
                     padding: '8px 14px',
                     borderRadius: 999,
                     border: selected ? '1px solid var(--accent-9)' : '1px solid var(--gray-6)',
@@ -73,7 +78,7 @@ export default function VouchSheet({ open, onClose, post, onSubmit }) {
                   }}
                 >
                   {skill}
-                </Box>
+                </button>
               )
             })}
           </Flex>

@@ -182,9 +182,9 @@ function WorkView({ id }) {
   const isOwn = work.authorId === user?.id
   const activeIntents = work.intents.filter((i) => i.status === 'active' || i.status === 'open')
 
-  const submitVouch = ({ skills, note }) => {
-    ;(skills ?? []).forEach((skill) => vouch.mutate({ skill: skill.toLowerCase(), note }))
-  }
+  // Resolves only when every vouch is saved, so the sheet can show the real result.
+  const submitVouch = ({ skills, note }) =>
+    Promise.all((skills ?? []).map((skill) => vouch.mutateAsync({ skill: skill.toLowerCase(), note })))
 
   return (
     <>

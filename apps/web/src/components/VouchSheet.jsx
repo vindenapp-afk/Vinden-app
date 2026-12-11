@@ -11,12 +11,14 @@ export default function VouchSheet({ open, onClose, post, onSubmit }) {
   const [step, setStep] = useState('form') // form | submitting | success
   const [skills, setSkills] = useState([])
   const [note, setNote] = useState('')
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (open) {
       setStep('form')
       setSkills([])
       setNote('')
+      setError('')
     }
   }, [open])
 
@@ -27,12 +29,18 @@ export default function VouchSheet({ open, onClose, post, onSubmit }) {
     setSkills((prev) => (prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]))
   }
 
-  const handleSubmit = () => {
+  // Success is shown only after the server accepted every vouch; on failure
+  // the form comes back with the error so the user can try again.
+  const handleSubmit = async () => {
     setStep('submitting')
-    setTimeout(() => {
-      onSubmit?.({ skills, note: note.trim() })
+    setError('')
+    try {
+      await onSubmit?.({ skills, note: note.trim() })
       setStep('success')
-    }, 900)
+    } catch (err) {
+      setError(err?.message || 'Could not save your vouch. Please try again.')
+      setStep('form')
+    }
   }
 
   return (
@@ -83,6 +91,11 @@ export default function VouchSheet({ open, onClose, post, onSubmit }) {
             {NOTE_MAX - note.length} left
           </Text>
 
+          {error && (
+            <Text size="2" color="red" role="alert" style={{ display: 'block', marginBottom: 12 }}>
+              {error}
+            </Text>
+          )}
           <Flex gap="3">
             <Button size="3" variant="soft" color="gray" style={{ flex: 1 }} disabled={step === 'submitting'} onClick={onClose}>
               Cancel

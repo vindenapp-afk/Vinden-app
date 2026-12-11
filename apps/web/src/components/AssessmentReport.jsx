@@ -1,5 +1,6 @@
 import { Flex, Text, Heading, Box, Badge } from '@radix-ui/themes'
-import { ROLE_FAMILY_LABELS, dimensionScoreLabel } from '../services/assessment.js'
+import { ROLE_FAMILY_LABELS, dimensionScoreLabel, ownershipBandLabel } from '../services/assessment.js'
+import { interviewEndLabel } from '../services/interview.js'
 
 function Dimension({ d, detailed }) {
   return (
@@ -13,6 +14,7 @@ function Dimension({ d, detailed }) {
           {d.sources.map((s) => `${s.source} ${s.score}`).join(' · ')} · confidence {Math.round((d.confidence ?? 0) * 100)}%
         </Text>
       )}
+      {ownershipBandLabel(d) && <Text size="1" style={{ display: 'block' }}>{ownershipBandLabel(d)}</Text>}
       {d.limitation && <Text size="1" color="gray" style={{ display: 'block' }}>{d.limitation}</Text>}
       {detailed && d.evidence?.length > 0 && <Text size="1" color="gray" style={{ display: 'block' }}>{d.evidence.join(' · ')}</Text>}
     </Box>
@@ -38,6 +40,9 @@ export default function AssessmentReport({ report, detailed = false }) {
           AI assessment supports, never replaces, the hiring decision. Scores are 0 to 100 per dimension.
           {report.roleFit && <> The track ({ROLE_FAMILY_LABELS[report.roleFamily] ?? report.roleFamily}) was chosen by the candidate, not matched to your job; its fit covers {Math.round(report.roleFit.coverage * 100)}% of that track&apos;s weights (assessed dimensions only).</>}
         </Text>
+      )}
+      {interviewEndLabel(report.interview) && (
+        <Text size="1" color="gray" style={{ display: 'block', marginTop: 4 }}>Interview: {interviewEndLabel(report.interview)}</Text>
       )}
       {(report.dimensions ?? []).map((d) => <Dimension key={d.key} d={d} detailed={detailed} />)}
       {detailed && report.disagreements?.length > 0 && (

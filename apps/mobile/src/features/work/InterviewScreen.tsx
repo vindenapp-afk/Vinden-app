@@ -5,12 +5,27 @@ import { Box, Text, IconButton, Button, Badge, Select, TextArea, Checkbox } from
 import {
   INTERVIEW_DISCLOSURE,
   INTERVIEW_DISCLOSURE_POINTS,
+  INTERVIEW_INTRO,
   ROLE_FAMILIES,
+  interviewEndLabel,
   interviewStatusLabel,
+  interviewTimeLeft,
 } from '../../services/interview'
 import { useInterview, useInterviewActions } from '../../services/interview.hooks'
 
 const MAX_ANSWER = 4000
+
+/** Time left, re-rendered every 30 s; null without `endsAt`. */
+function TimeLeft({ endsAt }: { endsAt?: string | null }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!endsAt) return undefined
+    const t = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(t)
+  }, [endsAt])
+  const line = interviewTimeLeft(endsAt, now)
+  return line ? <Text variant="caption" color="textMuted">{line}</Text> : null
+}
 
 function StartPanel({ postId }: { postId: string }) {
   const { start } = useInterviewActions(postId)
@@ -19,8 +34,7 @@ function StartPanel({ postId }: { postId: string }) {
   return (
     <Box gap={4}>
       <Text variant="body" color="textMuted">
-        A short AI interview about this project. Questions come from what verification found in your repository at the
-        submitted commit. You can leave and come back: it resumes at the current question.
+        {INTERVIEW_INTRO}
       </Text>
       <Box gap={2}>
         <Text variant="bodyStrong">Role you are targeting</Text>
@@ -133,6 +147,11 @@ function Body({ postId }: { postId: string }) {
     )
   }
   if (!session) return <StartPanel postId={postId} />
+  const endLine = interviewEndLabel({
+    reason: session.endReason,
+    answered: session.history.length,
+    maxQuestions: session.maxQuestions,
+  })
   const statusColor = session.status === 'completed' ? 'success' : session.status === 'in_progress' ? 'accent' : 'warning'
   return (
     <Box gap={4}>
@@ -140,12 +159,14 @@ function Body({ postId }: { postId: string }) {
         <Badge color={statusColor}>{interviewStatusLabel(session.status)}</Badge>
         <Text variant="caption" color="textMuted">{session.history.length} answered</Text>
       </Box>
+      {session.status === 'in_progress' ? <TimeLeft endsAt={session.endsAt} /> : null}
       {session.status === 'in_progress' && session.current ? <QuestionPanel postId={postId} session={session} /> : null}
       {session.status === 'in_progress' && !session.current ? (
         <Text variant="body" color="textMuted">Preparing the next question… this screen updates by itself.</Text>
       ) : null}
       {session.status !== 'in_progress' ? (
         <Box gap={2} alignItems="flex-start">
+          {endLine ? <Text variant="bodyStrong">{endLine}</Text> : null}
           <Text variant="body" color="textMuted">
             {session.status === 'completed'
               ? 'Interview complete. Your assessment report is on the work page.'

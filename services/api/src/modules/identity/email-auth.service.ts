@@ -63,12 +63,14 @@ export class EmailAuthService {
     }
     // A verified account that owns this address through another login (e.g.
     // Google) gets the same answer: a second account for one address would
-    // split the person's data. They sign in with that provider instead.
+    // split the person's data. They sign in with that provider instead. An
+    // account in its deletion grace period still owns the address (signing in
+    // cancels the deletion); a purged account has no email left.
     const otherOwner = await this.prisma.user.findFirst({
       where: {
         primaryEmail: email,
         emailVerifiedAt: { not: null },
-        deletedAt: null,
+        OR: [{ deletedAt: null }, { accountStatus: 'pending_deletion' }],
         NOT: { authSubject },
       },
       select: { id: true },

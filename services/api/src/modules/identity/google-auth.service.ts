@@ -107,9 +107,16 @@ export class GoogleAuthService {
 
     // Not filtered by status on purpose: a suspended or deactivated owner of
     // this address must block the sign-in (login() rejects it), not be skipped
-    // so that Google quietly creates a second, unrestricted account.
+    // so that Google quietly creates a second, unrestricted account. An account
+    // in its deletion grace period has `deletedAt` set but is still the owner:
+    // it is matched too, and login() cancels the deletion. A purged account has
+    // no email left, so it never matches.
     const verifiedOwner = await this.prisma.user.findFirst({
-      where: { primaryEmail: email, emailVerifiedAt: { not: null }, deletedAt: null },
+      where: {
+        primaryEmail: email,
+        emailVerifiedAt: { not: null },
+        OR: [{ deletedAt: null }, { accountStatus: 'pending_deletion' }],
+      },
       orderBy: { createdAt: 'asc' },
     });
     if (verifiedOwner) {

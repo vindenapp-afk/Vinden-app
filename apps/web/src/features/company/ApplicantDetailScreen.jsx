@@ -32,8 +32,8 @@ function Body({ companyId, jobId, applicationId }) {
         <Box style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0 }} />
         <Box style={{ minWidth: 0 }}>
           <Text size="4" weight="bold" style={{ display: 'block' }}>{p.name || 'Candidate'}</Text>
-          <Text size="2" color="gray">{p.headline || ''}</Text>
-          {p.location && <Text size="1" color="gray">{p.location}</Text>}
+          {p.headline && <Text as="div" size="2" color="gray">{p.headline}</Text>}
+          {p.location && <Text as="div" size="1" color="gray">{p.location}</Text>}
         </Box>
       </Flex>
 

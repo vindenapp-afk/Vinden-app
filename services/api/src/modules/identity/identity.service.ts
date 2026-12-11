@@ -155,6 +155,9 @@ export class IdentityService {
       await tx.workVouch.deleteMany({ where: { voucherId: userId } });
       await tx.githubConnection.deleteMany({ where: { userId } });
       // Evidence the candidate shared with companies goes with the account.
+      // A trigger refuses this delete anywhere else; the flag is local to this
+      // transaction. The company's access log (ids and times only) stays.
+      await tx.$executeRaw`SELECT set_config('app.evidence_purge', 'on', true)`;
       await tx.applicationEvidence.deleteMany({ where: { application: { applicantId: userId } } });
       // Interview answers and transcripts, assessment reports and sandbox output.
       await tx.aiInterviewSession.deleteMany({ where: { userId } });

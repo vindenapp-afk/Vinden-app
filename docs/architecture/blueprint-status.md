@@ -17,7 +17,7 @@ Legend: **done** = built and checked on the local stack · **prototype** = built
 | Sandbox (dynamic) verification | prototype, off | `services/sandbox-runner/`, `services/api/src/workers/sandbox.worker.ts`; see [sandbox threat model](../security/sandbox-threat-model.md) |
 | AI voice interview, Rs 12 cap, resume | done (text mode, fake speech providers) | `services/api/src/modules/assessment/interview.service.ts`, `services/ai/app/interview/`; real STT/TTS providers and prices open |
 | Role-specific assessment report | done | `services/api/src/domain/assessment/assessment-report.ts` |
-| Portfolio, apply, complete package to company | done | immutable `application_evidence` snapshot at apply, access log: `services/api/src/domain/evidence` |
+| Portfolio, apply, complete package to company | done | immutable `application_evidence` snapshot at apply (deleted only by the account purge), append-only access log: `services/api/src/domain/evidence` |
 
 ## Decisions by section
 

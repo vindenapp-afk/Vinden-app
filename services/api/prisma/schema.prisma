@@ -990,6 +990,7 @@ model Comment {
   authorId        String    @map("author_id") @db.Uuid
   parentCommentId String?   @map("parent_comment_id") @db.Uuid
   contentText     String    @map("content_text") @db.VarChar(1000)
+  likeCount       Int       @default(0) @map("like_count") // post-counters worker; nightly reconcile
   depth           Int       @default(0) // 0..2 (max 3 levels); chk_comment_depth in SQL
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
@@ -1330,6 +1331,7 @@ model JobApplication {
   applicant  User        @relation("JobApplicant", fields: [applicantId], references: [id], onDelete: Cascade)
   interviews Interview[] // Stage 8
   evidence   ApplicationEvidence?
+  accessLog  EvidenceAccessLog[]
 
   @@unique([jobId, applicantId]) // duplicate apply killed at the constraint
   @@index([applicantId, appliedAt(sort: Desc)]) // applied list
@@ -1692,8 +1694,9 @@ model WorkSubmission {
 // Company delivery (blueprint 2.1): an immutable snapshot of the candidate's
 // evidence (verified works, their public reports, the GitHub submission and
 // commit) taken in the same transaction as the application. The company reads
-// it, never edits it; a database trigger refuses UPDATE. Deleted with the
-// candidate's account (privacy default).
+// it, never edits it. Database triggers refuse UPDATE, and refuse DELETE
+// except inside the account purge (privacy default: it goes with the
+// candidate's account). See D16.
 model ApplicationEvidence {
   applicationId String   @id @map("application_id") @db.Uuid
   schemaVersion Int      @map("schema_version")
@@ -1701,13 +1704,15 @@ model ApplicationEvidence {
   payloadSha256 String   @map("payload_sha256") @db.Char(64)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
 
-  application JobApplication      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  accessLog   EvidenceAccessLog[]
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
 
   @@map("application_evidence")
 }
 
 // Audit trail: who at the company opened a candidate's evidence, and when.
+// Append-only (a trigger refuses UPDATE and DELETE). It points at the
+// application, not the snapshot, so it outlives a purged snapshot; it holds
+// ids and a time only, no candidate data.
 model EvidenceAccessLog {
   id            String   @id @db.Uuid
   applicationId String   @map("application_id") @db.Uuid
@@ -1715,7 +1720,7 @@ model EvidenceAccessLog {
   companyId     String   @map("company_id") @db.Uuid
   viewedAt      DateTime @default(now()) @map("viewed_at") @db.Timestamptz()
 
-  evidence ApplicationEvidence @relation(fields: [applicationId], references: [applicationId], onDelete: Cascade)
+  application JobApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
 
   @@index([applicationId, viewedAt])
   @@map("evidence_access_log")

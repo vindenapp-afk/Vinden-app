@@ -55,12 +55,18 @@ export default function AvatarStep({ data, setData, onBack, onNext, total }) {
         {!data.avatar && <Text size="2" color="gray" mt="-4" mb="4">Pick avatar</Text>}
 
         <Grid columns="6" gap="3" width="100%" mb="4">
-          {PRESET_AVATARS.map((a) => (
-            <Box
+          {PRESET_AVATARS.map((a, i) => (
+            <button
+              type="button"
               key={a.id}
               className="tap-target"
+              aria-label={`Preset avatar ${i + 1}`}
+              aria-pressed={data.avatar?.type === 'preset' && data.avatar.id === a.id}
               onClick={() => setData({ ...data, avatar: { type: 'preset', id: a.id, color: a.color, col: a.col, row: a.row } })}
               style={{
+                border: 0,
+                padding: 0,
+                cursor: 'pointer',
                 width: '100%',
                 aspectRatio: '1',
                 borderRadius: '50%',

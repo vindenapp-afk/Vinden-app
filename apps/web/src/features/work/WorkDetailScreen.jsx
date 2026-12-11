@@ -16,6 +16,8 @@ import { useInterview } from '../../services/interview.hooks.js'
 import { interviewStatusLabel } from '../../services/interview.js'
 import { useAssessment } from '../../services/assessment.hooks.js'
 import AssessmentReport from '../../components/AssessmentReport.jsx'
+import { goBack } from '../../utils/goBack.js'
+import { useToast } from '../../state/ToastProvider.jsx'
 
 function VouchList({ id }) {
   const { data } = useWorkVouches(id)
@@ -177,6 +179,8 @@ function WorkView({ id }) {
   const { user } = useAuth()
   const { data: work } = useWork(id)
   const { vouch, toggleSave } = useWorkActions(id)
+  const toast = useToast()
+  const saveFailed = () => toast('Could not update Saved. Try again.', { tone: 'error' })
   const [vouchOpen, setVouchOpen] = useState(false)
 
   const isOwn = work.authorId === user?.id
@@ -190,10 +194,10 @@ function WorkView({ id }) {
     <>
       <Flex direction="column" pb="6">
         <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
-          <IconButton variant="ghost" color="gray" onClick={() => toggleSave.mutate()} aria-label={work.isSaved ? 'Unsave' : 'Save'}>
+          <IconButton variant="ghost" color="gray" onClick={() => toggleSave.mutate(undefined, { onError: saveFailed })} aria-label={work.isSaved ? 'Unsave' : 'Save'}>
             {work.isSaved ? <BookmarkFilledIcon width="18" height="18" style={{ color: 'var(--accent-9)' }} /> : <BookmarkIcon width="18" height="18" />}
           </IconButton>
         </Flex>

@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { Flex, Text, Heading, IconButton, Button, Box } from '@radix-ui/themes'
 import { ArrowLeftIcon, RocketIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 // Figma's "Create a Company" intro frame — an illustration + "Start
 // Small, Dream Big" headline, mirroring the empty-state CTA pattern the
@@ -13,7 +14,7 @@ export default function CreateCompanyIntroScreen() {
     <PhoneShell>
       <Flex direction="column" style={{ flex: 1 }}>
         <Flex align="center" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
         </Flex>

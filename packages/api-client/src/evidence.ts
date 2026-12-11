@@ -57,3 +57,17 @@ export function mapEvidence(e: any): { sharedAt: string | null; sha256: string |
     })),
   }
 }
+
+/**
+ * Verification signals are written to the candidate ("matches your Hatch
+ * account email", "You authored ..."). A company reads them about someone
+ * else, so show them in the third person. Display only: the frozen snapshot
+ * is not changed.
+ */
+export function toCompanyWording(text: string): string {
+  return text
+    .replace(/\bYour\b/g, "The candidate's")
+    .replace(/\byour\b/g, "the candidate's")
+    .replace(/\bYou\b/g, 'The candidate')
+    .replace(/\byou\b/g, 'the candidate')
+}

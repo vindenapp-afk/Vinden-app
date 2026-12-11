@@ -10,6 +10,7 @@ import {
   interviewStatusLabel,
 } from '../../services/interview.js'
 import { useInterview, useInterviewActions } from '../../services/interview.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 const MAX_ANSWER = 4000
 
@@ -173,7 +174,7 @@ export default function InterviewScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">AI project interview</Heading>

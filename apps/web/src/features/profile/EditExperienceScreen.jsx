@@ -15,6 +15,7 @@ import PhoneShell from '../../components/PhoneShell.jsx'
 import Chip from '../../components/Chip.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { useProfileMutations } from '../../services/profile.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 const EMPLOYMENT_TYPES = [
   ['full_time', 'Full-time'],
@@ -80,7 +81,7 @@ export default function EditExperienceScreen() {
         description: description.trim() || undefined,
       },
       {
-        onSuccess: () => navigate(-1),
+        onSuccess: () => goBack(navigate),
         onError: (e) => setError(e?.message || 'Could not save.'),
       },
     )
@@ -90,7 +91,7 @@ export default function EditExperienceScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Add Experience</Heading>

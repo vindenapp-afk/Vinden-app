@@ -13,6 +13,7 @@ import {
   useCommunityAdmin,
 } from '../../services/communities.hooks.js'
 import { avatarColorFor } from '../../services/feed.js'
+import { goBack } from '../../utils/goBack.js'
 
 function StatCard({ label, value, sublabel }) {
   return (
@@ -233,7 +234,7 @@ function PanelView({ id }) {
       <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3" px="5">
         <PersonIcon width="28" height="28" style={{ color: 'var(--gray-8)' }} />
         <Text color="gray" align="center">Only this community’s admins, moderators, or analysts can open this panel.</Text>
-        <Button onClick={() => navigate(-1)}>Go Back</Button>
+        <Button onClick={() => goBack(navigate)}>Go Back</Button>
       </Flex>
     )
   }
@@ -244,7 +245,7 @@ function PanelView({ id }) {
   return (
     <Flex direction="column" pb="6">
       <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
         <Text size="3" weight="bold" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>

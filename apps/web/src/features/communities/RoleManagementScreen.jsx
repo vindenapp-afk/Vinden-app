@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Flex, Text, Box, IconButton, Button, TextField, Select, Heading, Callout } from '@radix-ui/themes'
+import { Flex, Text, Box, IconButton, Button, TextField, Select, Heading, Callout, Badge } from '@radix-ui/themes'
 import { ArrowLeftIcon, MagnifyingGlassIcon, ExclamationTriangleIcon } from '@radix-ui/react-icons'
 import PhoneShell from '../../components/PhoneShell.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useCommunity, useCommunityMembers, useCommunityAdmin } from '../../services/communities.hooks.js'
 import { avatarColorFor } from '../../services/feed.js'
+import { goBack } from '../../utils/goBack.js'
 
 const ROLES = ['admin', 'moderator', 'analyst', 'member']
 const ROLE_LABEL = { admin: 'Admin', moderator: 'Moderator', analyst: 'Analyst', member: 'Member' }
@@ -22,6 +23,9 @@ function RolesView({ id }) {
   const [query, setQuery] = useState('')
   const [error, setError] = useState(null)
   const [savedId, setSavedId] = useState(null)
+  // Only admins may change roles (the API refuses anyone else), so other
+  // roles see a read-only list.
+  const canEdit = community.myRole === 'admin'
 
   const members = useMemo(() => {
     if (!query.trim()) return data.members
@@ -46,7 +50,7 @@ function RolesView({ id }) {
   return (
     <Flex direction="column" pb="6" style={{ flex: 1 }}>
       <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
         <Heading as="h2" size="3">Roles · {community.name}</Heading>
@@ -60,6 +64,12 @@ function RolesView({ id }) {
           </TextField.Slot>
         </TextField.Root>
       </Box>
+
+      {!canEdit && (
+        <Box px="5" pb="2">
+          <Text size="2" color="gray">Only community admins can change roles.</Text>
+        </Box>
+      )}
 
       {error && (
         <Box px="5" pb="2">
@@ -86,18 +96,22 @@ function RolesView({ id }) {
                 </Text>
               </Box>
             </Flex>
-            <Select.Root
-              value={m.role}
-              onValueChange={(v) => changeRole(m, v)}
-              disabled={!m.id || setRole.isPending}
-            >
-              <Select.Trigger aria-label={`Role for ${m.name}`} variant="soft" />
-              <Select.Content>
-                {ROLES.map((r) => (
-                  <Select.Item key={r} value={r}>{ROLE_LABEL[r]}</Select.Item>
-                ))}
-              </Select.Content>
-            </Select.Root>
+            {canEdit ? (
+              <Select.Root
+                value={m.role}
+                onValueChange={(v) => changeRole(m, v)}
+                disabled={!m.id || setRole.isPending}
+              >
+                <Select.Trigger aria-label={`Role for ${m.name}`} variant="soft" />
+                <Select.Content>
+                  {ROLES.map((r) => (
+                    <Select.Item key={r} value={r}>{ROLE_LABEL[r]}</Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Root>
+            ) : (
+              <Badge color="gray" variant="soft">{ROLE_LABEL[m.role] ?? m.role}</Badge>
+            )}
           </Flex>
         ))}
       </Flex>
@@ -115,7 +129,7 @@ export default function RoleManagementScreen() {
         fallback={(err, retry) => (
           <Flex direction="column" align="center" justify="center" style={{ flex: 1 }} gap="3">
             <Text color="gray">{err?.message || 'You can’t manage roles here.'}</Text>
-            <Button onClick={() => navigate(-1)}>Go Back</Button>
+            <Button onClick={() => goBack(navigate)}>Go Back</Button>
             <Button variant="soft" onClick={retry}>Retry</Button>
           </Flex>
         )}

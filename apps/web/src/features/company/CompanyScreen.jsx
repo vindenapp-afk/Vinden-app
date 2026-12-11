@@ -9,6 +9,7 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useCompany, useCompanyTab, useCompanyJobs, useFollowCompany } from '../../services/company.hooks.js'
 import { compactCount, SIZE_LABELS, TYPE_LABELS, STAGE_LABELS } from '../../services/company.js'
 import TabBar from '../../components/TabBar.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 const TABS = ['Overview', 'Jobs', 'People', 'About']
 
@@ -136,7 +137,7 @@ function CompanyView({ id }) {
   return (
     <Flex direction="column" pb="6">
       <Box style={{ height: 110, background: company.banner ? `center / cover no-repeat url(${JSON.stringify(company.banner)})` : 'var(--accent-4)', flexShrink: 0, position: 'relative' }}>
-        <IconButton variant="solid" color="gray" size="2" style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,0.4)' }} onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="solid" color="gray" size="2" style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(0,0,0,0.4)' }} onClick={() => goBack(navigate)} aria-label="Back">
           <ArrowLeftIcon width="18" height="18" style={{ color: 'white' }} />
         </IconButton>
       </Box>

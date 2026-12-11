@@ -51,6 +51,8 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={value}>
       {children}
       <Box
+        role="status"
+        aria-live="polite"
         style={{
           position: 'fixed',
           left: '50%',

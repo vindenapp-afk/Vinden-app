@@ -10,6 +10,8 @@ import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import { usePost, usePostActions } from '../../services/engagement.hooks.js'
 import { REPORT_REASONS } from '../../services/engagement.js'
+import { goBack } from '../../utils/goBack.js'
+import { useToast } from '../../state/ToastProvider.jsx'
 
 function PostDetail() {
   const navigate = useNavigate()
@@ -17,6 +19,8 @@ function PostDetail() {
   const { user } = useAuth()
   const { data: post } = usePost(id)
   const actions = usePostActions(id)
+  const toast = useToast()
+  const saveFailed = () => toast('Could not update Saved. Try again.', { tone: 'error' })
   const [reportOpen, setReportOpen] = useState(false)
 
   const isOwn = !!user && post.authorId === user.id
@@ -28,17 +32,17 @@ function PostDetail() {
       </VisuallyHidden>
 
       <Flex align="center" justify="between" px="4" py="3" flexShrink="0">
-        <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+        <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
           <ArrowLeftIcon width="20" height="20" />
         </IconButton>
         <PostOptionsMenu
           isOwn={isOwn}
           saved={post.isSaved}
-          onSave={() => actions.toggleSave.mutate()}
+          onSave={() => actions.toggleSave.mutate(undefined, { onError: saveFailed })}
           onShare={() => actions.share.mutate()}
           onMute={() => {
             actions.mute.mutate()
-            navigate(-1)
+            goBack(navigate)
           }}
           onReport={() => setReportOpen(true)}
           onDelete={() => {

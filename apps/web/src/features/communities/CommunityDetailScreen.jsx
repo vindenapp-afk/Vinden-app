@@ -10,6 +10,7 @@ import ReasonSheet from '../../components/ReasonSheet.jsx'
 import QueryBoundary from '../../components/QueryBoundary.jsx'
 import { useAuth } from '../../state/AuthProvider.jsx'
 import TabBar from '../../components/TabBar.jsx'
+import { goBack } from '../../utils/goBack.js'
 import {
   useCommunity,
   useCommunityFeed,
@@ -178,7 +179,7 @@ function CommunityView({ id }) {
     <>
       <Flex direction="column" pb="6">
         <Flex align="center" justify="between" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Text size="3" weight="medium" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}>

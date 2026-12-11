@@ -9,6 +9,7 @@ import { useApplication, useApplicationActions } from '../../services/recruiting
 import { APPLICATION_ACTIONS, statusMeta, interviewTimeLabel } from '../../services/recruiting.js'
 import { mapEvidence } from '../../services/evidence.js'
 import EvidencePackage from '../../components/EvidencePackage.jsx'
+import { goBack } from '../../utils/goBack.js'
 
 function dateRange(a, b, current) {
   const f = (d) => (d ? new Date(d).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '')
@@ -31,8 +32,8 @@ function Body({ companyId, jobId, applicationId }) {
         <Box style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--gray-5)', flexShrink: 0 }} />
         <Box style={{ minWidth: 0 }}>
           <Text size="4" weight="bold" style={{ display: 'block' }}>{p.name || 'Candidate'}</Text>
-          <Text size="2" color="gray">{p.headline || ''}</Text>
-          {p.location && <Text size="1" color="gray">{p.location}</Text>}
+          {p.headline && <Text as="div" size="2" color="gray">{p.headline}</Text>}
+          {p.location && <Text as="div" size="1" color="gray">{p.location}</Text>}
         </Box>
       </Flex>
 
@@ -166,7 +167,7 @@ export default function ApplicantDetailScreen() {
     <PhoneShell>
       <Flex direction="column" pb="6">
         <Flex align="center" gap="3" px="5" py="3" flexShrink="0">
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Back">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Back">
             <ArrowLeftIcon width="20" height="20" />
           </IconButton>
           <Heading size="5">Applicant</Heading>

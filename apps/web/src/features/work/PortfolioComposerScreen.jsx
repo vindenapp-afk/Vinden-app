@@ -8,6 +8,7 @@ import { useCreatePortfolio } from '../../services/content.hooks.js'
 import { useMediaUpload } from '../../services/media.hooks.js'
 import { useGithubRepos, useGithubStatus } from '../../services/github.hooks.js'
 import { githubErrorMessage } from '../../services/github.js'
+import { goBack } from '../../utils/goBack.js'
 import {
   WORK_TYPES,
   WORK_INTENT_TYPES,
@@ -285,7 +286,7 @@ export default function PortfolioComposerScreen() {
     <PhoneShell>
       <Flex direction="column" style={{ flex: 1 }}>
         <Flex align="center" justify="between" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
           <Heading as="h1" size="4">Add Work</Heading>

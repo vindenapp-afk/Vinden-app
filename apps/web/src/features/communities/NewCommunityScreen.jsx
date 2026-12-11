@@ -10,6 +10,7 @@ import {
   POSTING_ACCESS_OPTIONS,
 } from '../../services/communities.js'
 import { useCreateCommunity } from '../../services/communities.hooks.js'
+import { goBack } from '../../utils/goBack.js'
 
 export default function NewCommunityScreen() {
   const navigate = useNavigate()
@@ -62,7 +63,7 @@ export default function NewCommunityScreen() {
     <PhoneShell>
       <Flex direction="column" style={{ flex: 1 }}>
         <Flex align="center" justify="between" px="4" py="3" flexShrink="0" style={{ borderBottom: '1px solid var(--gray-4)' }}>
-          <IconButton variant="ghost" color="gray" onClick={() => navigate(-1)} aria-label="Close">
+          <IconButton variant="ghost" color="gray" onClick={() => goBack(navigate)} aria-label="Close">
             <Cross2Icon width="20" height="20" />
           </IconButton>
           <Heading as="h1" size="4">New Community</Heading>

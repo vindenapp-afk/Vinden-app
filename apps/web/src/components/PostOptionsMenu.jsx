@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { AlertDialog, Button, DropdownMenu, Flex, IconButton } from '@radix-ui/themes'
 import { DotsHorizontalIcon } from '@radix-ui/react-icons'
 import { Share2, Bookmark, Link as LinkIcon, Pencil, Trash2, VolumeX, EyeOff, Flag } from 'lucide-react'
+import { useToast } from '../state/ToastProvider.jsx'
 
 // Shared "..." menu for a post: used on the feed card and the full post view.
 // Handlers are optional; an omitted one leaves the item present but inert
 // (See Less is not wired yet). `linkPath` is the in-app path of the post
 // (for example /work/<id>); Copy Link copies that, not the current page.
-// Delete always asks for confirmation first.
+// Share records the share (`onShare`), then opens the system share sheet or
+// copies the link, and says what happened. Delete always asks for
+// confirmation first.
 export default function PostOptionsMenu({
   contextLabel,
   isOwn,
@@ -22,9 +25,27 @@ export default function PostOptionsMenu({
   linkPath,
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const copyLink = () => {
-    const url = linkPath ? `${window.location.origin}${linkPath}` : window.location.href
-    navigator.clipboard?.writeText(url)
+  const toast = useToast()
+  const linkUrl = linkPath ? `${window.location.origin}${linkPath}` : window.location.href
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(linkUrl)
+      toast('Link copied')
+    } catch {
+      toast('Could not copy the link.', { tone: 'error' })
+    }
+  }
+  const share = async () => {
+    onShare?.()
+    if (!navigator.share) {
+      await copyLink()
+      return
+    }
+    try {
+      await navigator.share({ url: linkUrl })
+    } catch (error) {
+      if (error?.name !== 'AbortError') toast('Could not share this. Try Copy Link.', { tone: 'error' })
+    }
   }
   return (
     <>
@@ -35,7 +56,7 @@ export default function PostOptionsMenu({
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenu.Item onClick={onShare}>
+        <DropdownMenu.Item onClick={share}>
           <Share2 size={14} /> Share
         </DropdownMenu.Item>
         <DropdownMenu.Item onClick={onSave}>

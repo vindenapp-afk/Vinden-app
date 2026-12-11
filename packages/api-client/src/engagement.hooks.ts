@@ -85,8 +85,19 @@ export function usePostActions(postId: string) {
     mutationFn: () => toggleSave(client, postId),
     onSettled: invalidate,
   });
+  // The share counter is bumped by a background worker, so a refetch right
+  // away can still return the old count: bump the cached post instead.
   const shareMutation = useMutation({
     mutationFn: () => sharePost(client, postId),
+    onSuccess: () =>
+      qc.setQueryData(postKeys.detail(postId), (old: any) =>
+        old
+          ? {
+              ...old,
+              counts: { ...old.counts, share: (old.counts?.share ?? 0) + 1 },
+            }
+          : old,
+      ),
   });
   const reportMutation = useMutation({
     mutationFn: (reason: string) => reportPostReq(client, postId, reason),

@@ -16,6 +16,7 @@ import {
 } from '../../services/jobs.hooks.js'
 import { EMPLOYMENT_LABELS, WORK_MODE_LABELS } from '../../services/jobs.js'
 import emptyJobs from '../../assets/illustrations/empty-jobs.png'
+import { useToast } from '../../state/ToastProvider.jsx'
 
 const TABS = ['Discover', 'Saved', 'Applied']
 
@@ -32,6 +33,8 @@ function JobListTab({ tab, query }) {
   const feed = tab === 'Discover' ? useJobFeed : tab === 'Saved' ? useSavedJobs : useAppliedJobs
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = feed()
   const toggleSave = useToggleSaveJob()
+  const toast = useToast()
+  const saveFailed = () => toast('Could not update Saved. Try again.', { tone: 'error' })
 
   const savedIds = useMemo(() => new Set(data.jobs.filter((j) => j.isSaved).map((j) => j.id)), [data.jobs])
   const trimmed = query.trim().toLowerCase()
@@ -60,7 +63,7 @@ function JobListTab({ tab, query }) {
           <JobCard
             job={job}
             saved={savedIds.has(job.id)}
-            onToggleSave={() => toggleSave.mutate({ id: job.id })}
+            onToggleSave={() => toggleSave.mutate({ id: job.id }, { onError: saveFailed })}
             onOpen={() => navigate(`/jobs/${job.id}`)}
           />
           {tab === 'Applied' && job.applicationId && (

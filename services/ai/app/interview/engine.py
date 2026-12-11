@@ -53,11 +53,18 @@ TURN_SYSTEM = (
 )
 
 
-def _clamp(v) -> int:
+def _clamp(v) -> int | None:
+    """A 0-100 score, or None when the model left it out or sent no number.
+
+    A missing score is "not scored", not 0: the report averages only the
+    scores that exist (owner decision #5, option A).
+    """
+    if v is None or isinstance(v, bool):
+        return None
     try:
         return max(0, min(100, int(round(float(v)))))
-    except (TypeError, ValueError):
-        return 0
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def _notes(raw, limit: int = 4) -> list[str]:

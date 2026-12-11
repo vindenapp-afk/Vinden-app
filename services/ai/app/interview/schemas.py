@@ -48,9 +48,10 @@ class InterviewStartResponse(BaseModel):
 
 
 class TurnEvaluation(BaseModel):
-    technical_understanding: int = Field(ge=0, le=100)
-    ownership: int = Field(ge=0, le=100)
-    communication: int = Field(ge=0, le=100)
+    # None = the model gave no usable score for this answer ("not scored").
+    technical_understanding: int | None = Field(default=None, ge=0, le=100)
+    ownership: int | None = Field(default=None, ge=0, le=100)
+    communication: int | None = Field(default=None, ge=0, le=100)
     strengths: list[str] = []
     gaps: list[str] = []
     summary: str = ""

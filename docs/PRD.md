@@ -62,7 +62,7 @@ Candidates submit real projects (a GitHub repository at a locked commit, or link
 - Work: a GitHub project (one-time submission, commit locked at publish) or links; one-time verification; AI project interview; assessment report; vouches; comments, saves; works feed; work analytics.
 - Communities (public/private, roles, moderation, invites, join requests); work and job cards shared into communities.
 - Jobs: preferences, discovery, saves, résumé upload and parsing, apply with an evidence package preview; companies, job posting, applicant pipeline, interview scheduling.
-- Notifications (in-app, realtime), settings, privacy, data export, account deletion with a 30-day grace period.
+- Notifications (in-app, realtime), settings, privacy, data export, account deletion with a 30-day grace period (signing in again during the grace period cancels the deletion).
 
 **Out of scope / deferred**
 - Payments for submissions beyond `FREE_PROJECT_LIMIT` (default 3; deleted works still count).
@@ -370,7 +370,7 @@ Legend: `[x]` passed on the local stack (10 Dec 2026: browser QA at 1071×666 an
 **US11 — Privacy and data**
 - [x] Data export: request, ready, 5-minute download link on Data & Legal
 - [x] Account purge after the grace period removes résumés (rows and files) and profile details
-- [ ] Deletion cancel within the grace period *(not re-run)*
+- [x] Deletion cancel within the grace period: signing in again reactivates the account *(11 Dec 2026)*
 - [ ] Terms of Service and Privacy Policy show approved text *(Blocked: text not written)*
 
 ---

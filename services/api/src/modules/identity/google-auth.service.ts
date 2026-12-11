@@ -10,6 +10,8 @@ import { HatchConfigService } from '../../infra/config/config.service';
 import { AuthTokenService, googleAudiences, verifyGoogleIdToken } from '../../infra/auth';
 import { generateId } from '../../infra/db/id.helper';
 import { IdentityService } from './identity.service';
+import { DelayedJobHelper } from '../../infra/queue/delayed-job.helper';
+import { cancelPendingDeletion } from '../../domain/account/deletion';
 
 const SIGN_IN_STATUSES = new Set(['active', 'pending_onboarding']);
 
@@ -41,6 +43,7 @@ export class GoogleAuthService {
     private readonly config: HatchConfigService,
     private readonly authTokenService: AuthTokenService,
     private readonly identityService: IdentityService,
+    private readonly delayedJobs: DelayedJobHelper,
   ) {}
 
   async login(body: { idToken: string }) {
@@ -59,6 +62,13 @@ export class GoogleAuthService {
 
     const email = claims.email.trim().toLowerCase();
     const { user, how } = await this.resolveUser(claims.sub, email, claims.name, claims.picture);
+    // Signing in during the 30-day grace period cancels the scheduled deletion.
+    if (
+      user.accountStatus === 'pending_deletion' &&
+      (await cancelPendingDeletion(this.prisma, this.delayedJobs, user.id))
+    ) {
+      user.accountStatus = 'active';
+    }
     if (!SIGN_IN_STATUSES.has(user.accountStatus)) {
       throw new UnauthorizedException('Account is unavailable');
     }

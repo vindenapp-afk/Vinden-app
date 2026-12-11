@@ -56,14 +56,14 @@ const CommentsScreen = lazy(() => import('./features/home/CommentsScreen.jsx'))
 
 export default function App() {
   // Auth + routing come from the backend (GET /auth/me via <AuthProvider>).
-  const { status, route, finishOnboarding, sessionError, refresh, signOut } = useAuth()
+  const { status, route, finishOnboarding, sessionError, sessionRateLimited, refresh, signOut } = useAuth()
 
   if (status === 'loading') {
     return <RouteFallback />
   }
 
   if (status === 'unavailable') {
-    return <PhoneShell><EmptyState title="Could not connect" action="Try again" onAction={() => { void refresh().catch(() => {}); }} secondaryAction="Sign out" onSecondaryAction={signOut}>{sessionError || 'Your saved session is kept. Check your connection and try again.'}</EmptyState></PhoneShell>
+    return <PhoneShell><EmptyState title={sessionRateLimited ? 'Please wait a moment' : 'Could not connect'} action="Try again" onAction={() => { void refresh().catch(() => {}); }} secondaryAction="Sign out" onSecondaryAction={signOut}>{sessionError || 'Your saved session is kept. Check your connection and try again.'}</EmptyState></PhoneShell>
   }
 
   if (status === 'anonymous') {

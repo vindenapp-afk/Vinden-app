@@ -156,6 +156,7 @@ export function AuthProvider({ children }) {
   const sessionScope = useRef(createSessionScope());
   const expireSession = useRef(() => {});
   const [sessionError, setSessionError] = useState(null);
+  const [sessionRateLimited, setSessionRateLimited] = useState(false);
   const tokenRef = useRef(readStoredToken() || DEV_TOKEN || null);
   const [status, setStatus] = useState(
     tokenRef.current ? "loading" : "anonymous",
@@ -191,6 +192,7 @@ export function AuthProvider({ children }) {
       sessionScope.current.advance();
       queryClient.clear();
       setSessionError(null);
+      setSessionRateLimited(false);
       tokenRef.current = token || null;
       try {
         if (token) window.localStorage.setItem(TOKEN_KEY, token);
@@ -205,6 +207,7 @@ export function AuthProvider({ children }) {
   const refresh = useCallback(async () => {
     const revision = sessionScope.current.version;
     setSessionError(null);
+    setSessionRateLimited(false);
     if (!tokenRef.current) {
       setUser(null);
       setRoute(null);
@@ -228,8 +231,16 @@ export function AuthProvider({ children }) {
         setStatus("anonymous");
         return null;
       }
+      // A 429 is not a connection problem: say so, so the user waits
+      // instead of checking their network.
+      const rateLimited = err instanceof ApiError && err.isRateLimited;
+      setSessionRateLimited(rateLimited);
       setSessionError(
-        err instanceof Error ? err.message : "Could not restore your session.",
+        rateLimited
+          ? "Too many requests right now. Wait a minute, then try again. Your saved session is kept."
+          : err instanceof Error
+            ? err.message
+            : "Could not restore your session.",
       );
       setStatus(user ? "authenticated" : "unavailable");
       throw err;
@@ -367,6 +378,14 @@ export function AuthProvider({ children }) {
   const signOut = useCallback(() => {
     const token = tokenRef.current;
     if (token) void revokeCurrentSession(API_URL, token).catch(() => {});
+    // Start the next sign-in (maybe another account) on the landing page,
+    // not on the screen the previous user left open. The router remounts
+    // after sign-in and reads this URL.
+    try {
+      window.history.replaceState(null, "", "/");
+    } catch {
+      /* history unavailable: keep the current URL */
+    }
     clearToken();
   }, [clearToken]);
 
@@ -380,6 +399,7 @@ export function AuthProvider({ children }) {
     () => ({
       status,
       sessionError,
+      sessionRateLimited,
       user,
       route,
       getToken,
@@ -396,6 +416,7 @@ export function AuthProvider({ children }) {
     [
       status,
       sessionError,
+      sessionRateLimited,
       client,
       user,
       route,

@@ -209,6 +209,7 @@ median 82 ms, p95 332 ms, max 548 ms, **0 % errors**, 600 checks all green. The 
 | `npm ci` fails in the api build | `services/api/package-lock.json` out of sync (generate it with the **same npm major as the image**: run `npm install --package-lock-only` inside `node:22-alpine`) | regenerate lockfile |
 | Everything 429 | one identity above 100 req/min | expected during `chaos` (single admin identity); spread real load over several accounts |
 | Port in use (3000/8080/5433…) | a host-run API/dev server | stop it; the stack uses 8080 for the app |
+| `smoke`/`up` warn that `127.0.0.1:8080` "is answered by another program"; checks or browser requests to `localhost:8080` fail at random (HTTP 0, connection reset, a proxy's 403 page), most often right after a rebuild | another program owns IPv4 port 8080, so Docker publishes the edge on IPv6 only; `localhost` tries `::1` first and falls back to `127.0.0.1` after 250 ms when the host is busy. On Windows this can be a `netsh interface portproxy` rule on `0.0.0.0:8080` | `smoke` pins the working address for its run. To fix it for browsers, remove that rule or free the port (check `netsh interface portproxy show all`) |
 | `compose up` waits on `migrate` | schema migration failing | `docker compose -f infra/docker/docker-compose.yml logs migrate` |
 
 ### Differences from production (deliberate)
